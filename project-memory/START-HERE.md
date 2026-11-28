@@ -1,3 +1,14 @@
+## Latest continuation — 29 November 2026 (G-002 FK count reconciled)
+
+- PR #182 remains OPEN / DRAFT / UNMERGED against `develop`; branch `audit/g002-migration-constraint-crosswalk-20261129`.
+- Full-tree static inventory at develop baseline `fc5e077e8043926db65732f3f6f1bcf204a5997e`: 77 migrations, 25 schema modules; 186 SQL REFERENCES tokens; 3 comment mentions; 183 SQL DDL clauses; one 0061 redundant no-op; 182 effective migration-introduced FK edges; 178 Drizzle inline references.
+- The exact difference is reconciled by four intentionally migration-owned FK edges omitted from inline Drizzle because of module dependency cycles: 0025 products.product_type_id; 0059 refunds.return_request_id; 0059 refunds.dispute_id; and 0042 shipments.shipping_method_id. The 0042 edge was previously misclassified as inline-matched; shipment schema keeps the field plain UUID and shipping schema imports shipments, so a reverse runtime import would create a cycle.
+- Static source count is reconciled exactly: 182 effective FK edges - 4 migration-owned omissions = 178 Drizzle .references() declarations. Live catalog parity remains unverified; historical catalog snapshot not refreshed.
+- PR #138 remains preserved and must never be merged wholesale. Do not reimplement develop features. No DB operations, migrations, staging changes, CI, deployments, worker activations or releases.
+- Next: consider a comment-only source clarification for shippingMethodId to document migration ownership; no reverse import or DDL change. Keep PR #182 draft and avoid unnecessary CI.
+
+---
+
 ## Latest continuation — 29 November 2026 (G-002 count correction)
 
 - PR #182 remains OPEN / DRAFT / UNMERGED against `develop`. Its G-002 audit branch has been refreshed with a full-tree static recount.
