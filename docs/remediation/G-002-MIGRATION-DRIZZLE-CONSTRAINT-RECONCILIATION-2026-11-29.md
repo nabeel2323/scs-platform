@@ -321,3 +321,24 @@ The two initially declared table relationships in this migration are also repres
 **Correction to earlier line citations:** lines 71–72 add the two nullable refund columns; they are not themselves the FK declarations. The actual FK clauses are at lines 77–78 and 98–99. Do not rely on the earlier shorthand ranges that described lines 71–79 / 71–84 as the complete constraint locations.
 
 This correction does not resolve the repository-wide 179 SQL DDL / 178 Drizzle declaration count. The known duplicate/no-op in 0061 and the two migration-owned edges remain separately classified; the remaining global object-by-object accounting is still open. No historical SQL or schema code was changed.
+
+
+## Fresh full-tree static count recheck — 29 November 2026
+
+A fresh raw-source pass was performed at baseline `fc5e077e8043926db65732f3f6f1bcf204a5997e`, using the complete non-truncated Git tree and all 77 numbered migration files plus all 25 schema modules in the schema barrel. This recheck supersedes the earlier inventory counts above; the previous 182-token / 179-DDL count was understated.
+
+| Source range | SQL REFERENCES tokens | Notes |
+|---|---:|---|
+| 0001–0010 | 55 | Includes one inline-comment mention in 0006 |
+| 0011–0020 | 19 | |
+| 0021–0030 | 22 | |
+| 0031–0040 | 13 | |
+| 0041–0050 | 18 | Includes one comment-only mention in 0041 |
+| 0051–0060 | 38 | |
+| 0061–0070 | 18 | Includes the 0061 redundant IF NOT EXISTS reference |
+| 0071–0077 | 3 | Includes one comment-only mention in 0075 |
+| **Total** | **186** | **183 SQL DDL REFERENCES clauses after excluding the three comment mentions** |
+
+The 25 Drizzle schema modules contain **178** literal `.references()` calls on the same baseline. No `foreignKey()` declaration was found in those modules. Therefore the current raw-source comparison is **183 SQL DDL clauses vs 178 Drizzle inline declarations**, not the earlier 179 vs 178. The 0061 redundant `ADD COLUMN IF NOT EXISTS refunds.return_request_id ... REFERENCES` is one of the 183 textual DDL clauses but is a no-op after migration 0059 has created that column. Removing that no-op for effective-history comparison leaves 182 distinct migration-introduced FK declarations. Three are confirmed intentionally migration-owned and absent from inline Drizzle references: `products.product_type_id`, `refunds.return_request_id`, and `refunds.dispute_id`. That leaves **one additional SQL-only edge to identify** before the count can reconcile to 178. Do not guess which edge it is or change schema/DDL from arithmetic.
+
+The inventory was produced by fetching every numbered migration and every schema module from the exact baseline ref and counting the literal SQL keyword / Drizzle call patterns. It is a static source count, not a live catalog assertion. The 182 historical catalog snapshot remains a separate evidence layer and has not been refreshed. The remaining next step is to compare the complete per-object SQL FK edge set to the 178 Drizzle declarations and locate the one additional SQL-only mapping (or disprove the assumptions behind the three migration-owned classifications) with table/column evidence.
