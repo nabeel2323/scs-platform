@@ -1,3 +1,14 @@
+## Latest continuation — 29 November 2026 (G-002 count correction)
+
+- PR #182 remains OPEN / DRAFT / UNMERGED against `develop`. Its G-002 audit branch has been refreshed with a full-tree static recount.
+- Fresh exact-baseline inventory (`fc5e077e8043926db65732f3f6f1bcf204a5997e`): 77 SQL migrations, 25 Drizzle schema modules; 186 SQL REFERENCES tokens, three comment mentions, therefore 183 SQL DDL REFERENCES clauses; 178 Drizzle `.references()` calls; no `foreignKey()` calls. This supersedes the earlier 182/179 count in the audit document.
+- Migration 0061's redundant IF NOT EXISTS reference is a textual DDL clause but a no-op after 0059. Excluding it leaves 182 migration-introduced declarations. Three known migration-owned edges are intentionally omitted from inline Drizzle; one additional SQL-only edge remains to identify before reconciliation. Do not infer a defect or change schema from arithmetic.
+- Migration 0059 object mapping was corrected: all deferred FKs are now included; exact source lines are in the G-002 audit doc/checkpoint.
+- PR #138 remains OPEN / DRAFT / UNMERGED and preserved; never merge wholesale. Do not reimplement features already on develop. No database operations, staging changes, CI runs, deployments, worker activations or releases.
+- Next task: compare the exact table/column identity of every SQL FK against all 178 Drizzle declarations, find the one remaining SQL-only edge, and verify alter/drop history. Keep PR #182 draft; no CI until a meaningful code/test batch.
+
+---
+
 ## Latest continuation — 29 November 2026 (PR #182 G-002)
 
 - PR #182 is OPEN / DRAFT / UNMERGED against `develop` at `fc5e077e8043926db65732f3f6f1bcf204a5997e`; audit branch `audit/g002-migration-constraint-crosswalk-20261129` head was `7266fa27acb4bde2375585f6a84e2ea42d374220` before this checkpoint update. No CI was dispatched for the documentation-only work.
