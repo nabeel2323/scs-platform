@@ -189,3 +189,29 @@ The other migrations in this range do not add FK declarations in the reviewed SQ
 - 0077 quarantines legacy carrier webhook events for manual review; it does not add another FK.
 
 This closes the FK-bearing additions in the 0064–0077 range at source level. The Drizzle schema barrel includes the identity, shipping, payments and bootstrap modules; bootstrap authorization rows themselves have no FK in the reviewed migration/schema. These findings do not prove the live catalog still matches the migration history and do not resolve earlier migration objects or the global count delta.
+
+
+## Core identity, merchant, catalog, cart, order and communications FK crosswalk — migrations 0001–0012 — 29 November 2026
+
+The following initial migration relationships were checked against the current Drizzle modules. Later additions to the same tables are not attributed to these initial migrations.
+
+| Migration | SQL relationships | Current Drizzle mapping | Result |
+|---|---|---|---|
+| 0001 | role_permissions → roles/permissions; organization_members → organizations/users/roles; sessions → users and self-referential replaced_by | `identity.schema.ts` | Matched |
+| 0002 | audit_logs, outbox_events, feature_flags and analytics_events have no FK declarations in this migration | `audit.schema.ts` | Matched: no inline FK declarations |
+| 0003 | stores → organizations; warehouses → stores; business_documents → organizations/stores/users; verification_requests → stores/organizations/users | `merchant.schema.ts` | Matched |
+| 0004 | categories → stores/self-parent; products → stores/categories/brands; product_variants → products; product_media → products/variants; import_jobs → stores/users | `catalog.schema.ts` | Matched for these migration-created edges; later catalog tables/edges are separately introduced |
+| 0005 | inventory_items → product_variants/warehouses; stock_movements → inventory_items/users | `inventory.schema.ts` | Matched |
+| 0006 | price_lists → stores; price_tiers → price_lists/product_variants | `pricing.schema.ts` | Matched; `segment_id` is comment-only in this migration, not an FK |
+| 0007 | search_queries → stores/users | `catalog/search.schema.ts` | Matched; the migration's `normalize_arabic` function is not an FK object |
+| 0008 | promotions → stores; promotion_redemptions → promotions/users | `promotions.schema.ts` | Matched |
+| 0009 | carts → users/promotions; cart_items → carts/stores/product_variants | `orders/cart.schema.ts` | Matched; `offer_id` is a later migration addition and is mapped separately |
+| 0010 | master_orders → users; orders → master_orders/stores/users/promotions; order_items → orders/product_variants; order_financial_breakdown and order_status_history → orders; history.changed_by → users | `orders/orders.schema.ts` | Matched |
+| 0011 | reviews → orders/users; disputes → orders/users; dispute_events → disputes/users; conversations → orders/users; messages → conversations/users | `reviews/reviews.schema.ts` and `reviews/support.schema.ts` | Matched; trust_snapshots has no FK in the migration or schema |
+| 0012 | notifications, notification_preferences and device_tokens → users | `notifications/notifications.schema.ts` | Matched |
+
+### Tenant-lineage implication
+
+Several early relationships are independent single-column FKs, not composite tenant constraints. In particular, `verification_requests.store_id` and `org_id` independently reference stores and organizations; `inventory_items.variant_id` and `warehouse_id` independently reference variant and warehouse; `cart_items.store_id` and `variant_id` independently reference store and variant; and `orders.store_id`, `buyer_id`, `master_order_id` independently reference their parents. These constraints prevent dangling references but do not themselves prove that the linked rows share the same organization/store/buyer lineage. Keep the previously documented service-level predicate checks and tests as the tenant-integrity control; do not infer composite integrity from these FKs.
+
+This closes the targeted FK mapping for migrations 0001–0012 at source level. It does not close migrations 0013–0057 or the full global count reconciliation. No DDL/schema change is proposed.
