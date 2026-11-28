@@ -56,3 +56,18 @@ Exact source/develop blob checks establish:
 5. If a real extraction is justified, create a clean branch from current develop, port only the reviewed behavior, run focused tests, then one consolidated mandatory CI campaign for the bounded workstream.
 6. No CI run was triggered for this documentation-only review. No DB connection/script execution, database write, migration, seed/reset/bootstrap, provider call, worker activation, Render change, deployment, restart, or release occurred.
 
+
+
+## Directional reconciliation — refreshed after this checkpoint commit
+
+A second complete, non-truncated tree comparison was run after adding this checkpoint file, using source `181c8a7826f1e797c60c8081db00702796d66dee` and develop `fc5e077e8043926db65732f3f6f1bcf204a5997e`. It reports 203 non-scratch/non-token path differences:
+
+- 13 source-only paths.
+- 42 develop-only paths.
+- 148 paths present on both refs but with different blob content.
+
+The 13 source-only paths are especially important: the only non-memory paths are the obsolete `apps/api/infra/drizzle/migration-lock.ts` helper (develop has the compiled helper under `apps/api/src/common/database/migration-lock.ts`) and PR #138's alternate `0070_public_access_and_function_search_path_hardening.sql` (develop's corresponding privilege hardening is represented by the separate canonical 0076 after develop's 0070 G-020 migration). The other 11 source-only paths are project-memory documents. Thus this directional inventory identifies no unique source-only application implementation to extract.
+
+The 42 develop-only paths include the current compiled migration helpers, read-only migration/bootstrap safety guards, hardened 0074/0077 migration regression tests, active-organization and interceptor tests, payment-proof cleanup implementation/tests, carrier tenant-context implementation/tests, and the current reconciliation/operator/security evidence documents. These are already on develop and must not be reimplemented.
+
+**Decision:** there is no currently demonstrated missing source-only runtime feature or migration in PR #138 that should be copied into develop. The remaining 148 shared-but-different paths need not be treated as extraction candidates: retain develop's newer versions unless a narrowly scoped behavior review proves otherwise. PR #138 remains preserved as historical evidence and recovery material. Keep it draft/unmerged; no wholesale merge.
