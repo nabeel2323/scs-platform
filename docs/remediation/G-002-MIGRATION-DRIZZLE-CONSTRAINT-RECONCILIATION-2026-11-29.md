@@ -302,3 +302,22 @@ Additional bounded callsite review was performed after the migration mapping:
 - `ShipmentOperationsController` uses transaction-bound user actor context for shipment reads and mutations. `createCarrierShipment` and label/list paths use the tenant interceptor; cancellation/tracking/detail paths use `withCallerDatabaseContext`. External carrier HTTP calls are outside the DB actor transaction, while local status/event writes return to the caller-scoped context.
 - `assertShipmentAccessible` independently loads the store and order and rejects missing lineage or `order.storeId !== shipment.storeId` before role-specific access. The shipment list query also includes `orders.storeId = shipments.storeId` and limits non-privileged users to stores in their active organization after active-membership verification.
 - The sampled routes therefore address the cross-row shipment FK gap at the application layer. This is a bounded route/service review, not a proof of every internal caller or every shipment worker path. No new confirmed implementation gap was found; no code change is proposed.
+
+
+## 0059 object-level crosswalk correction and completion — 29 November 2026
+
+A line-by-line re-read of `0059_return_requests.sql` exposed an incomplete four-row summary in the earlier object-level section. The migration creates six deferred FK constraints in addition to the inline FKs on the return-request tables. The complete deferred set is:
+
+| Constraint | SQL location | Drizzle representation | Classification |
+|---|---:|---|---|
+| `fk_refunds_return_request`: `refunds.return_request_id → return_requests.id`, SET NULL | 77–78 | `payments.schema.ts` nullable `returnRequestId` plain UUID; migration-owned by design | Migration-owned, intentionally omitted inline |
+| `fk_disputes_return_request`: `disputes.return_request_id → return_requests.id`, SET NULL | 90–91 | `reviews/support.schema.ts` `returnRequestId` with SET NULL | Matched |
+| `fk_refunds_dispute`: `refunds.dispute_id → disputes.id`, SET NULL | 98–99 | `payments.schema.ts` nullable `disputeId` plain UUID; migration-owned by design | Migration-owned, intentionally omitted inline |
+| `fk_return_items_inventory`: `return_request_items.inventory_item_id → inventory_items.id`, SET NULL | 106–107 | `returns.schema.ts` `inventoryItemId` with SET NULL | Matched; omitted from the earlier four-row summary |
+| `fk_return_requests_refund`: `return_requests.refund_id → refunds.id`, SET NULL | 114–115 | `returns.schema.ts` `refundId` with SET NULL | Matched; omitted from the earlier four-row summary |
+
+The two initially declared table relationships in this migration are also represented in `returns.schema.ts`: `return_requests.sub_order_id → orders.id` and `payment_record_id → payment_records.id`, plus `buyer_id → users.id`; `return_request_items.return_request_id → return_requests.id` and `order_item_id → order_items.id`; `return_request_events.return_request_id → return_requests.id` and `actor_id → users.id`. The optional `inspected_by` and `resolved_by` user links are also represented. The full migration 0059 edge set is therefore mapped at source level, with exactly two known migration-owned refund back-links intentionally absent from inline Drizzle references.
+
+**Correction to earlier line citations:** lines 71–72 add the two nullable refund columns; they are not themselves the FK declarations. The actual FK clauses are at lines 77–78 and 98–99. Do not rely on the earlier shorthand ranges that described lines 71–79 / 71–84 as the complete constraint locations.
+
+This correction does not resolve the repository-wide 179 SQL DDL / 178 Drizzle declaration count. The known duplicate/no-op in 0061 and the two migration-owned edges remain separately classified; the remaining global object-by-object accounting is still open. No historical SQL or schema code was changed.
