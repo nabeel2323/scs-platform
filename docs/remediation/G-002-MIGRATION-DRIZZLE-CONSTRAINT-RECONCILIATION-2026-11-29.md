@@ -57,3 +57,26 @@ These are review targets, not newly discovered authorization defects. Existing s
 - No migration, seed, reset, bootstrap, grant/default-ACL/RLS change or schema mutation was performed.
 - No staging connection, provider call, worker activation, Render change, deployment, restart or release occurred.
 - No CI run was triggered for this documentation-only inventory.
+
+
+## Verified application-predicate evidence — 29 November 2026
+
+The following source ranges were inspected on the same `develop` baseline. They demonstrate that several cross-row invariants already have explicit service enforcement; they are not candidates for duplicate implementation:
+
+| Invariant | Current source evidence | Result / remaining boundary |
+|---|---|---|
+| Document `store_id` belongs to supplied `org_id` | `MerchantService.assertDocumentUploadScope` checks both `stores.id` and `stores.org_id`, then requires ACTIVE org and store membership for non-privileged callers | Verified for document-upload scope |
+| Cart line store comes from variant/product or selected offer | `CartService.addItem` and batch add resolve variant → product; optional offer must match the exact variant or product, then supplies the authoritative store | Client-supplied store is not trusted; this does not replace checkout revalidation |
+| Checkout item and offer match store/product/variant | `OrdersService` locks products/offers, validates active variant/product, verifies product store versus cart store, and validates offer store/product/variant before creating order rows | Verified for the reviewed checkout path |
+| Shipment order belongs to shipment store | `OrdersService.assertShipmentAccessibleForException` independently loads store and order, rejects missing org or `order.storeId !== shipment.storeId` before driver/platform role handling | Verified for this exception-access path; carrier worker has its own shared resolver |
+| Carrier config credential/store share org/provider | `CarrierConfigurationsService.create` validates credential org/provider/active status and store org; `resolveForStore` constrains store and config by org/store/provider and validates active credential | Verified for create/resolve paths inspected |
+| Return refund links agree across ledgers | `ReturnsService.markRefunded` locks payment, refund and return rows and checks payment/order/refund/requester/currency/returnRequest lineage before accepting success | Verified for the reviewed finalization path |
+| Merchant payment verification is tenant-scoped | `PaymentsService.verifyPayment` loads payment/order and requires `assertStoreInOrg` for non-platform callers | Verified for the reviewed verify path |
+
+### Still requiring targeted predicate review
+
+- Product category linkage: confirm the current CatalogService mutation paths reject foreign-store categories while allowing platform-level categories only where intended.
+- All cart mutation/read paths: the initial add paths were reviewed; update, merge, restore and checkout callers must preserve the same offer/store/variant lineage.
+- Every payment/refund/settlement/return entry point: the reviewed verify and return-finalization paths are not a substitute for full method/caller coverage.
+- All shipment reads and mutation routes: the reviewed exception path and carrier worker resolver are bounded samples, not a complete shipment endpoint proof.
+- The source count difference (179 SQL DDL references vs 178 Drizzle declarations) remains unresolved at object/column level. No DDL or schema change should be made until that mapping is complete.
