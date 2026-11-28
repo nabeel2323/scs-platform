@@ -215,3 +215,21 @@ The following initial migration relationships were checked against the current D
 Several early relationships are independent single-column FKs, not composite tenant constraints. In particular, `verification_requests.store_id` and `org_id` independently reference stores and organizations; `inventory_items.variant_id` and `warehouse_id` independently reference variant and warehouse; `cart_items.store_id` and `variant_id` independently reference store and variant; and `orders.store_id`, `buyer_id`, `master_order_id` independently reference their parents. These constraints prevent dangling references but do not themselves prove that the linked rows share the same organization/store/buyer lineage. Keep the previously documented service-level predicate checks and tests as the tenant-integrity control; do not infer composite integrity from these FKs.
 
 This closes the targeted FK mapping for migrations 0001–0012 at source level. It does not close migrations 0013–0057 or the full global count reconciliation. No DDL/schema change is proposed.
+
+
+## Follow-on identity, analytics and supplier migration crosswalk — migrations 0013–0022 — 29 November 2026
+
+| Migration | FK / schema effect | Current schema mapping | Result |
+|---|---|---|---|
+| 0013 | Replaces initial analytics table with partitioned parent; no FK declaration | `audit.schema.ts` analyticsEvents | No FK to map; partitioning is an independent operational concern |
+| 0014 | `credential_audit_log.user_id → users.id` with CASCADE; adds auth/session columns | `identity.schema.ts` credentialAuditLog and sessions | Matched |
+| 0015 | Adds import-job stats JSON; no FK | `catalog.schema.ts` importJobs | No FK to map |
+| 0016 | Adds organization invite code; no FK | `identity.schema.ts` organizations | No FK to map |
+| 0017 | `saved_suppliers.user_id → users.id`; `store_id → stores.id`, both CASCADE | `catalog.schema.ts` savedSuppliers | Matched |
+| 0018 | Analytics retention policy; no FK | `audit.schema.ts` analyticsEvents | No FK to map |
+| 0019 | Adds order currency; no FK | `orders.schema.ts` orders | No FK to map |
+| 0020 | Adds stock-movement type CHECK constraint; no FK | Inventory schema's stockMovements table | Not part of FK count |
+| 0021 | Adds organization active-state column; no FK | `identity.schema.ts` organizations | No FK to map |
+| 0022 | `organization_update_requests.org_id → organizations.id`; `requested_by/decided_by → users.id` | `identity.schema.ts` organizationUpdateRequests | Matched |
+
+This maps the FK-bearing additions in 0013–0022 and identifies the non-FK schema changes so they are not mistakenly counted as missing relationships. No DDL/schema change is proposed.
