@@ -120,3 +120,49 @@ The following source checks extend the earlier predicate review. They are bounde
 | Return workflow HTTP boundary | `ReturnsController` applies `TenantDatabaseContextInterceptor` at controller scope across buyer, merchant and admin routes. | The interceptor establishes request actor context; each service method still needs its own authorization and lineage review. |
 
 No confirmed defect or implementation gap was established by these samples. Keep the global FK count delta unresolved and continue the remaining object-level mapping and callsite review rather than broadening these bounded observations into an exhaustive security claim.
+
+
+## Financial migration sequence crosswalk — migrations 0058–0063 — 29 November 2026
+
+A focused follow-on mapped the financial/returns schema declarations across migrations 0058–0063 to the current Drizzle module schemas.
+
+| Migration edge / change | Current schema mapping | Finding |
+|---|---|---|
+| 0058 `payment_records.order_id → orders.id`; `verified_by → users.id` | `payments.schema.ts` `paymentRecords.orderId`, `verifiedBy` | Matched |
+| 0058 `payment_events.payment_record_id → payment_records.id`; `actor_id → users.id` | `payments.schema.ts` `paymentEvents.paymentRecordId`, `actorId` | Matched |
+| 0058 `refunds.payment_record_id → payment_records.id`; `order_id → orders.id`; requester/approver user links | `payments.schema.ts` `refunds` columns and references | Matched |
+| 0058 `settlement_records.sub_order_id → orders.id`; `payment_record_id → payment_records.id`; `merchant_store_id → stores.id` | `payments.schema.ts` `settlementRecords` | Matched |
+| 0059 `commission/return/dispute` cyclic edges | `returns.schema.ts`, `reviews/support.schema.ts`, and migration-owned refund back-links in `payments.schema.ts` | Mapped in the prior section; two refund FKs intentionally remain migration-owned |
+| 0060 `return_requests.resolved_by → users.id`; business-calendar holiday/audit `calendar_id` cascade; creator/changer user links | `returns.schema.ts` and `business-calendar.schema.ts` | Source declarations correspond; business-calendar schema was included in the barrel |
+| 0061 `commission_reversals` return/refund/settlement/user links | `returns/financial.schema.ts` `commissionReversals` | Matched |
+| 0061 `settlement_adjustments` settlement/order/return/user links | `returns/financial.schema.ts` `settlementAdjustments` | Matched |
+| 0061 `settlement_adjustment_approvals.adjustment_id/approver_id` | `returns/financial.schema.ts` `settlementAdjustmentApprovals` | Matched |
+| 0061 `reconciliation_runs.executed_by`; `reconciliation_discrepancies.run_id/resolved_by` | `returns/financial.schema.ts` `reconciliationRuns` and `reconciliationDiscrepancies` | Matched |
+| 0062 `reconciliation_runs.superseded_by → reconciliation_runs.id` | `returns/financial.schema.ts` self-reference via `AnyPgColumn` | Matched |
+| 0062 adds nullable `org_id` to financial ledgers/discrepancies | Corresponding Drizzle `orgId` columns | Deliberately no FK declaration in either migration or schema; org attribution is a separate invariant |
+| 0063 operational tables and `feature_flags.updated_by` column | No new FK declaration for `updated_by` in this migration; operational schema is outside this focused FK mapping | Not counted as an FK |
+
+### Important duplicate migration declaration
+
+Migration 0059 already creates `refunds.return_request_id` and adds the named `fk_refunds_return_request` constraint. Migration 0061 later repeats:
+
+`ALTER TABLE refunds ADD COLUMN IF NOT EXISTS return_request_id UUID REFERENCES return_requests(id);`
+
+Because the column already exists after 0059 in the numbered migration order, this later `ADD COLUMN IF NOT EXISTS` is a no-op on a correctly sequentially migrated database; it does not add a second FK. Its source text nevertheless contains another `REFERENCES` clause and can inflate a simple static SQL declaration count. The adjacent migration comment incorrectly says migration 0058 created refunds without these FK columns and that the Drizzle schema declares them; that statement is stale relative to migration 0059 and the intentional migration-owned mapping documented above.
+
+This is a documentation/source-history inconsistency, not a reason to edit a deployed migration. Do not rewrite historical SQL or infer live catalog state from the source alone. If the comment is corrected, do so only in a separate forward-looking documentation note or migration-history explanation; no DDL change is justified.
+
+### Count reconciliation status
+
+The newly identified 0061 duplicate is one static `REFERENCES` occurrence that does not create an additional FK after 0059 has run. The two 0059 refund back-links remain genuine migration-owned FK edges omitted from Drizzle inline references. These findings refine the count methodology but **do not yet reconcile the global 179 SQL DDL occurrences against 178 Drizzle `.references()` declarations**: all remaining migration/schema edges, including earlier alters/drops and any Drizzle-only declarations, still require object-level classification. No constraint change is proposed.
+
+Sources checked at `fc5e077e8043926db65732f3f6f1bcf204a5997e`:
+- `infra/drizzle/migrations/0058_payment_financial_architecture.sql`
+- `infra/drizzle/migrations/0059_return_requests.sql`
+- `infra/drizzle/migrations/0060_escalated_and_business_calendar.sql`
+- `infra/drizzle/migrations/0061_phase3_financial_correctness.sql`
+- `infra/drizzle/migrations/0062_phase3_1_hardening.sql`
+- `infra/drizzle/migrations/0063_phase4_operational_readiness.sql`
+- `apps/api/src/modules/payments/payments.schema.ts`
+- `apps/api/src/modules/returns/returns.schema.ts`
+- `apps/api/src/modules/returns/financial.schema.ts`
