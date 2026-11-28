@@ -253,3 +253,20 @@ This maps the FK-bearing additions in 0013–0022 and identifies the non-FK sche
 `products.product_type_id → product_types.id` is a third confirmed migration-owned FK omitted from inline Drizzle `.references()` declarations. The current `catalog.schema.ts` comment explicitly documents that migration 0025 owns the FK and that the plain UUID column avoids a circular module import; `catalog.taxonomy.schema.ts` depends on catalog, so reversing that dependency would be undesirable. This is structurally analogous to the two migration-owned refund back-links documented above, but it is a separate edge.
 
 The count difference is therefore not safely interpreted as a missing FK: at least three real SQL-owned edges are intentionally absent from inline Drizzle references, and migration 0061 also contains a redundant `ADD COLUMN IF NOT EXISTS ... REFERENCES` declaration that is a no-op after migration 0059. This still does **not** reconcile the global totals; it implies that a complete object-level map must also locate Drizzle declarations whose database FK is introduced elsewhere, is represented differently, or is not present in the numbered migrations. Do not conclude that the three known SQL-only edges account for the global delta, and do not alter schema or historical migrations based on arithmetic.
+
+
+## Catalog import, favorites and shipment FK crosswalk — migrations 0031–0040 — 29 November 2026
+
+| Migration | FK / schema effect | Current Drizzle mapping | Result |
+|---|---|---|---|
+| 0031 | `catalog_requests.store_id → stores.id`; requester/reviewer → users | `catalog/catalog.requests.schema.ts` | Matched |
+| 0032 | Merchant catalog permission data; no FK declaration | Existing catalog/identity schema | No FK to map |
+| 0033 | Adds master-order idempotency fingerprint; no FK | `orders/orders.schema.ts` | No FK to map |
+| 0034 | `catalog_imports.uploaded_by → users.id`; `catalog_import_errors.import_id → catalog_imports.id` CASCADE | `catalog-import/catalog-import.schema.ts` | Matched |
+| 0035–0036 | Widen attribute type and catalog-import status columns; no FK | Taxonomy/catalog-import schemas | No FK to map |
+| 0037 | `favorites.user_id → users.id` and `product_id → products.id`, CASCADE | `catalog/catalog.schema.ts` | Matched |
+| 0038 | `product_sources.product_id → products.id`, CASCADE | `catalog/catalog.schema.ts` | Matched |
+| 0039 | Drops the prior cart item uniqueness constraint and replaces it with partial unique indexes; no FK | `orders/cart.schema.ts` documents the migration-owned partial unique indexes | No FK to map; index metadata is intentionally migration-owned |
+| 0040 | `shipments.order_id → orders.id`; `store_id → stores.id`; optional assigned driver → users; `shipment_events.shipment_id → shipments.id`; optional actor → users | `orders/shipment.schema.ts` | Matched |
+
+The shipment FKs remain independent: `shipments.order_id` and `shipments.store_id` do not themselves enforce that the referenced order belongs to the referenced store. The previously documented `OrdersService`/carrier-worker checks are the separate lineage controls. No DDL/schema change is proposed.
