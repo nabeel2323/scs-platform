@@ -83,3 +83,25 @@ The following source ranges were inspected on the same `develop` baseline. They 
 
 
 - Product category linkage is also covered in current develop: `CatalogService.assertCategoryAvailableForStore` permits only active platform categories or active categories owned by the product's store. Product create and category-change paths call it; category creation/reparenting applies the same parent ownership predicate. `catalog-category-ownership.spec.ts` includes foreign-store denial tests for product creation, category changes, parent assignment and reparenting, plus platform-only public category visibility. This item is therefore verified for the inspected paths and is not a new implementation gap.
+
+
+## Object-level finding — migration 0059 refund back-links — 29 November 2026
+
+A targeted object-level check was completed for the cyclic payment/returns/disputes relationship:
+
+| SQL migration object | SQL declaration | Current Drizzle representation | Classification |
+|---|---|---|---|
+| `refunds.return_request_id → return_requests.id` | `0059_return_requests.sql`, lines 71–79; nullable column and `ON DELETE SET NULL` FK | `payments.schema.ts` declares the nullable `returnRequestId` column but intentionally does not call `.references()` | Migration-owned FK; omission is explicitly documented to avoid a reverse module dependency |
+| `refunds.dispute_id → disputes.id` | `0059_return_requests.sql`, lines 71–84; nullable column and `ON DELETE SET NULL` FK | `payments.schema.ts` declares the nullable `disputeId` column but intentionally does not call `.references()` | Migration-owned FK; omission is explicitly documented to avoid a reverse module dependency |
+| `disputes.return_request_id → return_requests.id` | `0059_return_requests.sql`, lines 86–94; nullable FK with `ON DELETE SET NULL` | `reviews/support.schema.ts` declares `returnRequestId` with `.references(() => returnRequests.id, { onDelete: 'set null' })` | Matched |
+| `dispute_events.dispute_id → disputes.id` | `0059_return_requests.sql`, lines 96–102; non-null FK with `ON DELETE CASCADE` | `reviews/support.schema.ts` declares `disputeId` with `.references(() => disputes.id, { onDelete: 'cascade' })` | Matched |
+
+The two refund back-links are real migration-defined constraints that are intentionally absent from Drizzle's inline reference declarations. The comments in `payments.schema.ts` explicitly state that migration 0059 owns both FKs and explain the module-cycle reason. They must therefore be represented as migration-owned edges in the crosswalk, not automatically classified as defects or removed.
+
+This targeted finding does **not** reconcile the global 179 SQL DDL / 178 Drizzle declaration difference: two migration-owned edges alone cannot explain a net difference of one. The remaining object-level inventory must identify all SQL-only, Drizzle-only, and later-altered/dropped edges before the count delta is explained. No schema or DDL change is proposed.
+
+Source lines were checked directly at baseline `fc5e077e8043926db65732f3f6f1bcf204a5997e`:
+- `infra/drizzle/migrations/0059_return_requests.sql`: lines 71–115.
+- `apps/api/src/modules/payments/payments.schema.ts`: `refunds.returnRequestId` and `refunds.disputeId` declarations and their explanatory comment.
+- `apps/api/src/modules/reviews/support.schema.ts`: `disputes.returnRequestId` and `disputeEvents.disputeId` references.
+
