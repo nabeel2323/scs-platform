@@ -1,3 +1,14 @@
+## Latest continuation — 29 November 2026 (G-002 complete at source level)
+
+- Static FK reconciliation is complete at source level: 186 SQL REFERENCES tokens - 3 comment mentions = 183 SQL DDL clauses; remove the redundant 0061 no-op = 182 effective migration-introduced FK edges; four migration-owned edges omitted from inline Drizzle because of module cycles (0025 product_type_id, 0059 refunds.return_request_id, 0059 refunds.dispute_id, 0042 shipments.shipping_method_id) = 178, matching 178 Drizzle .references() calls across 25 modules.
+- Added a comment-only clarification above `shipments.shipping_method_id` in `apps/api/src/modules/orders/shipment.schema.ts` documenting migration 0042 ownership and why the field remains a plain UUID. Commit `ed7a2aef8df94fa334df060a72b04f9aaa976b33`. No runtime/schema/DB behavior changed.
+- PR #182 remains OPEN / DRAFT / UNMERGED, mergeable=true, 4 changed files; base develop remains `fc5e077e8043926db65732f3f6f1bcf204a5997e`. No CI run was dispatched for the docs/comment-only work.
+- Live catalog parity remains unverified; the old 182-FK catalog snapshot is historical and has not been refreshed. Do not claim live DB equals migration source.
+- PR #138 remains OPEN / DRAFT / UNMERGED and preserved; never merge wholesale. Do not reimplement already merged features. No DB operations, migrations, staging changes, provider calls, worker activation, Render mutation, deployment, restart or release.
+- Next: move to the next bounded G-002 evidence item, keeping the read-only DB boundary. If a fresh live catalog check is needed, require explicit authorization for a SELECT-only audit. Avoid redundant CI; no reviewers required.
+
+---
+
 ## Latest continuation — 29 November 2026 (G-002 FK count reconciled)
 
 - PR #182 remains OPEN / DRAFT / UNMERGED against `develop`; branch `audit/g002-migration-constraint-crosswalk-20261129`.
