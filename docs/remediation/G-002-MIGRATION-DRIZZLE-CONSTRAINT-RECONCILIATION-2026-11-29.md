@@ -1,0 +1,59 @@
+# G-002 migration / Drizzle constraint reconciliation — 29 November 2026
+
+**Baseline:** `develop` at `fc5e077e8043926db65732f3f6f1bcf204a5997e`  
+**Scope:** Static source inspection only. No database connection, migration execution, CI dispatch, staging mutation or deployment.
+
+## Inventory counts
+
+A fresh scan was performed against all 77 numbered files under `infra/drizzle/migrations` and all 25 module schema files re-exported by `apps/api/src/drizzle/schema.ts`.
+
+| Source | Count | Method / qualification |
+|---|---:|---|
+| Numbered SQL migrations | 77 | Complete, non-truncated Git tree at the baseline SHA |
+| SQL `REFERENCES` tokens | 182 | Case-insensitive token count across all 77 files |
+| SQL DDL `REFERENCES` clauses | 179 | Excludes three comment-only mentions: `0006_pricing.sql` buyer-segment note, `0041_shipping.sql` label-storage note, and `0075_payment_proof_upload_intents.sql` recovery note |
+| Drizzle `.references()` declarations | 178 | Counted across the 25 schema modules re-exported by the schema barrel |
+| Drizzle `foreignKey()` declarations | 0 | No table-level `foreignKey()` calls found in those schema modules |
+| Staging catalog FK constraints | 182 | Prior SELECT-only catalog snapshot documented in `G-002-MIGRATION-OBJECT-CROSSWALK.md`; not re-queried in this source-only pass |
+
+These are different layers and must not be compared as if they were guaranteed to have identical counts. The SQL count is cumulative migration source, the Drizzle count is the current application schema declaration surface, and the 182 catalog count is a historical live snapshot. Later migrations may drop, rename, or replace constraints; live objects may also reflect historical/out-of-band changes. **The 179 / 178 / 182 counts are a reconciliation signal, not proof of a missing or extra constraint.** Do not add or drop DDL based on count arithmetic.
+
+## Important source-level tenant-lineage observations
+
+Foreign keys prove that a referenced row exists; they do not, by themselves, prove that two related rows belong to the same organization or store. The following independent-FK patterns require explicit service predicates and actor context:
+
+| Relationship | What the FK structure proves | Additional invariant required |
+|---|---|---|
+| `verification_requests.store_id` + `org_id` | Store and organization each exist | `stores.org_id = verification_requests.org_id` |
+| `products.store_id` + `category_id` | Store and category each exist | Category is platform-level or belongs to the same store, according to the catalog policy |
+| `cart_items.store_id` + `variant_id` | Store and variant each exist | Variant → product → store equals the cart line's store |
+| `orders.store_id` + `master_order_id` + `buyer_id` | Each referenced row exists | Master order buyer equals order buyer; variant/order/store lineage is verified on line items |
+| `order_items.order_id` + `variant_id` | Order and variant each exist | Variant's product belongs to the order's store |
+| `shipments.order_id` + `store_id` | Order and store each exist | `orders.store_id = shipments.store_id`; current carrier worker resolver enforces this before tenant-specific provider/write work |
+| `carrier_configurations.credential_id` + `store_id` | Credential and store each exist | Credential organization equals store organization and provider keys match |
+| Return request `sub_order_id` + `payment_record_id` + `buyer_id` | All referenced records exist | Payment/order/buyer identity and merchant-store lineage must agree |
+| `reconciliation_runs.superseded_by` | Referenced run exists | Same period, currency and org; increasing version; one successor; acyclic history. Current develop 0074 preflight checks these invariants before rewriting history |
+
+These are review targets, not newly discovered authorization defects. Existing source has explicit protections in several of these paths; notably the carrier shipment resolver and migration 0074 are already on `develop`. The next step is to attach exact service predicates/tests to each row, not to duplicate their implementation.
+
+## Migration-level notes
+
+- `0074_reconciliation_tenant_version_integrity.sql` on develop includes fail-closed preflight for dangling, cross-scope, non-increasing, branching, cyclic and duplicate-version history before it rewrites legacy pointers.
+- `0072_carrier_webhook_credential_scoping.sql` binds webhook rows to a credential and quarantines ambiguous/mismatched historical links; `0077_carrier_webhook_legacy_manual_review.sql` detaches legacy shipment links with no credential binding.
+- `0075_payment_proof_upload_intents.sql` has a direct FK from upload intents to payment records. Its cleanup safety also requires checking whether the exact storage object is still referenced by a committed payment before deletion; the FK alone does not protect object storage.
+- `0076_public_api_role_privilege_hardening.sql` changes grants/default ACLs but does not enable RLS or establish the API runtime/migration principal. Keep role/ACL/RLS changes behind the separate principal and ownership review.
+
+## Remaining reconciliation work
+
+1. Produce a machine-readable per-table/per-column FK crosswalk: migration file/line, current Drizzle table/column, referenced table/column, nullability, delete action, and whether the FK was later altered or dropped.
+2. Reconcile each of the 179 source DDL clauses against the 178 current Drizzle declarations and explain every non-1:1 mapping before labelling a schema omission.
+3. Reconcile the result against the 182-FK catalog snapshot only after obtaining a fresh, approved read-only catalog export; classify legacy/out-of-band constraints separately.
+4. Add the tenant-equality predicate and test evidence for each high-risk cross-row relationship. Do not add composite FKs until uniqueness, nullable/global-scope semantics, historical data and migration lock impact are reviewed.
+5. Extend constraint inventory to unique indexes, partial indexes, CHECK constraints, exclusion constraints, and their matching Drizzle declarations. Keep indexes distinct from unique constraints and comments distinct from DDL.
+
+## Safety boundary
+
+- No SQL was executed against any database.
+- No migration, seed, reset, bootstrap, grant/default-ACL/RLS change or schema mutation was performed.
+- No staging connection, provider call, worker activation, Render change, deployment, restart or release occurred.
+- No CI run was triggered for this documentation-only inventory.
