@@ -342,3 +342,24 @@ A fresh raw-source pass was performed at baseline `fc5e077e8043926db65732f3f6f1b
 The 25 Drizzle schema modules contain **178** literal `.references()` calls on the same baseline. No `foreignKey()` declaration was found in those modules. Therefore the current raw-source comparison is **183 SQL DDL clauses vs 178 Drizzle inline declarations**, not the earlier 179 vs 178. The 0061 redundant `ADD COLUMN IF NOT EXISTS refunds.return_request_id ... REFERENCES` is one of the 183 textual DDL clauses but is a no-op after migration 0059 has created that column. Removing that no-op for effective-history comparison leaves 182 distinct migration-introduced FK declarations. Three are confirmed intentionally migration-owned and absent from inline Drizzle references: `products.product_type_id`, `refunds.return_request_id`, and `refunds.dispute_id`. That leaves **one additional SQL-only edge to identify** before the count can reconcile to 178. Do not guess which edge it is or change schema/DDL from arithmetic.
 
 The inventory was produced by fetching every numbered migration and every schema module from the exact baseline ref and counting the literal SQL keyword / Drizzle call patterns. It is a static source count, not a live catalog assertion. The 182 historical catalog snapshot remains a separate evidence layer and has not been refreshed. The remaining next step is to compare the complete per-object SQL FK edge set to the 178 Drizzle declarations and locate the one additional SQL-only mapping (or disprove the assumptions behind the three migration-owned classifications) with table/column evidence.
+
+
+## Final missing edge identified — shipments.shipping_method_id — 29 November 2026
+
+The remaining one-edge difference is now explained by an additional migration-owned relationship that the earlier migration crosswalk incorrectly marked as matched:
+
+| SQL relationship | SQL source | Current Drizzle representation | Classification |
+|---|---|---|---|
+| `shipments.shipping_method_id → shipping_methods.id ON DELETE SET NULL` | `0042_shipping_methods_enhancement.sql`, named constraint `fk_shipments_shipping_method` (the `ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY` block) | `orders/shipment.schema.ts` declares `shippingMethodId: uuid('shipping_method_id')` as a plain UUID with no `.references()` call | Fourth migration-owned FK; intentionally absent from the inline Drizzle reference count in order to avoid a circular module dependency |
+
+The dependency cycle is directly visible in the current source: `orders/shipment.schema.ts` imports `orders`, `stores`, and `users`; `shipping/shipping.schema.ts` imports `shipments` from `orders/shipment.schema.ts`, and exports `shippingMethods`. Adding a direct runtime import of `shippingMethods` back into `orders/shipment.schema.ts` would create the reverse module edge. The schema comment already identifies `shippingMethodId` as an FK, but the field declaration does not document that migration 0042 owns the database constraint. This is a Drizzle representation omission by architecture, not evidence that the database FK is absent. Do not add a reverse import or change DDL as part of this audit.
+
+### Count reconciliation — now explained
+
+- 186 SQL `REFERENCES` tokens across all 77 migrations.
+- Three comment mentions excluded → 183 textual SQL DDL clauses.
+- One redundant 0061 `ADD COLUMN IF NOT EXISTS refunds.return_request_id ... REFERENCES` clause is a no-op after migration 0059 → 182 effective migration-introduced FK edges.
+- Four effective edges are intentionally absent from inline Drizzle `.references()` declarations due module-cycle boundaries: `products.product_type_id → product_types.id` (0025); `refunds.return_request_id → return_requests.id` (0059); `refunds.dispute_id → disputes.id` (0059); and `shipments.shipping_method_id → shipping_methods.id` (0042).
+- 182 effective edges minus these four migration-owned edges = **178**, exactly matching the 178 inline Drizzle `.references()` declarations across the 25 schema modules.
+
+This closes the static source-count reconciliation. It does not prove the current live catalog equals migration history; the historical 182-FK catalog snapshot remains a separate, stale evidence layer pending a separately authorized read-only export. The earlier statement in this document that migration 0042's FK was represented in the final Drizzle schema is corrected by this section: the column exists in Drizzle, but its FK declaration is migration-owned and intentionally omitted from inline references.
