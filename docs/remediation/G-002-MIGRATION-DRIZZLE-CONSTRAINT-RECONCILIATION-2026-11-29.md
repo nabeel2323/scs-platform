@@ -166,3 +166,26 @@ Sources checked at `fc5e077e8043926db65732f3f6f1bcf204a5997e`:
 - `apps/api/src/modules/payments/payments.schema.ts`
 - `apps/api/src/modules/returns/returns.schema.ts`
 - `apps/api/src/modules/returns/financial.schema.ts`
+
+
+## Identity, device trust, carrier webhook and upload-intent FK crosswalk — migrations 0064–0077 — 29 November 2026
+
+| Migration | SQL relationship | Drizzle mapping | Result |
+|---|---|---|---|
+| 0064 | `account_link_log.user_id → users.id` with CASCADE | `identity.schema.ts` `accountLinkLog.userId` | Matched |
+| 0066 | `device_credentials.user_id → users.id` with CASCADE | `identity.schema.ts` `deviceCredentials.userId` | Matched |
+| 0066 | `device_credentials.created_by_session → sessions.id` with SET NULL | `identity.schema.ts` `deviceCredentials.createdBySession` | Matched |
+| 0072 | `carrier_webhook_events.credential_id → carrier_credentials.id` | `shipping.schema.ts` `carrierWebhookEvents.credentialId` | Matched; the migration adds the named FK after its data-cleanup/preflight sequence |
+| 0075 | `payment_proof_upload_intents.payment_record_id → payment_records.id` | `payments.schema.ts` `paymentProofUploadIntents.paymentRecordId` | Matched |
+
+The other migrations in this range do not add FK declarations in the reviewed SQL:
+- 0065 changes the HMAC identifier hash representation on `account_link_log`.
+- 0067–0069 extend bootstrap authorization/owner verification and organization onboarding permission data; the inspected SQL adds no FK.
+- 0070 pins the search function's search path.
+- 0071 adds order claim-lease fields; no FK.
+- 0073 adds operations-alert delivery claim fields; no FK.
+- 0074 adds reconciliation uniqueness/preflight integrity logic; it does not add another FK.
+- 0076 changes public API table/sequence privileges/default ACLs, not FKs.
+- 0077 quarantines legacy carrier webhook events for manual review; it does not add another FK.
+
+This closes the FK-bearing additions in the 0064–0077 range at source level. The Drizzle schema barrel includes the identity, shipping, payments and bootstrap modules; bootstrap authorization rows themselves have no FK in the reviewed migration/schema. These findings do not prove the live catalog still matches the migration history and do not resolve earlier migration objects or the global count delta.
