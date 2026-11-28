@@ -105,3 +105,18 @@ Source lines were checked directly at baseline `fc5e077e8043926db65732f3f6f1bcf2
 - `apps/api/src/modules/payments/payments.schema.ts`: `refunds.returnRequestId` and `refunds.disputeId` declarations and their explanatory comment.
 - `apps/api/src/modules/reviews/support.schema.ts`: `disputes.returnRequestId` and `disputeEvents.disputeId` references.
 
+
+
+## Additional bounded service-predicate review — cart, shipping, payments and returns — 29 November 2026
+
+The following source checks extend the earlier predicate review. They are bounded path findings, not exhaustive call-graph claims:
+
+| Surface | Verified source evidence | Boundary |
+|---|---|---|
+| Buyer cart mutation routes | `cart.controller.ts` applies `TenantDatabaseContextInterceptor` at controller scope. `updateItemQuantity` and `removeItem` resolve the active cart for the authenticated user and reject a line whose `cartId` differs; `clearCart` deletes lines only for that resolved cart ID. | Covers the inspected HTTP mutation routes. It does not establish all internal callers or all checkout invariants. |
+| Cart quantity repricing | `updateItemQuantity` reloads the selected offer, rejects inactive/unavailable offers, re-runs quantity/MOQ checks and resolves a new price tier; non-offer lines re-resolve pricing from the line's stored store/variant. | This is repricing and availability evidence, not a full proof of offer-to-variant/store lineage on every cart read/update path. Checkout's separate locked revalidation remains essential. |
+| Shipping methods and delivery zones | `ShippingService.assertStoreInOrg` resolves the store's owning org, requires it to equal the caller's active org, and requires active org membership. The inspected list/get/create paths call this helper. Cross-link validation also rejects a delivery zone whose store differs from its shipping method and queries method/zone IDs constrained by the same store. | Covers the inspected shipping-method/delivery-zone paths, not all shipment reads, mutation routes, or carrier worker paths. |
+| Refund requests and settlement calculation | `PaymentsService.requestRefund` resolves payment and order, enforces buyer ownership or the constrained merchant-rejection path, locks the payment, rechecks refundable state/balance and verifies idempotency identity against payment/order/currency/amount/reason/requester. `calculateSettlement` is privileged-only, locks the payment, checks confirmed/captured/refunded status, ties settlement to the order/payment and writes the authoritative order store as merchant store. | Service-level predicate evidence only; route actor-context coverage and all alternate callers remain separate audit dimensions. |
+| Return workflow HTTP boundary | `ReturnsController` applies `TenantDatabaseContextInterceptor` at controller scope across buyer, merchant and admin routes. | The interceptor establishes request actor context; each service method still needs its own authorization and lineage review. |
+
+No confirmed defect or implementation gap was established by these samples. Keep the global FK count delta unresolved and continue the remaining object-level mapping and callsite review rather than broadening these bounded observations into an exhaustive security claim.
