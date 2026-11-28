@@ -233,3 +233,23 @@ This closes the targeted FK mapping for migrations 0001–0012 at source level. 
 | 0022 | `organization_update_requests.org_id → organizations.id`; `requested_by/decided_by → users.id` | `identity.schema.ts` organizationUpdateRequests | Matched |
 
 This maps the FK-bearing additions in 0013–0022 and identifies the non-FK schema changes so they are not mistakenly counted as missing relationships. No DDL/schema change is proposed.
+
+
+## Catalog taxonomy and merchant-offer migration crosswalk — migrations 0023–0030 — 29 November 2026
+
+| Migration | FK / schema effect | Current Drizzle mapping | Result |
+|---|---|---|---|
+| 0023 | `attribute_options.attribute_id → attribute_definitions.id` CASCADE; attribute groups are standalone | `catalog.taxonomy.schema.ts` | Matched |
+| 0024 | `product_types.category_id → categories.id` SET NULL; `product_type_attributes` → product_types, attribute_definitions and optional attribute_groups | `catalog.taxonomy.schema.ts` | Matched |
+| 0025 | `products.product_type_id → product_types.id` SET NULL; product/variant attribute values → products/variants and attribute definitions | `catalog.taxonomy.schema.ts` maps attribute value tables; `catalog.schema.ts` declares `products.productTypeId` as a plain UUID | **Migration-owned FK:** the base catalog schema comment explicitly says the FK is in migration 0025 and is kept out of the base Drizzle schema to avoid a catalog ↔ taxonomy import cycle |
+| 0026 | `merchant_offers` → stores, products, optional variants, price lists, warehouses, proposing/reviewing users | `catalog.offer.schema.ts` | Matched |
+| 0027 | Performance indexes only; no FK | Relevant catalog/order schemas | No FK to map |
+| 0028 | Adds `cart_items.offer_id` and `order_items.offer_id` → merchant_offers, SET NULL | `orders/cart.schema.ts` and `orders/orders.schema.ts` | Matched |
+| 0029 | Adds offer snapshot data to order items; no FK | `orders/orders.schema.ts` | No FK to map |
+| 0030 | Adds store popularity disclosure setting; no FK | `merchant.schema.ts` | No FK to map |
+
+### Additional intentional migration-owned edge
+
+`products.product_type_id → product_types.id` is a third confirmed migration-owned FK omitted from inline Drizzle `.references()` declarations. The current `catalog.schema.ts` comment explicitly documents that migration 0025 owns the FK and that the plain UUID column avoids a circular module import; `catalog.taxonomy.schema.ts` depends on catalog, so reversing that dependency would be undesirable. This is structurally analogous to the two migration-owned refund back-links documented above, but it is a separate edge.
+
+The count difference is therefore not safely interpreted as a missing FK: at least three real SQL-owned edges are intentionally absent from inline Drizzle references, and migration 0061 also contains a redundant `ADD COLUMN IF NOT EXISTS ... REFERENCES` declaration that is a no-op after migration 0059. This still does **not** reconcile the global totals; it implies that a complete object-level map must also locate Drizzle declarations whose database FK is introduced elsewhere, is represented differently, or is not present in the numbered migrations. Do not conclude that the three known SQL-only edges account for the global delta, and do not alter schema or historical migrations based on arithmetic.
