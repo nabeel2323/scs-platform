@@ -270,3 +270,25 @@ The count difference is therefore not safely interpreted as a missing FK: at lea
 | 0040 | `shipments.order_id → orders.id`; `store_id → stores.id`; optional assigned driver → users; `shipment_events.shipment_id → shipments.id`; optional actor → users | `orders/shipment.schema.ts` | Matched |
 
 The shipment FKs remain independent: `shipments.order_id` and `shipments.store_id` do not themselves enforce that the referenced order belongs to the referenced store. The previously documented `OrdersService`/carrier-worker checks are the separate lineage controls. No DDL/schema change is proposed.
+
+
+## Shipping, carrier and product-governance FK crosswalk — migrations 0041–0057 — 29 November 2026
+
+| Migration | FK / schema effect | Current Drizzle mapping | Result |
+|---|---|---|---|
+| 0041 | shipping_methods/delivery_zones → stores; delivery_zone_methods → zones/methods; shipment_labels/delivery_proofs → shipments; driver_profiles → users/orgs; driver_store_assignments → driver_profiles/stores; carrier_webhook_events → shipments | `orders/shipment.schema.ts` and `shipping/shipping.schema.ts` | Matched |
+| 0042 | Adds `shipments.shipping_method_id → shipping_methods.id` | `shipping.schema.ts` | Matched |
+| 0043 | carrier_credentials → organizations/users; carrier_configurations → organizations/carrier_credentials/stores | `shipping.schema.ts` | Matched |
+| 0044–0046 | Adds webhook-token / carrier hardening / operational fields; no FK declarations | `shipping.schema.ts` | No new FK to map |
+| 0047–0050 | Adds order completion/cancellation and shipment exception metadata; no FK declarations | `orders.schema.ts`, `shipment.schema.ts` | No new FK to map |
+| 0051 | Adds variant weight precision and CHECK constraint; no FK | `catalog.schema.ts` | Not part of FK count |
+| 0052 | Adds catalog-import execution/error tracking fields; no FK | `catalog-import.schema.ts` | No new FK to map |
+| 0053 | Creates attribute backfill error records without FK | No FK declaration in the migration; taxonomy schema does not declare one | No FK to map |
+| 0054 | store_members → stores/users, both CASCADE | `merchant.schema.ts` | Matched |
+| 0055 | import_job_chunks.import_job_id → import_jobs.id CASCADE; inventory quantity CHECK constraints | `catalog.schema.ts` importJobChunks and `inventory.schema.ts` | Matched FK; checks are separate |
+| 0056 | products.reviewed_by → users; product_moderation → products/users | `catalog.schema.ts` | Matched |
+| 0057 | product_offer_review_state → products/merchant_offers | `catalog.offer.schema.ts` | Matched |
+
+Migration 0041 contains a comment mentioning shipment-label storage references, but its label/proof tables use explicit shipment FKs as shown above; the prose comment is not itself an additional constraint. Migration 0042 adds a named shipment-to-shipping-method FK after the column was first introduced without a reference in 0041; the current shipping schema represents the final FK. Migration 0043 carrier configuration relationships are independent FKs and do not prove that the credential and store share the same organization/provider; `CarrierConfigurationsService` performs those separate org/provider checks as already documented.
+
+The 0053 backfill error table intentionally has no FK to attribute definitions or source rows, allowing error records to survive failed/deleted source entities. No DDL/schema change is proposed.
