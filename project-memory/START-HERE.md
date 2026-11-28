@@ -1,3 +1,13 @@
+## Latest continuation — 29 November 2026 (PR #182 G-002)
+
+- PR #182 is OPEN / DRAFT / UNMERGED against `develop` at `fc5e077e8043926db65732f3f6f1bcf204a5997e`; audit branch `audit/g002-migration-constraint-crosswalk-20261129` head was `7266fa27acb4bde2375585f6a84e2ea42d374220` before this checkpoint update. No CI was dispatched for the documentation-only work.
+- The 77-migration / 25-module source inventory and mapping is complete at a bounded source level. The global 179 SQL DDL REFERENCES vs 178 Drizzle .references() count remains unresolved; do not treat arithmetic as a schema defect.
+- Corrected the migration 0059 object crosswalk: all deferred FKs are accounted for; `fk_return_items_inventory` and `fk_return_requests_refund` had been omitted from the earlier short table. Exact lines and Drizzle mappings are in `docs/remediation/G-002-MIGRATION-DRIZZLE-CONSTRAINT-RECONCILIATION-2026-11-29.md` and `project-memory/PR182-G002-CHECKPOINT-2026-11-29.md`.
+- PR #138 remains preserved and must never be merged wholesale. Do not reimplement work already merged to develop. No database connection/query, migration, seed/reset/bootstrap, staging mutation, grant/default ACL/RLS change, provider call, worker activation, Render mutation, deployment, restart or release.
+- Next: finish the exact per-object global FK count ledger, including Drizzle-only declarations and later alter/drop history. Keep PR #182 draft; no CI until a meaningful source/test batch is needed. User prefers autonomous progress and minimal CI runs; no reviewers required.
+
+---
+
 ## Latest checkpoint — 28 November 2026, CI #1758 complete
 
 - PR #181 branch: `docs/g002-postgres-entrypoint-audit-20261128`; latest verified head `c305539efe47d2242a5b2b2c210c412a6d943268`; base `develop` remains `5356cd182cb41fc8f2266a0b75eb60056c43675d`. Exact compare: 49 commits ahead, 0 behind, nine changed paths. PR has 49 commits, is OPEN, non-draft, unmerged, and GitHub reports mergeable=true. Last source/test head remains `803ce6fe9f5a13c31e62429297b5b89a52e15a9c`; commits after it are documentation-only.
