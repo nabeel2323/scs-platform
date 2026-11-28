@@ -80,3 +80,6 @@ The following source ranges were inspected on the same `develop` baseline. They 
 - Every payment/refund/settlement/return entry point: the reviewed verify and return-finalization paths are not a substitute for full method/caller coverage.
 - All shipment reads and mutation routes: the reviewed exception path and carrier worker resolver are bounded samples, not a complete shipment endpoint proof.
 - The source count difference (179 SQL DDL references vs 178 Drizzle declarations) remains unresolved at object/column level. No DDL or schema change should be made until that mapping is complete.
+
+
+- Product category linkage is also covered in current develop: `CatalogService.assertCategoryAvailableForStore` permits only active platform categories or active categories owned by the product's store. Product create and category-change paths call it; category creation/reparenting applies the same parent ownership predicate. `catalog-category-ownership.spec.ts` includes foreign-store denial tests for product creation, category changes, parent assignment and reparenting, plus platform-only public category visibility. This item is therefore verified for the inspected paths and is not a new implementation gap.
