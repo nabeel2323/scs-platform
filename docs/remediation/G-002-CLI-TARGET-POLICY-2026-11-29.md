@@ -211,3 +211,10 @@ The current grouped branch `fix/g002-migration-rbac-catalog-target-guards` adds 
 - Existing read-only ledger/audit target/role/approval and separate read-only URL requirements remain unchanged.
 
 These names and policies are source contracts only. No actual Supabase database name, role, password, grant, secret or environment variable value was inferred, created or configured. The staging release path remains hard-disabled in `ci.yml`; no manual release/audit workflow was dispatched and no database was connected. This PR closes the source-level pre-connect and same-session target/role gaps for these CLIs but does not certify actual staging credentials or all migration DDL grants. G-002 must remain open until the protected environment is configured and its contracts are validated through disposable tests and the approved managed-Postgres administration path.
+
+
+## Implementation correction — migration role approval and exact principal separation
+
+The implementation requires the elevated migration approval whenever the connected migration role has `SUPERUSER` or `CREATEROLE`, not only when prerequisite objects are absent. If `anon`, `authenticated`, or `pg_partman` is missing, the preflight additionally verifies the relevant role capability before allowing the migration sequence to proceed. A missing extension without superuser authority fails closed and must be provisioned through the managed database administration path. The exact token is `I_APPROVE_ELEVATED_STAGING_MIGRATION:<database>:<role>`.
+
+The release validate job also rejects reuse of the same role name or connection credential among migration, RBAC seed, and read-only audit. It requires three distinct role identities and three distinct connection strings, in addition to the exact target/approval variables and separate `STAGING_RBAC_SEED_DATABASE_URL`. This check runs before the database-release job.
