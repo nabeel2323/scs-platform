@@ -456,3 +456,36 @@ These remaining gaps are policy/target assurance differences; no connection was 
 - PR #138 remains OPEN/DRAFT/UNMERGED at `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; preservation ref remains synchronized at the same SHA. Do not merge it wholesale.
 - All source-level local Docker protections and P12 retirement are merged. Remaining purpose-policy gaps for `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, `audit-db-access.ts`, and `verify-migration-ledger.mjs` remain documented and must be designed against release workflow and migration/seed principal capabilities before implementation.
 - No database connection, Docker daemon, psql, migration, seed, reset, role/grant/default-ACL/RLS change, deployment, provider call or worker activation was performed.
+
+
+## Full API direct-connection source scan and P12 legacy retirement — 29 November 2026
+
+### Scan coverage
+
+- Enumerated the current `develop` tree at `d2c447ea23c5a9d515190b7a5b23b4ad8d7a4f5d` and inspected all **305** non-scratch, non-test `apps/api` JavaScript/TypeScript source files (`.ts/.js/.mjs/.cjs`). Every blob fetch in the 305-file pass succeeded.
+- Scanned for direct `pg` imports/requires, `new Pool`/`new Client` construction, psql subprocesses and child-process execution. This is a source-pattern inventory, not an AST proof: indirect factories, dynamic imports, package internals, generated files and non-API workspaces are outside this pass.
+
+### Direct connection and subprocess inventory
+
+| Entry point family | Files / observed contract | Disposition |
+|---|---|---|
+| Runtime API | `src/common/database/database.service.ts` (runtime pool and dev/test bootstrap pool) | Retain runtime identity/TLS safeguards; dev/test bootstrap path is separate. |
+| Migration / seed | `infra/drizzle/migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts` | Open policy-dependent assurance gaps remain. No generic guard added; require environment-specific target, approval, TLS and purpose-specific principal policy before changes. |
+| Local Docker migration/reset | `infra/drizzle/migrate.ts`, `reset.ts` | Local-only Docker endpoint, explicit development/test and confirmation guards are present; reset requires exact destructive token. |
+| Staging bootstrap | `bootstrap-staging-{platform,merchant,rbac,staff,store}.ts` | Dedicated exact staging target, approval, verified CA TLS and bootstrap actor helper; preserve separate bootstrap contract. |
+| Staging diagnostics | `check-staging-users.ts`, `check-staging-merchant-bootstrap.ts`, `verify-staging-bootstrap-target.ts` | Purpose-specific read-only or bootstrap preflight helpers present. |
+| Read-only audit | `scripts/audit-db-access.ts`, `scripts/verify-migration-ledger.mjs` | Remain open: audit is transaction READ ONLY but lacks exact target/approval and mandatory CA; ledger verifier remains SELECT-only but lacks exact target/approval and mandatory CA. Release workflow contract must be changed with verifier, not script alone. |
+| RBAC diagnostic | `check-merchant-rbac.ts` | Updated by PR #184 to use the staging read-only target/role/TLS policy; retain. |
+| Local admin / bootstrap token | `scripts/create-admin-user.ts`, `src/scripts/bootstrap-issue-token.ts` | Local admin creation has development/test and local-host confirmation; bootstrap-token issuance has its own explicit environment, TLS and role checks, with exact staging DB approval still a separate policy follow-up. |
+| M5/M6 UAT and diagnostic tools | `scripts/m5-roundtrip-check.ts`, `m5-uat-run.ts`, `m5-uat-verification.ts`, `m6-clean.ts`, `m6-diag.ts`, `m6-fix-cart-constraint.ts`, `m6-get-otp.ts`, `m6-restore-admin.ts`, `m6-uat-run.ts`, `m6.1-inventory-concurrency.ts`, `m6.1-security-regression.ts` | Each direct Pool entrypoint inspected uses `assertLocalUatExecution` with explicit development/test and local target checks. Do not execute these during source audit. |
+| Disposable migration tests | `b1-migration-test.js`, `p311-migration-verify.js` | Explicit development/test and `SCS_UAT_CONFIRM=true`; fixed localhost endpoints and named disposable DBs. They can drop only their named local disposable DBs after confirmation. |
+| Demo data | `src/scripts/demo-data.ts` | Docker/psql path is restricted to local development/test, local Docker context and explicit demo confirmation. |
+| Historical P12 probes | `_p12_d01_rv.js`, `_p12_rc_http.js` | Newly retired as fail-closed stubs in this change set. They hard-coded local DB connection details and seeded organizations/users/orders/payments/refunds without the current UAT target guard. No package scripts referenced them; no test execution is needed or authorized. |
+| Other legacy probes | `_p12_d01_leak_check.js`, `_p12_d01_verify.js`, `seed.ts` | Already retired/guarded by PR #184 / PR #183; keep compatibility stubs rather than reactivating them. |
+
+### Result and remaining boundary
+
+- The 305-file API source-pattern scan found no additional direct `pg.Pool`/`pg.Client` constructor families beyond the paths listed above; the remaining matches in domain source were regex false positives such as `RegExp.exec` and `pg` timestamp parser names.
+- Two previously overlooked historical P12 database probes were unsafe to invoke directly despite being absent from package scripts. They are replaced with fail-closed compatibility stubs in this branch; their hard-coded DB connection and data-seeding logic is removed from the active source tree.
+- This closes the bounded direct-constructor inventory for non-test API JS/TS source patterns, not all possible dynamic connection creation in every workspace. The purpose-specific migration/seed/audit policy gaps in `G-002-CLI-TARGET-POLICY-2026-11-29.md` remain open by design until exact release principal grants and workflow configuration are available.
+- No DB connection, Docker command, psql, migration, seed, reset, staging operation, provider call or worker activation was performed. CI will run once on the grouped PR; no staging-release workflow is dispatched.
