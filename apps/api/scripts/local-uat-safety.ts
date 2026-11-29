@@ -12,6 +12,7 @@ export interface LocalUatTargets {
   databaseUrl?: string;
   apiUrl?: string;
   redisUrl?: string;
+  dockerHost?: string;
 }
 
 function assertLocalUrl(value: string, label: string, allowedHosts: Set<string>): void {
@@ -23,6 +24,22 @@ function assertLocalUrl(value: string, label: string, allowedHosts: Set<string>)
   }
   if (!allowedHosts.has(parsed.hostname)) {
     throw new Error(label + ' must target a local host; refusing remote UAT access.');
+  }
+}
+
+function assertLocalDockerHost(value: string): void {
+  const endpoint = value.trim();
+  // Local Unix sockets and Windows named pipes cannot target a remote daemon.
+  if (/^(unix|npipe):\/\//i.test(endpoint)) return;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(endpoint);
+  } catch {
+    throw new Error('Docker endpoint must be a recognized local daemon endpoint.');
+  }
+  if (parsed.protocol !== 'tcp:' || !LOCAL_SERVICE_HOSTS.has(parsed.hostname)) {
+    throw new Error('Docker endpoint must target a local daemon; refusing remote Docker context.');
   }
 }
 
@@ -43,5 +60,6 @@ export function assertLocalUatExecution(scriptName: string, targets: LocalUatTar
     assertLocalUrl(targets.databaseUrl, 'DATABASE_URL', LOCAL_DATABASE_HOSTS);
   if (targets.apiUrl) assertLocalUrl(targets.apiUrl, 'SCS_UAT_API_URL', LOCAL_SERVICE_HOSTS);
   if (targets.redisUrl) assertLocalUrl(targets.redisUrl, 'SCS_UAT_REDIS_URL', LOCAL_SERVICE_HOSTS);
+  if (targets.dockerHost) assertLocalDockerHost(targets.dockerHost);
   console.log('[local UAT safety] ' + scriptName + ' target checks passed (' + environment + ').');
 }
