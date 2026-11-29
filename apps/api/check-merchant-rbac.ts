@@ -1,24 +1,44 @@
-import { Pool } from "pg";
-import fs from "node:fs";
+import { Pool, type PoolClient } from 'pg';
+import fs from 'node:fs';
+import {
+  assertStagingReadOnlyAuditTarget,
+  setStagingReadOnlyAuditActorContext,
+} from './scripts/staging-read-only-audit-safety';
 
-async function main() {
-  const connectionString = process.env["DATABASE_URL"];
-  const caFile = process.env["PGSSLROOTCERT"];
+const AUDIT_NAME = 'check-merchant-rbac';
 
-  if (!connectionString || !caFile) {
-    throw new Error("DATABASE_URL or PGSSLROOTCERT is not set");
+async function main(): Promise<void> {
+  const connectionString = process.env['DATABASE_URL'];
+  const caFile = process.env['PGSSLROOTCERT'];
+
+  if (!connectionString) {
+    throw new Error('DATABASE_URL is required; the value is never printed.');
+  }
+  if (!caFile) {
+    throw new Error('PGSSLROOTCERT is required; verified TLS is mandatory.');
   }
 
   const pool = new Pool({
     connectionString,
+    max: 1,
+    connectionTimeoutMillis: 10_000,
+    application_name: AUDIT_NAME,
     ssl: {
-      ca: fs.readFileSync(caFile, "utf8"),
+      ca: fs.readFileSync(caFile, 'utf8'),
       rejectUnauthorized: true,
     },
   });
+  let client: PoolClient | undefined;
+  let transactionStarted = false;
 
   try {
-    const roles = await pool.query(`
+    client = await pool.connect();
+    await assertStagingReadOnlyAuditTarget(client, AUDIT_NAME);
+    await client.query('BEGIN READ ONLY');
+    transactionStarted = true;
+    await setStagingReadOnlyAuditActorContext(client, AUDIT_NAME);
+
+    const roles = await client.query(`
       SELECT
         r.id,
         r.key,
@@ -33,7 +53,7 @@ async function main() {
 
     console.table(roles.rows);
 
-    const permissions = await pool.query(`
+    const permissions = await client.query(`
       SELECT
         p.id,
         p.key
@@ -42,12 +62,25 @@ async function main() {
     `);
 
     console.table(permissions.rows);
+    await client.query('COMMIT');
+    transactionStarted = false;
+  } catch (error) {
+    if (transactionStarted && client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Preserve the original diagnostic failure.
+      }
+    }
+    throw error;
   } finally {
+    client?.release();
     await pool.end();
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : 'Unknown merchant RBAC audit failure';
+  console.error(`Merchant RBAC read-only audit failed: ${message}`);
+  process.exitCode = 1;
 });

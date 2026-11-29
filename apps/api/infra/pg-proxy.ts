@@ -13,10 +13,15 @@
 
 import * as net from 'node:net';
 import { spawn } from 'node:child_process';
+import { assertLocalUatExecution, getActiveDockerEndpoint } from '../scripts/local-uat-safety';
 
 const LISTEN_PORT = parseInt(process.env['PROXY_PORT'] || '15432', 10);
 const CONTAINER = 'scs-postgres';
 const DB_PORT = 5432;
+
+// This proxy exposes the local development database over loopback. Never tunnel
+// through a remote Docker context or start it without explicit local UAT intent.
+assertLocalUatExecution('dev:proxy', { dockerHost: getActiveDockerEndpoint() });
 
 const server = net.createServer((localSocket) => {
   const dockerExec = spawn('docker', [

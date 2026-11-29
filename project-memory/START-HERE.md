@@ -1008,3 +1008,32 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No DB connection or state mutation, migration, seed, reset, grants/default ACL/RLS change, deployment, provider call or worker activation. Minimize CI; docs-only checkpoint commits use [skip ci]. No reviewers required.
 
 **Next:** continue the repository-wide direct PostgreSQL constructor, alias, subprocess and raw-query/caller inventory from merged develop; resolve only concrete source gaps in one grouped PR. Keep database/release actions on hold.
+
+
+## 29 November 2026 — demo-data remote Docker context hardening in progress
+
+- New branch `fix/demo-data-docker-target-guard` created from develop `6de3609d9a6110e2183d4e6dd2743632472b8295` after PR #183 merge and exact-head CI success.
+- Found `apps/api/src/scripts/demo-data.ts` / package `db:demo` performs bulk psql writes via `docker exec scs-postgres`. Its previous environment/confirmation check did not constrain Docker context; it did not use DATABASE_URL for the actual target. A remote Docker context could bypass the apparent local-only intent.
+- Added local Docker endpoint validation to shared `assertLocalUatExecution`: accept local Unix socket, Windows named pipe, or loopback TCP only; reject remote SSH/TCP, unsupported protocol and malformed endpoints. Resolve explicit DOCKER_CONTEXT first (takes precedence over DOCKER_HOST); otherwise respect DOCKER_HOST or inspect the active context. `db:demo` now requires SCS_ENVIRONMENT=development|test, SCS_UAT_CONFIRM=true and existing SCS_DEMO_SEED_CONFIRM=true.
+- Unit tests cover accepted local endpoints and rejected remote/unsupported endpoints. No Docker daemon, psql or database command executed.
+- Remaining CLI gaps deliberately not patched: migrate-pg identity is advisory and CA optional; platform/catalog seed CLIs lack purpose-specific exact-target gate and CA is optional; read-only audit and migration-ledger verifier lack exact-target guard and CA is optional. Define the local/CI/staging/production invocation and migration-principal policy first; do not add generic guards or run these scripts.
+- One grouped PR/CI run after final source/test/doc update; no staging-release workflow. PR #138 remains preserved and unmerged.
+
+
+## 29 November 2026 — local Docker database tools hardening (PR pending)
+
+- Further source/package audit confirmed `apps/api/package.json` maps `db:reset` to legacy `infra/drizzle/reset.ts`, not the separately guarded `reset-pg.ts`. The actual package reset runner previously dropped all public tables/types with no environment, Docker target or destructive confirmation.
+- On `fix/demo-data-docker-target-guard`, `db:reset` now requires development/test, `SCS_UAT_CONFIRM=true`, a validated local Docker endpoint and exact `SCS_DB_RESET_CONFIRM=DROP:<environment>:scs_platform` before any Docker operation.
+- Guarded the older `infra/drizzle/migrate.ts` manual runner with development/test + UAT confirmation + local Docker endpoint + exact `SCS_LOCAL_MIGRATION_CONFIRM=APPLY:<environment>:scs_platform`. Current package `db:migrate` remains mapped to `migrate-pg.ts`.
+- Guarded `infra/pg-proxy.ts` / `dev:proxy` so it cannot tunnel through a remote Docker context and requires explicit local UAT confirmation before listening.
+- Shared `getActiveDockerEndpoint()` reads Docker context metadata only (no daemon connection), respects DOCKER_CONTEXT-over-DOCKER_HOST precedence, and is validated by the local endpoint guard. Demo-data, reset, legacy migration and proxy use the same endpoint resolver.
+- Source/tests/docs are grouped for one PR CI run; no Docker, psql, database connection, migration, seed, reset or proxy was executed.
+
+
+## 29 November 2026 — manual CLI and legacy probe follow-up on PR #184
+
+- Additional package/entrypoint scan confirmed db:reset maps to legacy infra/drizzle/reset.ts; guarded it with exact local destructive token. Also guarded legacy infra/drizzle/migrate.ts and infra/pg-proxy.ts against remote Docker contexts.
+- check-merchant-rbac.ts was direct pg read-only but lacked target approval and read-only transaction. It now uses assertStagingReadOnlyAuditTarget, audit actor context, and a READ ONLY transaction with rollback/release cleanup.
+- Retired _p12_d01_leak_check.js and _p12_d01_verify.js as fail-closed stubs; they used hard-coded localhost DB endpoints and inserted/deleted test rows without a disposable-target confirmation. Maintained P12 integration specs remain the supported regression path.
+- Remaining unresolved source policy gaps are deliberately documented: migrate-pg identity diagnostic nonfatal/optional CA; seed-pg and seed-catalog no exact target/role preflight and optional CA; audit-db-access and verify-migration-ledger are read-only but lack exact target gate and optional CA. Release workflow staging DB invocation does not currently provide the dedicated guard variables, so policy/contract must be designed together before hardening these commands.
+- PR #184 has been expanded to include these changes; wait for final head CI and merge only if required checks pass. No DB, Docker, psql, migration, seed, reset, staging or deployment action executed.

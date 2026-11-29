@@ -398,3 +398,50 @@ The bounded shipment controller review initially isolated the LOST RTS branch, b
 **CI evidence:** PR-head run [46253300000](https://github.com/nabeel2323/scs-platform/actions/runs/46253300000) completed SUCCESS for head `29725d3963fad45da4119f49672c0470d6c76c20`; all 10 mandatory jobs passed. The post-merge develop run [46254596601](https://github.com/nabeel2323/scs-platform/actions/runs/46254596601) completed SUCCESS on the exact merge commit `7a72353d54ecde8affd9edb1d68c8db64e749357`; all 10 mandatory jobs passed. k6 smoke and Trigger Staging Release were SKIPPED in both runs, not passed or executed.
 
 The audit's operation-to-table matrix is a bounded architecture/ownership crosswalk, not a formally exhaustive per-query predicate proof. Continue the repository-wide raw query/caller inventory and direct PostgreSQL factory/subprocess scan. Do not treat green CI as staging authorization. No database connection, migration, seed, reset, release, deployment, provider call or worker activation occurred in this work.
+
+
+## Additional direct/subprocess target finding — demo-data Docker context, 29 November 2026
+
+The repository-wide targeted entrypoint pass found `apps/api/src/scripts/demo-data.ts`, invoked by package script `db:demo`. It performs many writes through `docker exec scs-postgres psql`. Its previous gate required a development/test label and `SCS_DEMO_SEED_CONFIRM=true`, and blocked a short list of production-like URL substrings; however, the script did not use `DATABASE_URL` for the actual connection and did not constrain the active Docker daemon/context. A remote Docker context could therefore target a remote container despite the nominal local environment label.
+
+The script now calls the shared local UAT guard and resolves the active Docker endpoint without connecting to the daemon: explicit `DOCKER_CONTEXT` is inspected when set (it takes precedence over `DOCKER_HOST`); otherwise `DOCKER_HOST` overrides the selected context endpoint. Only local Unix sockets, Windows named pipes, and loopback TCP endpoints are accepted. It also requires both `SCS_UAT_CONFIRM=true` and the existing `SCS_DEMO_SEED_CONFIRM=true`. Remote SSH/TCP contexts, unsupported protocols and malformed endpoints fail closed. Unit tests cover local endpoint forms and remote/unsupported endpoints. No Docker or psql command was executed.
+
+The targeted non-test CLI inventory now classifies these remaining policies:
+- Purpose-guarded staging bootstrap utilities and staging read-only preflight: exact environment/database/approval/role/TLS checks; keep their separate policies.
+- `reset-pg.ts`: exact database and destructive confirmation, separate staging approval, required verified CA; do not weaken.
+- `create-admin-user.ts`, M5/M6 UAT and migration verification harnesses: explicit development/test and confirmation gates; local host restrictions where the shared local UAT helper is used.
+- `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, `audit-db-access.ts`, and `verify-migration-ledger.mjs`: remain distinct policy/target assurance gaps (migration identity diagnostics non-fatal; seed target guard absent; audit/ledger checks read-only but no exact target gate and CA optional). Do not change these until supported local/CI/staging/production invocation policy and migration principal capabilities are designed together.
+- Legacy `apps/api/src/scripts/seed.ts` and root `b1-migration-test.js` have already been retired as fail-closed stubs in PR #183. The separate API `b1-migration-test.js` and `p311-migration-verify.js` are explicitly limited to confirmed development/test harness use.
+
+This is a targeted CLI/subprocess entrypoint pass, not yet a formally exhaustive static call graph for every indirect database factory or raw SQL query in all packages. Continue inventorying imports/aliases and runtime database callsites; do not connect to any database to validate this source-only audit.
+
+
+## Additional legacy Docker entrypoint hardening — reset, migrate and proxy, 29 November 2026
+
+The package manifest confirms `db:reset` invokes `infra/drizzle/reset.ts`, not the separate `reset-pg.ts` whose target/TLS guard was described in the earlier entrypoint matrix. The Docker reset script previously dropped all public tables and enum types without an environment label, local Docker target check, or destructive confirmation. This was a concrete guard bypass in the package's actual reset command.
+
+The current `db:reset` path now requires `SCS_ENVIRONMENT=development|test`, `SCS_UAT_CONFIRM=true`, an active local Docker endpoint, and the exact destructive token `SCS_DB_RESET_CONFIRM=DROP:<environment>:scs_platform`. It fails before the first `docker exec` if any check fails. The separate `reset-pg.ts` policy remains intact and is not weakened.
+
+Two additional legacy local Docker paths were guarded in the same grouped change:
+- `infra/drizzle/migrate.ts` (not the package's current `db:migrate` mapping, which is `migrate-pg.ts`) now requires the local development/test UAT guard, local Docker endpoint, and exact `SCS_LOCAL_MIGRATION_CONFIRM=APPLY:<environment>:scs_platform` before its first Docker/psql operation.
+- `infra/pg-proxy.ts` (`dev:proxy`) now requires explicit development/test UAT confirmation and a local Docker endpoint before binding its loopback TCP listener.
+
+The shared `getActiveDockerEndpoint()` inspects Docker context metadata without connecting to the daemon, honors Docker CLI precedence (`DOCKER_CONTEXT` over `DOCKER_HOST`), and feeds the same strict local endpoint validator. `db:demo` uses this shared resolver and requires both UAT and demo-specific confirmations. Tests exercise accepted local Unix socket/npipe/loopback TCP endpoint forms and reject remote or malformed endpoint values.
+
+No Docker daemon, psql, PostgreSQL connection, migration, seed, reset or proxy was executed during this audit. The guard code is source-only and will be checked by one consolidated PR CI run.
+
+
+## Additional manual RBAC and P12 probes — target policy closure, 29 November 2026
+
+- `apps/api/check-merchant-rbac.ts` was a direct PostgreSQL read-only diagnostic requiring a CA but without exact staging target authorization or a read-only transaction. It now uses the same purpose-specific `assertStagingReadOnlyAuditTarget` and audit actor helper as the staging aggregate audit, runs its role/permission queries inside `BEGIN READ ONLY`, and commits/rolls back safely. It is a staging-only diagnostic now; the exact staging database and approval variables are required before the connection is allowed to query.
+- `apps/api/_p12_d01_leak_check.js` and `_p12_d01_verify.js` were obsolete one-off probes with hard-coded localhost PostgreSQL endpoints; they performed inserts/deletes and HTTP requests without a disposable-target confirmation. They are retired as fail-closed stubs and point to the maintained P12 integration tests `p12-defect-01-idor-remediation.postgres.spec.ts` and `p12-independent-runtime-verification.postgres.spec.ts`. No test database was touched.
+
+### Remaining direct PostgreSQL assurance differences
+
+- `migrate-pg.ts`: identity query failures are still advisory/non-fatal and TLS CA remains optional. This is not changed until the supported local/CI/staging/production migration principal policy is explicit.
+- `seed-pg.ts` and `seed-catalog.ts`: direct seed CLIs still lack the exact target/role preflight and allow optional CA; their operator actor context does not authenticate the target. Keep distinct seed-purpose policy design pending.
+- `audit-db-access.ts` and `verify-migration-ledger.mjs`: read-only operations but no exact target/role approval gate; CA optional. The release workflow currently invokes the ledger verifier in staging without supplying the dedicated read-only target variables, so changing it blindly would break the existing (disabled) release contract.
+- `check-staging-users.ts`, `check-staging-merchant-bootstrap.ts`, `verify-staging-bootstrap-target.ts`, and staging bootstrap CLIs use purpose-specific target/TLS guards.
+- `bootstrap-issue-token.ts` has explicit environment, production confirmation, TLS and database-role checks.
+
+These remaining gaps are policy/target assurance differences; no connection was made to confirm any live target. No migrations, seed/reset, role grants/default ACL/RLS, staging release, provider or worker action was performed.

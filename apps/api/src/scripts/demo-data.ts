@@ -5,10 +5,13 @@
  * Uses `docker exec psql` to avoid Docker Desktop Windows networking issues.
  *
  * Usage: pnpm --filter @scs/api db:demo
- * Requires: docker compose up -d && pnpm db:migrate && pnpm db:seed
+ * Requires: local Docker daemon, SCS_ENVIRONMENT=development|test,
+ * SCS_UAT_CONFIRM=true and SCS_DEMO_SEED_CONFIRM=true.
+ * DOCKER_CONTEXT/DOCKER_HOST must resolve to a local Docker endpoint.
  */
 
 import { execFileSync } from 'node:child_process';
+import { assertLocalUatExecution, getActiveDockerEndpoint } from '../../scripts/local-uat-safety';
 import crypto from 'node:crypto';
 
 const CONTAINER = 'scs-postgres';
@@ -68,38 +71,15 @@ const IDs = {
 async function main() {
   console.log('🎭 Generating demo data...\n');
 
-  // ── 0. Environment guard ──────────────────────────────────────────
-  // Demo data may ONLY run against explicitly isolated development/test
-  // databases. Staging and production are refused. An explicit opt-in is
-  // required so the seed cannot be run accidentally.
-  const demoEnv = (process.env['SCS_ENVIRONMENT'] ?? process.env['NODE_ENV'] ?? '').trim().toLowerCase();
-  const allowedEnvironments = new Set(['development', 'test']);
-  if (!allowedEnvironments.has(demoEnv)) {
-    console.error('❌ Demo seed refused: environment is not a permitted development/test value.');
-    console.error(`   Current SCS_ENVIRONMENT/NODE_ENV: "${demoEnv || '(unset)'}"`);
-    console.error('   Allowed: development, test');
-    process.exit(1);
-  }
-
+  // ── 0. Fail-closed environment and Docker target guard ────────────
+  // This script writes through docker exec, so validating DATABASE_URL is
+  // insufficient: the active Docker context itself must resolve locally.
+  // DOCKER_CONTEXT takes precedence over DOCKER_HOST in the Docker CLI.
+  assertLocalUatExecution('db:demo', { dockerHost: getActiveDockerEndpoint() });
   if (process.env['SCS_DEMO_SEED_CONFIRM'] !== 'true') {
-    console.error('❌ Demo seed refused: explicit opt-in required.');
-    console.error('   Set SCS_DEMO_SEED_CONFIRM=true to confirm you intend to seed demo data.');
-    process.exit(1);
+    throw new Error('db:demo requires SCS_DEMO_SEED_CONFIRM=true in addition to SCS_UAT_CONFIRM=true.');
   }
-
-  // Never run against a production-like database URL.
-  const databaseUrl = (process.env['DATABASE_URL'] ?? '').toLowerCase();
-  if (databaseUrl) {
-    const productionIndicators = ['prod', 'production', 'rds.amazonaws.com', 'azure.com', 'googleapis.com', 'neon.tech'];
-    for (const indicator of productionIndicators) {
-      if (databaseUrl.includes(indicator)) {
-        console.error('❌ Demo seed refused: DATABASE_URL appears to target a production database.');
-        process.exit(1);
-      }
-    }
-  }
-
-  console.log(`  ✓ Environment guard passed: ${demoEnv || '(unset)'}`);
+  console.log('  ✓ Local Docker target and explicit demo-seed confirmations passed');
 
   // ── 0. Look up role IDs ────────────────────────────────────
   for (const key of ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'MERCHANT_OWNER', 'MERCHANT_STAFF', 'BUYER']) {
