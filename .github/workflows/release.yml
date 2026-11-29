@@ -158,6 +158,13 @@ jobs:
       SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
       SCS_STAGING_READ_ONLY_AUDIT_ROLE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_ROLE }}
       SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
+      SCS_STAGING_MIGRATION_DATABASE: ${{ vars.SCS_STAGING_MIGRATION_DATABASE }}
+      SCS_STAGING_MIGRATION_ROLE: ${{ vars.SCS_STAGING_MIGRATION_ROLE }}
+      SCS_STAGING_MIGRATION_APPROVAL: ${{ vars.SCS_STAGING_MIGRATION_APPROVAL }}
+      SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL: ${{ vars.SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL }}
+      SCS_STAGING_RBAC_SEED_DATABASE: ${{ vars.SCS_STAGING_RBAC_SEED_DATABASE }}
+      SCS_STAGING_RBAC_SEED_ROLE: ${{ vars.SCS_STAGING_RBAC_SEED_ROLE }}
+      SCS_STAGING_RBAC_SEED_APPROVAL: ${{ vars.SCS_STAGING_RBAC_SEED_APPROVAL }}
     # Runs for both invocation modes:
     #   - workflow_call from CI  -> github.event_name mirrors the CALLER event ('push')
     #   - workflow_dispatch      -> github.event_name == 'workflow_dispatch'
@@ -312,6 +319,7 @@ jobs:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_PGSSLROOTCERT_PEM: ${{ secrets.STAGING_PGSSLROOTCERT_PEM }}
           STAGING_READ_ONLY_AUDIT_DATABASE_URL: ${{ secrets.STAGING_READ_ONLY_AUDIT_DATABASE_URL }}
+          STAGING_RBAC_SEED_DATABASE_URL: ${{ secrets.STAGING_RBAC_SEED_DATABASE_URL }}
         run: |
           # Check required secrets are configured
           MISSING=()
@@ -329,6 +337,9 @@ jobs:
           fi
           if [ -z "$STAGING_READ_ONLY_AUDIT_DATABASE_URL" ]; then
             MISSING+=("STAGING_READ_ONLY_AUDIT_DATABASE_URL")
+          fi
+          if [ -z "$STAGING_RBAC_SEED_DATABASE_URL" ]; then
+            MISSING+=("STAGING_RBAC_SEED_DATABASE_URL")
           fi
           
           if [ ${#MISSING[@]} -gt 0 ]; then
@@ -365,6 +376,25 @@ jobs:
           fi
           if [ "${SCS_STAGING_READ_ONLY_AUDIT_APPROVAL:-}" != "I_APPROVE_STAGING_READ_ONLY_AUDIT:$SCS_STAGING_READ_ONLY_AUDIT_DATABASE" ]; then
             echo "✗ SCS_STAGING_READ_ONLY_AUDIT_APPROVAL does not match the exact staging database."
+            exit 1
+          fi
+
+          for name in SCS_STAGING_MIGRATION_DATABASE SCS_STAGING_MIGRATION_ROLE SCS_STAGING_MIGRATION_APPROVAL SCS_STAGING_RBAC_SEED_DATABASE SCS_STAGING_RBAC_SEED_ROLE SCS_STAGING_RBAC_SEED_APPROVAL; do
+            if [ -z "${!name:-}" ]; then
+              echo "✗ Missing required staging database policy variable: $name"
+              exit 1
+            fi
+          done
+          if [ "$SCS_STAGING_MIGRATION_APPROVAL" != "I_APPROVE_STAGING_MIGRATION:$SCS_STAGING_MIGRATION_DATABASE:$SCS_STAGING_MIGRATION_ROLE" ]; then
+            echo "✗ Migration approval does not match the exact database and role."
+            exit 1
+          fi
+          if [ "$SCS_STAGING_RBAC_SEED_APPROVAL" != "I_APPROVE_STAGING_RBAC_SEED:$SCS_STAGING_RBAC_SEED_DATABASE:$SCS_STAGING_RBAC_SEED_ROLE" ]; then
+            echo "✗ RBAC seed approval does not match the exact database and role."
+            exit 1
+          fi
+          if [ "$SCS_STAGING_MIGRATION_DATABASE" != "$SCS_STAGING_RBAC_SEED_DATABASE" ]; then
+            echo "✗ Migration and RBAC seed target databases must match the approved staging target."
             exit 1
           fi
           
@@ -537,6 +567,14 @@ jobs:
           SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
           SCS_STAGING_READ_ONLY_AUDIT_ROLE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_ROLE }}
           SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
+          SCS_STAGING_MIGRATION_DATABASE: ${{ vars.SCS_STAGING_MIGRATION_DATABASE }}
+          SCS_STAGING_MIGRATION_ROLE: ${{ vars.SCS_STAGING_MIGRATION_ROLE }}
+          SCS_STAGING_MIGRATION_APPROVAL: ${{ vars.SCS_STAGING_MIGRATION_APPROVAL }}
+          SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL: ${{ vars.SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL }}
+          SCS_STAGING_RBAC_SEED_DATABASE: ${{ vars.SCS_STAGING_RBAC_SEED_DATABASE }}
+          SCS_STAGING_RBAC_SEED_ROLE: ${{ vars.SCS_STAGING_RBAC_SEED_ROLE }}
+          SCS_STAGING_RBAC_SEED_APPROVAL: ${{ vars.SCS_STAGING_RBAC_SEED_APPROVAL }}
+          STAGING_RBAC_SEED_DATABASE_URL: ${{ secrets.STAGING_RBAC_SEED_DATABASE_URL }}
         run: |
           set -euo pipefail
           
@@ -600,7 +638,7 @@ jobs:
           echo "  SSL file still available: $SSL_FILE"
           echo "  Strategy: ON CONFLICT DO NOTHING (safe to re-run)"
           
-          PGSSLROOTCERT="$SSL_FILE" pnpm --filter @scs/api db:seed
+          DATABASE_URL="$STAGING_RBAC_SEED_DATABASE_URL" PGSSLROOTCERT="$SSL_FILE" pnpm --filter @scs/api db:seed
           
           echo "✓ RBAC seed completed successfully"
           
