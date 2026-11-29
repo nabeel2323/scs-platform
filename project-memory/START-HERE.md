@@ -1142,3 +1142,40 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Strengthened the dedicated read-only audit contract: staging now requires `SCS_STAGING_READ_ONLY_AUDIT_ROLE`; connected `session_user` and `current_user` must both equal it. The helper unit tests cover missing and mismatched role values.
 - Passed the exact role variable through both `db-access-audit.yml` and the release validate/database jobs. The separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` secret is used for ledger verification and the manual audit; it is never substituted with the migration credential.
 - No role name or secret value was inferred/configured. Missing values fail before DB connection. No staging audit/release was dispatched.
+
+
+## 29 November 2026 — integration plan reaffirmed; PR #188 merged; PR #189 validation checkpoint
+
+The owner reaffirmed the ordered integration plan and authorized continuation without step-by-step approval requests. Standing sequence:
+
+1. Complete the current G-002 work, starting with PR #188 and its dependent migration/seed protections.
+2. Finish the remaining G-002 target/identity/privilege policy gaps with source-evidenced role contracts.
+3. Preserve PR #138; extract only genuinely unique and safe implementation in bounded slices. Never merge PR #138 wholesale or reimplement changes already merged to develop.
+4. Consolidate completed, validated work on develop and run one grouped mandatory CI campaign rather than many CI runs for tiny changes.
+5. Stabilize develop and review main-only commits/migrations/production readiness.
+6. Only then create a dedicated develop-to-main release PR. Do not merge develop into main before the release candidate is validated and the four main-only commits are reconciled.
+
+PR #188 status correction:
+- PR #188 `fix(db): bind migration ledger verifier to approved target` is CLOSED/MERGED into develop.
+- Exact PR head: `5f22ae6159f652854a3fd233a17dcbb293deedbd`; merge commit: `fde82cc95f6b217a9ad7e58556569761eac4016c`.
+- Post-merge develop CI run `46282881756` completed SUCCESS; all 10 mandatory jobs passed (Lint/Typecheck, Mobile, Integration, Boundary Lint, Web/Admin, Migration Full Apply, Unit/Coverage, Build, Contract/Codegen, Container Build/Smoke). k6 and staging release were skipped as expected.
+- Dedicated read-only audit URL is `STAGING_READ_ONLY_AUDIT_DATABASE_URL`; exact role variable is `SCS_STAGING_READ_ONLY_AUDIT_ROLE`; these are separate from the migration credential. Do not invent or configure the actual protected secret/variable values.
+- Vercel web/admin commit statuses reported deployment-rate-limit failures; these are external preview-provider failures and do not negate the passing mandatory GitHub Actions jobs.
+
+PR #189 current status:
+- PR #189 `fix(db): enforce migration and seed CLI target policies` is OPEN, non-draft, base `develop`, head branch `fix/g002-migration-rbac-catalog-target-guards`.
+- Exact head: `234868e19d640aa0d07b15253c225ca262d599c3`; base is the PR #188 merge commit `fde82cc95f6b217a9ad7e58556569761eac4016c`.
+- Branch comparison against develop: 31 commits ahead, 0 behind; 15 changed paths.
+- Exact-head CI run `46287745589` (run #1860) completed SUCCESS. All 10 mandatory jobs passed; k6 and staging release skipped. No staging/production DB connection, migration, seed, deployment, provider call or worker activation was performed.
+- Scope includes a shared purpose-specific target guard for migration/RBAC seed/catalog seed, explicit staging/test/development target and role configuration, exact approvals, verified staging TLS, same-session database/role checks, migration prerequisites (anon/authenticated/pg_partman), RBAC/catalog table privilege allowlists, explicit catalog profile, and coordinated CI/release workflow configuration.
+- Do not merge PR #189 solely because CI is green. Continue code review against actual migration/seed SQL and migration capability requirements. In particular, verify the catalog seed's actual table/privilege needs, migration DDL ownership/capability assumptions and any role membership/inherited privileges; ensure release workflow's per-purpose credentials and target variables fail closed. No protected values or database grants should be guessed.
+- The staging release remains hard-disabled in `.github/workflows/ci.yml` (`false &&` safety hold). Keep it disabled. PR #189's workflow configuration is a guard contract, not permission to activate staging.
+
+PR #138 preservation:
+- PR #138 remains OPEN / DRAFT / UNMERGED. Never merge it wholesale. Keep its source and preservation refs intact; review only genuinely unique, non-scratch changes against current develop.
+- Latest PR metadata still shows draft/open. Do not recreate work already present in develop or the focused merged PRs.
+
+Branch promotion checkpoint:
+- Current comparison `main...develop` is DIVERGED: develop is 489 commits ahead of main, while main is 4 commits ahead of develop (300 file entries in compare response). These four main-only commits must be identified and reconciled before any release PR.
+- No develop-to-main merge or release PR is authorized at this stage. Complete G-002, preserve PR #138, stabilize develop, then reconcile the four main-only commits and validate release/rollback readiness before proposing promotion.
+- Keep the no-reviewer-request instruction. Batch source/test/workflow changes and avoid unnecessary CI runs for documentation-only or tiny edits.
