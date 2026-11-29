@@ -7,7 +7,15 @@ describe('ShipmentOperationsController database actor scope', () => {
     const operation = vi.fn().mockResolvedValue('scoped-result');
     const withActorContext = vi.fn(async (_context: unknown, callback: () => Promise<unknown>) => callback());
     const controller = Object.create(ShipmentOperationsController.prototype) as any;
-    controller.db = { withActorContext };
+    controller.db = {
+      withActorContext,
+      db: {
+        query: {
+          organizationMembers: { findFirst: vi.fn().mockResolvedValue({ id: 'membership-a' }) },
+          organizations: { findFirst: vi.fn().mockResolvedValue({ id: 'org-a' }) },
+        },
+      },
+    };
     const user = { sub: 'merchant-user-a', role: 'MERCHANT_OWNER', activeOrg: 'org-a' } as JwtPayload;
 
     await expect(controller.withCallerDatabaseContext(user, operation)).resolves.toBe('scoped-result');
@@ -92,5 +100,43 @@ describe('ShipmentOperationsController database actor scope', () => {
     await expect(controller.requestRTS('shipment-other', user, { notes: 'Lost parcel' }))
       .rejects.toThrow('cross-tenant shipment');
     expect(requestAndApproveLostRTS).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['reportException', (controller: any, user: JwtPayload) =>
+      controller.reportException('shipment-a', user, { exceptionType: 'LOST' }), 'reportShipmentException'],
+    ['authorizeRetry', (controller: any, user: JwtPayload) =>
+      controller.authorizeRetry('shipment-a', user), 'authorizeShipmentRetry'],
+    ['approveRTS', (controller: any, user: JwtPayload) =>
+      controller.approveRTS('shipment-a', user), 'approveRTS'],
+    ['rejectRTS', (controller: any, user: JwtPayload) =>
+      controller.rejectRTS('shipment-a', user, { notes: 'Not approved' }), 'rejectRTS'],
+    ['completeRTS', (controller: any, user: JwtPayload) =>
+      controller.completeRTS('shipment-a', user, { notes: 'Returned' }), 'completeRTS'],
+    ['getReturnEligibility', (controller: any, user: JwtPayload) =>
+      controller.getReturnEligibility('shipment-a', user), 'getReturnEligibility'],
+    ['recordReturn', (controller: any, user: JwtPayload) =>
+      controller.recordReturn('shipment-a', user, {
+        lines: [{ orderItemId: 'item-a', quantity: 1, condition: 'SELLABLE' }],
+      }), 'recordReturn'],
+  ])('%s executes its OrdersService database path inside the caller actor scope', async (_name, invoke, serviceMethod) => {
+    const withActorContext = vi.fn(async (_context: unknown, callback: () => Promise<unknown>) => callback());
+    const serviceCall = vi.fn().mockResolvedValue('scoped-service-result');
+    const controller = Object.create(ShipmentOperationsController.prototype) as any;
+    controller.db = { withActorContext };
+    controller.ordersService = { [serviceMethod]: serviceCall };
+    const user = { sub: 'admin-user', role: 'SUPER_ADMIN', activeOrg: null } as JwtPayload;
+
+    await expect(invoke(controller, user)).resolves.toBe('scoped-service-result');
+    expect(withActorContext).toHaveBeenCalledWith(
+      {
+        actorKind: 'user',
+        actorId: 'admin-user',
+        actorRole: 'SUPER_ADMIN',
+        activeOrgId: null,
+      },
+      expect.any(Function),
+    );
+    expect(serviceCall).toHaveBeenCalled();
   });
 });
