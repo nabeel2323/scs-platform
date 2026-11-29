@@ -5,7 +5,9 @@
  * Uses `docker exec psql` to avoid Docker Desktop Windows networking issues.
  *
  * Usage: pnpm --filter @scs/api db:demo
- * Requires: docker compose up -d && pnpm db:migrate && pnpm db:seed
+ * Requires: local Docker daemon, SCS_ENVIRONMENT=development|test,
+ * SCS_UAT_CONFIRM=true and SCS_DEMO_SEED_CONFIRM=true.
+ * DOCKER_CONTEXT/DOCKER_HOST must resolve to a local Docker endpoint.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -74,10 +76,15 @@ async function main() {
   // insufficient: the active Docker context itself must resolve locally.
   // DOCKER_CONTEXT takes precedence over DOCKER_HOST in the Docker CLI.
   const contextName = process.env['DOCKER_CONTEXT']?.trim();
-  const contextArgs = contextName ? ['context', 'inspect', contextName] : ['context', 'inspect'];
   const contextEndpoint = execFileSync(
     'docker',
-    [...contextArgs, '--format', '{{.Endpoints.docker.Host}}'],
+    [
+      'context',
+      'inspect',
+      '--format',
+      '{{.Endpoints.docker.Host}}',
+      ...(contextName ? [contextName] : []),
+    ],
     { encoding: 'utf-8' },
   ).trim();
   const dockerHost = contextName ? contextEndpoint : (process.env['DOCKER_HOST']?.trim() || contextEndpoint);
