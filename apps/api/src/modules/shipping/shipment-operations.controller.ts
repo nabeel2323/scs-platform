@@ -678,7 +678,6 @@ export class ShipmentOperationsController {
       throw new UnauthorizedException('Authenticated shipment database context is missing');
     }
 
-    const caller = this.toCallerContext(user);
     return this.db.withActorContext(
       {
         actorKind: 'user',
@@ -686,14 +685,7 @@ export class ShipmentOperationsController {
         actorRole: user.role,
         activeOrgId: user.activeOrg ?? null,
       },
-      async () => {
-        // Match TenantDatabaseContextInterceptor's active-org membership
-        // preflight for routes that use this explicit helper instead.
-        if (typeof user.activeOrg === 'string' && user.activeOrg.trim().length > 0) {
-          await assertActiveOrgMembership(this.db, caller, user.activeOrg);
-        }
-        return operation();
-      },
+      operation,
     );
   }
 
