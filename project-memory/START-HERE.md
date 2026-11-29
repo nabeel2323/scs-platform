@@ -969,3 +969,12 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No database connection, staging or production mutation, migrations, seeds, reset, grants/default ACL/RLS changes, deployment, provider call or worker activation. No reviewers required. PR #138 remains open/draft/unmerged and preserved.
 
 **Next:** open PR to develop, wait for its single CI run, fix any failures in one grouped pass, then merge only if all required checks pass and no release/database side effects are triggered. After merge, continue the remaining full query/constructor inventory without reimplementing existing PR #138 functionality.
+
+
+## 29 November 2026 — expanded shipment operations actor-scope remediation
+
+- Deeper call-chain review found the issue extended beyond the LOST discriminator query: eight routes in `ShipmentOperationsController` delegated DB-backed OrdersService operations without a caller actor transaction because the controller has no class-level tenant interceptor.
+- Fixed all eight: report exception, authorize retry, request RTS (including LOST special flow), approve RTS, reject RTS, complete RTS, get return eligibility, and record return. Each now wraps the full DB-only service operation in `withCallerDatabaseContext(user, ...)`; the LOST lookup and transition share one scope.
+- Hardened `OrdersService.assertShipmentAccessibleForException`: merchant callers must still have an active organization membership after store/org ownership is established. The assigned-driver check remains separate; privileged platform roles retain the intended bypass. This prevents stale activeOrg JWT claims from being treated as proof of current membership.
+- Tests now cover actor context for all delegated route paths, missing caller rejection, LOST cross-tenant fail-closed behavior, and inactive/missing merchant membership denial.
+- One PR CI run is expected for the final grouped PR head. Do not dispatch staging DB audit, release, migration, or seed workflows.
