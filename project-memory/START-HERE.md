@@ -1135,3 +1135,10 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Final cross-check found the release workflow was still passing `STAGING_DATABASE_URL` (migration credential) to the ledger verifier, which correctly rejects owner/privileged roles. Fixed the current PR branch to require a separate protected staging secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` and explicitly use it for both `verify-migration-ledger.mjs` in `release.yml` and the manual `db-access-audit.yml` workflow.
 - The secret is not configured/inferred. Release validation checks presence before DB operations; the read-only script then validates exact DB/approval, role flags, ownership and TLS. This avoids falsely describing the migration credential as a dedicated audit principal.
 - No staging workflow, database connection or mutation occurred.
+
+
+## PR #188 final safety correction — explicit audit role
+
+- Strengthened the dedicated read-only audit contract: staging now requires `SCS_STAGING_READ_ONLY_AUDIT_ROLE`; connected `session_user` and `current_user` must both equal it. The helper unit tests cover missing and mismatched role values.
+- Passed the exact role variable through both `db-access-audit.yml` and the release validate/database jobs. The separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` secret is used for ledger verification and the manual audit; it is never substituted with the migration credential.
+- No role name or secret value was inferred/configured. Missing values fail before DB connection. No staging audit/release was dispatched.
