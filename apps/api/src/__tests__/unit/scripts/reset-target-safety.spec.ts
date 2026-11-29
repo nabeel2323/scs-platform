@@ -69,7 +69,7 @@ describe('direct PostgreSQL reset target safety', () => {
 
   it('requires an exact local reset role and destructive confirmation', () => {
     const missingRole = { ...baseEnv };
-    delete missingRole.SCS_DB_RESET_ROLE;
+    delete missingRole['SCS_DB_RESET_ROLE'];
     expect(() =>
       readResetAuthorization('postgres://scs:secret@localhost:5432/scs_platform', missingRole),
     ).toThrow(/SCS_DB_RESET_ROLE/);
