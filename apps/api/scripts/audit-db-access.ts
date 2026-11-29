@@ -9,7 +9,7 @@
  * It never reads application rows, prints connection strings, or mutates schema.
  */
 import * as fs from 'node:fs';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import {
   assertStagingReadOnlyAuditTarget,
   setStagingReadOnlyAuditActorContext,
@@ -51,10 +51,13 @@ async function main(): Promise<void> {
     },
   });
 
-  const client = await pool.connect();
+  let client: PoolClient | undefined;
+  let transactionStarted = false;
   try {
+    client = await pool.connect();
     await assertStagingReadOnlyAuditTarget(client, 'db-access');
     await client.query('BEGIN READ ONLY');
+    transactionStarted = true;
     await setStagingReadOnlyAuditActorContext(client, 'db-access');
 
     const identity = await client.query<QueryResultRow>(`
@@ -689,15 +692,18 @@ async function main(): Promise<void> {
 
     console.log(JSON.stringify(report, null, 2));
     await client.query('COMMIT');
+    transactionStarted = false;
   } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Preserve the original diagnostic error.
+    if (transactionStarted && client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Preserve the original diagnostic error.
+      }
     }
     throw error;
   } finally {
-    client.release();
+    client?.release();
     await pool.end();
   }
 }
