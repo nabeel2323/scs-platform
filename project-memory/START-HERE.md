@@ -1157,3 +1157,16 @@ The 28 November source review also identified null-org actor-context reuse in th
 - PR #138 remains OPEN/DRAFT/UNMERGED and preserved. No reviewers required. G-002 remains open until protected staging environment config and actual migration/seed role capabilities are verified through approved paths.
 
 **Next:** open one grouped PR, run its single CI, repair all failures together, merge only if all 10 mandatory jobs pass. Continue the all-query AST/caller matrix without touching DB or staging. Keep release hard-disabled.
+
+
+## 29 November 2026 — PR #189 final grant and compatibility corrections
+
+- Continued `fix/g002-migration-rbac-catalog-target-guards` after the initial CI run started. Added a full public-table grant inventory for RBAC and catalog seeding, rather than merely checking required grants: RBAC writes are restricted to permissions/roles/role_permissions; catalog DML is restricted to the explicit catalog table allowlist. Both roles are non-privileged and non-owning.
+- Moved platform category partial unique index DDL from `seed-catalog.ts` to new migration `0078_platform_category_slug_uniqueness.sql`, with a duplicate-slug preflight. Catalog seed role no longer owns categories or performs DDL.
+- Added local container hostname support only via explicit `SCS_LOCAL_DATABASE_HOSTS`; updated `.env.example` and local prod-like Compose migration service to identify local database/role/confirmation explicitly. Test targets remain loopback-only.
+- Replaced the `db:bootstrap:staging` command chain with `scripts/bootstrap-staging.ts`: preflight uses bootstrap DATABASE_URL; RBAC seed uses separate `STAGING_RBAC_SEED_DATABASE_URL`; four existing bootstrap writers use original bootstrap URL. No database connection was made by the orchestrator.
+- Added explicit `db:seed:catalog:production` script and staging target equality check for migration/RBAC/read-only audit. Release validate now requires same DB, three distinct role names and three distinct credential URLs.
+- The first PR #189 CI run `46286259163` on earlier head `78d19f7048aa0ed1db4ca03d1319b01b67647c5f` had Lint/Typecheck, Mobile, Web/Admin, Migration Full Apply and Boundary Lint passing; Integration and Unit/Coverage were still in progress when this note was added. It does not validate the later compatibility/grant/migration changes; wait for the new head's consolidated CI.
+- No staging variables/secrets/role grants were configured, no DB connection/migration/seed/reset/deployment/provider/worker action occurred. Release trigger remains hard-disabled. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** inspect the latest PR #189 head and all CI runs, allow one consolidated CI for the final grouped diff, fix failures in one pass, then merge only if all 10 mandatory jobs pass. Verify post-merge develop CI. Continue only evidence-backed CLI closure; do not enable staging release.
