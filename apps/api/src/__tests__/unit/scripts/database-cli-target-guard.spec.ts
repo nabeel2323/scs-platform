@@ -92,7 +92,7 @@ describe('purpose-specific database CLI target guard', () => {
     await expect(assertConnectedDatabaseCliTarget(wrongRole, policy)).rejects.toThrow('exact approved purpose-specific role');
   });
 
-  it('requires explicit elevated migration approval only when staging prerequisites require elevated capabilities', async () => {
+  it('requires explicit elevated migration approval whenever the staging migration role is elevated', async () => {
     const policy: DatabaseCliTargetPolicy = {
       purpose: 'migration',
       environment: 'staging',
@@ -114,6 +114,46 @@ describe('purpose-specific database CLI target guard', () => {
       ...policy,
       elevatedMigrationApproval: 'I_APPROVE_ELEVATED_STAGING_MIGRATION:scs_stage:scs_migrator',
     })).resolves.toBeUndefined();
+  });
+
+  it('rejects a migration role missing extension prerequisites without the required capability', async () => {
+    const policy: DatabaseCliTargetPolicy = {
+      purpose: 'migration',
+      environment: 'staging',
+      expectedDatabase: 'scs_stage',
+      expectedRole: 'scs_migrator',
+    };
+    const identity = {
+      ...safeIdentity,
+      current_database: 'scs_stage',
+      session_user: 'scs_migrator',
+      current_user: 'scs_migrator',
+      ssl: true,
+      pg_partman_installed: false,
+      is_superuser: false,
+      can_create_role: false,
+    };
+    await expect(assertConnectedDatabaseCliTarget(clientWith([identity]), policy))
+      .rejects.toThrow('not a superuser');
+  });
+
+  it('requires elevated migration approval for CREATEROLE even when bootstrap prerequisites already exist', async () => {
+    const policy: DatabaseCliTargetPolicy = {
+      purpose: 'migration',
+      environment: 'staging',
+      expectedDatabase: 'scs_stage',
+      expectedRole: 'scs_migrator',
+    };
+    const identity = {
+      ...safeIdentity,
+      current_database: 'scs_stage',
+      session_user: 'scs_migrator',
+      current_user: 'scs_migrator',
+      ssl: true,
+      can_create_role: true,
+    };
+    await expect(assertConnectedDatabaseCliTarget(clientWith([identity]), policy))
+      .rejects.toThrow('SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL');
   });
 
   it('enforces least-privilege RBAC seed role flags and table grants', async () => {
