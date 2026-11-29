@@ -647,3 +647,14 @@ A further direct-entrypoint review found two remaining local/test target gaps:
 - `apps/api/scripts/create-admin-user.ts` previously restricted to development/test and local hosts but did not bind the URL path or connected session/effective role to an explicit expected target. It now invokes the shared RBAC-seed target policy before connecting and verifies the same-session database and role before beginning its transaction. It requires the existing `SCS_ADMIN_BOOTSTRAP_CONFIRM=true` plus `SCS_LOCAL_DATABASE_CONFIRM=true`, exact local database and role values.
 
 No token or admin user was issued; no database was connected by these code changes. CI run #1895 is the first consolidated validation of the complete batch; do not mark these source controls validated until it finishes green.
+
+
+## Continuation — 30 November 2026: exact local/test bootstrap and manual workflow invocation
+
+The bootstrap-token CLI and local admin bootstrap now use the shared exact target policy for local/test:
+- `bootstrap-issue-token.ts` calls `resolveDatabaseCliTarget('migration', DATABASE_URL)` and `assertConnectedDatabaseCliTarget` for development/test. Exact DB/role and explicit local/test confirmation are required before token issuance; the staging-specific approval/TLS policy remains separate.
+- Its Testcontainers integration suite derives the expected database and role from the disposable connection URI, sets test-only target confirmation, and restores the prior environment after the suite.
+- `create-admin-user.ts` retains its local UAT and admin-bootstrap confirmations, and now additionally requires exact `SCS_LOCAL_DATABASE`, `SCS_LOCAL_DATABASE_ROLE`, `SCS_LOCAL_DATABASE_CONFIRM=true`, and verifies the same-session database/role before starting its write transaction.
+- No token/admin user was created and no database was connected by these source changes.
+
+The manual audit workflow on both branches now invokes the actual script with `pnpm --filter @scs/api exec tsx scripts/audit-db-access.ts`; no `db:audit-access` package script exists. The workflow was not dispatched.
