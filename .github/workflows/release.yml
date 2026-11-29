@@ -397,6 +397,19 @@ jobs:
             echo "✗ Migration and RBAC seed target databases must match the approved staging target."
             exit 1
           fi
+
+          if [ "$SCS_STAGING_MIGRATION_ROLE" = "$SCS_STAGING_RBAC_SEED_ROLE" ] ||
+             [ "$SCS_STAGING_MIGRATION_ROLE" = "$SCS_STAGING_READ_ONLY_AUDIT_ROLE" ] ||
+             [ "$SCS_STAGING_RBAC_SEED_ROLE" = "$SCS_STAGING_READ_ONLY_AUDIT_ROLE" ]; then
+            echo "✗ Migration, RBAC seed, and read-only audit must use three distinct database roles."
+            exit 1
+          fi
+          if [ "$STAGING_DATABASE_URL" = "$STAGING_RBAC_SEED_DATABASE_URL" ] ||
+             [ "$STAGING_DATABASE_URL" = "$STAGING_READ_ONLY_AUDIT_DATABASE_URL" ] ||
+             [ "$STAGING_RBAC_SEED_DATABASE_URL" = "$STAGING_READ_ONLY_AUDIT_DATABASE_URL" ]; then
+            echo "✗ Migration, RBAC seed, and read-only audit must use three distinct database credentials."
+            exit 1
+          fi
           
           echo "✓ All required secrets and variables are configured"
           echo "  RENDER_SERVICE_ID: [PRESENT]"
