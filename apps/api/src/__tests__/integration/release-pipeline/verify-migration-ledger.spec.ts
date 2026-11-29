@@ -32,6 +32,19 @@ const apiRoot = path.resolve(__dirname, '..', '..', '..', '..');
 const scriptPath = path.resolve(apiRoot, 'scripts', 'verify-migration-ledger.mjs');
 const migrationsDir = path.resolve(apiRoot, '..', '..', 'infra', 'drizzle', 'migrations');
 
+function testEnv(overrides: Record<string, string | undefined> = {}) {
+  const parsed = new URL(connectionString);
+  const database = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''));
+  return {
+    ...process.env,
+    DATABASE_URL: connectionString,
+    SCS_ENVIRONMENT: 'test',
+    SCS_TEST_DATABASE: database,
+    SCS_TEST_DATABASE_CONFIRM: 'true',
+    ...overrides,
+  };
+}
+
 describe('Migration Ledger Verification', () => {
   let container: StartedPostgreSqlContainer;
   let pool: pg.Pool;
@@ -56,7 +69,7 @@ describe('Migration Ledger Verification', () => {
 
   describe('Script execution', () => {
     it('should exit with code 2 when DATABASE_URL is missing', () => {
-      const env = { ...process.env };
+      const env = testEnv();
       delete env['DATABASE_URL'];
 
       expect(() => {
@@ -64,11 +77,23 @@ describe('Migration Ledger Verification', () => {
       }).toThrow();
     });
 
-    it('should exit with code 2 when _migration_log table does not exist', async () => {
+    it('requires exact staging read-only target approval before opening a connection', () => {
       const env = {
         ...process.env,
-        DATABASE_URL: connectionString,
+        DATABASE_URL: 'postgres://invalid:invalid@127.0.0.1:1/postgres',
+        SCS_ENVIRONMENT: 'staging',
+        SCS_STAGING_READ_ONLY_AUDIT_DATABASE: 'scs_staging',
+        SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: '',
+        PGSSLROOTCERT: '/nonexistent/staging-ca.pem',
       };
+      const run = spawnSync('node', [scriptPath], { env, encoding: 'utf8' });
+      expect(run.status).toBe(2);
+      expect(run.stderr).toContain('SCS_STAGING_READ_ONLY_AUDIT_APPROVAL');
+      expect(run.stderr).not.toContain('ECONNREFUSED');
+    });
+
+    it('should exit with code 2 when _migration_log table does not exist', async () => {
+      const env = testEnv();
 
       try {
         execSync(`node ${scriptPath}`, { env, stdio: 'pipe' });
@@ -96,10 +121,7 @@ describe('Migration Ledger Verification', () => {
         await pool.query('INSERT INTO _migration_log (name) VALUES ($1)', [file]);
       }
 
-      const env = {
-        ...process.env,
-        DATABASE_URL: connectionString,
-      };
+      const env = testEnv();
 
       const output = execSync(`node ${scriptPath}`, { env, encoding: 'utf8' });
       expect(output).toContain('VERIFICATION PASSED');
@@ -123,10 +145,7 @@ describe('Migration Ledger Verification', () => {
         await pool.query('INSERT INTO _migration_log (name) VALUES ($1)', [file]);
       }
 
-      const env = {
-        ...process.env,
-        DATABASE_URL: connectionString,
-      };
+      const env = testEnv();
 
       try {
         execSync(`node ${scriptPath}`, { env, stdio: 'pipe' });
@@ -156,10 +175,7 @@ describe('Migration Ledger Verification', () => {
       }
       await pool.query('INSERT INTO _migration_log (name) VALUES ($1)', ['9999-orphaned-migration.sql']);
 
-      const env = {
-        ...process.env,
-        DATABASE_URL: connectionString,
-      };
+      const env = testEnv();
 
       // The script logs the summary to stdout and the orphan WARNING to stderr; merge
       // both so this test asserts the exit-0-with-warning behavior end to end.
@@ -191,11 +207,7 @@ describe('Migration Ledger Verification', () => {
       const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scs-migrations-empty-'));
 
       try {
-        const env = {
-          ...process.env,
-          DATABASE_URL: connectionString,
-          MIGRATIONS_DIR: emptyDir,
-        };
+        const env = testEnv({ MIGRATIONS_DIR: emptyDir });
 
         const output = execSync(`node ${scriptPath}`, { env, encoding: 'utf8' });
         expect(output).toContain('Found 0 migration file(s)');
@@ -217,11 +229,7 @@ describe('Migration Ledger Verification', () => {
       const missingDir = path.join(os.tmpdir(), `scs-migrations-missing-${process.pid}-${Date.now()}`);
       expect(fs.existsSync(missingDir)).toBe(false);
 
-      const env = {
-        ...process.env,
-        DATABASE_URL: connectionString,
-        MIGRATIONS_DIR: missingDir,
-      };
+      const env = testEnv({ MIGRATIONS_DIR: missingDir });
 
       try {
         execSync(`node ${scriptPath}`, { env, stdio: 'pipe' });
@@ -248,10 +256,7 @@ describe('Migration Ledger Verification', () => {
         await pool.query('INSERT INTO _migration_log (name) VALUES ($1)', [file.toUpperCase()]);
       }
 
-      const env = {
-        ...process.env,
-        DATABASE_URL: connectionString,
-      };
+      const env = testEnv();
 
       try {
         execSync(`node ${scriptPath}`, { env, stdio: 'pipe' });
