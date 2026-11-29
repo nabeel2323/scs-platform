@@ -10,6 +10,10 @@
  *   SCS_ENVIRONMENT     Explicitly named target environment:
  *                       development | test | staging | production
  *   SCS_OPERATOR        Name/identifier of the operator issuing the token
+ *   Staging only:
+ *     SCS_STAGING_BOOTSTRAP_CONFIRM=true
+ *     SCS_STAGING_BOOTSTRAP_DATABASE=<exact current_database()>
+ *     SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>
  *
  * Flags:
  *   --ttl-seconds       Token lifetime in seconds (default: 86400 = 24h;
@@ -149,6 +153,10 @@ Required env vars:
   DATABASE_URL        PostgreSQL connection string (never printed)
   SCS_ENVIRONMENT     development | test | staging | production
   SCS_OPERATOR        Operator name/identifier
+  Staging only:
+    SCS_STAGING_BOOTSTRAP_CONFIRM=true
+    SCS_STAGING_BOOTSTRAP_DATABASE=<exact target database>
+    SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>
 
 Flags:
   --ttl-seconds       Token lifetime in seconds (default: 86400, min: 300, max: 604800)
@@ -162,6 +170,8 @@ Operator safety:
     DATABASE_URL.
   - DATABASE_URL is never printed or logged.
   - Production requires --confirm-production.
+  - Staging requires an exact database name and purpose-specific approval token;
+    the connected database, session/effective role and verified TLS are checked.
   - The plaintext token is shown exactly once on stdout and never stored.
 `);
       process.exit(0);
