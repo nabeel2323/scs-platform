@@ -70,7 +70,7 @@ describe('Migration Ledger Verification', () => {
 
   describe('Script execution', () => {
     it('should exit with code 2 when DATABASE_URL is missing', () => {
-      const env = testEnv();
+      const env: NodeJS.ProcessEnv = testEnv();
       delete env['DATABASE_URL'];
 
       expect(() => {
