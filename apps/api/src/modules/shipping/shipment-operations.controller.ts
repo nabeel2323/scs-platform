@@ -678,6 +678,7 @@ export class ShipmentOperationsController {
       throw new UnauthorizedException('Authenticated shipment database context is missing');
     }
 
+    const caller = this.toCallerContext(user);
     return this.db.withActorContext(
       {
         actorKind: 'user',
@@ -685,7 +686,14 @@ export class ShipmentOperationsController {
         actorRole: user.role,
         activeOrgId: user.activeOrg ?? null,
       },
-      operation,
+      async () => {
+        // Match TenantDatabaseContextInterceptor's active-org membership
+        // preflight for routes that use this explicit helper instead.
+        if (typeof user.activeOrg === 'string' && user.activeOrg.trim().length > 0) {
+          await assertActiveOrgMembership(this.db, caller, user.activeOrg);
+        }
+        return operation();
+      },
     );
   }
 
@@ -713,7 +721,9 @@ export class ShipmentOperationsController {
       throw new BadRequestException('exceptionType is required');
     }
     const caller = this.toCallerContext(user);
-    return this.ordersService.reportShipmentException(id, body.exceptionType, body.notes, caller);
+    return this.withCallerDatabaseContext(user, () =>
+      this.ordersService.reportShipmentException(id, body.exceptionType, body.notes, caller),
+    );
   }
 
   // ── POST /v1/shipments/:id/retry ─────────────────────────────────────────
@@ -725,7 +735,9 @@ export class ShipmentOperationsController {
   @HttpCode(200)
   async authorizeRetry(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     const caller = this.toCallerContext(user);
-    return this.ordersService.authorizeShipmentRetry(id, caller);
+    return this.withCallerDatabaseContext(user, () =>
+      this.ordersService.authorizeShipmentRetry(id, caller),
+    );
   }
 
   // ── POST /v1/shipments/:id/rts ───────────────────────────────────────────
@@ -742,26 +754,24 @@ export class ShipmentOperationsController {
   ) {
     const caller = this.toCallerContext(user);
 
-    // LOST special flow: ADMIN can request+approve atomically
-    if (body?.notes && this.isAdminRole(caller.role)) {
-      // This controller does not use a class-wide tenant interceptor. Keep
-      // even the LOST-flow discriminator read inside the verified caller scope
-      // and validate the shipment -> store -> order ownership chain before
-      // selecting the privileged transition.
-      const shipment = await this.withCallerDatabaseContext(user, async () => {
-        const current = await this.db.db.query.shipments.findFirst({
+    // Neither the controller nor the delegated OrdersService method installs
+    // a request interceptor. Keep the discriminator read and the complete
+    // state transition inside one caller actor transaction.
+    return this.withCallerDatabaseContext(user, async () => {
+      // LOST special flow: ADMIN can request+approve atomically.
+      if (body?.notes && this.isAdminRole(caller.role)) {
+        const shipment = await this.db.db.query.shipments.findFirst({
           where: eq(shipments.id, id),
         });
-        if (!current) throw new NotFoundException('Shipment not found');
-        await this.assertShipmentAccessible(current, caller);
-        return current;
-      });
-      if ((shipment as any)['exceptionType'] === 'LOST') {
-        return this.ordersService.requestAndApproveLostRTS(id, body.notes, caller);
+        if (!shipment) throw new NotFoundException('Shipment not found');
+        await this.assertShipmentAccessible(shipment, caller);
+        if ((shipment as any)['exceptionType'] === 'LOST') {
+          return this.ordersService.requestAndApproveLostRTS(id, body.notes, caller);
+        }
       }
-    }
 
-    return this.ordersService.requestRTS(id, body?.notes, caller);
+      return this.ordersService.requestRTS(id, body?.notes, caller);
+    });
   }
 
   // ── POST /v1/shipments/:id/rts/approve ────────────────────────────────────
@@ -773,7 +783,7 @@ export class ShipmentOperationsController {
   @HttpCode(200)
   async approveRTS(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     const caller = this.toCallerContext(user);
-    return this.ordersService.approveRTS(id, caller);
+    return this.withCallerDatabaseContext(user, () => this.ordersService.approveRTS(id, caller));
   }
 
   // ── POST /v1/shipments/:id/rts/reject ─────────────────────────────────────
@@ -792,7 +802,9 @@ export class ShipmentOperationsController {
       throw new BadRequestException('Rejection notes are mandatory');
     }
     const caller = this.toCallerContext(user);
-    return this.ordersService.rejectRTS(id, body.notes, caller);
+    return this.withCallerDatabaseContext(user, () =>
+      this.ordersService.rejectRTS(id, body.notes, caller),
+    );
   }
 
   // ── POST /v1/shipments/:id/rts/complete ───────────────────────────────────
@@ -808,7 +820,9 @@ export class ShipmentOperationsController {
     @Body() body: { notes?: string },
   ) {
     const caller = this.toCallerContext(user);
-    return this.ordersService.completeRTS(id, body?.notes, caller);
+    return this.withCallerDatabaseContext(user, () =>
+      this.ordersService.completeRTS(id, body?.notes, caller),
+    );
   }
 
   // ── GET /v1/shipments/:id/return-eligibility ──────────────────────────────
@@ -822,7 +836,9 @@ export class ShipmentOperationsController {
   @RequirePermission('fulfillment:shipments:return')
   async getReturnEligibility(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     const caller = this.toCallerContext(user);
-    return this.ordersService.getReturnEligibility(id, caller);
+    return this.withCallerDatabaseContext(user, () =>
+      this.ordersService.getReturnEligibility(id, caller),
+    );
   }
 
   // ── POST /v1/shipments/:id/return ─────────────────────────────────────────
@@ -835,7 +851,9 @@ export class ShipmentOperationsController {
   async recordReturn(@Param('id') id: string, @CurrentUser() user: JwtPayload, @Body() body: any) {
     const caller = this.toCallerContext(user);
     const lines = this.validateReturnBody(body);
-    return this.ordersService.recordReturn(id, lines, caller);
+    return this.withCallerDatabaseContext(user, () =>
+      this.ordersService.recordReturn(id, lines, caller),
+    );
   }
 
   /**
