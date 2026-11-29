@@ -78,6 +78,8 @@ function createReturnEngine(fixture: ReturnFixture) {
     shipments: { findFirst: vi.fn().mockResolvedValue(fixture.shipment ?? null) },
     orders: { findFirst: vi.fn().mockResolvedValue(fixture.order ?? null) },
     stores: { findFirst: vi.fn().mockResolvedValue(fixture.store ?? null) },
+    organizationMembers: { findFirst: vi.fn().mockResolvedValue({ id: 'membership-1' }) },
+    organizations: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
     orderItems: { findMany: vi.fn().mockResolvedValue(fixture.orderItems ?? []) },
   };
 
