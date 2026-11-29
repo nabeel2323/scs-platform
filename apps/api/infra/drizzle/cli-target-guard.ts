@@ -215,6 +215,8 @@ type TableGrantRow = {
   can_truncate: boolean;
   can_references: boolean;
   can_trigger: boolean;
+  any_column_insert: boolean;
+  any_column_update: boolean;
 };
 
 async function assertPublicTableGrantAllowlist(
@@ -232,7 +234,9 @@ async function assertPublicTableGrantAllowlist(
       has_table_privilege(current_user, relation.oid, 'DELETE') AS can_delete,
       has_table_privilege(current_user, relation.oid, 'TRUNCATE') AS can_truncate,
       has_table_privilege(current_user, relation.oid, 'REFERENCES') AS can_references,
-      has_table_privilege(current_user, relation.oid, 'TRIGGER') AS can_trigger
+      has_table_privilege(current_user, relation.oid, 'TRIGGER') AS can_trigger,
+      has_any_column_privilege(current_user, relation.oid, 'INSERT') AS any_column_insert,
+      has_any_column_privilege(current_user, relation.oid, 'UPDATE') AS any_column_update
     FROM pg_class AS relation
     JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
     WHERE namespace.nspname = 'public'
@@ -270,6 +274,9 @@ async function assertPublicTableGrantAllowlist(
         throw new Error(purpose + ' role has an unnecessary ' + privilege + ' grant on public.' + table + '.');
       }
     }
+    if (!requiredPrivileges.includes('UPDATE') && row.any_column_update) {
+      throw new Error(purpose + ' role has an unnecessary column-level UPDATE grant on public.' + table + '.');
+    }
   }
 
   for (const row of rows) {
@@ -281,6 +288,8 @@ async function assertPublicTableGrantAllowlist(
       row.can_truncate && 'TRUNCATE',
       row.can_references && 'REFERENCES',
       row.can_trigger && 'TRIGGER',
+      row.any_column_insert && 'column-level INSERT',
+      row.any_column_update && 'column-level UPDATE',
     ].filter(Boolean);
     if (extra.length > 0) {
       throw new Error(
@@ -304,6 +313,18 @@ export async function assertConnectedDatabaseCliTarget(
       database_role.rolbypassrls AS bypass_rls,
       database_role.rolcreaterole AS can_create_role,
       database_role.rolcreatedb AS can_create_database,
+      has_schema_privilege(current_user, 'public', 'CREATE') AS can_create_public_schema_objects,
+      EXISTS (
+        SELECT 1 FROM pg_class AS sequence
+        JOIN pg_namespace AS namespace ON namespace.oid = sequence.relnamespace
+        WHERE namespace.nspname = 'public'
+          AND sequence.relkind = 'S'
+          AND (
+            has_sequence_privilege(current_user, sequence.oid, 'USAGE') OR
+            has_sequence_privilege(current_user, sequence.oid, 'SELECT') OR
+            has_sequence_privilege(current_user, sequence.oid, 'UPDATE')
+          )
+      ) AS has_public_sequence_privileges,
       pg_stat_ssl.ssl AS ssl,
       EXISTS (
         SELECT 1 FROM pg_namespace
@@ -364,6 +385,8 @@ export async function assertConnectedDatabaseCliTarget(
     if (identity.can_create_role) unsafe.push('CREATEROLE');
     if (identity.can_create_database) unsafe.push('CREATEDB');
     if (identity.owns_public_schema) unsafe.push('owns public schema');
+    if (identity.can_create_public_schema_objects) unsafe.push('CREATE on public schema');
+    if (identity.has_public_sequence_privileges) unsafe.push('public sequence privileges');
     if ((identity.owned_public_tables as string[]).length > 0) unsafe.push('owns public tables');
     if (unsafe.length) throw new Error('RBAC seed role exceeds its least-privilege contract: ' + unsafe.join(', '));
     await assertPublicTableGrantAllowlist(
@@ -382,6 +405,8 @@ export async function assertConnectedDatabaseCliTarget(
     if (identity.can_create_role) unsafe.push('CREATEROLE');
     if (identity.can_create_database) unsafe.push('CREATEDB');
     if (identity.owns_public_schema) unsafe.push('owns public schema');
+    if (identity.can_create_public_schema_objects) unsafe.push('CREATE on public schema');
+    if (identity.has_public_sequence_privileges) unsafe.push('public sequence privileges');
     if ((identity.owned_public_tables as string[]).length > 0) {
       unsafe.push('owns public tables');
     }
