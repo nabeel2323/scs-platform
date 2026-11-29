@@ -73,3 +73,67 @@ describe('bootstrap token target preflight', () => {
       .rejects.toThrow(/superuser.*TLS disabled or unverified/);
   });
 });
+
+
+describe('bootstrap token local/test target preflight', () => {
+  const databaseUrl = 'postgresql://scs:secret@localhost:5432/scs_platform';
+  const localEnv = {
+    SCS_ENVIRONMENT: 'development',
+    SCS_LOCAL_DATABASE: 'scs_platform',
+    SCS_LOCAL_DATABASE_ROLE: 'scs_local_admin',
+    SCS_LOCAL_DATABASE_CONFIRM: 'true',
+  };
+
+  it('requires exact local target and connected role before token issuance', async () => {
+    vi.stubEnv('SCS_ENVIRONMENT', localEnv.SCS_ENVIRONMENT);
+    vi.stubEnv('SCS_LOCAL_DATABASE', localEnv.SCS_LOCAL_DATABASE);
+    vi.stubEnv('SCS_LOCAL_DATABASE_ROLE', localEnv.SCS_LOCAL_DATABASE_ROLE);
+    vi.stubEnv('SCS_LOCAL_DATABASE_CONFIRM', localEnv.SCS_LOCAL_DATABASE_CONFIRM);
+
+    const query = vi.fn().mockResolvedValue({
+      rows: [{
+        current_database: 'scs_platform',
+        session_user: 'scs_local_admin',
+        current_user: 'scs_local_admin',
+      }],
+    });
+    await expect(assertBootstrapTokenTarget({ query } as any, 'development', databaseUrl)).resolves.toBeUndefined();
+    expect(query).toHaveBeenCalledOnce();
+  });
+
+  it('rejects remote local/test URLs before opening an identity query', async () => {
+    vi.stubEnv('SCS_ENVIRONMENT', localEnv.SCS_ENVIRONMENT);
+    vi.stubEnv('SCS_LOCAL_DATABASE', localEnv.SCS_LOCAL_DATABASE);
+    vi.stubEnv('SCS_LOCAL_DATABASE_ROLE', localEnv.SCS_LOCAL_DATABASE_ROLE);
+    vi.stubEnv('SCS_LOCAL_DATABASE_CONFIRM', localEnv.SCS_LOCAL_DATABASE_CONFIRM);
+
+    const query = vi.fn();
+    await expect(
+      assertBootstrapTokenTarget(
+        { query } as any,
+        'development',
+        'postgresql://scs:secret@db.example.com:5432/scs_platform',
+      ),
+    ).rejects.toThrow(/loopback PostgreSQL hosts/);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('rejects a connected database or role that differs from the exact local target', async () => {
+    vi.stubEnv('SCS_ENVIRONMENT', localEnv.SCS_ENVIRONMENT);
+    vi.stubEnv('SCS_LOCAL_DATABASE', localEnv.SCS_LOCAL_DATABASE);
+    vi.stubEnv('SCS_LOCAL_DATABASE_ROLE', localEnv.SCS_LOCAL_DATABASE_ROLE);
+    vi.stubEnv('SCS_LOCAL_DATABASE_CONFIRM', localEnv.SCS_LOCAL_DATABASE_CONFIRM);
+
+    const wrongDatabase = vi.fn().mockResolvedValue({
+      rows: [{ current_database: 'other_db', session_user: 'scs_local_admin', current_user: 'scs_local_admin' }],
+    });
+    await expect(assertBootstrapTokenTarget({ query: wrongDatabase } as any, 'development', databaseUrl))
+      .rejects.toThrow(/exact approved database target/);
+
+    const wrongRole = vi.fn().mockResolvedValue({
+      rows: [{ current_database: 'scs_platform', session_user: 'postgres', current_user: 'postgres' }],
+    });
+    await expect(assertBootstrapTokenTarget({ query: wrongRole } as any, 'development', databaseUrl))
+      .rejects.toThrow(/exact approved purpose-specific role/);
+  });
+});
