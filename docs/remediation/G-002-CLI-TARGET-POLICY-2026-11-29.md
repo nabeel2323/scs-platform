@@ -182,3 +182,8 @@ A final workflow cross-check found that the previous release workflow still supp
 - The existing exact target/approval variables remain required; the read-only role must match the helper's restrictions after connection.
 
 The new secret is not configured or inferred here. If it is absent, release validation fails before opening a database connection. No staging workflow or DB connection was run.
+
+
+### Exact read-only role identity added — 29 November 2026
+
+The read-only ledger and manual audit contracts now also require `SCS_STAGING_READ_ONLY_AUDIT_ROLE` as an explicit staging environment variable. The connected `session_user` and `current_user` must both equal that exact role name, in addition to the exact database, approval, TLS, non-privileged flags and non-owning public-schema/table checks. The read-only audit workflow and release validation both require/pass the role variable. The new secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` is the actual connection credential used by both workflows; it is not the migration URL. Neither the role name nor secret value was guessed or configured. Missing configuration fails before the connection.
