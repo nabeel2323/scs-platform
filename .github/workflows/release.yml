@@ -156,6 +156,7 @@ jobs:
     env:
       RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
       SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
+      SCS_STAGING_READ_ONLY_AUDIT_ROLE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_ROLE }}
       SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
     # Runs for both invocation modes:
     #   - workflow_call from CI  -> github.event_name mirrors the CALLER event ('push')
@@ -358,6 +359,10 @@ jobs:
             echo "✗ Missing required variable: SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
             exit 1
           fi
+          if [ -z "${SCS_STAGING_READ_ONLY_AUDIT_ROLE:-}" ]; then
+            echo "✗ Missing required variable: SCS_STAGING_READ_ONLY_AUDIT_ROLE"
+            exit 1
+          fi
           if [ "${SCS_STAGING_READ_ONLY_AUDIT_APPROVAL:-}" != "I_APPROVE_STAGING_READ_ONLY_AUDIT:$SCS_STAGING_READ_ONLY_AUDIT_DATABASE" ]; then
             echo "✗ SCS_STAGING_READ_ONLY_AUDIT_APPROVAL does not match the exact staging database."
             exit 1
@@ -530,6 +535,7 @@ jobs:
           NODE_ENV: staging
           SCS_ENVIRONMENT: staging
           SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
+          SCS_STAGING_READ_ONLY_AUDIT_ROLE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_ROLE }}
           SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
         run: |
           set -euo pipefail
