@@ -459,3 +459,31 @@ The inspected Drizzle modules use .unique() for selected single-column keys (use
 This is an ORM representation boundary, not by itself a defect: migration-owned constraints can be intentional, and no migration/DDL or application code should be altered solely to make Drizzle declarations look symmetrical. Each migration-owned rule must remain in the documented source-of-truth ledger and be tested where application behavior depends on it.
 
 This pass is still bounded: it re-opened the exact high-value migration families listed above and selected matching schema modules, but it is not yet a machine-generated exhaustive inventory of all unique/index/CHECK DDL and all 25 schema modules. Remaining work is to enumerate every migration line and all schema builders, verify later drop/replace history, and identify any schema-only declaration. No live catalog parity is asserted.
+
+
+## Full Drizzle schema-builder scan — all 25 schema-barrel modules — 29 November 2026
+
+All 25 source files re-exported by apps/api/src/drizzle/schema.ts were fetched from develop and scanned for column .unique(), uniqueIndex(), index(), and check() declarations. The source-level scan found:
+
+- 15 column .unique() declarations across identity, merchant, catalog, taxonomy, orders, payments and bootstrap schemas.
+- Two uniqueIndex() declarations: store_members(store_id,user_id) in merchant.schema.ts and credential-scoped carrier webhook deduplication in shipping.schema.ts.
+- Two ordinary index() declarations, both on store_members(store_id) and store_members(user_id) in merchant.schema.ts.
+- Zero Drizzle check() declarations in the 25 schema modules.
+
+### Crosswalk corrections and newly confirmed matches
+
+- Migration 0054 store_members UNIQUE(store_id,user_id) is represented by merchant.schema.ts uniqueIndex('uq_store_members_store_user'); the same schema's two ordinary indexes match 0054's store/user lookup indexes. The role/status CHECKs in 0054 remain migration-owned.
+- Migration 0072 drops the prior global carrier-webhook dedup constraint/index and creates the partial unique index on (credential_id,external_delivery_id) WHERE credential_id IS NOT NULL. shipping.schema.ts declares the same named uniqueIndex with the same predicate; this is a matched Drizzle representation, not an omitted migration-only index.
+- Migration 0075 payment_proof_upload_intents.storage_key UNIQUE is represented by payments.schema.ts storageKey.unique(). Its size/status/attempt/lease-consistency CHECKs are migration-owned; no check() builder exists.
+- Migration 0067 bootstrap_authorizations.token_digest UNIQUE is represented by system/bootstrap.schema.ts tokenDigest.unique().
+- Migration 0010 master_orders.idempotency_key UNIQUE and order_financial_breakdown.order_id UNIQUE are represented by orders.schema.ts idempotencyKey.unique() and orderId.unique().
+- Migration 0023 attribute_definitions.code UNIQUE and attribute_groups.name UNIQUE are represented by catalog.taxonomy.schema.ts code.unique() and name.unique(). The attribute_options(attribute_id,value) composite unique remains migration-owned.
+- Migration 0024 product_types(code,version) and product_type_attributes(product_type_id,attribute_definition_id) composite unique rules are not declared with Drizzle unique builders in the inspected taxonomy schema; migration-owned.
+- Migration 0057 product_offer_review_state(offer_id,review_cycle_id) unique is not declared with a Drizzle unique builder in catalog.offer.schema.ts; migration-owned.
+- Migration 0054 is therefore removed from the earlier generic list of unrepresented composite uniques. The store-member pair is represented by a Drizzle uniqueIndex builder.
+
+### Consolidated ORM boundary
+
+The scan confirms Drizzle currently models selected column uniqueness and the two explicit composite/partial unique indexes above, plus the two store-member lookup indexes. It does not model SQL CHECK constraints in any of the 25 modules. Many other SQL composite uniques and partial unique indexes are intentionally or historically migration-owned and are documented by comments or not mentioned in schema code. Those comments do not create ORM constraints.
+
+This scan is exact for builder-call presence in the 25 schema-barrel files at the current develop baseline. It does not prove that every SQL object has been mapped to a final object after all migrations; the full 77-file DDL ledger and later replacement/drop crosswalk remain in progress. No DB catalog parity is asserted.
