@@ -134,8 +134,8 @@ async function main() {
 
   const target = validatePreConnectConfiguration(connectionString);
   console.log('Migration Ledger Verification');
-  console.log('==============================\\n');
-  console.log(`Migrations directory: ${migrationsDir}\\n`);
+  console.log('==============================\n');
+  console.log(`Migrations directory: ${migrationsDir}\n`);
 
   if (!fs.existsSync(migrationsDir)) fail(`Migrations directory not found: ${migrationsDir}`);
 
@@ -195,7 +195,7 @@ async function main() {
 
     if (missing.length > 0) {
       console.error('✗ VERIFICATION FAILED');
-      console.error(`\\n${missing.length} migration file(s) not recorded in _migration_log:`);
+      console.error(`\n${missing.length} migration file(s) not recorded in _migration_log:`);
       for (const file of missing) console.error(`  - ${file}`);
       fail('Migration ledger is missing one or more migration files.', 1);
     }
@@ -208,7 +208,7 @@ async function main() {
     await client.query('COMMIT');
     transactionOpen = false;
     console.log('✓ VERIFICATION PASSED');
-    console.log(`\\nAll ${migrationFiles.length} migration file(s) are recorded in _migration_log.`);
+    console.log(`\nAll ${migrationFiles.length} migration file(s) are recorded in _migration_log.`);
   } finally {
     if (client) {
       if (transactionOpen) {
