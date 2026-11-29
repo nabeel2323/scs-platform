@@ -60,6 +60,8 @@ describe('local UAT safety guard', () => {
       'tcp://docker.example.com:2375',
       'ssh://user@remote-docker.example.com',
       'http://localhost:2375',
+      'unix://remote-host/var/run/docker.sock',
+      'npipe://remote-host/pipe/docker_engine',
       'not-a-docker-endpoint',
     ]) {
       expect(() => assertLocalUatExecution('test-script', { dockerHost })).toThrow(/Docker endpoint/);
