@@ -49,7 +49,7 @@ jobs:
 
       - name: Run read-only database access audit
         env:
-          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.STAGING_READ_ONLY_AUDIT_DATABASE_URL }}
           PGSSLROOTCERT: ${{ runner.temp }}/staging-ca.crt
           NODE_ENV: staging
           SCS_ENVIRONMENT: staging
