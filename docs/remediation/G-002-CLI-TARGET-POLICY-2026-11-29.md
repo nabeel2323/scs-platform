@@ -170,3 +170,15 @@ A follow-up branch now hardens `verify-migration-ledger.mjs` as a true read-only
 - Integration coverage was adapted to disposable loopback Postgres and adds a no-connect test for missing staging approval. No staging workflow was run and no database was connected.
 
 This closes the source-level ledger verifier bypass when the protected staging variables are configured. It does not resolve the migration and RBAC/catalog seed principal capability contracts. The migration runner still needs evidence-backed DDL role policy; RBAC seed needs a dedicated role/table privilege contract; catalog seed is not part of the release sequence and must remain explicitly invoked. Do not mark G-002 fully closed yet.
+
+
+### Dedicated read-only database credential correction — 29 November 2026
+
+A final workflow cross-check found that the previous release workflow still supplied the migration credential to the ledger verifier, despite the verifier's non-owning/read-only role requirements. This has been corrected in the current branch:
+
+- New protected staging secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` is required by the release validate job before any database-release work.
+- The release ledger verifier explicitly receives that read-only URL, not `STAGING_DATABASE_URL` (the migration credential).
+- The manual `db-access-audit.yml` workflow also uses `STAGING_READ_ONLY_AUDIT_DATABASE_URL`.
+- The existing exact target/approval variables remain required; the read-only role must match the helper's restrictions after connection.
+
+The new secret is not configured or inferred here. If it is absent, release validation fails before opening a database connection. No staging workflow or DB connection was run.
