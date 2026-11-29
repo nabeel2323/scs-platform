@@ -49,6 +49,10 @@ import { isProductionLikeEnv } from '../config/env-gate';
 import { RUNTIME_DATABASE_IDENTITY_SQL } from '../common/database/runtime-database-identity';
 import { setOperatorActorContext } from '../common/database/operator-actor-context';
 import { assertStagingBootstrapTarget } from '../../scripts/staging-bootstrap-safety';
+import {
+  assertConnectedDatabaseCliTarget,
+  resolveDatabaseCliTarget,
+} from '../../infra/drizzle/cli-target-guard';
 
 type Environment = 'development' | 'test' | 'staging' | 'production';
 
@@ -197,7 +201,17 @@ const ISSUANCE_ADVISORY_LOCK_KEY = 0x53435343; // 'SCSC'
 export async function assertBootstrapTokenTarget(
   client: Pick<Client, 'query'>,
   environment: Environment,
+  databaseUrl?: string,
 ): Promise<void> {
+  if (environment === 'development' || environment === 'test') {
+    if (!databaseUrl) {
+      throw new Error('DATABASE_URL is required to verify the local bootstrap-token target.');
+    }
+    const policy = resolveDatabaseCliTarget('migration', databaseUrl);
+    await assertConnectedDatabaseCliTarget(client, policy);
+    return;
+  }
+
   if (environment === 'staging') {
     // Reuse the purpose-specific staging bootstrap target contract. It verifies
     // the exact database, operator approval, session/effective identity,
@@ -272,7 +286,7 @@ export async function issueToken(
     await client.connect();
     connected = true;
 
-    await assertBootstrapTokenTarget(client, environment);
+    await assertBootstrapTokenTarget(client, environment, databaseUrl);
 
     await client.query('BEGIN');
 
