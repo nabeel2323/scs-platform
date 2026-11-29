@@ -570,3 +570,17 @@ The new secret is not configured or inferred here. If it is absent, release vali
 ### Exact read-only role identity added — 29 November 2026
 
 The read-only ledger and manual audit contracts now also require `SCS_STAGING_READ_ONLY_AUDIT_ROLE` as an explicit staging environment variable. The connected `session_user` and `current_user` must both equal that exact role name, in addition to the exact database, approval, TLS, non-privileged flags and non-owning public-schema/table checks. The read-only audit workflow and release validation both require/pass the role variable. The new secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` is the actual connection credential used by both workflows; it is not the migration URL. Neither the role name nor secret value was guessed or configured. Missing configuration fails before the connection.
+
+
+## Migration/RBAC/catalog CLI target guard implementation — 29 November 2026
+
+- Added `apps/api/infra/drizzle/cli-target-guard.ts` and applied it to `migrate-pg.ts`, `seed-pg.ts`, and `seed-catalog.ts`.
+- The three CLIs now require explicit environment, purpose-specific staging target/role/approval and mandatory verified CA before opening a pool; local/test requires explicit confirmation, exact DB/role and loopback URL. Production/unknown environments are denied.
+- Migration preflight checks the connected exact DB/session role/TLS and prerequisite presence for `anon`, `authenticated`, and `pg_partman`. Missing prerequisites require relevant connected role capability plus a second exact elevated-role approval. Do not impose a blanket no-CREATEROLE/no-ownership migration rule because migrations 0013/0076 have real extension/role bootstrap requirements.
+- RBAC seed's staging role is restricted to SELECT/INSERT on `permissions`, `roles`, `role_permissions` and rejects superuser/BYPASSRLS/CREATEROLE/CREATEDB/public-schema or table ownership.
+- Catalog seed requires an explicit profile, rejects demo on staging, and checks a purpose-specific catalog role, its required `categories` ownership (for index creation), and SELECT/INSERT/UPDATE on the catalog allowlist. Demo profile adds the demo organization/user/store/warehouse/offer table requirements.
+- `.github/workflows/ci.yml` declares the migration-gate's disposable `scs_test` database, role `scs`, and explicit test confirmation. `.github/workflows/release.yml` now requires exact migration and RBAC seed target/role/approval variables plus separate `STAGING_RBAC_SEED_DATABASE_URL` before the database-release job; migration, RBAC seed, and read-only ledger verifier each use their purpose-specific connection credentials.
+- No protected environment value or secret was created or inferred. The release trigger remains hard-disabled; no DB connection, migration, seed, audit workflow, deployment, provider call or worker activation occurred.
+- New unit tests cover missing environment, loopback restriction, exact staging approval, staging demo denial, wrong connected database/role, migration elevated-prerequisite approval, RBAC role flags/table grants, and catalog owner/table grants.
+
+**Remaining:** CI must validate the grouped branch. G-002 remains open until protected staging migration/RBAC/catalog role values and grants are independently established; do not run the staging release. After CI, fix failures in one grouped pass, merge if all mandatory jobs pass, then finish the query-to-table AST/callsite matrix. PR #138 remains preserved and unmerged.
