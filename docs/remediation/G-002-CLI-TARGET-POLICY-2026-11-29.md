@@ -231,3 +231,8 @@ The release validate job also rejects reuse of the same role name or connection 
 - Added explicit `db:seed:catalog:production` command; the catalog seed CLI still requires an explicit profile, and staging rejects demo profile.
 
 These are source-level controls only. The actual protected staging database names, roles, credentials, grants and approval values remain unconfigured/unverified. No DB connection, migration, seed, reset, staging workflow, deployment, provider call or worker activation occurred. Staging release remains hard-disabled. The current CI run on the earlier branch head does not validate these latest follow-up commits; a fresh consolidated PR run is required before merge.
+
+
+## Migration runner compatibility correction — 29 November 2026
+
+The first full-apply CI attempt showed that the current migration SQL statement splitter does not safely execute a PL/pgSQL dollar-quoted `DO` block in migration 0078 (dry-run only validated ordering and did not execute the block). Migration 0078 has therefore been reduced to one plain `CREATE UNIQUE INDEX IF NOT EXISTS` statement. If duplicate global category slugs exist, PostgreSQL's native unique-index build error aborts the migration transaction and reports the duplicate key; operators must reconcile those rows before retrying. No custom preflight message is claimed. This keeps the migration compatible with the existing runner without broadening parser scope in this change.

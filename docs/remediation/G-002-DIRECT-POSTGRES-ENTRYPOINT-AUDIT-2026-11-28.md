@@ -595,3 +595,10 @@ The read-only ledger and manual audit contracts now also require `SCS_STAGING_RE
 - Local development still requires explicit confirmation, exact DB and role, and loopback by default; explicitly named Docker service hosts are permitted only through `SCS_LOCAL_DATABASE_HOSTS`. The production-shaped local Compose migration service explicitly allows only its own `postgres` service. This avoids breaking the repository's documented local prod-like Compose migration path while keeping arbitrary remote development URLs denied.
 - `db:bootstrap:staging` now orchestrates its existing target preflight, runs the narrow RBAC seed using `STAGING_RBAC_SEED_DATABASE_URL`, then restores the bootstrap URL for the four existing bootstrap scripts. It does not connect itself; every invoked CLI retains its own target/role checks.
 - No actual role grants, database names, secrets or variables were configured. No database or staging workflow was accessed. The release trigger remains disabled.
+
+
+## 0078 execution finding and corrected migration form — 29 November 2026
+
+- The first final-head CI attempt reached migration 0078 after 77 migrations had applied in the disposable CI database, then failed because the migration runner's statement splitter treated the PL/pgSQL dollar-quoted `DO` block as an unterminated string. The dry-run had validated ordering but did not execute SQL.
+- Replaced the DO block with a single plain `CREATE UNIQUE INDEX IF NOT EXISTS` statement. Duplicate global slugs now cause PostgreSQL's native duplicate-key error and transaction rollback; no staging database was involved.
+- Rechecked the current develop source: both `scripts/audit-db-access.ts` and `check-merchant-rbac.ts` already import `assertStagingReadOnlyAuditTarget`, require verified CA TLS, verify exact database/session/effective role, begin READ ONLY transactions, and set audit actor context. The older earlier note calling these target-unauthenticated is stale and should be treated as superseded by the implemented helper.

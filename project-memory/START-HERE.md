@@ -1170,3 +1170,13 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No staging variables/secrets/role grants were configured, no DB connection/migration/seed/reset/deployment/provider/worker action occurred. Release trigger remains hard-disabled. PR #138 remains open/draft/unmerged and preserved.
 
 **Next:** inspect the latest PR #189 head and all CI runs, allow one consolidated CI for the final grouped diff, fix failures in one pass, then merge only if all 10 mandatory jobs pass. Verify post-merge develop CI. Continue only evidence-backed CLI closure; do not enable staging release.
+
+
+## 29 November 2026 — PR #189 migration 0078 CI correction
+
+- Corrected the TypeScript typecheck issue in `cli-target-guard.ts` by narrowing the privilege-key map to the SELECT/INSERT/UPDATE key union. The corrected head is `4d19f48c799df63b528fdb604ea2e7df438865b9` before this follow-up.
+- CI run `46287352831`: Lint & Typecheck and Mobile passed; Boundary Lint passed. Migration Full Apply failed only at new migration 0078 because the current migration runner split the PL/pgSQL dollar-quoted DO block as an unterminated string. Its dry-run validated order but did not execute SQL. Changed 0078 to a single plain CREATE UNIQUE INDEX statement; duplicate global slugs will now raise PostgreSQL's native unique-index error and rollback.
+- Reconciled stale CLI audit note: `audit-db-access.ts` and `check-merchant-rbac.ts` already use the exact staging read-only audit target/role/TLS helper and READ ONLY actor-scoped transactions. Do not report those as unguarded.
+- No staging DB or external DB was connected to; failure was in disposable CI PostgreSQL only. No release/deploy/provider/worker action.
+
+**Next:** allow one final consolidated CI run for the corrected migration 0078 and then merge PR #189 only if all 10 mandatory jobs pass. Keep release disabled and PR #138 preserved.
