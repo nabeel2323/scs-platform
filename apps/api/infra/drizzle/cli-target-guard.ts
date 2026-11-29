@@ -61,6 +61,33 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   return value;
 }
 
+function assertDatabaseUrlTarget(
+  connectionString: string,
+  expectedDatabase: string,
+  purpose: string,
+): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
+    throw new Error('DATABASE_URL must use the postgres or postgresql protocol.');
+  }
+  let database: string;
+  try {
+    database = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''));
+  } catch {
+    throw new Error('DATABASE_URL contains an invalid encoded database name.');
+  }
+  if (!database || database !== expectedDatabase) {
+    throw new Error(
+      purpose + ' DATABASE_URL database path does not match the exact approved database target.',
+    );
+  }
+}
+
 function assertLoopbackDatabaseUrl(
   connectionString: string,
   purpose: string,
@@ -141,6 +168,8 @@ export function resolveDatabaseCliTarget(
       .filter(Boolean);
     assertLoopbackDatabaseUrl(connectionString, 'Development database operations', localContainerHosts);
   }
+
+  assertDatabaseUrlTarget(connectionString, expectedDatabase, purpose);
 
   return {
     purpose,
