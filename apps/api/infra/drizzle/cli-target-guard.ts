@@ -95,6 +95,17 @@ export function resolveDatabaseCliTarget(
   let expectedDatabase: string;
   let expectedRole: string;
   let caFile: string | undefined;
+  let catalogProfile: 'production' | 'demo' | undefined;
+  if (purpose === 'catalog-seed') {
+    const profile = env['CATALOG_SEED_PROFILE']?.trim().toLowerCase();
+    if (profile !== 'production' && profile !== 'demo') {
+      throw new Error('CATALOG_SEED_PROFILE must be explicitly set to production or demo.');
+    }
+    if (environment === 'staging' && profile !== 'production') {
+      throw new Error('The demo catalog profile is denied on staging targets.');
+    }
+    catalogProfile = profile;
+  }
 
   if (environment === 'staging') {
     const config = STAGING_PURPOSE_CONFIG[purpose];
@@ -122,18 +133,6 @@ export function resolveDatabaseCliTarget(
     expectedDatabase = required(env, 'SCS_LOCAL_DATABASE');
     expectedRole = required(env, 'SCS_LOCAL_DATABASE_ROLE');
     assertLoopbackDatabaseUrl(connectionString, 'Development database operations');
-  }
-
-  let catalogProfile: 'production' | 'demo' | undefined;
-  if (purpose === 'catalog-seed') {
-    const profile = env['CATALOG_SEED_PROFILE']?.trim().toLowerCase();
-    if (profile !== 'production' && profile !== 'demo') {
-      throw new Error('CATALOG_SEED_PROFILE must be explicitly set to production or demo.');
-    }
-    if (environment === 'staging' && profile !== 'production') {
-      throw new Error('The demo catalog profile is denied on staging targets.');
-    }
-    catalogProfile = profile;
   }
 
   return {
