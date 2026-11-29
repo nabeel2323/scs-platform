@@ -3,10 +3,12 @@
  *
  * Usage: pnpm --filter @scs/api db:reset
  * WARNING: This is destructive — all data is lost.
- * Requires: docker compose -f infra/docker-compose.dev.yml up -d
+ * Requires local Docker plus SCS_ENVIRONMENT=development|test,
+ * SCS_UAT_CONFIRM=true, and SCS_DB_RESET_CONFIRM=DROP:<environment>:scs_platform.
  */
 
 import { execFileSync } from 'node:child_process';
+import { assertLocalUatExecution, getActiveDockerEndpoint } from '../../scripts/local-uat-safety';
 
 const CONTAINER = 'scs-postgres';
 const DB_USER = 'scs';
@@ -19,6 +21,13 @@ function psql(query: string): string {
 }
 
 async function main() {
+  const environment = process.env['SCS_ENVIRONMENT']?.trim().toLowerCase();
+  assertLocalUatExecution('db:reset', { dockerHost: getActiveDockerEndpoint() });
+  const expectedConfirmation = `DROP:${environment}:${DB_NAME}`;
+  if (process.env['SCS_DB_RESET_CONFIRM'] !== expectedConfirmation) {
+    throw new Error('db:reset requires SCS_DB_RESET_CONFIRM=' + expectedConfirmation);
+  }
+
   console.log(`\n🗑️  Smart Commerce — Database Reset`);
   console.log(`   Container: ${CONTAINER}`);
   console.log(`   Database: ${DB_NAME}`);
