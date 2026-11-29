@@ -187,3 +187,27 @@ The new secret is not configured or inferred here. If it is absent, release vali
 ### Exact read-only role identity added — 29 November 2026
 
 The read-only ledger and manual audit contracts now also require `SCS_STAGING_READ_ONLY_AUDIT_ROLE` as an explicit staging environment variable. The connected `session_user` and `current_user` must both equal that exact role name, in addition to the exact database, approval, TLS, non-privileged flags and non-owning public-schema/table checks. The read-only audit workflow and release validation both require/pass the role variable. The new secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` is the actual connection credential used by both workflows; it is not the migration URL. Neither the role name nor secret value was guessed or configured. Missing configuration fails before the connection.
+
+
+## Implementation checkpoint — migration and seed CLI target enforcement
+
+The current grouped branch `fix/g002-migration-rbac-catalog-target-guards` adds `apps/api/infra/drizzle/cli-target-guard.ts` and applies it to the three standalone direct PostgreSQL CLIs.
+
+### Implemented source controls
+
+- All three CLIs require explicit `SCS_ENVIRONMENT`; only `staging`, `test`, or `development` is allowed. Production and unknown environments are denied.
+- Test/development require an explicit confirmation, exact expected database and role, and a loopback-only PostgreSQL URL. CI's full migration gate now supplies its disposable `scs_test` database, role `scs`, and explicit test confirmation.
+- Staging requires a purpose-specific expected database, role and approval token plus a non-empty CA file before pool creation. The connected session must report the exact expected database and both `session_user` and `current_user` must match the exact purpose role; staging TLS must be verified on that same connection.
+- Migration runner preflights the existing `anon` and `authenticated` roles and `pg_partman` extension. If prerequisites are missing, the connected role must have the relevant capability and an additional exact elevated-role approval token; no generic prohibition on migration DDL ownership/CREATEROLE is imposed. This is not a claim that every migration privilege has been proven in advance; any remaining DDL permission failure occurs before/within the migration's transaction and remains a release blocker.
+- RBAC seed's staging role must not be superuser, BYPASSRLS, CREATEROLE, CREATEDB, public-schema owner, or public-table owner; it must have SELECT/INSERT on only the three seed target tables checked by the helper: `permissions`, `roles`, `role_permissions`.
+- Catalog seed requires an explicit `CATALOG_SEED_PROFILE`; demo profile is denied on staging. Its staging role must not be superuser/BYPASSRLS/CREATEROLE/CREATEDB or public-schema owner, must own only `public.categories` (required by its unique-index creation), and must have SELECT/INSERT/UPDATE on the catalog table allowlist. Demo-only org/user/store/warehouse/offer tables are checked only for a non-staging demo profile.
+- The release workflow now validates purpose-specific migration and RBAC seed database/role/approval variables and the separate `STAGING_RBAC_SEED_DATABASE_URL` secret in the read-only validate job before the database-release job. Migration continues to use `STAGING_DATABASE_URL`; RBAC seed uses its separate credential; ledger verification continues to use `STAGING_READ_ONLY_AUDIT_DATABASE_URL`. The CI migration gate explicitly identifies its disposable test database and role.
+
+### Required protected staging configuration (not configured by this change)
+
+- Migration variables: `SCS_STAGING_MIGRATION_DATABASE`, `SCS_STAGING_MIGRATION_ROLE`, `SCS_STAGING_MIGRATION_APPROVAL=I_APPROVE_STAGING_MIGRATION:<database>:<role>`; optional elevated approval `I_APPROVE_ELEVATED_STAGING_MIGRATION:<database>:<role>` only if the preflight detects missing role/extension prerequisites and the connected migration role has the required capability.
+- RBAC seed variables: `SCS_STAGING_RBAC_SEED_DATABASE`, `SCS_STAGING_RBAC_SEED_ROLE`, `SCS_STAGING_RBAC_SEED_APPROVAL=I_APPROVE_STAGING_RBAC_SEED:<database>:<role>`; secret `STAGING_RBAC_SEED_DATABASE_URL` must connect as that exact role.
+- Catalog seed variables for any deliberate standalone staging run: `SCS_STAGING_CATALOG_SEED_DATABASE`, `SCS_STAGING_CATALOG_SEED_ROLE`, `SCS_STAGING_CATALOG_SEED_APPROVAL=I_APPROVE_STAGING_CATALOG_SEED:<database>:<role>`; caller must explicitly set `CATALOG_SEED_PROFILE=production`. No release workflow invokes catalog seeding.
+- Existing read-only ledger/audit target/role/approval and separate read-only URL requirements remain unchanged.
+
+These names and policies are source contracts only. No actual Supabase database name, role, password, grant, secret or environment variable value was inferred, created or configured. The staging release path remains hard-disabled in `ci.yml`; no manual release/audit workflow was dispatched and no database was connected. This PR closes the source-level pre-connect and same-session target/role gaps for these CLIs but does not certify actual staging credentials or all migration DDL grants. G-002 must remain open until the protected environment is configured and its contracts are validated through disposable tests and the approved managed-Postgres administration path.
