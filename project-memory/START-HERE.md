@@ -1037,3 +1037,14 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Retired _p12_d01_leak_check.js and _p12_d01_verify.js as fail-closed stubs; they used hard-coded localhost DB endpoints and inserted/deleted test rows without a disposable-target confirmation. Maintained P12 integration specs remain the supported regression path.
 - Remaining unresolved source policy gaps are deliberately documented: migrate-pg identity diagnostic nonfatal/optional CA; seed-pg and seed-catalog no exact target/role preflight and optional CA; audit-db-access and verify-migration-ledger are read-only but lack exact target gate and optional CA. Release workflow staging DB invocation does not currently provide the dedicated guard variables, so policy/contract must be designed together before hardening these commands.
 - PR #184 has been expanded to include these changes; wait for final head CI and merge only if required checks pass. No DB, Docker, psql, migration, seed, reset, staging or deployment action executed.
+
+
+## 29 November 2026 — PR #184 merged
+
+- PR #184 `fix(db): guard local Docker database tools` merged to develop at 11:44:21Z. Squash merge SHA: `18ea04dfee43d69f33a86db7004c04676b70ce6e`.
+- Final PR CI run 46257142187 succeeded on exact PR head `becef48b63db94403a8fcb24c93f1550b46956e4`; all 10 mandatory jobs passed. k6 Smoke Test and Trigger Staging Release were skipped. Post-merge develop run 46258717324 was queued on exact merge SHA at checkpoint; confirm before claiming merge-commit CI success.
+- Merged: local Docker endpoint validation for db:demo, db:reset, legacy local migrate runner and dev:proxy; explicit UAT/destructive confirmation; staging read-only target guard for check-merchant-rbac; retired unsafe P12 direct DB scripts.
+- Vercel PR preview attempts for web/admin failed because free daily API deployment quota exceeded (>100/day). These were preview failures, not staging/production releases.
+- PR #138 remains open/draft/unmerged at SHA `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; preservation branch points to the same SHA.
+- Remaining source policy gaps: migrate-pg identity diagnostics remain advisory and CA optional; seed-pg/seed-catalog lack exact target/role preflight and CA optional; audit-db-access and verify-migration-ledger are read-only but lack exact target approval and optional CA. Design purpose-specific policy alongside release workflow before changing these.
+- No database connection/state mutation, Docker, psql, migrations, seeds, reset, role grants/default ACL/RLS, deployment, provider calls or worker activation. Docs-only updates use [skip ci].
