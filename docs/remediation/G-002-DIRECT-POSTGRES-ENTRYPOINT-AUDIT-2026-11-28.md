@@ -584,3 +584,14 @@ The read-only ledger and manual audit contracts now also require `SCS_STAGING_RE
 - New unit tests cover missing environment, loopback restriction, exact staging approval, staging demo denial, wrong connected database/role, migration elevated-prerequisite approval, RBAC role flags/table grants, and catalog owner/table grants.
 
 **Remaining:** CI must validate the grouped branch. G-002 remains open until protected staging migration/RBAC/catalog role values and grants are independently established; do not run the staging release. After CI, fix failures in one grouped pass, merge if all mandatory jobs pass, then finish the query-to-table AST/callsite matrix. PR #138 remains preserved and unmerged.
+
+
+## Grant allowlist, local Compose compatibility and bootstrap sequencing — 29 November 2026
+
+- RBAC seed privilege validation now inventories every public table. It permits SELECT/INSERT only on `permissions`, `roles`, and `role_permissions`, rejects write/DDL grants elsewhere and rejects unnecessary mutation privileges on the three allowed tables. Public-table ownership, public-schema ownership, SUPERUSER, BYPASSRLS, CREATEROLE and CREATEDB remain denied.
+- Catalog seed validation inventories public table privileges and permits SELECT/INSERT/UPDATE only on the declared catalog tables. It rejects write/DDL grants outside that allowlist, extra destructive privileges, public schema/table ownership and elevated role flags. The seed no longer creates its partial unique index.
+- Added migration `0078_platform_category_slug_uniqueness.sql`, moving the global category slug partial unique index into migration-owned DDL. It checks for duplicate global slugs and fails with an actionable reconciliation message before creating the index.
+- The staging release preflight now enforces the same target database for migration, RBAC seed and read-only audit, plus three distinct role names and connection credentials.
+- Local development still requires explicit confirmation, exact DB and role, and loopback by default; explicitly named Docker service hosts are permitted only through `SCS_LOCAL_DATABASE_HOSTS`. The production-shaped local Compose migration service explicitly allows only its own `postgres` service. This avoids breaking the repository's documented local prod-like Compose migration path while keeping arbitrary remote development URLs denied.
+- `db:bootstrap:staging` now orchestrates its existing target preflight, runs the narrow RBAC seed using `STAGING_RBAC_SEED_DATABASE_URL`, then restores the bootstrap URL for the four existing bootstrap scripts. It does not connect itself; every invoked CLI retains its own target/role checks.
+- No actual role grants, database names, secrets or variables were configured. No database or staging workflow was accessed. The release trigger remains disabled.
