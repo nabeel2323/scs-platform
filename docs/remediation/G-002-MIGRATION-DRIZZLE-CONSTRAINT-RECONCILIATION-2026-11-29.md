@@ -405,3 +405,57 @@ This is a bounded first pass, not a declaration that every unique/index/CHECK ob
 - No missing runtime implementation or database defect is asserted from these representation differences. In particular, do not add Drizzle imports/index builders or alter SQL until the full 77-migration inventory, final migration history, and intended ORM migration ownership are reconciled.
 - Next: reopen the exact migrations for 0016, 0020, 0025, 0039, 0051 and 0055; enumerate all remaining `UNIQUE`, `CREATE [UNIQUE] INDEX`, `CHECK`, and later `DROP/ALTER` statements; then inspect all 25 schema modules for matching `.unique()`, `uniqueIndex()`, `index()`, and `check()` declarations. Keep live catalog parity separate and unverified.
 - No database connection/query, migration, seed/reset/bootstrap, staging mutation, grant/default ACL/RLS change, CI dispatch, deployment, worker activation, provider call, Render mutation, restart or release was performed.
+
+
+## Exact migration-history expansion — identity, catalog, cart, inventory and finance constraints — 29 November 2026
+
+The exact filenames were resolved from the develop migration directory (77 SQL files). Direct source reinspection covered 0016, 0020, 0025, 0037, 0039, 0051, 0055, 0057, 0061, 0062, 0063, 0064, 0066 and 0074, alongside 0001, 0004, 0005, 0009, 0017 and 0038.
+
+### Verified unique objects and final history
+
+| Migration | Final SQL rule | Current Drizzle mapping / status |
+|---|---|---|
+| 0016 | Unique index on organizations.invite_code | identity.schema.ts declares .unique(); matched |
+| 0025 | Partial unique indexes on non-null products.gtin and products.ean | No matching unique declarations in catalog.schema.ts; migration-owned. MPN is intentionally not globally unique |
+| 0025 | Partial unique product_variants(product_id, combination_key) WHERE combination_key IS NOT NULL | catalog.schema.ts documents the rule but has no inline index builder; migration-owned |
+| 0037 | Unique favorites(user_id, product_id) | catalog schema has no composite unique builder; migration-owned |
+| 0039 | Two partial unique cart indexes: (cart_id,variant_id,offer_id) WHERE offer_id IS NOT NULL; (cart_id,variant_id) WHERE offer_id IS NULL | orders/cart.schema.ts documents both exact predicates; no Drizzle index builder. Migration 0039 explicitly drops 0009's cart_items_cart_id_variant_id_key; replacement, not a third final-state rule |
+| 0055 | UNIQUE(import_job_id, chunk_index) | catalog-import schema has no composite unique builder in the inspected source; migration-owned |
+| 0057 | UNIQUE(offer_id, review_cycle_id) on product_offer_review_state | catalog.offer.schema.ts still requires exact field/index comparison; migration is authoritative in this pass |
+| 0061 | Unique index on commission_reversals(idempotency_key) | returns/financial.schema.ts has no inline unique builder; migration-owned idempotency rule |
+| 0061 | Unique index on settlement_adjustment_approvals(adjustment_id, approver_id) | financial schema declares fields but no composite unique builder; migration-owned |
+| 0062 → 0074 | 0062 creates idx_reconciliation_runs_unique_version(period_start,period_end,currency,version); 0074 explicitly drops it and replaces it with a unique index over (period_start,period_end,currency,version,org_id) NULLS NOT DISTINCT | financial schema has no unique/index builder. The final 0074 rule, not the superseded 0062 rule, defines current migration uniqueness |
+| 0063 | Unique ops_alerts(dedup_key); two mutually exclusive partial unique allowlist indexes: (org_id,store_id) WHERE store_id IS NOT NULL and (org_id) WHERE store_id IS NULL | Operational tables not represented by the business module schema files inspected in this pass; migration-owned pending full schema-barrel inventory |
+
+Earlier findings remain: saved-supplier (user_id,store_id), product-source (product_id,source_type,source_url), and inventory-item (variant_id,warehouse_id) are SQL-enforced composite uniques documented by their Drizzle modules but not represented by inline unique builders. The initial 0009 cart unique was replaced by 0039.
+
+### CHECK constraint history and ORM representation
+
+| Migration | Database CHECK predicate(s) | Current Drizzle representation |
+|---|---|---|
+| 0001 | User status; organization type; organization verification status; organization-member status | No matching check() declarations in inspected identity.schema.ts |
+| 0020 | stock_movements.movement_type limited to ADJUST, RESERVE, RELEASE, SALE, CANCEL, IMPORT, RETURN | No matching CHECK builder in inventory.schema.ts; migration-owned |
+| 0051 | product_variants.weight_grams IS NULL OR weight_grams > 0 | No matching CHECK builder in catalog.schema.ts; migration-owned |
+| 0055 | Import chunk status vocabulary; non-negative chunk index; end row >= start row; non-negative attempt count; inventory on-hand >= 0; inventory reserved >= 0 | No matching CHECK builders in inspected catalog-import/inventory schemas; migration-owned |
+| 0061 | Settlement-record status; commission-reversal status, amount bounds and responsibility category; settlement-adjustment status, type, FX status and positive amount; reconciliation-run status | No matching CHECK builders in returns/financial.schema.ts; migration-owned |
+| 0062 | Replaces chk_settlement_adjustments_type to include DELIVERY_FEE_EXCEPTION | Financial schema does not encode this database predicate |
+| 0064 | users_at_least_one_identifier: phone must exist or email must be non-null and non-blank after BTRIM | No matching CHECK builder in identity.schema.ts; migration-owned |
+| 0066 | Device credential expiry <= hard expiry; revocation reason requires revocation timestamp; credential hash must be lowercase 64-character SHA-256 hex | No matching CHECK builders in identity.schema.ts; migration-owned |
+
+Important 0055 omission is deliberate: it explicitly does not add qty_reserved <= qty_on_hand, because the then-current transferStock path could observe an unlocked pair while a concurrent reservation changes it. The migration comment says this invariant requires locking hardening first. Do not describe that absent CHECK as accidental or add it without a fresh concurrency/locking proof.
+
+Migration 0064 has a two-part identity rule. It makes users.phone nullable, then adds the CHECK requiring at least one usable phone/email identifier. It also creates a partial unique email index on LOWER(BTRIM(email)) WHERE email IS NOT NULL AND BTRIM(email) <> ''. The current Drizzle users.email.unique() is a case-sensitive column-level unique declaration; it does not express the normalized, case-insensitive, trimmed partial index. The SQL index is the authoritative normalized-email collision rule. The migration detects and rebuilds an earlier weaker lower(email)-only index rather than trusting IF NOT EXISTS.
+
+### Partial query indexes versus partial unique indexes
+
+- Partial unique rules: 0025 GTIN/EAN/variant-combination; 0039 offer/no-offer cart lines; 0063 tenant/store allowlist split; 0064 normalized email.
+- Ordinary partial query indexes: 0001 active sessions; 0004 category/product/variant/media/import filters; 0005 low-stock and non-null movement references; 0009 active carts; 0027 product/offer/variant lookup indexes; 0057 active offer-review snapshots; 0066 active device credentials and non-null session provenance; 0061 unresolved reconciliation discrepancies; 0063 open operational alerts.
+- Ordinary non-partial indexes are separate from both lists; they are performance structures, not integrity constraints.
+
+### Representation boundary and audit conclusion
+
+The inspected Drizzle modules use .unique() for selected single-column keys (users phone/email, organization invite code, role/permission keys, session token hash, brand slug and device credential hash). Composite uniqueness, partial unique indexes, and CHECK expressions are predominantly migration-owned in the inspected modules. Comments documenting a database rule are useful provenance but are not executable ORM declarations.
+
+This is an ORM representation boundary, not by itself a defect: migration-owned constraints can be intentional, and no migration/DDL or application code should be altered solely to make Drizzle declarations look symmetrical. Each migration-owned rule must remain in the documented source-of-truth ledger and be tested where application behavior depends on it.
+
+This pass is still bounded: it re-opened the exact high-value migration families listed above and selected matching schema modules, but it is not yet a machine-generated exhaustive inventory of all unique/index/CHECK DDL and all 25 schema modules. Remaining work is to enumerate every migration line and all schema builders, verify later drop/replace history, and identify any schema-only declaration. No live catalog parity is asserted.
