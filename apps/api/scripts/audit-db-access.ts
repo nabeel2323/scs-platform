@@ -10,14 +10,34 @@
  */
 import * as fs from 'node:fs';
 import { Pool } from 'pg';
-import { setOperatorActorContext } from '../infra/drizzle/operator-actor-context';
+import {
+  assertStagingReadOnlyAuditTarget,
+  setStagingReadOnlyAuditActorContext,
+} from './staging-read-only-audit-safety';
 
 type QueryResultRow = Record<string, unknown>;
 
 async function main(): Promise<void> {
   const connectionString = process.env['DATABASE_URL'];
+  const sslCaFile = process.env['PGSSLROOTCERT'];
+  const expectedDatabase = process.env['SCS_STAGING_READ_ONLY_AUDIT_DATABASE']?.trim();
+  const approval = process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'];
+
+  // Reject incomplete invocation policy before opening a database connection.
+  if (process.env['SCS_ENVIRONMENT']?.trim().toLowerCase() !== 'staging') {
+    throw new Error('SCS_ENVIRONMENT must explicitly be staging.');
+  }
+  if (!expectedDatabase) {
+    throw new Error('SCS_STAGING_READ_ONLY_AUDIT_DATABASE must name the exact target database.');
+  }
+  if (approval !== 'I_APPROVE_STAGING_READ_ONLY_AUDIT:' + expectedDatabase) {
+    throw new Error('SCS_STAGING_READ_ONLY_AUDIT_APPROVAL must match the exact target database.');
+  }
   if (!connectionString) {
     throw new Error('DATABASE_URL must be set. The value is never printed.');
+  }
+  if (!sslCaFile) {
+    throw new Error('PGSSLROOTCERT must be set; verified TLS is mandatory.');
   }
 
   const pool = new Pool({
@@ -25,18 +45,17 @@ async function main(): Promise<void> {
     max: 1,
     connectionTimeoutMillis: 10_000,
     application_name: 'scs-db-access-audit',
-    ...(process.env['PGSSLROOTCERT'] && {
-      ssl: {
-        ca: fs.readFileSync(process.env['PGSSLROOTCERT'], 'utf8'),
-        rejectUnauthorized: true,
-      },
-    }),
+    ssl: {
+      ca: fs.readFileSync(sslCaFile, 'utf8'),
+      rejectUnauthorized: true,
+    },
   });
 
   const client = await pool.connect();
   try {
+    await assertStagingReadOnlyAuditTarget(client, 'db-access');
     await client.query('BEGIN READ ONLY');
-    await setOperatorActorContext(client, 'audit', 'audit-cli:db-access');
+    await setStagingReadOnlyAuditActorContext(client, 'db-access');
 
     const identity = await client.query<QueryResultRow>(`
       SELECT current_user AS effective_role,
