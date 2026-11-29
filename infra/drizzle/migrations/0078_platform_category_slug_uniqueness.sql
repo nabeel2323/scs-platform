@@ -13,8 +13,8 @@ BEGIN
     RAISE EXCEPTION
       'Cannot create uq_categories_platform_slug: duplicate platform category slugs exist; reconcile duplicates before retrying migration 0078.';
   END IF;
-END
-$$;
+END;
+$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_platform_slug
   ON public.categories (slug)
