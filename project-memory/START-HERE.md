@@ -956,3 +956,16 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No DB connection/script execution, staging/production DB write, migration, seed/reset/bootstrap, grant/default-ACL/RLS change, deployment, provider call or worker activation. Minimize CI; docs-only updates use [skip ci]. No reviewers required.
 
 **Next:** finish the non-test source/indirect connection-factory scan, then continue the operation-to-table matrix. Only implement a bounded source/test change after the CLI invocation policy is explicit and a concrete target/identity defect is proven. Keep PR #138 preserved.
+
+
+## 29 November 2026 — tenant-context audit continuation and concrete remediation
+
+- Branch `fix/shipment-rts-actor-scope` created from develop head `24bda7f0bc4c539ed3d864a5ad19ce8261651f7f`.
+- Found a real actor-scope gap in `ShipmentOperationsController.requestRTS`: the admin LOST special-case branch queried `shipments` through `DatabaseService.db` without caller actor context and without first checking the shipment → store → order same-store relationship. The route has no class-wide tenant interceptor. Patched the lookup to execute inside `withCallerDatabaseContext(user, ...)` and call `assertShipmentAccessible` before selecting the LOST transition.
+- Added unit regression tests verifying actorKind=user, caller id/role/activeOrg, successful LOST dispatch only after ownership validation, and fail-closed behavior when ownership validation rejects. Files: `apps/api/src/modules/shipping/shipment-operations.controller.ts` and `apps/api/src/__tests__/unit/shipping/shipment-operations-context.spec.ts`.
+- Expanded `docs/remediation/G-002-DIRECT-POSTGRES-ENTRYPOINT-AUDIT-2026-11-28.md` with a bounded controller/service actor-scope map and operation-to-table ownership/transaction matrix. It explicitly distinguishes reviewed paths from exhaustive all-SQL proof.
+- Other inspected surfaces use method/class tenant interceptors or explicit service actor scopes: admin exception paths, catalog/import, inventory, merchant/store-membership, orders, payments, operations controls, carrier admin/webhook, shipping, returns, reviews/disputes, pricing/promotions and identity routes. Continue the remaining indirect constructor/query caller scan; do not claim full repository-wide closure yet.
+- CI workflow currently triggers for pull requests targeting `develop`; create one PR and let that single run validate the grouped code/test change. Do not dispatch the read-only staging DB audit workflow; it uses protected staging secrets and is outside the authorized task.
+- No database connection, staging or production mutation, migrations, seeds, reset, grants/default ACL/RLS changes, deployment, provider call or worker activation. No reviewers required. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** open PR to develop, wait for its single CI run, fix any failures in one grouped pass, then merge only if all required checks pass and no release/database side effects are triggered. After merge, continue the remaining full query/constructor inventory without reimplementing existing PR #138 functionality.
