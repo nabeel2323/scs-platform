@@ -445,3 +445,14 @@ No Docker daemon, psql, PostgreSQL connection, migration, seed, reset or proxy w
 - `bootstrap-issue-token.ts` has explicit environment, production confirmation, TLS and database-role checks.
 
 These remaining gaps are policy/target assurance differences; no connection was made to confirm any live target. No migrations, seed/reset, role grants/default ACL/RLS, staging release, provider or worker action was performed.
+
+
+## PR #184 final merge and validation — 29 November 2026
+
+- PR #184 `fix(db): guard local Docker database tools` merged to develop at 2026-11-29 11:44:21Z; squash merge commit `18ea04dfee43d69f33a86db7004c04676b70ce6e`.
+- Final PR CI run [46257142187](https://github.com/nabeel2323/scs-platform/actions/runs/46257142187) completed SUCCESS on exact PR head `becef48b63db94403a8fcb24c93f1550b46956e4`. All 10 mandatory jobs passed: lint/typecheck, mobile, boundary lint, integration, unit/coverage, web/admin, migration full apply, contract/codegen, build, and container build/smoke. k6 smoke and Trigger Staging Release were SKIPPED.
+- Post-merge develop run [46258717324](https://github.com/nabeel2323/scs-platform/actions/runs/46258717324) was queued on exact merge commit at the time of this checkpoint; confirm its final status before claiming merge-commit CI success.
+- GitHub PR preview deploy comments from Vercel reported deployment rate-limit failures (`api-deployments-free-per-day`, over 100 daily deployments) for the web/admin preview projects. These were failed preview attempts, not staging or production deployments; no release job ran.
+- PR #138 remains OPEN/DRAFT/UNMERGED at `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; preservation ref remains synchronized at the same SHA. Do not merge it wholesale.
+- All source-level local Docker protections and P12 retirement are merged. Remaining purpose-policy gaps for `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, `audit-db-access.ts`, and `verify-migration-ledger.mjs` remain documented and must be designed against release workflow and migration/seed principal capabilities before implementation.
+- No database connection, Docker daemon, psql, migration, seed, reset, role/grant/default-ACL/RLS change, deployment, provider call or worker activation was performed.
