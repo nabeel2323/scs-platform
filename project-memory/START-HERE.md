@@ -844,3 +844,13 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Additional mapped matches include 0010 order idempotency and one-to-one financial breakdown; 0023 attribute-definition code and attribute-group name; 0067 bootstrap token digest; 0075 payment-proof storage key. Migration 0072's global dedup index is dropped and replaced by credential-scoped partial uniqueness.
 - The remaining unique/index and CHECK mapping is documented in the G-002 audit. No Drizzle check() declaration exists in any of the 25 modules; DB CHECK rules remain migration-owned.
 - Builder presence is now scanned across all 25 modules, but exhaustive per-object mapping of all unique/index/CHECK DDL across 77 migrations and later replacement/drop history remains open. No DB access, DDL, migrations, staging changes, runtime code changes, deployments or releases.
+
+
+## Latest continuation — 29 November 2026 (77-migration constraint candidate scan complete)
+
+- Completed a source candidate scan of all 77 numbered SQL migrations for CREATE INDEX/CREATE UNIQUE INDEX, UNIQUE, CHECK, ADD CONSTRAINT and DROP INDEX/DROP CONSTRAINT patterns, and scanned all 25 Drizzle schema-barrel modules for .unique(), uniqueIndex(), index() and check().
+- Exact Drizzle builder count: 15 column .unique(), two uniqueIndex(), two ordinary index(), zero check(). Full object and lifecycle mapping is in the G-002 audit document.
+- Major unique-index lifecycle replacements recorded: 0009 cart unique replaced by 0039 offer-aware partial unique indexes; 0041 shipment-label unique dropped by 0043; 0041 carrier-webhook global unique replaced by 0072 credential-scoped partial unique; 0043/0045 shipment-event non-unique indexes replaced by 0046 partial unique event dedup; 0062 reconciliation unique replaced by 0074 org-scoped NULLS NOT DISTINCT unique; 0063 open-alert index predicate revised by 0073.
+- CHECK constraints appear across identity/platform/reviews, stock movement, variant weight, store membership, import/inventory, payments/refunds/settlements, returns/business calendar, financial workflows, email identity, device trust and payment proof. No Drizzle check() builder exists in the 25 modules; DB CHECKs remain migration-owned.
+- No live catalog parity is asserted; the 182-FK catalog snapshot remains historical. No database query/mutation, migration, DDL/schema change, staging mutation, deployment, worker activation or release.
+- Next: focused consistency review of highest-risk unique/CHECK predicates against exact service behavior and tests; only evidence-backed source/test fixes, batched into one campaign. Avoid redundant CI and preserve PR #138.
