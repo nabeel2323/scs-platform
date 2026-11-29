@@ -31,7 +31,7 @@ function assertLocalDockerHost(value: string): void {
   const endpoint = value.trim();
   // Accept only path-form local sockets/pipes, not URI forms with a host.
   if (endpoint.startsWith('unix:///')) return;
-  if (/^npipe:\/\/{4}\.\/pipe\//i.test(endpoint)) return;
+  if (endpoint.startsWith('npipe:////./pipe/')) return;
 
   let parsed: URL;
   try {
@@ -61,6 +61,6 @@ export function assertLocalUatExecution(scriptName: string, targets: LocalUatTar
     assertLocalUrl(targets.databaseUrl, 'DATABASE_URL', LOCAL_DATABASE_HOSTS);
   if (targets.apiUrl) assertLocalUrl(targets.apiUrl, 'SCS_UAT_API_URL', LOCAL_SERVICE_HOSTS);
   if (targets.redisUrl) assertLocalUrl(targets.redisUrl, 'SCS_UAT_REDIS_URL', LOCAL_SERVICE_HOSTS);
-  if (targets.dockerHost) assertLocalDockerHost(targets.dockerHost);
+  if (targets.dockerHost !== undefined) assertLocalDockerHost(targets.dockerHost);
   console.log('[local UAT safety] ' + scriptName + ' target checks passed (' + environment + ').');
 }
