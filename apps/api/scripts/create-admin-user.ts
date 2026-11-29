@@ -4,6 +4,9 @@
  * Required environment:
  *   SCS_ENVIRONMENT=development|test
  *   SCS_ADMIN_BOOTSTRAP_CONFIRM=true
+ *   SCS_LOCAL_DATABASE_CONFIRM=true
+ *   SCS_LOCAL_DATABASE=<exact local database>
+ *   SCS_LOCAL_DATABASE_ROLE=<exact local database role>
  *   DATABASE_URL=<local PostgreSQL URL>
  *   SCS_ADMIN_EMAIL, SCS_ADMIN_PHONE, SCS_ADMIN_NAME, SCS_ADMIN_PASSWORD
  *
@@ -13,6 +16,10 @@ import { Pool } from 'pg';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { setOperatorActorContext } from '../infra/drizzle/operator-actor-context';
+import {
+  assertConnectedDatabaseCliTarget,
+  resolveDatabaseCliTarget,
+} from '../infra/drizzle/cli-target-guard';
 
 const LOCAL_DATABASE_HOSTS = new Set([
   'localhost',
@@ -60,10 +67,12 @@ function readLocalUatConfig() {
 
 async function main(): Promise<void> {
   const config = readLocalUatConfig();
+  const targetPolicy = resolveDatabaseCliTarget('rbac-seed', config.connectionString);
   const pool = new Pool({ connectionString: config.connectionString });
   const client = await pool.connect();
 
   try {
+    await assertConnectedDatabaseCliTarget(client, targetPolicy);
     await client.query('BEGIN');
     await setOperatorActorContext(client, 'bootstrap', 'bootstrap-cli:create-admin-user');
 
