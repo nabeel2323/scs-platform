@@ -171,7 +171,7 @@ describe('Bootstrap CLI issuance (PostgreSQL)', () => {
     expect(res.rows[0].token_digest).not.toBe(result.token);
   });
 
-  it('refuses production-like issuance when the operator connection cannot establish verified TLS', async () => {
+  it('refuses staging issuance when the exact staging target approval is not configured', async () => {
     await seedRbacAndOrg(pool);
     const opts = makeOptions(databaseUrl, {
       environment: 'staging',
