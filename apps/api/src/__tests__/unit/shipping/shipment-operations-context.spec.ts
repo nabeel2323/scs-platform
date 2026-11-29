@@ -95,7 +95,11 @@ describe('ShipmentOperationsController database actor scope', () => {
     expect(requestAndApproveLostRTS).not.toHaveBeenCalled();
   });
 
-  it.each([
+  const shipmentRouteCases: Array<[
+    string,
+    (controller: any, user: JwtPayload) => Promise<unknown>,
+    string,
+  ]> = [
     ['reportException', (controller: any, user: JwtPayload) =>
       controller.reportException('shipment-a', user, { exceptionType: 'LOST' }), 'reportShipmentException'],
     ['authorizeRetry', (controller: any, user: JwtPayload) =>
@@ -112,7 +116,9 @@ describe('ShipmentOperationsController database actor scope', () => {
       controller.recordReturn('shipment-a', user, {
         lines: [{ orderItemId: 'item-a', quantity: 1, condition: 'SELLABLE' }],
       }), 'recordReturn'],
-  ])('%s executes its OrdersService database path inside the caller actor scope', async (_name, invoke, serviceMethod) => {
+  ];
+
+  it.each(shipmentRouteCases)('%s executes its OrdersService database path inside the caller actor scope', async (_name, invoke, serviceMethod) => {
     const withActorContext = vi.fn(async (_context: unknown, callback: () => Promise<unknown>) => callback());
     const serviceCall = vi.fn().mockResolvedValue('scoped-service-result');
     const controller = Object.create(ShipmentOperationsController.prototype) as any;
