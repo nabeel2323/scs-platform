@@ -17,12 +17,12 @@ jobs:
     timeout-minutes: 10
     environment: staging
     steps:
-      # The default branch exposes the manual dispatch entrypoint. Execute the
-      # current develop implementation, where the guarded audit CLI lives.
-      - name: Checkout develop audit implementation
+      # Pin the reviewed audit implementation to an immutable develop commit.
+      # Update this SHA only alongside a reviewed audit-code/workflow change.
+      - name: Checkout reviewed audit implementation
         uses: actions/checkout@v4
         with:
-          ref: develop
+          ref: 91165090639405e4d2aca4b0eb0f4906a2464a31
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
