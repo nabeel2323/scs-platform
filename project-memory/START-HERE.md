@@ -835,3 +835,12 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Updated detailed G-002 audit document and PR #182 checkpoint with exact SQL findings. Still a bounded pass, not exhaustive across every migration/schema module. No DB, staging, DDL, runtime-code or deployment action.
 - CI run #1799 passed every mandatory job; k6 and staging release were skipped. PR #182 remains draft; PR #138 remains protected and must never be merged wholesale.
 - Next: enumerate all migration unique/index/CHECK DDL and later drops/replacements, then inspect all 25 schema modules for ORM builders and finish final source/ORM/test ledger.
+
+
+## Latest continuation — 29 November 2026 (all Drizzle schema-builder scan)
+
+- Scanned all 25 schema modules re-exported by apps/api/src/drizzle/schema.ts on develop for .unique(), uniqueIndex(), index() and check(): 15 column unique() calls, two uniqueIndex() declarations, two ordinary index() declarations, and zero check() declarations.
+- The uniqueIndex declarations on store_members(store_id,user_id) and carrier_webhook_events(credential_id,external_delivery_id) with credential_id IS NOT NULL match migrations 0054 and 0072. The two ordinary store-member lookup indexes also match 0054. Corrected earlier notes to remove store_members from the migration-only composite-unique list.
+- Additional mapped matches include 0010 order idempotency and one-to-one financial breakdown; 0023 attribute-definition code and attribute-group name; 0067 bootstrap token digest; 0075 payment-proof storage key. Migration 0072's global dedup index is dropped and replaced by credential-scoped partial uniqueness.
+- The remaining unique/index and CHECK mapping is documented in the G-002 audit. No Drizzle check() declaration exists in any of the 25 modules; DB CHECK rules remain migration-owned.
+- Builder presence is now scanned across all 25 modules, but exhaustive per-object mapping of all unique/index/CHECK DDL across 77 migrations and later replacement/drop history remains open. No DB access, DDL, migrations, staging changes, runtime code changes, deployments or releases.
