@@ -1106,3 +1106,14 @@ The 28 November source review also identified null-org actor-context reuse in th
 - PR #183 shipment actor-scope remediation remains merged; PR #138 remains OPEN/DRAFT/UNMERGED and preserved. No database, deployment, worker, provider or staging mutation occurred.
 
 **Next:** define purpose-specific migration and seed principal grants from actual repository migration/seed operations and verified environment contracts. Implement fail-closed checks only where role/target values are evidence-backed; otherwise retain the blocked release path and document the exact missing configuration. Keep the migration-ledger verifier coupled to the release workflow's separate read-only principal.
+
+
+## 29 November 2026 — bootstrap-token staging target guard (PR pending)
+
+- Branch `fix/bootstrap-token-staging-target-guard` from develop head `8362a39d7971b264fecd35ca7817a09895a273fa`.
+- Hardened `apps/api/src/scripts/bootstrap-issue-token.ts` so staging token issuance calls the existing `assertStagingBootstrapTarget` on the same connected Client before BEGIN/lock/token/audit writes. This requires `SCS_STAGING_BOOTSTRAP_CONFIRM=true`, exact `SCS_STAGING_BOOTSTRAP_DATABASE`, exact `SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>`, verified TLS, matching session/effective identity, non-superuser/non-BYPASSRLS/non-CREATEROLE/non-CREATEDB and no public schema/table ownership.
+- Extracted the check as exported `assertBootstrapTokenTarget` and added `apps/api/src/__tests__/unit/scripts/bootstrap-issue-token.spec.ts` for successful approval, missing approval, wrong connected database, and unsafe role/TLS. Updated CLI help/docs with the staging variables.
+- No new secret or variable was created and no actual database name was inferred. No DB connection, token issuance, migration, seed, staging workflow, deployment or production operation occurred.
+- PR #186 read-only audit guard is merged at `bbb41230d5c1722f727cb67214f3a295a7b4da56`; its PR CI run `46274133882` passed all 10 mandatory jobs; no staging workflow dispatched. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** validate this grouped code/test/doc change with one PR CI run. Then continue purpose-specific migration and seed target/identity gates; actual migration/seed role names, grants, and protected staging environment configuration must remain external prerequisites, not guessed values.
