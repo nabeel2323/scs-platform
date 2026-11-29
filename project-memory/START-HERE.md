@@ -990,3 +990,7 @@ The 28 November source review also identified null-org actor-context reuse in th
 
 
 - Additional constructor/subprocess pass found legacy `apps/api/src/scripts/seed.ts` using direct `docker exec psql` with no environment/confirmation guard. It was not the package's supported `db:seed` mapping; that maps to `infra/drizzle/seed-pg.ts`. Disabled the legacy script as a fail-closed compatibility stub pointing to the supported command. No Docker or database command was executed.
+
+
+- Additional CLI scan found an unguarded root `b1-migration-test.js` duplicate that drops local test databases. Retired it as a fail-closed stub. Maintained API migration harnesses require development/test plus `SCS_UAT_CONFIRM=true`; `pg-proxy.ts` is loopback-only.
+- Confirmed release workflow staging DB contract: passes `NODE_ENV=staging`, staging DATABASE_URL and PGSSLROOTCERT, then runs migrate/seed/ledger verification; it does not currently pass exact target/approval variables used by purpose-specific staging guards. Staging release remains explicitly disabled. Do not add a generic CLI guard until release contract and migration principal capability policy are designed together.
