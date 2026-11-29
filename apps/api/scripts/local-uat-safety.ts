@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+
 const LOCAL_DATABASE_HOSTS = new Set([
   'localhost',
   '127.0.0.1',
@@ -63,4 +65,25 @@ export function assertLocalUatExecution(scriptName: string, targets: LocalUatTar
   if (targets.redisUrl) assertLocalUrl(targets.redisUrl, 'SCS_UAT_REDIS_URL', LOCAL_SERVICE_HOSTS);
   if (targets.dockerHost !== undefined) assertLocalDockerHost(targets.dockerHost);
   console.log('[local UAT safety] ' + scriptName + ' target checks passed (' + environment + ').');
+}
+
+/**
+ * Resolve the Docker endpoint the next docker CLI invocation will use.
+ * Context metadata inspection is local-only and does not connect to the daemon.
+ * Docker CLI precedence: DOCKER_CONTEXT overrides DOCKER_HOST.
+ */
+export function getActiveDockerEndpoint(): string {
+  const contextName = process.env['DOCKER_CONTEXT']?.trim();
+  const contextEndpoint = execFileSync(
+    'docker',
+    [
+      'context',
+      'inspect',
+      '--format',
+      '{{.Endpoints.docker.Host}}',
+      ...(contextName ? [contextName] : []),
+    ],
+    { encoding: 'utf-8' },
+  ).trim();
+  return contextName ? contextEndpoint : (process.env['DOCKER_HOST']?.trim() || contextEndpoint);
 }
