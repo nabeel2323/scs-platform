@@ -17,10 +17,14 @@
  *   pnpm --filter @scs/api db:seed:catalog
  */
 
-import * as fs from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { Pool, PoolClient } from 'pg';
 import { setOperatorActorContext } from './operator-actor-context';
+import {
+  assertConnectedDatabaseCliTarget,
+  databaseCliPoolOptions,
+  resolveDatabaseCliTarget,
+} from './cli-target-guard';
 
 import { CATEGORIES } from '../seed-data/categories';
 import { BRANDS } from '../seed-data/brands';
@@ -619,24 +623,16 @@ async function cli(): Promise<void> {
     process.exit(1);
   }
 
-  const profile = (process.env['CATALOG_SEED_PROFILE'] === 'demo' ? 'demo' : 'production') as 'production' | 'demo';
-  const sslCaFile = process.env['PGSSLROOTCERT'];
+  const target = resolveDatabaseCliTarget('catalog-seed', connectionString);
+  const profile = target.catalogProfile!;
 
   console.log(`🌱 Catalog seed starting (profile: ${profile})...\n`);
 
-  const pool = new Pool({
-    connectionString,
-    connectionTimeoutMillis: 10_000,
-    ...(sslCaFile && {
-      ssl: {
-        ca: fs.readFileSync(sslCaFile, 'utf8'),
-        rejectUnauthorized: true,
-      },
-    }),
-  });
+  const pool = new Pool(databaseCliPoolOptions(connectionString, target));
 
   const client = await pool.connect();
   try {
+    await assertConnectedDatabaseCliTarget(client, target);
     await client.query('SELECT 1');
     console.log('✓ Database connection established\n');
 
