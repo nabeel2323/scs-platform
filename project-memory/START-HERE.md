@@ -1,3 +1,46 @@
+## Latest continuation — 29 November 2026 (G-002 complete at source level)
+
+- Static FK reconciliation is complete at source level: 186 SQL REFERENCES tokens - 3 comment mentions = 183 SQL DDL clauses; remove the redundant 0061 no-op = 182 effective migration-introduced FK edges; four migration-owned edges omitted from inline Drizzle because of module cycles (0025 product_type_id, 0059 refunds.return_request_id, 0059 refunds.dispute_id, 0042 shipments.shipping_method_id) = 178, matching 178 Drizzle .references() calls across 25 modules.
+- Added a comment-only clarification above `shipments.shipping_method_id` in `apps/api/src/modules/orders/shipment.schema.ts` documenting migration 0042 ownership and why the field remains a plain UUID. Commit `ed7a2aef8df94fa334df060a72b04f9aaa976b33`. No runtime/schema/DB behavior changed.
+- PR #182 remains OPEN / DRAFT / UNMERGED, mergeable=true, 4 changed files; base develop remains `fc5e077e8043926db65732f3f6f1bcf204a5997e`. No CI run was dispatched for the docs/comment-only work.
+- Live catalog parity remains unverified; the old 182-FK catalog snapshot is historical and has not been refreshed. Do not claim live DB equals migration source.
+- PR #138 remains OPEN / DRAFT / UNMERGED and preserved; never merge wholesale. Do not reimplement already merged features. No DB operations, migrations, staging changes, provider calls, worker activation, Render mutation, deployment, restart or release.
+- Next: move to the next bounded G-002 evidence item, keeping the read-only DB boundary. If a fresh live catalog check is needed, require explicit authorization for a SELECT-only audit. Avoid redundant CI; no reviewers required.
+
+---
+
+## Latest continuation — 29 November 2026 (G-002 FK count reconciled)
+
+- PR #182 remains OPEN / DRAFT / UNMERGED against `develop`; branch `audit/g002-migration-constraint-crosswalk-20261129`.
+- Full-tree static inventory at develop baseline `fc5e077e8043926db65732f3f6f1bcf204a5997e`: 77 migrations, 25 schema modules; 186 SQL REFERENCES tokens; 3 comment mentions; 183 SQL DDL clauses; one 0061 redundant no-op; 182 effective migration-introduced FK edges; 178 Drizzle inline references.
+- The exact difference is reconciled by four intentionally migration-owned FK edges omitted from inline Drizzle because of module dependency cycles: 0025 products.product_type_id; 0059 refunds.return_request_id; 0059 refunds.dispute_id; and 0042 shipments.shipping_method_id. The 0042 edge was previously misclassified as inline-matched; shipment schema keeps the field plain UUID and shipping schema imports shipments, so a reverse runtime import would create a cycle.
+- Static source count is reconciled exactly: 182 effective FK edges - 4 migration-owned omissions = 178 Drizzle .references() declarations. Live catalog parity remains unverified; historical catalog snapshot not refreshed.
+- PR #138 remains preserved and must never be merged wholesale. Do not reimplement develop features. No DB operations, migrations, staging changes, CI, deployments, worker activations or releases.
+- Next: consider a comment-only source clarification for shippingMethodId to document migration ownership; no reverse import or DDL change. Keep PR #182 draft and avoid unnecessary CI.
+
+---
+
+## Latest continuation — 29 November 2026 (G-002 count correction)
+
+- PR #182 remains OPEN / DRAFT / UNMERGED against `develop`. Its G-002 audit branch has been refreshed with a full-tree static recount.
+- Fresh exact-baseline inventory (`fc5e077e8043926db65732f3f6f1bcf204a5997e`): 77 SQL migrations, 25 Drizzle schema modules; 186 SQL REFERENCES tokens, three comment mentions, therefore 183 SQL DDL REFERENCES clauses; 178 Drizzle `.references()` calls; no `foreignKey()` calls. This supersedes the earlier 182/179 count in the audit document.
+- Migration 0061's redundant IF NOT EXISTS reference is a textual DDL clause but a no-op after 0059. Excluding it leaves 182 migration-introduced declarations. Three known migration-owned edges are intentionally omitted from inline Drizzle; one additional SQL-only edge remains to identify before reconciliation. Do not infer a defect or change schema from arithmetic.
+- Migration 0059 object mapping was corrected: all deferred FKs are now included; exact source lines are in the G-002 audit doc/checkpoint.
+- PR #138 remains OPEN / DRAFT / UNMERGED and preserved; never merge wholesale. Do not reimplement features already on develop. No database operations, staging changes, CI runs, deployments, worker activations or releases.
+- Next task: compare the exact table/column identity of every SQL FK against all 178 Drizzle declarations, find the one remaining SQL-only edge, and verify alter/drop history. Keep PR #182 draft; no CI until a meaningful code/test batch.
+
+---
+
+## Latest continuation — 29 November 2026 (PR #182 G-002)
+
+- PR #182 is OPEN / DRAFT / UNMERGED against `develop` at `fc5e077e8043926db65732f3f6f1bcf204a5997e`; audit branch `audit/g002-migration-constraint-crosswalk-20261129` head was `7266fa27acb4bde2375585f6a84e2ea42d374220` before this checkpoint update. No CI was dispatched for the documentation-only work.
+- The 77-migration / 25-module source inventory and mapping is complete at a bounded source level. The global 179 SQL DDL REFERENCES vs 178 Drizzle .references() count remains unresolved; do not treat arithmetic as a schema defect.
+- Corrected the migration 0059 object crosswalk: all deferred FKs are accounted for; `fk_return_items_inventory` and `fk_return_requests_refund` had been omitted from the earlier short table. Exact lines and Drizzle mappings are in `docs/remediation/G-002-MIGRATION-DRIZZLE-CONSTRAINT-RECONCILIATION-2026-11-29.md` and `project-memory/PR182-G002-CHECKPOINT-2026-11-29.md`.
+- PR #138 remains preserved and must never be merged wholesale. Do not reimplement work already merged to develop. No database connection/query, migration, seed/reset/bootstrap, staging mutation, grant/default ACL/RLS change, provider call, worker activation, Render mutation, deployment, restart or release.
+- Next: finish the exact per-object global FK count ledger, including Drizzle-only declarations and later alter/drop history. Keep PR #182 draft; no CI until a meaningful source/test batch is needed. User prefers autonomous progress and minimal CI runs; no reviewers required.
+
+---
+
 ## Latest checkpoint — 28 November 2026, CI #1758 complete
 
 - PR #181 branch: `docs/g002-postgres-entrypoint-audit-20261128`; latest verified head `c305539efe47d2242a5b2b2c210c412a6d943268`; base `develop` remains `5356cd182cb41fc8f2266a0b75eb60056c43675d`. Exact compare: 49 commits ahead, 0 behind, nine changed paths. PR has 49 commits, is OPEN, non-draft, unmerged, and GitHub reports mergeable=true. Last source/test head remains `803ce6fe9f5a13c31e62429297b5b89a52e15a9c`; commits after it are documentation-only.
@@ -768,3 +811,113 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Extracted the remaining nine verification-script safety/runner paths into this G-002 branch: `assert-verification-target.sh`, `_p12_verify_runner.sh`, `a2_apply_migrations.sh`, `a2_verify_all.sh`, `a2_verify_part2.sh`, `run_all.sh`, `verify_aggregation.sh`, `verify_m73a.sh`, and `verify_m73a_v2.sh`. They now require `SCS_ENVIRONMENT=test`, exact `SCS_MIGRATION_VERIFY_CONFIRM`, local host/server address and exact connected database/user. The legacy `run_all.sh` delegates to the guarded atomic runner; the P12 runner wraps each migration transactionally and removes its temporary file on failure.
 - Added a fake-psql regression suite that proves wrong environment, missing/wrong confirmation, remote routing, wrong database/user/server are rejected before real DB access and a confirmed local disposable target is accepted. It never opens a real DB. CI #1769 is the consolidated exact-head run for these changes; wait for its result.
 - Historical project-memory files on PR #138 are not copied because their snapshots are stale and conflict with the current `project-memory/START-HERE.md` handoff. The token-named artifact and all scratch paths remain excluded. No database/script execution or staging operation occurred.
+
+
+## Latest continuation — 29 November 2026 (G-002 unique/index/CHECK first pass)
+
+- After completing FK source reconciliation, began the next G-002 constraint family: unique constraints, partial indexes and CHECK constraints.
+- Exact SQL reviewed so far: migrations 0001, 0004, 0005, 0009, 0017, 0038 and 0074; corresponding inspected Drizzle files include identity, catalog, cart, inventory and returns financial schemas.
+- Findings include migration-owned composite uniques for org membership, category/store slug, product/store slug, variant/product SKU, inventory variant/warehouse, saved supplier user/store and product-source identity; identity single-column uniques and brand slug have inline Drizzle `.unique()` mappings.
+- Confirmed partial query indexes in migrations 0001/0004/0005/0009. Migration 0009's original cart-item unique constraint is superseded by migration 0039's two offer-aware partial unique indexes, as documented in cart.schema.ts; exact 0039 SQL/drop history is still pending direct reinspection.
+- Confirmed 0001 CHECK predicates for user status, organization type/verification state and membership status. Prior crosswalk identifies further CHECK constraints in 0020, 0051 and 0055; exact predicate/line and application evidence remains pending.
+- Migration 0074 creates a unique reconciliation version index with `NULLS NOT DISTINCT`; preserve uniqueness in the NULL legacy/global org scope. Product variant `combination_key` partial uniqueness is documented in catalog.schema.ts; exact migration predicate remains pending.
+- This is a bounded first pass, not a complete 77-migration/25-schema inventory. No runtime/DDL changes, DB operations, CI, staging changes or deployment. PR #182 remains draft; PR #138 remains protected and must never be merged wholesale.
+- Next: re-open exact migrations 0016, 0020, 0025, 0039, 0051 and 0055; enumerate all unique/index/check and subsequent drop/alter statements; then inspect every schema module for matching Drizzle declarations. Keep CI batched until a meaningful source/test change exists.
+
+
+## Latest continuation — 29 November 2026 (G-002 unique/index/CHECK history expanded)
+
+- Re-opened exact migrations 0016, 0020, 0025, 0037, 0039, 0051, 0055, 0057, 0061, 0062, 0063, 0064, 0066 and 0074 on develop, plus 0001/0004/0005/0009/0017/0038.
+- Confirmed 0039 drops the initial 0009 cart-item unique constraint and replaces it with offer-aware partial unique indexes. Confirmed 0025 partial unique GTIN/EAN/variant-combination indexes; 0037 favorites unique; 0055 import chunk composite unique; 0061 commission reversal idempotency and adjustment-approval pair uniques; 0063 ops alert dedup and split org/store allowlist partial uniques; 0064 normalized email partial unique; and 0074 final reconciliation version unique.
+- Reconciliation index history is important: 0062's four-column unique index is dropped by 0074 and replaced by the org-scoped five-column unique index with NULLS NOT DISTINCT. Do not assess only the intermediate 0062 definition.
+- Confirmed CHECK constraints in 0020, 0051, 0055, 0061, 0062, 0064 and 0066. 0055 deliberately omits qty_reserved <= qty_on_hand because the migration documents a concurrency/locking concern; do not add it without proving the race is fixed.
+- 0064 makes phone nullable, adds a dual-identifier CHECK, and enforces normalized email uniqueness with LOWER(BTRIM(email)) and a non-null/nonblank partial predicate. The simple Drizzle .unique() on email does not represent this normalized index. 0066's credential hash unique is represented by Drizzle .unique(); its CHECK constraints are migration-owned.
+- Updated detailed G-002 audit document and PR #182 checkpoint with exact SQL findings. Still a bounded pass, not exhaustive across every migration/schema module. No DB, staging, DDL, runtime-code or deployment action.
+- CI run #1799 passed every mandatory job; k6 and staging release were skipped. PR #182 remains draft; PR #138 remains protected and must never be merged wholesale.
+- Next: enumerate all migration unique/index/CHECK DDL and later drops/replacements, then inspect all 25 schema modules for ORM builders and finish final source/ORM/test ledger.
+
+
+## Latest continuation — 29 November 2026 (all Drizzle schema-builder scan)
+
+- Scanned all 25 schema modules re-exported by apps/api/src/drizzle/schema.ts on develop for .unique(), uniqueIndex(), index() and check(): 15 column unique() calls, two uniqueIndex() declarations, two ordinary index() declarations, and zero check() declarations.
+- The uniqueIndex declarations on store_members(store_id,user_id) and carrier_webhook_events(credential_id,external_delivery_id) with credential_id IS NOT NULL match migrations 0054 and 0072. The two ordinary store-member lookup indexes also match 0054. Corrected earlier notes to remove store_members from the migration-only composite-unique list.
+- Additional mapped matches include 0010 order idempotency and one-to-one financial breakdown; 0023 attribute-definition code and attribute-group name; 0067 bootstrap token digest; 0075 payment-proof storage key. Migration 0072's global dedup index is dropped and replaced by credential-scoped partial uniqueness.
+- The remaining unique/index and CHECK mapping is documented in the G-002 audit. No Drizzle check() declaration exists in any of the 25 modules; DB CHECK rules remain migration-owned.
+- Builder presence is now scanned across all 25 modules, but exhaustive per-object mapping of all unique/index/CHECK DDL across 77 migrations and later replacement/drop history remains open. No DB access, DDL, migrations, staging changes, runtime code changes, deployments or releases.
+
+
+## Latest continuation — 29 November 2026 (77-migration constraint candidate scan complete)
+
+- Completed a source candidate scan of all 77 numbered SQL migrations for CREATE INDEX/CREATE UNIQUE INDEX, UNIQUE, CHECK, ADD CONSTRAINT and DROP INDEX/DROP CONSTRAINT patterns, and scanned all 25 Drizzle schema-barrel modules for .unique(), uniqueIndex(), index() and check().
+- Exact Drizzle builder count: 15 column .unique(), two uniqueIndex(), two ordinary index(), zero check(). Full object and lifecycle mapping is in the G-002 audit document.
+- Major unique-index lifecycle replacements recorded: 0009 cart unique replaced by 0039 offer-aware partial unique indexes; 0041 shipment-label unique dropped by 0043; 0041 carrier-webhook global unique replaced by 0072 credential-scoped partial unique; 0043/0045 shipment-event non-unique indexes replaced by 0046 partial unique event dedup; 0062 reconciliation unique replaced by 0074 org-scoped NULLS NOT DISTINCT unique; 0063 open-alert index predicate revised by 0073.
+- CHECK constraints appear across identity/platform/reviews, stock movement, variant weight, store membership, import/inventory, payments/refunds/settlements, returns/business calendar, financial workflows, email identity, device trust and payment proof. No Drizzle check() builder exists in the 25 modules; DB CHECKs remain migration-owned.
+- No live catalog parity is asserted; the 182-FK catalog snapshot remains historical. No database query/mutation, migration, DDL/schema change, staging mutation, deployment, worker activation or release.
+- Next: focused consistency review of highest-risk unique/CHECK predicates against exact service behavior and tests; only evidence-backed source/test fixes, batched into one campaign. Avoid redundant CI and preserve PR #138.
+
+
+## Latest continuation — 29 November 2026 (automatic cart-offer uniqueness fix)
+
+- Focused consistency review found a concrete mismatch: CartService.addItem/addItems looked up NULL-offer cart rows before resolveOfferPrices automatically selected an offer with a price list. The inserted row then carried that offer ID, so repeated adds could collide with migration 0039's offer-aware partial unique index instead of increasing the existing line.
+- Fixed both paths by resolving the same automatic offer identity (variant-level precedence, then product-level) before looking up the cart line. Added a safe retry/skip if offer identity changes during pricing.
+- Added regression tests for repeated automatic-offer single and batch adds; they assert existing rows are updated and no duplicate insert is attempted.
+- Code commit 000c418f5c4d85c60c245e62a27ffabbeef0dad3; test commit b2c1d4503cd8ee7e5b8e6cdbb2939f11c4633ba5.
+- CI #1807 / run 46239276502 is running on the combined code/test head; no manual dispatch. Wait for exact-head results.
+- No DB access/mutation, migration, DDL, staging change, deployment, worker activation or release. PR #138 remains preserved and must never be merged wholesale.
+
+
+## Latest continuation — 29 November 2026 (high-risk constraint/service/test crosswalk)
+
+- Completed a bounded service/test review of cart offer uniqueness, merchant offer uniqueness, variant combination keys, inventory quantity locks, normalized email, refund idempotency, active returns, carrier webhook dedup and reconciliation version scope.
+- Found and fixed the automatic-offer cart lookup mismatch in addItem/addItems; new tests assert repeat additions update the existing offer-backed line and do not insert a duplicate.
+- Existing evidence reviewed: catalog-offer.spec.ts duplicate offer rejection; catalog-taxonomy.spec.ts order-independent combination key; stock-lifecycle.spec.ts reserve/release; migration-0064-email-identity.postgres.spec.ts normalized email CHECK/index; p13-returns.postgres.spec.ts active return and ESCALATED behavior; m723c-carrier-operations.postgres.spec.ts C-07/C-08 webhook/tracking dedup; migration-0074-reconciliation-integrity.postgres.spec.ts fail-closed version history.
+- Service predicates align in the bounded paths: inventory uses row locks/available quantity; PaymentsService checks refund idempotency under payment lock; ReturnsService rechecks idempotency/active-return/cumulative limits under payment lock; webhook uses atomic credential-scoped insert and 23505 duplicate recovery; reconciliation uses scope-specific advisory locks.
+- No further confirmed gap found in this sample. 0055 deliberately omits qty_reserved <= qty_on_hand pending proven concurrency hardening. No DB/catalog access, migration, staging change, DDL or deployment.
+- CI #1809 / 46239344433 is the final exact-head run; at last check Mobile, Lint/Typecheck, Web/Admin, Migration Full Apply and Boundary Lint passed, while Integration Tests and Unit/Coverage were still running. No manual rerun. Earlier automatic runs #1806/#1807 were superseded/cancelled.
+## Latest continuation — 29 November 2026 (Aramex platform-only discovery scope)
+
+- CI #1809 / run `46239344433` passed all 10 mandatory jobs on the cart offer-identity source/test head and documentation-only descendants. k6 and staging release were skipped; they are not passes. Superseded #1806–#1808 runs were cancelled.
+- Confirmed carrier credential/configuration internal helpers already require a worker actor context bound to the exact organization and have focused rejection tests for null-org users, mismatched workers and non-worker actors.
+- Found and fixed a remaining Aramex exception: generic null-org worker contexts could be reused for cross-tenant store-owner discovery. That lookup now requires the exact named platform-system actor `aramex-store-owner-resolution` with null org; all tenant credential reads still require exact org-bound worker context. Added tests for creation/reuse and rejected null-org worker, user, anonymous/authentication, unrelated system and mismatched tenant scopes.
+- Source commit `a6f3c2bc58cffdb1d97ea85f46868efe0a4bfe16`; test commit / exact combined head `3617b1354bdd48de7a0c09d73daaf4cc5e1317d2`.
+- CI #1810 / run `46243674066` completed SUCCESS on exact source/test head `3617b1354bdd48de7a0c09d73daaf4cc5e1317d2`; all 10 mandatory jobs passed, while k6 and staging release were skipped.
+- PR #182 remains draft; PR #138 remains protected and must not be merged wholesale. PR #153 and #154 are closed unmerged, but their outbox pending-only and durable auto-completion lease/fencing behavior is present in current develop.
+- No database, migration, staging, deployment, worker activation or release operation was performed.
+- Next: complete the G-002 caller inventory for every `OutboxDispatcher.publish` call, recording whether a transaction client is passed and whether the caller already has the correct user/worker actor context. Then finish the operation-to-table ownership matrix before any RLS/role design.
+
+## Outbox producer caller/transaction-context audit — 29 November 2026 (first pass)
+
+- Rechecked current-develop producer paths and controller/worker entrypoints rather than treating the 25 November inventory as complete.
+- Confirmed explicit transaction-client propagation in the reviewed paths: PaymentsService checkout/refund/settlement operations; ReturnsService lifecycle transitions; CommissionReversalService; SettlementAdjustmentService; DisputesService; StoreMembershipService; order cancellation/rejection/completion paths; MerchantService store creation and verification review. Carrier worker remains a consumer, not a producer.
+- Confirmed caller actor-context coverage for the reviewed API entrypoints: InventoryController class-level interceptor; StoreMembershipController and DisputesController class-level interceptors; ReturnsController and ReviewsController interceptors; MerchantController route-level interceptors; CatalogController route-level interceptors plus CatalogService user actor wrappers; payment and order service actor wrappers. Worker operations must retain their explicit worker contexts.
+- DatabaseService.db resolves to the active AsyncLocalStorage transaction handle while an actor context is active. OutboxDispatcher.publish therefore inherits that handle when no txClient is passed; however, relying on ambient context is weaker than explicit tx propagation and is only safe when the entire business operation is inside the same actor transaction.
+- Found a follow-up atomicity candidate in CatalogService product publication: several update paths commit the product update in one withUserActorContext call, then publish catalog.product.published in a separate withUserActorContext call. That is not one atomic state+outbox transaction. Review exact branches and add focused tests before changing.
+- Inventory stock-adjust/transfer events are emitted after their local transaction callback, but the reviewed HTTP entrypoints are wrapped by InventoryController's actor-context interceptor. Verify any internal callers before classifying these as gaps.
+- ReviewsService emits review.created without explicit txClient; its API controller has the tenant interceptor. Confirm there are no non-controller callers before changing.
+- Commission/settlement/dispute paths were inspected: they pass the transaction client to publish; their HTTP routes are actor-context wrapped. No generic consumer is enabled, and non-carrier events remain PENDING.
+- CI #1810 / run `46243674066` completed SUCCESS on exact source/test head `3617b1354bdd48de7a0c09d73daaf4cc5e1317d2`; all 10 mandatory jobs passed, while k6 and staging release were skipped.
+- No database, migration, staging, Render, worker activation, deployment or release action.
+
+**Next:** complete caller tracing for catalog publication and all internal Inventory/Reviews/Payments/Orders callers, then implement only confirmed state/outbox atomicity fixes in one grouped source/test change. Do not enable generic outbox polling.
+
+## Latest continuation — 29 November 2026 (CI #1810 green; outbox caller audit)
+
+- CI #1810 / run 46243674066 completed SUCCESS on exact source/test head 3617b1354bdd48de7a0c09d73daaf4cc5e1317d2. All 10 mandatory jobs passed: Mobile, Lint/Typecheck, Unit/Coverage, Boundary Lint, Web/Admin, Migration Full Apply, Integration Tests, Contract/Codegen, Build, and Container Build/Smoke. k6 and Trigger Staging Release were skipped.
+- PR #182 remains OPEN / DRAFT against develop. Its eight changed files include the cart automatic-offer identity fix and regression tests, Aramex named-system-scope hardening and tests, shipment schema ownership comment, G-002 migration/Drizzle crosswalk, and project-memory checkpoints. Branch head is 1c1dae955c20a06a81c88ac9c962ef88c76ac5d3 after documentation-only audit updates; no new CI is required for those docs.
+- Completed a bounded outbox producer-context review across ProductGovernance, Orders, Payments, Returns, SettlementAdjustment, Disputes, StoreMembership, Merchant, Inventory, Catalog, Pricing, Reviews and CommissionReversal. Reviewed writes are either passed an explicit transaction client or run inside a verified actor/request transaction. No confirmed atomicity gap was found in this sample.
+- TenantDatabaseContextInterceptor awaits the full HTTP handler inside DatabaseService.withActorContext, so DatabaseService.db resolves to the same transaction-bound handle. This explains safe ambient outbox writes in the reviewed Inventory/Pricing/Reviews/Merchant/Catalog request paths. Do not mechanically rewrite them or enable generic outbox polling.
+- Updated G-002 crosswalk with producer-context findings and corrected CI status. No runtime source change, DB access, migration, staging mutation, worker activation, deployment or release.
+- PR #138 remains OPEN / DRAFT / UNMERGED and protected. Do not merge it wholesale. Next priority remains finish G-002 evidence, then continue file-by-file extraction of only unique still-needed PR #138 behavior into develop without duplicating merged work.
+
+## PR #138 current-tree extraction reconciliation — 29 November 2026
+
+- Verified PR #138 source branch `remediation/phase-0-1-tenant-security` and preservation ref `preservation/pr138-remediation-2026-11-25` are synchronized at exact SHA `1eab3800d59c07f3c99605ea7c80601d4ffb4129`. PR #138 remains OPEN / DRAFT / UNMERGED; GitHub reports mergeable=false / dirty. Do not merge it wholesale or rebase/force-push it.
+- Recomputed recursive Git tree comparison against current develop head `fc5e077e8043926db65732f3f6f1bcf204a5997e`: 209 blob-different paths excluding `.m73b6-scratch/` (includes three `apps/api/src/__tests__/scratch/` suites and token-named artifacts, which remain excluded from extraction). This replaces the stale 165-path count for the current source head; counts are path/blob differences, not unique implementation count.
+- Branch-only path inventory has 13 entries: 11 project-memory documents, one legacy `apps/api/infra/drizzle/migration-lock.ts` helper, and one migration `0070_public_access_and_function_search_path_hardening.sql`. No branch-only test file was found. All reviewed API/Web/Admin source and test paths exist on develop, though some blob contents differ.
+- The branch-only migration 0070 is not safe to extract: it combines public-role privilege revokes/default ACL changes with normalize_arabic search_path hardening. Current develop separates these as `0070_normalize_arabic_search_path.sql` and `0076_public_api_role_privilege_hardening.sql`; copying the branch file would collide with the current migration sequence and duplicate/alter the intended rollout. No migration action taken.
+- PR #138 migration 0074 is materially weaker than develop: its older file rewrites reconciliation predecessor links without preflight checks. Current develop 0074 includes fail-closed checks for dangling, cross-scope, non-monotonic, branching, cyclic and duplicate-version history before any rewrite. Keep develop's safer migration; do not copy PR #138's older file.
+- PR #138 migration 0071 differs only in comments in the inspected SQL; both schemas already expose auto_complete_claimed_at/by. Current develop worker and schema implementations are newer and retained.
+- The PR-only migration-lock helper is superseded by `apps/api/src/common/database/migration-lock.ts` in develop; PR #138's `migrate-pg.ts` imports the old infra helper while develop uses the compiled `src/common/database` boundary. Keep develop's package boundary.
+- Additional targeted source comparison confirms PR #138's NotificationsService direct RealtimeGateway dependency is superseded by develop's NotificationRealtimeEmitter port; CarrierTrackingPoller on develop adds org-bound worker context absent from the PR branch; Orders schema has the same auto-completion lease columns; realtime gateway behavior is equivalent in the inspected actor-context paths.
+- Result: no safe, unique PR #138 application source/test slice was identified in this pass. Preserve the branch as evidence; do not manufacture a cherry-pick. Continue only if a specific still-needed behavior is proven absent from develop and can be extracted without replacing newer implementations.
+- No DB access, migration, staging mutation, DDL, grant/default-ACL/RLS change, provider call, worker activation, deployment, restart or release.
