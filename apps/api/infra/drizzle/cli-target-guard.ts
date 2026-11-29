@@ -77,7 +77,7 @@ function assertDatabaseUrlTarget(
   }
   let database: string;
   try {
-    database = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''));
+    database = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
   } catch {
     throw new Error('DATABASE_URL contains an invalid encoded database name.');
   }
