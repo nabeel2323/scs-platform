@@ -302,7 +302,7 @@ The lookup now runs inside `withCallerDatabaseContext(user, ...)`, and calls `as
 | Reviews and disputes | Controller-level tenant interceptor | Order ownership/store membership is checked for merchant-sensitive review reads; disputes/conversations derive participants from persisted order/dispute relationships. |
 | Carrier admin | No controller interceptor; credential/configuration services create user actor scopes, and recovery controller methods create explicit user scopes | Credentials and configurations are org-owned; configuration → credential and optional store → org are cross-checked. |
 | Carrier webhook | No user interceptor; credential resolution and event processing use dedicated worker actor contexts bound to the credential organization | Unscoped credential resolution is limited to the named webhook system/worker identity; tenant credential reads require org-bound worker context. |
-| Shipment operations | Mixed: create/labels/list use method interceptor; cancel/tracking/detail use explicit caller helper; other state transitions delegate to caller-aware OrdersService methods | The one direct unscoped controller read found in LOST RTS was fixed in this branch. Shipment and order store IDs must match before tenant bypass; shipment/outbox creation and label queue writes share transactions. |
+| Shipment operations | Mixed: create/labels/list use method interceptor; cancel/tracking/detail use explicit caller helper; all eight exception/retry/RTS/return service routes now wrap the full OrdersService DB operation in explicit caller actor context | LOST lookup and privileged transition share one scope; merchant active membership is checked in the OrdersService shipment ownership helper. Shipment and order store IDs must match before tenant bypass; shipment/outbox creation and label queue writes share transactions. |
 | Shipping methods/zones | Controller-level tenant interceptor | Store ownership is checked against active organization and store membership before writes. |
 | Bootstrap | Dedicated bootstrap workflow/actor, not user tenant interceptor | Must retain its purpose-specific authorization and identity rules. |
 
@@ -347,5 +347,25 @@ A deeper pass through the delegated `OrdersService` methods found that the gap w
 All eight routes now execute their complete DB-only OrdersService operation inside `withCallerDatabaseContext(user, ...)`. The LOST pre-read and the follow-on privileged transition share the same actor scope. The OrdersService shipment authorization helper now additionally calls `assertActiveOrgMembership` for merchant callers after verifying store ownership, while preserving the assigned-driver check and platform-role bypass. This ensures a stale `activeOrg` JWT claim alone cannot authorize a merchant shipment operation. The other shipment operations paths already used method-level tenant interceptors or explicit caller scopes, with external carrier/object-storage calls deliberately kept outside DB actor transactions.
 
 Regression coverage now includes: explicit caller actor binding; incomplete caller rejection; LOST lookup and transition under the same actor scope; cross-tenant rejection before the privileged LOST transition; actor-scope wrapping for all seven other delegated route paths; and fail-closed merchant membership validation in the OrdersService ownership helper.
+
+This remains a bounded remediation of the shipment operations surface. The larger repository-wide SQL/worker/call-graph inventory is still not proven exhaustive, and no live DB or staging operation was performed.
+
+
+## Shipment state-route actor-scope completion — 29 November 2026
+
+A deeper pass through the delegated `OrdersService` methods found that the gap was broader than the LOST discriminator read: the shipment operations controller has no class-wide interceptor, and the following controller routes delegated to DB-backed service methods without establishing a request actor scope:
+
+- `POST /shipments/:id/exception` → `reportShipmentException`
+- `POST /shipments/:id/retry` → `authorizeShipmentRetry`
+- `POST /shipments/:id/rts` → `requestRTS` and the privileged LOST `requestAndApproveLostRTS` path
+- `POST /shipments/:id/rts/approve` → `approveRTS`
+- `POST /shipments/:id/rts/reject` → `rejectRTS`
+- `POST /shipments/:id/rts/complete` → `completeRTS`
+- `GET /shipments/:id/return-eligibility` → `getReturnEligibility`
+- `POST /shipments/:id/return` → `recordReturn`
+
+All eight routes now execute their complete DB-only OrdersService operation inside `withCallerDatabaseContext(user, ...)`. The LOST pre-read and the follow-on privileged transition share the same actor scope. The OrdersService shipment authorization helper now additionally calls `assertActiveOrgMembership` for merchant callers after verifying store ownership, while preserving the assigned-driver check and platform-role bypass. This ensures a stale `activeOrg` JWT claim alone cannot authorize a merchant shipment operation. The other shipment operations paths already used method-level tenant interceptors or explicit caller scopes, with external carrier/object-storage calls deliberately kept outside DB actor transactions.
+
+Regression coverage includes explicit caller actor binding; incomplete caller rejection; LOST lookup and transition under the same actor scope; cross-tenant rejection before the privileged LOST transition; actor-scope wrapping for all seven other delegated route paths; and fail-closed merchant membership validation in the OrdersService ownership helper.
 
 This remains a bounded remediation of the shipment operations surface. The larger repository-wide SQL/worker/call-graph inventory is still not proven exhaustive, and no live DB or staging operation was performed.
