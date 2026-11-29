@@ -414,3 +414,18 @@ The targeted non-test CLI inventory now classifies these remaining policies:
 - Legacy `apps/api/src/scripts/seed.ts` and root `b1-migration-test.js` have already been retired as fail-closed stubs in PR #183. The separate API `b1-migration-test.js` and `p311-migration-verify.js` are explicitly limited to confirmed development/test harness use.
 
 This is a targeted CLI/subprocess entrypoint pass, not yet a formally exhaustive static call graph for every indirect database factory or raw SQL query in all packages. Continue inventorying imports/aliases and runtime database callsites; do not connect to any database to validate this source-only audit.
+
+
+## Additional legacy Docker entrypoint hardening — reset, migrate and proxy, 29 November 2026
+
+The package manifest confirms `db:reset` invokes `infra/drizzle/reset.ts`, not the separate `reset-pg.ts` whose target/TLS guard was described in the earlier entrypoint matrix. The Docker reset script previously dropped all public tables and enum types without an environment label, local Docker target check, or destructive confirmation. This was a concrete guard bypass in the package's actual reset command.
+
+The current `db:reset` path now requires `SCS_ENVIRONMENT=development|test`, `SCS_UAT_CONFIRM=true`, an active local Docker endpoint, and the exact destructive token `SCS_DB_RESET_CONFIRM=DROP:<environment>:scs_platform`. It fails before the first `docker exec` if any check fails. The separate `reset-pg.ts` policy remains intact and is not weakened.
+
+Two additional legacy local Docker paths were guarded in the same grouped change:
+- `infra/drizzle/migrate.ts` (not the package's current `db:migrate` mapping, which is `migrate-pg.ts`) now requires the local development/test UAT guard, local Docker endpoint, and exact `SCS_LOCAL_MIGRATION_CONFIRM=APPLY:<environment>:scs_platform` before its first Docker/psql operation.
+- `infra/pg-proxy.ts` (`dev:proxy`) now requires explicit development/test UAT confirmation and a local Docker endpoint before binding its loopback TCP listener.
+
+The shared `getActiveDockerEndpoint()` inspects Docker context metadata without connecting to the daemon, honors Docker CLI precedence (`DOCKER_CONTEXT` over `DOCKER_HOST`), and feeds the same strict local endpoint validator. `db:demo` uses this shared resolver and requires both UAT and demo-specific confirmations. Tests exercise accepted local Unix socket/npipe/loopback TCP endpoint forms and reject remote or malformed endpoint values.
+
+No Docker daemon, psql, PostgreSQL connection, migration, seed, reset or proxy was executed during this audit. The guard code is source-only and will be checked by one consolidated PR CI run.
