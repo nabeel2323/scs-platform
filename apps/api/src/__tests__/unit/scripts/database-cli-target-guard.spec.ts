@@ -21,13 +21,50 @@ const safeIdentity = {
   pg_partman_installed: true,
 };
 
+const rbacGrantRows = ['permissions', 'roles', 'role_permissions'].map((relname) => ({
+  relname,
+  can_select: true,
+  can_insert: true,
+  can_update: false,
+  can_delete: false,
+  can_truncate: false,
+  can_references: false,
+  can_trigger: false,
+}));
+
+const catalogTableNames = [
+  'categories',
+  'brands',
+  'attribute_groups',
+  'attribute_definitions',
+  'attribute_options',
+  'product_types',
+  'product_type_attributes',
+  'variant_dimensions',
+  'products',
+  'product_variants',
+  'product_attribute_values',
+  'variant_attribute_values',
+];
+
+const catalogGrantRows = catalogTableNames.map((relname) => ({
+  relname,
+  can_select: true,
+  can_insert: true,
+  can_update: true,
+  can_delete: false,
+  can_truncate: false,
+  can_references: false,
+  can_trigger: false,
+}));
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function clientWith(rows: unknown[]) {
+function clientWith(resultSets: unknown[][]) {
   const query = vi.fn();
-  for (const row of rows) query.mockResolvedValueOnce({ rows: [row] });
+  for (const rows of resultSets) query.mockResolvedValueOnce({ rows });
   return { query } as any;
 }
 
@@ -50,6 +87,23 @@ describe('purpose-specific database CLI target guard', () => {
     expect(() =>
       resolveDatabaseCliTarget('rbac-seed', 'postgres://scs:pw@staging.example:5432/scs_test', env),
     ).toThrow('loopback');
+  });
+
+  it('allows a named local Docker database host only when explicitly allowlisted', () => {
+    const base = {
+      SCS_ENVIRONMENT: 'development',
+      SCS_LOCAL_DATABASE_CONFIRM: 'true',
+      SCS_LOCAL_DATABASE: 'scs_platform',
+      SCS_LOCAL_DATABASE_ROLE: 'scs',
+    } as NodeJS.ProcessEnv;
+    expect(() =>
+      resolveDatabaseCliTarget('migration', 'postgres://scs:pw@postgres:5432/scs_platform', base),
+    ).toThrow('loopback');
+    expect(resolveDatabaseCliTarget(
+      'migration',
+      'postgres://scs:pw@postgres:5432/scs_platform',
+      { ...base, SCS_LOCAL_DATABASE_HOSTS: 'postgres' },
+    )).toMatchObject({ environment: 'development', expectedDatabase: 'scs_platform', expectedRole: 'scs' });
   });
 
   it('requires the exact staging database, role, approval and CA before connecting', () => {
@@ -77,6 +131,10 @@ describe('purpose-specific database CLI target guard', () => {
     expect(() =>
       resolveDatabaseCliTarget('catalog-seed', 'postgres://user:pw@db.example/scs_stage', env),
     ).toThrow('demo catalog profile is denied');
+    delete env['CATALOG_SEED_PROFILE'];
+    expect(() =>
+      resolveDatabaseCliTarget('catalog-seed', 'postgres://user:pw@db.example/scs_stage', env),
+    ).toThrow('CATALOG_SEED_PROFILE');
   });
 
   it('rejects a connected database or role that differs from the approved test target', async () => {
@@ -86,9 +144,9 @@ describe('purpose-specific database CLI target guard', () => {
       expectedDatabase: 'scs_test',
       expectedRole: 'scs_seed',
     };
-    const wrongDatabase = clientWith([{ ...safeIdentity, current_database: 'production' }]);
+    const wrongDatabase = clientWith([[{ ...safeIdentity, current_database: 'production' }]]);
     await expect(assertConnectedDatabaseCliTarget(wrongDatabase, policy)).rejects.toThrow('exact approved database');
-    const wrongRole = clientWith([{ ...safeIdentity, session_user: 'other', current_user: 'other' }]);
+    const wrongRole = clientWith([[{ ...safeIdentity, session_user: 'other', current_user: 'other' }]]);
     await expect(assertConnectedDatabaseCliTarget(wrongRole, policy)).rejects.toThrow('exact approved purpose-specific role');
   });
 
@@ -108,15 +166,15 @@ describe('purpose-specific database CLI target guard', () => {
       pg_partman_installed: false,
       is_superuser: true,
     };
-    await expect(assertConnectedDatabaseCliTarget(clientWith([identity]), policy))
+    await expect(assertConnectedDatabaseCliTarget(clientWith([[identity]]), policy))
       .rejects.toThrow('SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL');
-    await expect(assertConnectedDatabaseCliTarget(clientWith([identity]), {
+    await expect(assertConnectedDatabaseCliTarget(clientWith([[identity]]), {
       ...policy,
       elevatedMigrationApproval: 'I_APPROVE_ELEVATED_STAGING_MIGRATION:scs_stage:scs_migrator',
     })).resolves.toBeUndefined();
   });
 
-  it('rejects a migration role missing extension prerequisites without the required capability', async () => {
+  it('rejects a missing pg_partman prerequisite when the migration role cannot install it', async () => {
     const policy: DatabaseCliTargetPolicy = {
       purpose: 'migration',
       environment: 'staging',
@@ -130,10 +188,8 @@ describe('purpose-specific database CLI target guard', () => {
       current_user: 'scs_migrator',
       ssl: true,
       pg_partman_installed: false,
-      is_superuser: false,
-      can_create_role: false,
     };
-    await expect(assertConnectedDatabaseCliTarget(clientWith([identity]), policy))
+    await expect(assertConnectedDatabaseCliTarget(clientWith([[identity]]), policy))
       .rejects.toThrow('not a superuser');
   });
 
@@ -152,11 +208,11 @@ describe('purpose-specific database CLI target guard', () => {
       ssl: true,
       can_create_role: true,
     };
-    await expect(assertConnectedDatabaseCliTarget(clientWith([identity]), policy))
+    await expect(assertConnectedDatabaseCliTarget(clientWith([[identity]]), policy))
       .rejects.toThrow('SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL');
   });
 
-  it('enforces least-privilege RBAC seed role flags and table grants', async () => {
+  it('enforces RBAC seed role flags and rejects write grants outside its three-table allowlist', async () => {
     const policy: DatabaseCliTargetPolicy = {
       purpose: 'rbac-seed',
       environment: 'staging',
@@ -170,20 +226,41 @@ describe('purpose-specific database CLI target guard', () => {
       current_user: 'scs_seed',
       ssl: true,
     };
-    const wrongRole = clientWith([{ ...identity, bypass_rls: true }]);
-    await expect(assertConnectedDatabaseCliTarget(wrongRole, policy)).rejects.toThrow('BYPASSRLS');
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[{ ...identity, bypass_rls: true }]]),
+      policy,
+    )).rejects.toThrow('BYPASSRLS');
 
-    const allowed = clientWith([
-      identity,
-      { can_select: true, can_insert: true },
-      { can_select: true, can_insert: true },
-      { can_select: true, can_insert: true },
-    ]);
+    const allowed = clientWith([[identity], [ ...rbacGrantRows, {
+      relname: 'orders',
+      can_select: true,
+      can_insert: false,
+      can_update: false,
+      can_delete: false,
+      can_truncate: false,
+      can_references: false,
+      can_trigger: false,
+    }]]);
     await expect(assertConnectedDatabaseCliTarget(allowed, policy)).resolves.toBeUndefined();
-    expect(allowed.query).toHaveBeenCalledTimes(4);
+    expect(allowed.query).toHaveBeenCalledTimes(2);
+
+    const overGranted = clientWith([[identity], [
+      ...rbacGrantRows,
+      {
+        relname: 'orders',
+        can_select: true,
+        can_insert: true,
+        can_update: false,
+        can_delete: false,
+        can_truncate: false,
+        can_references: false,
+        can_trigger: false,
+      },
+    ]]);
+    await expect(assertConnectedDatabaseCliTarget(overGranted, policy)).rejects.toThrow('outside its table allowlist');
   });
 
-  it('requires catalog seeder ownership to be limited to categories and its declared table grants', async () => {
+  it('enforces catalog DML grants without requiring table ownership', async () => {
     const policy: DatabaseCliTargetPolicy = {
       purpose: 'catalog-seed',
       environment: 'staging',
@@ -197,13 +274,36 @@ describe('purpose-specific database CLI target guard', () => {
       session_user: 'scs_catalog',
       current_user: 'scs_catalog',
       ssl: true,
-      owned_public_tables: ['categories'],
     };
-    const rows = [identity, ...Array.from({ length: 12 }, () => ({
-      can_select: true, can_insert: true, can_update: true,
-    }))];
-    const allowed = clientWith(rows);
+    const allowed = clientWith([[identity], [
+      ...catalogGrantRows,
+      {
+        relname: 'orders',
+        can_select: true,
+        can_insert: false,
+        can_update: false,
+        can_delete: false,
+        can_truncate: false,
+        can_references: false,
+        can_trigger: false,
+      },
+    ]]);
     await expect(assertConnectedDatabaseCliTarget(allowed, policy)).resolves.toBeUndefined();
-    expect(allowed.query).toHaveBeenCalledTimes(13);
+    expect(allowed.query).toHaveBeenCalledTimes(2);
+
+    const overGranted = clientWith([[identity], [
+      ...catalogGrantRows,
+      {
+        relname: 'orders',
+        can_select: true,
+        can_insert: false,
+        can_update: true,
+        can_delete: false,
+        can_truncate: false,
+        can_references: false,
+        can_trigger: false,
+      },
+    ]]);
+    await expect(assertConnectedDatabaseCliTarget(overGranted, policy)).rejects.toThrow('outside its table allowlist');
   });
 });
