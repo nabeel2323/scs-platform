@@ -1069,3 +1069,17 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No database/Docker/psql connection or command, migrations, seeds, resets, staging/production operations, grants/default ACL/RLS, deployment, provider call or worker activation occurred. No reviewers required. PR #138 remains open/draft/unmerged and preserved.
 
 **Next:** open one grouped PR for the two retired P12 probes and audit/memory update; let one CI run validate it. Then continue policy implementation only when role/grant and release-workflow contracts are explicit; do not claim G-002 CLI target assurance fully closed yet.
+
+
+## 29 November 2026 — service-level tenant context inventory
+
+- Enumerated and fetched all 53 `apps/api/src/modules/**.service.ts` files. Recorded structural markers for query operations, transactions, explicit actor contexts, ownership helpers and external I/O, then compared the principal service families with controller scopes.
+- Confirmed `TenantDatabaseContextInterceptor` is opt-in, not globally registered. It must be attached to reviewed controllers/methods; it binds the verified JWT user and revalidates non-null active-org membership before the full handler. Services without their own actor helper rely on the upstream interceptor or an already active actor context. Do not call them from new jobs/workers without an explicit worker/system scope.
+- Explicit actor-context families include Catalog, Catalog Import/Executor, Identity, Merchant, Audit, Orders, Payments, Operations controls/monitor/worker lease, Carrier Configurations/Credentials/Reconciliation, Catalog Search and Bootstrap. Request-scoped families include Analytics, Inventory, Cart, Returns, Reviews/Disputes, Pricing, Promotions, Store Membership, Notifications and reviewed Admin/Catalog/Shipping routes.
+- Confirmed Analytics controller derives userId/orgId from the JWT rather than request body; Promotions public active/nearby projections are distinct from ownership-checked merchant mutation paths.
+- PR #183 LOST RTS remediation on develop wraps both discriminator lookup and complete OrdersService state transition in one caller actor context; the shipment→store→order lineage check is enforced before privileged dispatch. Do not invoke `requestAndApproveLostRTS` from an unscoped caller.
+- Audit docs updated with scope-preservation rules and remaining CLI policy dependencies. Structural inventory does not prove every SQL predicate or all non-HTTP callers.
+- PR #185 merged at `aa160cacbc4f83067e1f369e655e55d88f3869f3`; its PR CI `46269989874` passed all 10 mandatory jobs, k6 and staging-release skipped. Post-merge develop CI `46273379814` was still running at the time of this note; verify final result.
+- PR #138 remains open/draft/unmerged. No DB connection, migration, seed, reset, role/grant/default ACL/RLS change, staging release, deployment, provider call or worker activation. Do not infer Supabase database name/role/grants or create new secrets/vars without a verified repository/environment contract.
+
+**Next:** verify run `46273379814`; continue CLI target-policy work only where existing contracts and actual role grants are evidenced. Keep staging release and all database execution disabled pending the required target/role configuration.
