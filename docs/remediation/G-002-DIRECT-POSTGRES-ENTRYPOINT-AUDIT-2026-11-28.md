@@ -520,3 +520,13 @@ The interceptor is explicitly **not global**. It must be attached at the reviewe
 ### Remaining G-002 closure conditions
 
 The direct API source-pattern inventory is complete for the bounded set of 305 non-test API JS/TS files; the 53 service-family inventory now records actor-scope dependencies. The remaining database CLI policy gaps are still open: `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, `audit-db-access.ts`, `verify-migration-ledger.mjs`, and staging exact-target confirmation for bootstrap-token issuance. The release workflow currently supplies only `STAGING_DATABASE_URL` and `STAGING_PGSSLROOTCERT_PEM` for migration/seed/ledger operations; it does not supply the purpose-specific target/approval/role contract. Do not invent the actual Supabase database name, role identities, grants or environment variable values. No live DB role/privilege check or migration/seed was performed.
+
+
+## Read-only audit CLI policy enforcement — 29 November 2026
+
+- Hardened `apps/api/scripts/audit-db-access.ts`: it now rejects missing/wrong staging environment, exact target database, approval token, DATABASE_URL or CA certificate before opening a connection. CA TLS is mandatory with certificate verification.
+- After connect, it invokes the existing tested `assertStagingReadOnlyAuditTarget` preflight, which validates the actual connected database, session/effective identity, role flags, public schema/table ownership and verified TLS. The audit then starts `BEGIN READ ONLY` and establishes the dedicated audit actor context before inspection.
+- Updated manual `.github/workflows/db-access-audit.yml` to pass `SCS_STAGING_READ_ONLY_AUDIT_DATABASE` and `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL` from the protected staging environment variables and validate them before invoking the script. Missing/mismatched values stop before any database connection.
+- Required staging environment configuration: `SCS_STAGING_READ_ONLY_AUDIT_DATABASE` must equal the actual staging `current_database()`; `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL` must equal `I_APPROVE_STAGING_READ_ONLY_AUDIT:<actual-database-name>`. These values have not been inferred or configured by this change.
+- Existing `staging-read-only-audit-safety.spec.ts` covers target, approval, identity, TLS and actor-context behavior. The PR CI run validates integration; no staging workflow was dispatched and no database connection was made.
+- Remaining gaps: `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, and `verify-migration-ledger.mjs` (which is coupled to the mutating release workflow) remain policy-dependent. Do not harden the ledger verifier alone or enable the release path before the migration/seed principal contracts are established.
