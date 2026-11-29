@@ -1048,3 +1048,12 @@ The 28 November source review also identified null-org actor-context reuse in th
 - PR #138 remains open/draft/unmerged at SHA `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; preservation branch points to the same SHA.
 - Remaining source policy gaps: migrate-pg identity diagnostics remain advisory and CA optional; seed-pg/seed-catalog lack exact target/role preflight and CA optional; audit-db-access and verify-migration-ledger are read-only but lack exact target approval and optional CA. Design purpose-specific policy alongside release workflow before changing these.
 - No database connection/state mutation, Docker, psql, migrations, seeds, reset, role grants/default ACL/RLS, deployment, provider calls or worker activation. Docs-only updates use [skip ci].
+
+
+## 29 November 2026 — G-002 CLI policy design handoff
+
+- Added `docs/remediation/G-002-CLI-TARGET-POLICY-2026-11-29.md` defining separate environment/target/approval/TLS/role policies for migrations, RBAC seed, catalog seed, read-only audits, migration-ledger verification and bootstrap token issuance.
+- Key design decision: do not use one generic permissive guard. Migration needs a controlled DDL migration-owner role; bootstrap and audit roles must remain non-privileged and purpose-limited. Catalog seed must require an explicit profile; standalone production seeding is denied by default.
+- Staging release must remain disabled until exact DB target, purpose-specific approval, TLS CA and least-privilege principal contracts are supplied to the release workflow. Do not infer secret names/values or execute against Supabase.
+- PR #183 and PR #184 are merged; PR #138 remains open/draft/unmerged and preserved. Final PR #184 CI run 46257142187 passed all 10 mandatory jobs; post-merge develop run 46258717324 is queued on merge SHA 18ea04dfee43d69f33a86db7004c04676b70ce6e as of this checkpoint.
+- Remaining CLI assurance gaps are explicitly open in the policy document. G-002 CLI target assurance is not yet fully closed until those policy-specific source/test changes are implemented.
