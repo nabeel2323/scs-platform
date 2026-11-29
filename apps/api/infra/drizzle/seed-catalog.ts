@@ -276,12 +276,7 @@ export async function seedCatalog(
   await client.query('BEGIN');
   try {
     await setOperatorActorContext(client, 'system', 'seed-cli:catalog');
-    // ── 0. Ensure partial unique index for platform categories ────────────
-    await client.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_platform_slug
-        ON categories(slug) WHERE store_id IS NULL
-    `);
-
+    // The platform-category partial unique index is migration-owned (0078).
     // ── 1. Categories (parents before children) ───────────────────────────
     const catBySlug = new Map<string, { id: string; path: string }>();
 
