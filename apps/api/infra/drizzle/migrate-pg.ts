@@ -12,6 +12,11 @@ import {
   releaseMigrationLock,
 } from '../../src/common/database/migration-lock';
 import { readMigrationDatabaseIdentity } from './migration-identity';
+import {
+  assertConnectedDatabaseCliTarget,
+  databaseCliPoolOptions,
+  resolveDatabaseCliTarget,
+} from './cli-target-guard';
 
 const MIGRATIONS_DIR = path.resolve(__dirname, '../../../../infra/drizzle/migrations');
 
@@ -35,25 +40,20 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL must be set for the migration runner.');
   }
 
+  const target = resolveDatabaseCliTarget('migration', connectionString);
   const dryRun = isDryRun();
   const files = listMigrationFiles();
   console.log(`\n📦 Smart Commerce — Migration Runner${dryRun ? ' (dry-run)' : ''}`);
   console.log(`   Migrations dir: ${MIGRATIONS_DIR}`);
   console.log(`   Files found: ${files.length}\n`);
 
-  const sslCaFile = process.env['PGSSLROOTCERT'];
-  const pool = new Pool({
-    connectionString,
-    connectionTimeoutMillis: 10_000,
-    ...(sslCaFile && {
-      ssl: { ca: fs.readFileSync(sslCaFile, 'utf8'), rejectUnauthorized: true },
-    }),
-  });
+  const pool = new Pool(databaseCliPoolOptions(connectionString, target));
 
   let client: PoolClient | undefined;
   let lockAcquired = false;
   try {
     client = await pool.connect();
+    await assertConnectedDatabaseCliTarget(client, target);
     await client.query('SELECT 1');
 
     // Capture the migration credential's actual identity independently of the API pool.
