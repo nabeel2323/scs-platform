@@ -39,6 +39,13 @@ export async function assertStagingReadOnlyAuditTarget(
       normalizedName + ': SCS_STAGING_READ_ONLY_AUDIT_DATABASE must name the exact target database.',
     );
   }
+  const expectedRole = process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE']?.trim();
+  if (!expectedRole) {
+    throw new Error(
+      normalizedName + ': SCS_STAGING_READ_ONLY_AUDIT_ROLE must name the exact read-only database role.',
+    );
+  }
+
   if (
     process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'] !==
     'I_APPROVE_STAGING_READ_ONLY_AUDIT:' + expectedDatabase
@@ -88,6 +95,12 @@ export async function assertStagingReadOnlyAuditTarget(
     throw new Error(
       normalizedName +
         ': connected database does not match SCS_STAGING_READ_ONLY_AUDIT_DATABASE; refusing audit.',
+    );
+  }
+
+  if (identity.session_user !== expectedRole || identity.current_user !== expectedRole) {
+    throw new Error(
+      normalizedName + ': connected session/effective role does not match SCS_STAGING_READ_ONLY_AUDIT_ROLE.',
     );
   }
 
