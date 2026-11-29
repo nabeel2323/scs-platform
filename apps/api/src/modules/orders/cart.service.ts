@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { IsNotEmpty, IsOptional, IsInt, Min, IsUUID } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DatabaseService } from '../../common/database/database.service';
@@ -14,7 +14,7 @@ import {
   type SelectedOfferPrice,
   type VariantPricing,
 } from '../pricing/price-resolution';
-import { eq, and, inArray, isNull } from 'drizzle-orm';
+import { eq, and, inArray, isNull, or } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import { getOrderQuantityViolation } from './order-quantity';
 
@@ -30,6 +30,34 @@ export class CartService {
     private readonly db: DatabaseService,
     private readonly promotions: PromotionsService,
   ) {}
+
+  /**
+   * Resolve the automatic offer identity before looking up an existing cart
+   * line. The pricing resolver stores offerId only when the winning offer has
+   * a price list; variant-level offers take precedence over product-level ones.
+   * Keeping this selection aligned with resolveOfferPrices prevents a repeated
+   * add from searching for a NULL offer line when the priced line is offer-backed.
+   */
+  private async resolveAutomaticOfferId(
+    storeId: string,
+    productId: string,
+    variantId: string,
+  ): Promise<string | null> {
+    const offers = await this.db.db.query.merchantOffers.findMany({
+      where: and(
+        eq(merchantOffers.storeId, storeId),
+        eq(merchantOffers.status, 'ACTIVE'),
+        or(
+          eq(merchantOffers.variantId, variantId),
+          and(isNull(merchantOffers.variantId), eq(merchantOffers.productId, productId)),
+        ),
+      ),
+    });
+    const offer =
+      offers.find((candidate) => candidate.variantId === variantId) ??
+      offers.find((candidate) => candidate.variantId == null && candidate.productId === productId);
+    return offer?.priceListId ? offer.id : null;
+  }
 
   // ── Cart ─────────────────────────────────────────────────────
 
@@ -124,13 +152,17 @@ export class CartService {
     }
 
     const cart = await this.getOrCreateCart(userId);
-    // PHASE 13: lines are keyed by (variantId, offerId) so switching sellers
-    // creates a new line rather than overwriting an existing seller's line.
+    // The final line key must use the automatically resolved offer as well as
+    // an explicitly selected one. Otherwise a repeat add misses its existing
+    // offer-backed line and collides with the partial unique index on insert.
+    const lineOfferId =
+      selectedOfferId ??
+      (await this.resolveAutomaticOfferId(storeId, product['id'], variant['id']));
     const existingConditions = [
       eq(cartItems.cartId, cart['id']),
       eq(cartItems.variantId, variant['id']),
-      selectedOfferId ? eq(cartItems.offerId, selectedOfferId) : isNull(cartItems.offerId),
-    ].filter(Boolean) as ReturnType<typeof eq>[];
+      lineOfferId ? eq(cartItems.offerId, lineOfferId) : isNull(cartItems.offerId),
+    ];
     const existing = await this.db.db.query.cartItems.findFirst({
       where: and(...existingConditions),
     });
@@ -175,6 +207,9 @@ export class CartService {
       );
     }
     const offerId = selectedOfferId ?? resolvedTier.offerId ?? null; // PHASE 10/13
+    if (offerId !== lineOfferId) {
+      throw new ConflictException('The selected offer changed while pricing this item; please retry');
+    }
     if (!selectedOffer && offerId) {
       const resolvedOffer = await this.db.db.query.merchantOffers.findFirst({
         where: eq(merchantOffers.id, offerId),
@@ -296,11 +331,14 @@ export class CartService {
           });
           continue;
         }
+        const lineOfferId =
+          selectedOfferId ??
+          (await this.resolveAutomaticOfferId(storeId, product['id'], variant['id']));
         const existingConditions = [
           eq(cartItems.cartId, cart['id']),
           eq(cartItems.variantId, variant['id']),
-          selectedOfferId ? eq(cartItems.offerId, selectedOfferId) : isNull(cartItems.offerId),
-        ].filter(Boolean) as ReturnType<typeof eq>[];
+          lineOfferId ? eq(cartItems.offerId, lineOfferId) : isNull(cartItems.offerId),
+        ];
         const existing = await this.db.db.query.cartItems.findFirst({
           where: and(...existingConditions),
         });
@@ -334,6 +372,13 @@ export class CartService {
           continue;
         }
         const offerId = selectedOfferId ?? tier.offerId ?? null; // PHASE 10/13
+        if (offerId !== lineOfferId) {
+          skipped.push({
+            variantId: input.variantId,
+            reason: 'Offer selection changed while pricing; retry this item',
+          });
+          continue;
+        }
         if (!selectedOffer && offerId) {
           const resolvedOffer = await this.db.db.query.merchantOffers.findFirst({
             where: eq(merchantOffers.id, offerId),
