@@ -315,6 +315,10 @@ jobs:
     needs: lint
     env:
       DATABASE_URL: postgresql://scs:scs_test@localhost:5433/scs_test
+      SCS_ENVIRONMENT: test
+      SCS_TEST_DATABASE_CONFIRM: 'true'
+      SCS_TEST_DATABASE: scs_test
+      SCS_TEST_DATABASE_ROLE: scs
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
