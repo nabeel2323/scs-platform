@@ -44,6 +44,7 @@ import { readFileSync } from 'node:fs';
 import { isProductionLikeEnv } from '../config/env-gate';
 import { RUNTIME_DATABASE_IDENTITY_SQL } from '../common/database/runtime-database-identity';
 import { setOperatorActorContext } from '../common/database/operator-actor-context';
+import { assertStagingBootstrapTarget } from '../../scripts/staging-bootstrap-safety';
 
 type Environment = 'development' | 'test' | 'staging' | 'production';
 
@@ -224,7 +225,12 @@ export async function issueToken(
     await client.connect();
     connected = true;
 
-    if (productionLike) {
+    if (environment === 'staging') {
+      // Reuse the purpose-specific staging bootstrap target contract. It verifies
+      // the exact database, operator approval, session/effective identity,
+      // privileged role flags, object ownership and verified TLS on this client.
+      await assertStagingBootstrapTarget(client, 'bootstrap-issue-token');
+    } else if (productionLike) {
       const identityResult = await client.query(RUNTIME_DATABASE_IDENTITY_SQL);
       const identity = identityResult.rows[0];
       if (!identity) {
