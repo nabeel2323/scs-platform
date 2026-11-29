@@ -397,6 +397,10 @@ jobs:
             echo "✗ Migration and RBAC seed target databases must match the approved staging target."
             exit 1
           fi
+          if [ "$SCS_STAGING_MIGRATION_DATABASE" != "$SCS_STAGING_READ_ONLY_AUDIT_DATABASE" ]; then
+            echo "✗ Migration, RBAC seed, and read-only audit must target the same staging database."
+            exit 1
+          fi
 
           if [ "$SCS_STAGING_MIGRATION_ROLE" = "$SCS_STAGING_RBAC_SEED_ROLE" ] ||
              [ "$SCS_STAGING_MIGRATION_ROLE" = "$SCS_STAGING_READ_ONLY_AUDIT_ROLE" ] ||
