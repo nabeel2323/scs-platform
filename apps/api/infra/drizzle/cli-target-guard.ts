@@ -55,28 +55,31 @@ const CATALOG_TABLES = [
   'product_attribute_values',
   'variant_attribute_values',
 ] as const;
-const CATALOG_DEMO_TABLES = [
-  'organizations',
-  'users',
-  'stores',
-  'warehouses',
-  'merchant_offers',
-] as const;
-
 function required(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]?.trim();
   if (!value) throw new Error(name + ' must be explicitly configured.');
   return value;
 }
 
-function assertLoopbackDatabaseUrl(connectionString: string, purpose: string): void {
+function assertLoopbackDatabaseUrl(
+  connectionString: string,
+  purpose: string,
+  explicitlyAllowedHosts: string[] = [],
+): void {
   let parsed: URL;
   try {
     parsed = new URL(connectionString);
   } catch {
     throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
   }
-  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname)) {
+  const allowedHosts = new Set([
+    'localhost',
+    '127.0.0.1',
+    '::1',
+    '[::1]',
+    ...explicitlyAllowedHosts.map((host) => host.trim().toLowerCase()).filter(Boolean),
+  ]);
+  if (!allowedHosts.has(parsed.hostname.toLowerCase())) {
     throw new Error(purpose + ' is restricted to loopback PostgreSQL hosts outside staging.');
   }
 }
@@ -132,7 +135,11 @@ export function resolveDatabaseCliTarget(
     }
     expectedDatabase = required(env, 'SCS_LOCAL_DATABASE');
     expectedRole = required(env, 'SCS_LOCAL_DATABASE_ROLE');
-    assertLoopbackDatabaseUrl(connectionString, 'Development database operations');
+    const localContainerHosts = (env['SCS_LOCAL_DATABASE_HOSTS'] ?? '')
+      .split(',')
+      .map((host) => host.trim())
+      .filter(Boolean);
+    assertLoopbackDatabaseUrl(connectionString, 'Development database operations', localContainerHosts);
   }
 
   return {
@@ -168,6 +175,91 @@ export function databaseCliPoolOptions(
         }
       : {}),
   };
+}
+
+type TableGrantRow = {
+  relname: string;
+  can_select: boolean;
+  can_insert: boolean;
+  can_update: boolean;
+  can_delete: boolean;
+  can_truncate: boolean;
+  can_references: boolean;
+  can_trigger: boolean;
+};
+
+async function assertPublicTableGrantAllowlist(
+  client: QueryClient,
+  purpose: string,
+  allowedTables: readonly string[],
+  requiredPrivileges: readonly ('SELECT' | 'INSERT' | 'UPDATE')[],
+): Promise<void> {
+  const result = await client.query(`
+    SELECT
+      relation.relname::text AS relname,
+      has_table_privilege(current_user, relation.oid, 'SELECT') AS can_select,
+      has_table_privilege(current_user, relation.oid, 'INSERT') AS can_insert,
+      has_table_privilege(current_user, relation.oid, 'UPDATE') AS can_update,
+      has_table_privilege(current_user, relation.oid, 'DELETE') AS can_delete,
+      has_table_privilege(current_user, relation.oid, 'TRUNCATE') AS can_truncate,
+      has_table_privilege(current_user, relation.oid, 'REFERENCES') AS can_references,
+      has_table_privilege(current_user, relation.oid, 'TRIGGER') AS can_trigger
+    FROM pg_class AS relation
+    JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+    WHERE namespace.nspname = 'public'
+      AND relation.relkind IN ('r', 'p')
+  `);
+  const rows = result.rows as TableGrantRow[];
+  const allowed = new Set(allowedTables);
+  const byName = new Map(rows.map((row) => [row.relname, row]));
+  const privilegeKeys: Record<string, keyof TableGrantRow> = {
+    SELECT: 'can_select',
+    INSERT: 'can_insert',
+    UPDATE: 'can_update',
+  };
+  const forbiddenKeys: (keyof TableGrantRow)[] = [
+    'can_delete',
+    'can_truncate',
+    'can_references',
+    'can_trigger',
+  ];
+
+  for (const table of allowedTables) {
+    const row = byName.get(table);
+    if (!row) throw new Error(purpose + ' required table public.' + table + ' does not exist.');
+    for (const privilege of requiredPrivileges) {
+      if (!row[privilegeKeys[privilege]]) {
+        throw new Error(purpose + ' role requires ' + requiredPrivileges.join(', ') + ' on public.' + table + '.');
+      }
+    }
+    const extra = forbiddenKeys.filter((key) => row[key]);
+    if (extra.length > 0) {
+      throw new Error(purpose + ' role has unnecessary destructive/DDL privileges on public.' + table + '.');
+    }
+    for (const privilege of ['SELECT', 'INSERT', 'UPDATE'] as const) {
+      if (!requiredPrivileges.includes(privilege) && row[privilegeKeys[privilege]]) {
+        throw new Error(purpose + ' role has an unnecessary ' + privilege + ' grant on public.' + table + '.');
+      }
+    }
+  }
+
+  for (const row of rows) {
+    if (allowed.has(row.relname)) continue;
+    const extra = [
+      row.can_insert && 'INSERT',
+      row.can_update && 'UPDATE',
+      row.can_delete && 'DELETE',
+      row.can_truncate && 'TRUNCATE',
+      row.can_references && 'REFERENCES',
+      row.can_trigger && 'TRIGGER',
+    ].filter(Boolean);
+    if (extra.length > 0) {
+      throw new Error(
+        purpose + ' role has write/DDL privileges outside its table allowlist on public.' +
+          row.relname + ': ' + extra.join(', ') + '.',
+      );
+    }
+  }
 }
 
 export async function assertConnectedDatabaseCliTarget(
@@ -227,7 +319,7 @@ export async function assertConnectedDatabaseCliTarget(
     if (needsExtensionInstall && !identity.is_superuser) {
       throw new Error('pg_partman is not installed and the approved migration role is not a superuser; provision the extension through the managed database administration path before migration.');
     }
-    if (identity.is_superuser || identity.can_create_role) {
+    if (identity.is_superuser || identity.can_create_role || identity.can_create_database || identity.bypass_rls) {
       const expected = 'I_APPROVE_ELEVATED_STAGING_MIGRATION:' + policy.expectedDatabase + ':' + policy.expectedRole;
       if (policy.elevatedMigrationApproval !== expected) {
         throw new Error('Missing SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL for the exact database and elevated migration role.');
@@ -245,16 +337,12 @@ export async function assertConnectedDatabaseCliTarget(
     if (identity.owns_public_schema) unsafe.push('owns public schema');
     if ((identity.owned_public_tables as string[]).length > 0) unsafe.push('owns public tables');
     if (unsafe.length) throw new Error('RBAC seed role exceeds its least-privilege contract: ' + unsafe.join(', '));
-    for (const table of RBAC_TABLES) {
-      const privileges = await client.query(
-        `SELECT
-          has_table_privilege(current_user, 'public.${table}', 'SELECT') AS can_select,
-          has_table_privilege(current_user, 'public.${table}', 'INSERT') AS can_insert`,
-      );
-      if (!privileges.rows[0]?.can_select || !privileges.rows[0]?.can_insert) {
-        throw new Error('RBAC seed role requires SELECT and INSERT only on public.' + table + '.');
-      }
-    }
+    await assertPublicTableGrantAllowlist(
+      client,
+      'RBAC seed',
+      RBAC_TABLES,
+      ['SELECT', 'INSERT'],
+    );
     return;
   }
 
@@ -265,25 +353,16 @@ export async function assertConnectedDatabaseCliTarget(
     if (identity.can_create_role) unsafe.push('CREATEROLE');
     if (identity.can_create_database) unsafe.push('CREATEDB');
     if (identity.owns_public_schema) unsafe.push('owns public schema');
-    const owned = identity.owned_public_tables as string[];
-    if (owned.length !== 1 || owned[0] !== 'categories') {
-      unsafe.push('public table ownership must be limited to categories');
+    if ((identity.owned_public_tables as string[]).length > 0) {
+      unsafe.push('owns public tables');
     }
     if (unsafe.length) throw new Error('Catalog seed role exceeds its least-privilege contract: ' + unsafe.join(', '));
 
-    const tables = policy.catalogProfile === 'demo'
-      ? [...CATALOG_TABLES, ...CATALOG_DEMO_TABLES]
-      : [...CATALOG_TABLES];
-    for (const table of tables) {
-      const privileges = await client.query(
-        `SELECT
-          has_table_privilege(current_user, 'public.${table}', 'SELECT') AS can_select,
-          has_table_privilege(current_user, 'public.${table}', 'INSERT') AS can_insert,
-          has_table_privilege(current_user, 'public.${table}', 'UPDATE') AS can_update`,
-      );
-      if (!privileges.rows[0]?.can_select || !privileges.rows[0]?.can_insert || !privileges.rows[0]?.can_update) {
-        throw new Error('Catalog seed role requires SELECT, INSERT and UPDATE on public.' + table + '.');
-      }
-    }
+    await assertPublicTableGrantAllowlist(
+      client,
+      'Catalog seed',
+      CATALOG_TABLES,
+      ['SELECT', 'INSERT', 'UPDATE'],
+    );
   }
 }
