@@ -237,3 +237,36 @@ These are source-level target/identity/TLS assurance gaps, not proof that any pa
 - PR #138 remains protected and unmerged. Current source and preservation refs were verified synchronized at `1eab3800d59c07f3c99605ea7c80601d4ffb4129`. Current tree reconciliation found no branch-only test files and no unique safe application source slice; its branch-only migration 0070 conflicts with current develop's split 0070/0076, while its 0074 is weaker than develop's fail-closed migration.
 
 **Next:** complete the all-source direct `pg.Client`/`pg.Pool` constructor scan and operation-to-table tenant predicate matrix. Then prepare one bounded source/test PR only for confirmed target/identity gaps, after defining explicit CLI policy. No DB access, migration, staging write, role/grant/default-ACL/RLS change, worker activation, deployment or release.
+
+
+## Targeted direct PostgreSQL constructor reconciliation — 29 November 2026
+
+Revalidated the live `develop` tree at `bbe3dcf092a3a0c1ae2bcc723897f7b0a67b8f39` and inspected the operational API entrypoint candidates, package scripts, shared DatabaseService initialization, local UAT scripts and operator CLIs. This is a targeted reconciliation, not an exhaustive source-blob scan: the recursive tree contains 3,144 blobs overall and 308 non-scratch API JS/TS source files outside tests; the constructor search and call-graph pass has not inspected every one of those files. GitHub code-search returned no usable matches, so do not treat it as a negative inventory.
+
+### Confirmed direct connection and policy classes
+
+| Entry point | Direct connection / behavior | Source-level boundary |
+|---|---|---|
+| `src/common/database/database.service.ts` | Runtime Pool plus a second dev/test bootstrap Pool | Production-like runtime requires verified TLS (system trust or explicit CA), and fails closed on unavailable/unsafe runtime identity. Development/test startup applies migrations and RBAC seed using the development connection and migration lock; the optional CA path is only enabled when configured. |
+| `infra/drizzle/migrate-pg.ts` | Pool plus session PoolClient; applies DDL and ledger writes | Requires DATABASE_URL; CA remains optional. Runtime database identity is diagnostic-only (caught failure does not block migration). Advisory lock and per-migration transaction/ledger remain. No purpose-specific environment/database/role approval gate. |
+| `infra/drizzle/seed-pg.ts` | PoolClient; RBAC seed writes | Requires DATABASE_URL only; optional CA; system actor is set inside the seed transaction. Standalone `db:seed` bypasses the staging wrapper. |
+| `infra/drizzle/seed-catalog.ts` | PoolClient; catalog/product/offer seed writes | Requires DATABASE_URL only; optional CA; system actor and one transaction. Catalog profile defaults to `production`; no exact-target or role gate at this CLI boundary. |
+| `infra/drizzle/reset-pg.ts` | Single Client; destructive DROP/pg_partman operations | Strongest boundary: explicit development/test/staging environment, exact database confirmation, separate staging approval, required CA with certificate verification, identity check and transaction. Do not weaken. |
+| `src/scripts/bootstrap-issue-token.ts` | Single Client; bootstrap token and audit writes | Explicit environment/operator, production flag, advisory lock and transaction-local bootstrap actor; production-like target requires verified TLS and non-privileged/non-owning identity on the issuing connection. Preserve this purpose-specific contract. |
+| `scripts/create-admin-user.ts` | Pool; local admin creation writes | Explicit development/test only, exact local-host allowlist and explicit confirmation; no CA because remote hosts are refused. |
+| `scripts/m5-uat-run.ts`, `scripts/m6-uat-run.ts`, `scripts/m6-clean.ts`, `scripts/m6-fix-cart-constraint.ts`, `scripts/m6-restore-admin.ts` | Direct Pool; some UAT/cleanup scripts mutate rows or DDL | Shared `assertLocalUatExecution` requires development/test, explicit `SCS_UAT_CONFIRM=true`, and local DB/API/Redis hosts where supplied. Keep this guard and verify any additional M5/M6 script callsites before broadening claims. |
+| `src/scripts/demo-data.ts` | Docker exec to local psql; demo data writes | Explicit development/test plus `SCS_DEMO_SEED_CONFIRM=true`; hard-coded local container/user/database and production-like URL refusal. This is a subprocess connection path, not a node-postgres constructor. |
+| `scripts/audit-db-access.ts` | Pool; catalog reads in BEGIN READ ONLY | Audit actor and read-only transaction exist; CA is conditional and no exact-target/role preflight is used. Do not execute against a shared target without the separate approved read-only target guard. |
+| `scripts/verify-migration-ledger.mjs` | Pool; SELECT-only ledger check | DATABASE_URL required, CA optional; no exact target/environment/role guard. It is diagnostic/read-only, but should not be treated as target-authenticated. |
+| `check-merchant-rbac.ts` | Pool; SELECT-only RBAC diagnostics | CA required, but no explicit environment/database/role preflight or actor context. Manual diagnostic only. |
+| `check-staging-users.ts` | Pool; aggregate SELECT-only diagnostics | Purpose-specific exact staging read-only target, role/ownership/TLS checks, BEGIN READ ONLY, audit actor and aggregate-only output are already implemented. |
+| `check-staging-merchant-bootstrap.ts` and `verify-staging-bootstrap-target.ts` | Pool/Client; read-only preflight | Reuse the exact staging bootstrap target guard and verified CA TLS. |
+
+### Decisions and safe next step
+
+1. Do not add a single generic guard to all CLI commands. Migration, platform RBAC seed, catalog seed, local reset, bootstrap-token issuance, read-only audit and manual UAT have different legitimate environment and privilege requirements.
+2. Before changing `migrate-pg.ts`, define supported invocation modes for local development/test, disposable CI, staging and production; specify which exact target confirmation, migration principal capabilities and TLS policy are mandatory for each. The current package scripts include `db:migrate`, `db:migrate:ci`, standalone `db:seed`, `db:seed:catalog`, `db:seed:catalog:demo`, `db:bootstrap:staging`, `db:reset` and `db:audit-access`; wrappers must not be mistaken for guarantees on the standalone commands.
+3. Keep the standalone seed/migration findings classified as assurance gaps, not proof of an unsafe live connection. No DB connection or script was executed.
+4. Continue the remaining non-test API source scan for indirect factories, `pg.Client`/`pg.Pool` aliases, `psql`/Docker subprocesses and dynamic connection creation. Current direct-callsite list is a verified sample, not an exhaustive inventory.
+5. The table/operation/tenant-predicate matrix remains a separate unfinished workstream. Existing domain classifications and the 53-file candidate set are not proof that every query predicate, transaction boundary and nested caller has been reconciled.
+6. PR #138 remains OPEN/DRAFT/UNMERGED and preserved. Do not merge wholesale or reimplement code already on develop. No database, staging, migration, seed, reset, grant/default-ACL/RLS, deployment, provider or worker action was performed.
