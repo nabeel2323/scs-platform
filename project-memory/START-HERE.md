@@ -1028,3 +1028,12 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Guarded `infra/pg-proxy.ts` / `dev:proxy` so it cannot tunnel through a remote Docker context and requires explicit local UAT confirmation before listening.
 - Shared `getActiveDockerEndpoint()` reads Docker context metadata only (no daemon connection), respects DOCKER_CONTEXT-over-DOCKER_HOST precedence, and is validated by the local endpoint guard. Demo-data, reset, legacy migration and proxy use the same endpoint resolver.
 - Source/tests/docs are grouped for one PR CI run; no Docker, psql, database connection, migration, seed, reset or proxy was executed.
+
+
+## 29 November 2026 — manual CLI and legacy probe follow-up on PR #184
+
+- Additional package/entrypoint scan confirmed db:reset maps to legacy infra/drizzle/reset.ts; guarded it with exact local destructive token. Also guarded legacy infra/drizzle/migrate.ts and infra/pg-proxy.ts against remote Docker contexts.
+- check-merchant-rbac.ts was direct pg read-only but lacked target approval and read-only transaction. It now uses assertStagingReadOnlyAuditTarget, audit actor context, and a READ ONLY transaction with rollback/release cleanup.
+- Retired _p12_d01_leak_check.js and _p12_d01_verify.js as fail-closed stubs; they used hard-coded localhost DB endpoints and inserted/deleted test rows without a disposable-target confirmation. Maintained P12 integration specs remain the supported regression path.
+- Remaining unresolved source policy gaps are deliberately documented: migrate-pg identity diagnostic nonfatal/optional CA; seed-pg and seed-catalog no exact target/role preflight and optional CA; audit-db-access and verify-migration-ledger are read-only but lack exact target gate and optional CA. Release workflow staging DB invocation does not currently provide the dedicated guard variables, so policy/contract must be designed together before hardening these commands.
+- PR #184 has been expanded to include these changes; wait for final head CI and merge only if required checks pass. No DB, Docker, psql, migration, seed, reset, staging or deployment action executed.
