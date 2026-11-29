@@ -210,3 +210,30 @@ The change is source-only. No database connection or diagnostic execution was pe
 - Extracted the remaining nine verification-script safety/runner paths into this G-002 branch: `assert-verification-target.sh`, `_p12_verify_runner.sh`, `a2_apply_migrations.sh`, `a2_verify_all.sh`, `a2_verify_part2.sh`, `run_all.sh`, `verify_aggregation.sh`, `verify_m73a.sh`, and `verify_m73a_v2.sh`. They now require `SCS_ENVIRONMENT=test`, exact `SCS_MIGRATION_VERIFY_CONFIRM`, local host/server address and exact connected database/user. The legacy `run_all.sh` delegates to the guarded atomic runner; the P12 runner wraps each migration transactionally and removes its temporary file on failure.
 - Added a fake-psql regression suite that proves wrong environment, missing/wrong confirmation, remote routing, wrong database/user/server are rejected before real DB access and a confirmed local disposable target is accepted. It never opens a real DB. CI #1769 is the consolidated exact-head run for these changes; wait for its result.
 - Historical project-memory files on PR #138 are not copied because their snapshots are stale and conflict with the current `project-memory/START-HERE.md` handoff. The token-named artifact and all scratch paths remain excluded. No database/script execution or staging operation occurred.
+
+## Follow-up refresh after PR #182 — 29 November 2026
+
+### Current standalone seed/migration CLI boundary
+
+Re-read the current `develop` source after PR #182 merged. The earlier findings remain valid and are now recorded with exact CLI behavior:
+
+- `infra/drizzle/seed-pg.ts`: direct `pg.Pool`; CLI requires only `DATABASE_URL`; `PGSSLROOTCERT` is optional; it opens a connection and runs `seedPlatformRbac` without its own environment/database/role/TLS preflight. The `db:bootstrap:staging` package script runs `verify-staging-bootstrap-target.ts` first, but the standalone `db:seed` command can bypass that wrapper.
+- `infra/drizzle/seed-catalog.ts`: direct `pg.Pool`; CLI requires only `DATABASE_URL`; CA is optional; catalog profile defaults to `production`, with `demo` explicitly selecting demo merchant offers. No exact target/database/role guard is present at the CLI boundary.
+- `infra/drizzle/migrate-pg.ts`: direct `pg.Pool` and session client; `PGSSLROOTCERT` remains optional. `readMigrationDatabaseIdentity` is caught as diagnostic-only in the runner; identity failure does not stop migration application. Advisory lock and per-migration transaction/ledger behavior are preserved.
+- `scripts/audit-db-access.ts`: read-only transaction and audit actor are present, but CA TLS remains conditional on `PGSSLROOTCERT`; it does not use the purpose-specific exact-target staging read-only guard used by `check-staging-users.ts`.
+- `reset-pg.ts` remains materially stronger: exact environment/database/confirmation, separate staging approval and required verified CA TLS. Do not weaken or unify its target policy with the seed tools.
+
+These are source-level target/identity/TLS assurance gaps, not proof that any particular invocation has reached the wrong database. Do not add a generic guard without first defining the intended dev/test/staging/production policy and confirming the migration/seed principals' required capabilities. No script was executed and no database was connected.
+
+### Outbox publisher review refresh
+
+- The current source review traced producer-bearing services in ProductGovernance, Orders, Payments, Returns, SettlementAdjustment, Disputes, StoreMembership, Merchant, Inventory, Catalog, Pricing, Reviews and CommissionReversal.
+- In the reviewed callsites, outbox writes either receive the exact transaction client or inherit a verified active actor/request transaction. `TenantDatabaseContextInterceptor` awaits the full HTTP handler inside `DatabaseService.withActorContext`, so ambient `DatabaseService.db` resolves to the transaction-bound handle; nested stock transactions remain within that outer request transaction.
+- No confirmed state/outbox atomicity or actor-context gap was found in this bounded sample. This does not close the repository-wide dynamic/import/callback caller inventory. Generic outbox polling remains disabled; no non-carrier event is marked DISPATCHED.
+
+### PR #182 integration result
+
+- PR #182 was squash-merged to `develop` at `b6a575033f870259efd52e509449a0a0463bdf75`. Its source/test head passed CI #1810 / run `46243674066` with all 10 mandatory jobs green; the later commits were documentation-only. No Actions run was associated with the squash merge commit at the time checked.
+- PR #138 remains protected and unmerged. Current source and preservation refs were verified synchronized at `1eab3800d59c07f3c99605ea7c80601d4ffb4129`. Current tree reconciliation found no branch-only test files and no unique safe application source slice; its branch-only migration 0070 conflicts with current develop's split 0070/0076, while its 0074 is weaker than develop's fail-closed migration.
+
+**Next:** complete the all-source direct `pg.Client`/`pg.Pool` constructor scan and operation-to-table tenant predicate matrix. Then prepare one bounded source/test PR only for confirmed target/identity gaps, after defining explicit CLI policy. No DB access, migration, staging write, role/grant/default-ACL/RLS change, worker activation, deployment or release.
