@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ShipmentOperationsController } from '../../../modules/shipping/shipment-operations.controller';
+import { OrdersService } from '../../../modules/orders/orders.service';
 import type { JwtPayload } from '../../../common/guards/current-user.decorator';
 
 describe('ShipmentOperationsController database actor scope', () => {
@@ -7,15 +8,7 @@ describe('ShipmentOperationsController database actor scope', () => {
     const operation = vi.fn().mockResolvedValue('scoped-result');
     const withActorContext = vi.fn(async (_context: unknown, callback: () => Promise<unknown>) => callback());
     const controller = Object.create(ShipmentOperationsController.prototype) as any;
-    controller.db = {
-      withActorContext,
-      db: {
-        query: {
-          organizationMembers: { findFirst: vi.fn().mockResolvedValue({ id: 'membership-a' }) },
-          organizations: { findFirst: vi.fn().mockResolvedValue({ id: 'org-a' }) },
-        },
-      },
-    };
+    controller.db = { withActorContext };
     const user = { sub: 'merchant-user-a', role: 'MERCHANT_OWNER', activeOrg: 'org-a' } as JwtPayload;
 
     await expect(controller.withCallerDatabaseContext(user, operation)).resolves.toBe('scoped-result');
@@ -138,5 +131,31 @@ describe('ShipmentOperationsController database actor scope', () => {
       expect.any(Function),
     );
     expect(serviceCall).toHaveBeenCalled();
+  });
+
+  it('requires active organization membership for merchant shipment state actions', async () => {
+    const findStore = vi.fn().mockResolvedValue({ orgId: 'org-a' });
+    const findOrder = vi.fn().mockResolvedValue({ storeId: 'store-a' });
+    const findMembership = vi.fn().mockResolvedValue(null);
+    const findOrganization = vi.fn().mockResolvedValue({ id: 'org-a' });
+    const service = Object.create(OrdersService.prototype) as any;
+    service.db = {
+      db: {
+        query: {
+          stores: { findFirst: findStore },
+          orders: { findFirst: findOrder },
+          organizationMembers: { findFirst: findMembership },
+          organizations: { findFirst: findOrganization },
+        },
+      },
+    };
+
+    await expect(
+      service.assertShipmentAccessibleForException(
+        { id: 'shipment-a', storeId: 'store-a', orderId: 'order-a' },
+        { sub: 'merchant-user-a', role: 'MERCHANT_OWNER', activeOrg: 'org-a' },
+      ),
+    ).rejects.toThrow(/active member of this organization/);
+    expect(findMembership).toHaveBeenCalled();
   });
 });
