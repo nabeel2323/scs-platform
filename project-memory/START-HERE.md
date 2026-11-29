@@ -1142,3 +1142,18 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Strengthened the dedicated read-only audit contract: staging now requires `SCS_STAGING_READ_ONLY_AUDIT_ROLE`; connected `session_user` and `current_user` must both equal it. The helper unit tests cover missing and mismatched role values.
 - Passed the exact role variable through both `db-access-audit.yml` and the release validate/database jobs. The separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` secret is used for ledger verification and the manual audit; it is never substituted with the migration credential.
 - No role name or secret value was inferred/configured. Missing values fail before DB connection. No staging audit/release was dispatched.
+
+
+## 29 November 2026 — migration/RBAC/catalog CLI guard implementation in progress
+
+- PR #188 `fix(db): bind migration ledger verifier to approved target` merged to develop at `fde82cc95f6b217a9ad7e58556569761eac4016c`; exact PR head CI run `46282881756` passed all 10 mandatory jobs. k6 and staging release were skipped. It uses a separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` and exact read-only role/database/approval; never substitute the migration credential.
+- Branch `fix/g002-migration-rbac-catalog-target-guards` created from that develop head. Added shared purpose-specific target guard and applied to `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`; added unit tests and CI/release workflow contracts.
+- Staging migration target contract: `SCS_STAGING_MIGRATION_DATABASE`, `SCS_STAGING_MIGRATION_ROLE`, exact `I_APPROVE_STAGING_MIGRATION:<db>:<role>`; mandatory CA and same-session database/session/effective-role checks. Missing `anon`/ `authenticated`/ `pg_partman` prerequisites require connected role capability and a second exact elevated migration approval. This intentionally does not apply read-only role restrictions to a migration owner.
+- Staging RBAC seed has separate `STAGING_RBAC_SEED_DATABASE_URL`, exact DB/role/approval vars, and helper checks non-privileged/non-owning role with SELECT/INSERT on only permissions, roles and role_permissions. Release validate job fails before database-release if any required value is missing/mismatched.
+- Catalog seed requires explicit `CATALOG_SEED_PROFILE`; demo profile is denied on staging. Staging catalog role is exact-target checked and constrained to categories ownership plus catalog allowlist SELECT/INSERT/UPDATE grants; demo-only tables are added only for local/test demo runs.
+- CI migration gate now supplies explicit test environment, exact disposable database `scs_test`, role `scs`, and confirmation.
+- All staging names/role identities/approval variables and new RBAC seed URL are source contracts only, not configured. No DB connection or staging workflow; CI release trigger remains `false &&`. No migration, seed, deploy, provider or worker action.
+- New unit suite `database-cli-target-guard.spec.ts` covers target/role/approval, loopback, elevated migration prerequisites, RBAC and catalog grants. One consolidated PR CI run is expected.
+- PR #138 remains OPEN/DRAFT/UNMERGED and preserved. No reviewers required. G-002 remains open until protected staging environment config and actual migration/seed role capabilities are verified through approved paths.
+
+**Next:** open one grouped PR, run its single CI, repair all failures together, merge only if all 10 mandatory jobs pass. Continue the all-query AST/caller matrix without touching DB or staging. Keep release hard-disabled.
