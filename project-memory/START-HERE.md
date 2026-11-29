@@ -1117,3 +1117,28 @@ The 28 November source review also identified null-org actor-context reuse in th
 - PR #186 read-only audit guard is merged at `bbb41230d5c1722f727cb67214f3a295a7b4da56`; its PR CI run `46274133882` passed all 10 mandatory jobs; no staging workflow dispatched. PR #138 remains open/draft/unmerged and preserved.
 
 **Next:** validate this grouped code/test/doc change with one PR CI run. Then continue purpose-specific migration and seed target/identity gates; actual migration/seed role names, grants, and protected staging environment configuration must remain external prerequisites, not guessed values.
+
+
+## 29 November 2026 — PR #187 merged; ledger verifier target guard in progress
+
+- PR #187 `fix(bootstrap): require exact staging target for token issuance` merged to develop at `57be24ebb34733cc5be5c9fe8ee243435e43d651`. Its exact PR head `16b2ebb6504481b8694e86ebfc08428409e978ed` CI run `46279426136` passed all 10 mandatory jobs; k6 and staging release were skipped. Post-merge develop push CI run `46281792071` was in progress at the time of this checkpoint. The staging release trigger in `ci.yml` remains explicitly hard-disabled by `false &&`.
+- Bootstrap token staging now reuses the exact same-session staging bootstrap target check: explicit target name and approval, verified TLS, matching session/effective role, and restricted role/ownership. No database or token operation was executed.
+- Current branch `fix/g002-readonly-ledger-target-guard` adds target-bound, transaction-bound read-only checks to `verify-migration-ledger.mjs`: staging requires existing read-only audit target/approval variables and mandatory CA before connection; test mode requires explicit confirmation, exact database and loopback host. The verifier begins READ ONLY, validates the same session's database/role/TLS, sets audit actor, and uses one checked client for every ledger query.
+- Updated `.github/workflows/release.yml` so the read-only validate job checks the existing staging audit database/approval variables before database-release and passes them to the verifier. Missing/mismatched values fail closed before a database connection. No new secret or variable value was invented or configured.
+- Updated integration tests to pass explicit disposable test target data and cover missing staging approval without a connection. Need inspect script/test details, then run one PR CI, fix all failures in one grouped pass, and merge only if all mandatory jobs pass.
+- Remaining G-002 closure items: purpose-specific migration runner DDL capability/identity contract; standalone platform RBAC seed target/role/table privileges; catalog seed target/profile/role policy. Migration 0013 pg_partman and migration 0076 anon/authenticated role creation mean the migration policy cannot assume ordinary non-owner/no-CREATEROLE privileges. Need reconcile migration preconditions and supported Supabase role contract from source/config evidence; do not guess DB names, role identities, grants or protected variables.
+- No staging/production DB connection, migration, seed, reset, token issuance, deployment, provider call, worker activation, role/grant/default ACL/RLS change or staging release. No reviewers required; PR #138 remains open/draft/unmerged and preserved.
+
+
+## PR #188 review correction — separate read-only audit credential
+
+- Final cross-check found the release workflow was still passing `STAGING_DATABASE_URL` (migration credential) to the ledger verifier, which correctly rejects owner/privileged roles. Fixed the current PR branch to require a separate protected staging secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` and explicitly use it for both `verify-migration-ledger.mjs` in `release.yml` and the manual `db-access-audit.yml` workflow.
+- The secret is not configured/inferred. Release validation checks presence before DB operations; the read-only script then validates exact DB/approval, role flags, ownership and TLS. This avoids falsely describing the migration credential as a dedicated audit principal.
+- No staging workflow, database connection or mutation occurred.
+
+
+## PR #188 final safety correction — explicit audit role
+
+- Strengthened the dedicated read-only audit contract: staging now requires `SCS_STAGING_READ_ONLY_AUDIT_ROLE`; connected `session_user` and `current_user` must both equal it. The helper unit tests cover missing and mismatched role values.
+- Passed the exact role variable through both `db-access-audit.yml` and the release validate/database jobs. The separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` secret is used for ledger verification and the manual audit; it is never substituted with the migration credential.
+- No role name or secret value was inferred/configured. Missing values fail before DB connection. No staging audit/release was dispatched.

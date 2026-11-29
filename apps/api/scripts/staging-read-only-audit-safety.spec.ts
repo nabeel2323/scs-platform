@@ -32,6 +32,7 @@ describe('staging read-only audit safety', () => {
   beforeEach(() => {
     process.env['SCS_ENVIRONMENT'] = 'staging';
     process.env['SCS_STAGING_READ_ONLY_AUDIT_DATABASE'] = 'scs_staging';
+    process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE'] = 'scs_audit';
     process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'] =
       'I_APPROVE_STAGING_READ_ONLY_AUDIT:scs_staging';
   });
@@ -39,6 +40,7 @@ describe('staging read-only audit safety', () => {
   afterEach(() => {
     delete process.env['SCS_ENVIRONMENT'];
     delete process.env['SCS_STAGING_READ_ONLY_AUDIT_DATABASE'];
+    delete process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE'];
     delete process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'];
     vi.restoreAllMocks();
   });
@@ -66,6 +68,21 @@ describe('staging read-only audit safety', () => {
       'must match the exact target database',
     );
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it('requires an exact audit role and rejects a different connected role', async () => {
+    delete process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE'];
+    const missing = makeClient();
+    await expect(assertStagingReadOnlyAuditTarget(missing.client, 'users-check')).rejects.toThrow(
+      'SCS_STAGING_READ_ONLY_AUDIT_ROLE',
+    );
+    expect(missing.query).not.toHaveBeenCalled();
+
+    process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE'] = 'scs_audit';
+    const wrongRole = makeClient({ ...safeIdentity, current_user: 'other_role', session_user: 'other_role' });
+    await expect(assertStagingReadOnlyAuditTarget(wrongRole.client, 'users-check')).rejects.toThrow(
+      'does not match SCS_STAGING_READ_ONLY_AUDIT_ROLE',
+    );
   });
 
   it('rejects a connection to a different database', async () => {
