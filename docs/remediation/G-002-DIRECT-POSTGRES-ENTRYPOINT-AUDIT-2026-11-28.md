@@ -329,3 +329,23 @@ This is a bounded source review of the principal HTTP/controller and service pat
 - The source change is isolated on `fix/shipment-rts-actor-scope` and will be validated by one PR CI run; no staging-release workflow is requested or authorized.
 - No database was connected to; no migrations, seeds, resets, role/grant/default-ACL/RLS changes, deployment, provider calls or worker activation occurred.
 - PR #138 remains OPEN/DRAFT/UNMERGED and preserved; do not merge it wholesale.
+
+
+## Shipment state-route actor-scope completion — 29 November 2026
+
+A deeper pass through the delegated `OrdersService` methods found that the gap was broader than the LOST discriminator read: the shipment operations controller has no class-wide interceptor, and the following controller routes delegated to DB-backed service methods without establishing a request actor scope:
+
+- `POST /shipments/:id/exception` → `reportShipmentException`
+- `POST /shipments/:id/retry` → `authorizeShipmentRetry`
+- `POST /shipments/:id/rts` → `requestRTS` and the privileged LOST `requestAndApproveLostRTS` path
+- `POST /shipments/:id/rts/approve` → `approveRTS`
+- `POST /shipments/:id/rts/reject` → `rejectRTS`
+- `POST /shipments/:id/rts/complete` → `completeRTS`
+- `GET /shipments/:id/return-eligibility` → `getReturnEligibility`
+- `POST /shipments/:id/return` → `recordReturn`
+
+All eight routes now execute their complete DB-only OrdersService operation inside `withCallerDatabaseContext(user, ...)`. The LOST pre-read and the follow-on privileged transition share the same actor scope. The OrdersService shipment authorization helper now additionally calls `assertActiveOrgMembership` for merchant callers after verifying store ownership, while preserving the assigned-driver check and platform-role bypass. This ensures a stale `activeOrg` JWT claim alone cannot authorize a merchant shipment operation. The other shipment operations paths already used method-level tenant interceptors or explicit caller scopes, with external carrier/object-storage calls deliberately kept outside DB actor transactions.
+
+Regression coverage now includes: explicit caller actor binding; incomplete caller rejection; LOST lookup and transition under the same actor scope; cross-tenant rejection before the privileged LOST transition; actor-scope wrapping for all seven other delegated route paths; and fail-closed merchant membership validation in the OrdersService ownership helper.
+
+This remains a bounded remediation of the shipment operations surface. The larger repository-wide SQL/worker/call-graph inventory is still not proven exhaustive, and no live DB or staging operation was performed.
