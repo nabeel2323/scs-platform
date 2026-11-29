@@ -956,3 +956,41 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No DB connection/script execution, staging/production DB write, migration, seed/reset/bootstrap, grant/default-ACL/RLS change, deployment, provider call or worker activation. Minimize CI; docs-only updates use [skip ci]. No reviewers required.
 
 **Next:** finish the non-test source/indirect connection-factory scan, then continue the operation-to-table matrix. Only implement a bounded source/test change after the CLI invocation policy is explicit and a concrete target/identity defect is proven. Keep PR #138 preserved.
+
+
+## 29 November 2026 — tenant-context audit continuation and concrete remediation
+
+- Branch `fix/shipment-rts-actor-scope` created from develop head `24bda7f0bc4c539ed3d864a5ad19ce8261651f7f`.
+- Found a real actor-scope gap in `ShipmentOperationsController.requestRTS`: the admin LOST special-case branch queried `shipments` through `DatabaseService.db` without caller actor context and without first checking the shipment → store → order same-store relationship. The route has no class-wide tenant interceptor. Patched the lookup to execute inside `withCallerDatabaseContext(user, ...)` and call `assertShipmentAccessible` before selecting the LOST transition.
+- Added unit regression tests verifying actorKind=user, caller id/role/activeOrg, successful LOST dispatch only after ownership validation, and fail-closed behavior when ownership validation rejects. Files: `apps/api/src/modules/shipping/shipment-operations.controller.ts` and `apps/api/src/__tests__/unit/shipping/shipment-operations-context.spec.ts`.
+- Expanded `docs/remediation/G-002-DIRECT-POSTGRES-ENTRYPOINT-AUDIT-2026-11-28.md` with a bounded controller/service actor-scope map and operation-to-table ownership/transaction matrix. It explicitly distinguishes reviewed paths from exhaustive all-SQL proof.
+- Other inspected surfaces use method/class tenant interceptors or explicit service actor scopes: admin exception paths, catalog/import, inventory, merchant/store-membership, orders, payments, operations controls, carrier admin/webhook, shipping, returns, reviews/disputes, pricing/promotions and identity routes. Continue the remaining indirect constructor/query caller scan; do not claim full repository-wide closure yet.
+- CI workflow currently triggers for pull requests targeting `develop`; create one PR and let that single run validate the grouped code/test change. Do not dispatch the read-only staging DB audit workflow; it uses protected staging secrets and is outside the authorized task.
+- No database connection, staging or production mutation, migrations, seeds, reset, grants/default ACL/RLS changes, deployment, provider call or worker activation. No reviewers required. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** open PR to develop, wait for its single CI run, fix any failures in one grouped pass, then merge only if all required checks pass and no release/database side effects are triggered. After merge, continue the remaining full query/constructor inventory without reimplementing existing PR #138 functionality.
+
+
+## 29 November 2026 — expanded shipment operations actor-scope remediation
+
+- Deeper call-chain review found the issue extended beyond the LOST discriminator query: eight routes in `ShipmentOperationsController` delegated DB-backed OrdersService operations without a caller actor transaction because the controller has no class-level tenant interceptor.
+- Fixed all eight: report exception, authorize retry, request RTS (including LOST special flow), approve RTS, reject RTS, complete RTS, get return eligibility, and record return. Each now wraps the full DB-only service operation in `withCallerDatabaseContext(user, ...)`; the LOST lookup and transition share one scope.
+- Hardened `OrdersService.assertShipmentAccessibleForException`: merchant callers must still have an active organization membership after store/org ownership is established. The assigned-driver check remains separate; privileged platform roles retain the intended bypass. This prevents stale activeOrg JWT claims from being treated as proof of current membership.
+- Tests now cover actor context for all delegated route paths, missing caller rejection, LOST cross-tenant fail-closed behavior, and inactive/missing merchant membership denial.
+- One PR CI run is expected for the final grouped PR head. Do not dispatch staging DB audit, release, migration, or seed workflows.
+
+
+## 29 November 2026 — expanded shipment operations actor-scope remediation
+
+- Deeper call-chain review found the issue extended beyond the LOST discriminator query: eight routes in `ShipmentOperationsController` delegated DB-backed OrdersService operations without a caller actor transaction because the controller has no class-level tenant interceptor.
+- Fixed all eight: report exception, authorize retry, request RTS (including LOST special flow), approve RTS, reject RTS, complete RTS, get return eligibility, and record return. Each now wraps the full DB-only service operation in `withCallerDatabaseContext(user, ...)`; the LOST lookup and transition share one scope.
+- Hardened `OrdersService.assertShipmentAccessibleForException`: merchant callers must still have an active organization membership after store ownership is established. The assigned-driver check remains separate; privileged platform roles retain the intended bypass. This prevents stale activeOrg JWT claims from being treated as proof of current membership.
+- Tests cover actor context for all delegated route paths, missing caller rejection, LOST cross-tenant fail-closed behavior, and inactive/missing merchant membership denial.
+- One final consolidated PR CI run is expected for the current grouped head. Do not dispatch staging DB audit, release, migration, or seed workflows.
+
+
+- Additional constructor/subprocess pass found legacy `apps/api/src/scripts/seed.ts` using direct `docker exec psql` with no environment/confirmation guard. It was not the package's supported `db:seed` mapping; that maps to `infra/drizzle/seed-pg.ts`. Disabled the legacy script as a fail-closed compatibility stub pointing to the supported command. No Docker or database command was executed.
+
+
+- Additional CLI scan found an unguarded root `b1-migration-test.js` duplicate that drops local test databases. Retired it as a fail-closed stub. Maintained API migration harnesses require development/test plus `SCS_UAT_CONFIRM=true`; `pg-proxy.ts` is loopback-only.
+- Confirmed release workflow staging DB contract: passes `NODE_ENV=staging`, staging DATABASE_URL and PGSSLROOTCERT, then runs migrate/seed/ledger verification; it does not currently pass exact target/approval variables used by purpose-specific staging guards. Staging release remains explicitly disabled. Do not add a generic CLI guard until release contract and migration principal capability policy are designed together.

@@ -57,6 +57,7 @@ import { eq, and, desc, inArray, sql } from 'drizzle-orm';
 import crypto, { createHash } from 'node:crypto';
 import {
   CallerContext,
+  assertActiveOrgMembership,
   assertOrderAccessible,
   assertMasterOrderAccessible,
   assertStoreInOrg,
@@ -3976,10 +3977,14 @@ export class OrdersService {
       return;
     }
 
-    // Merchant check: store must belong to caller's org
+    // Merchant check: store must belong to the caller's active org AND the
+    // caller must still hold an active membership. A JWT activeOrg claim alone
+    // is not proof of current membership (these service routes install an
+    // explicit actor scope rather than relying on the HTTP interceptor).
     if (store.orgId !== caller.activeOrg) {
       throw new ForbiddenException('Shipment does not belong to your organization');
     }
+    await assertActiveOrgMembership(this.db, caller, store.orgId);
   }
 
   /**
