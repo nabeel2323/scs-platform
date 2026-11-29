@@ -585,7 +585,7 @@ A bounded source review of the migration 0039 cart partial-unique rules found on
 - Added regression tests proving repeated automatic-offer additions update the existing row (quantity/line total) rather than attempting a duplicate insert in both addItem and addItems.
 - Explicitly selected offer behavior remains unchanged. No migration, DDL, schema builder or database object was changed.
 
-This is the first confirmed service-level implementation gap in the unique/index/CHECK review. It is limited to cart offer identity resolution; it does not imply that other migration-owned constraints need ORM builders. CI is running against the combined source/test head; await exact-head results before declaring validation complete.
+This is the first confirmed service-level implementation gap in the unique/index/CHECK review. It is limited to cart offer identity resolution; it does not imply that other migration-owned constraints need ORM builders. The exact source/test head passed CI #1810 (run 46243674066): all 10 mandatory jobs succeeded; k6 and staging release were skipped.
 
 
 ## High-risk service and test consistency crosswalk — 29 November 2026
@@ -605,3 +605,33 @@ A bounded source/test review was completed for the highest-risk constraint famil
 | Reconciliation version scope (0074) | ReconciliationService takes an advisory transaction lock keyed by org/global scope, period and currency; reads/increments the version in that same scope and links the predecessor forward with a guarded update | migration-0074-reconciliation-integrity.postgres.spec.ts covers valid chain rewrite, dangling/cross-org/non-monotonic/branching pointers and duplicate versions in NULL org scope |
 
 No further confirmed application gap was found in these bounded paths beyond the automatic-offer cart-line lookup mismatch, which is fixed with regression coverage. Ordinary query-index usage and every possible service caller are outside this bounded check. No DB connection or live catalog query was performed.
+
+## Outbox producer transaction-context review — 29 November 2026
+
+A further source review traced the producer-bearing domain services to their controller or worker entrypoints and checked whether each event insert shares the state-change transaction. This is a bounded producer-path review, not a claim that every callsite in the repository has been exhaustively enumerated.
+
+| Producer service | Reviewed event writes | Transaction boundary observed |
+|---|---:|---|
+| ProductGovernanceService | 6 | Explicit transaction client passed to each outbox write; moderation ledger and product state share the transaction |
+| OrdersService | 14 | Explicit transaction client for transaction-scoped transitions; remaining user actions use the service user-actor context |
+| PaymentsService | 14 | Explicit transaction client for checkout, proof, confirmation, refund, settlement and expiration transitions |
+| ReturnsService | 13 | Explicit transaction client for return lifecycle, refund and escalation transitions |
+| SettlementAdjustmentService | 6 | Explicit transaction client for approval, rejection and posting transitions |
+| DisputesService | 4 | Explicit transaction client for dispute opening, evidence, response and resolution |
+| StoreMembershipService | 6 | Explicit transaction client for member lifecycle changes |
+| MerchantService | 2 | Store creation passes tx explicitly; verification submission is inside the reviewed MerchantController tenant interceptor |
+| InventoryService | 3 | Reviewed routes are inside InventoryController tenant interceptor; nested stock transactions remain within the interceptor's outer transaction |
+| CatalogService | 3 | Reviewed update routes are inside CatalogController tenant interceptor and service user-actor scopes |
+| PricingService | 2 | PricingController applies TenantDatabaseContextInterceptor around the complete request handler |
+| ReviewsService | 1 | ReviewsController applies TenantDatabaseContextInterceptor around review creation |
+| CommissionReversalService | 1 | Explicit transaction client passed to the outbox write |
+
+### Result
+
+- OutboxDispatcher.publish uses an explicit txClient when supplied; otherwise it resolves DatabaseService.db. The latter resolves to the active AsyncLocalStorage transaction handle while TenantDatabaseContextInterceptor or an explicit service actor scope is active.
+- TenantDatabaseContextInterceptor awaits the complete handler inside DatabaseService.withActorContext, so a handler's state writes and outbox write share one transaction and roll back together. It is opt-in and source-reviewed; it is not a global interceptor.
+- The reviewed producer paths therefore have a transaction boundary: explicit txClient or a verified ambient request/service actor transaction. No confirmed state/outbox atomicity gap was identified in this bounded sample.
+- No generic outbox polling or non-carrier delivery adapter was enabled. Non-carrier events remain PENDING; carrier events remain owned by ShippingCarrierWorker.
+- No source change was made from this review. Do not convert all ambient writes to explicit txClient mechanically; first verify call graph, transaction nesting and worker context to avoid breaking existing semantics.
+
+CI #1810 / run 46243674066 passed all 10 mandatory jobs on source/test head 3617b1354bdd48de7a0c09d73daaf4cc5e1317d2. k6 and staging release were skipped. No database, migration, staging or deployment action was performed.
