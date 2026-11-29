@@ -32,23 +32,24 @@ const apiRoot = path.resolve(__dirname, '..', '..', '..', '..');
 const scriptPath = path.resolve(apiRoot, 'scripts', 'verify-migration-ledger.mjs');
 const migrationsDir = path.resolve(apiRoot, '..', '..', 'infra', 'drizzle', 'migrations');
 
-function testEnv(overrides: Record<string, string | undefined> = {}) {
-  const parsed = new URL(connectionString);
-  const database = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
-  return {
-    ...process.env,
-    DATABASE_URL: connectionString,
-    SCS_ENVIRONMENT: 'test',
-    SCS_TEST_DATABASE: database,
-    SCS_TEST_DATABASE_CONFIRM: 'true',
-    ...overrides,
-  };
-}
 
 describe('Migration Ledger Verification', () => {
   let container: StartedPostgreSqlContainer;
   let pool: pg.Pool;
   let connectionString: string;
+
+  function testEnv(overrides: Record<string, string | undefined> = {}) {
+    const parsed = new URL(connectionString);
+    const database = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
+    return {
+      ...process.env,
+      DATABASE_URL: connectionString,
+      SCS_ENVIRONMENT: 'test',
+      SCS_TEST_DATABASE: database,
+      SCS_TEST_DATABASE_CONFIRM: 'true',
+      ...overrides,
+    };
+  }
 
   beforeAll(async () => {
     // Start disposable PostgreSQL (never staging/production credentials).
