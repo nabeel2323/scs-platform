@@ -369,3 +369,8 @@ All eight routes now execute their complete DB-only OrdersService operation insi
 Regression coverage includes explicit caller actor binding; incomplete caller rejection; LOST lookup and transition under the same actor scope; cross-tenant rejection before the privileged LOST transition; actor-scope wrapping for all seven other delegated route paths; and fail-closed merchant membership validation in the OrdersService ownership helper.
 
 This remains a bounded remediation of the shipment operations surface. The larger repository-wide SQL/worker/call-graph inventory is still not proven exhaustive, and no live DB or staging operation was performed.
+
+
+## Legacy Docker/psql seed entrypoint disposition — 29 November 2026
+
+The remaining API scripts pass found `apps/api/src/scripts/seed.ts`, a legacy role/permission seeder that executed `docker exec scs-postgres psql` directly. It was no longer the package's supported `db:seed` entrypoint (which maps to `infra/drizzle/seed-pg.ts`), and it had no explicit environment/confirmation guard or protection against an externally selected Docker context. The legacy file is now a fail-closed compatibility stub that tells operators to use `pnpm --filter @scs/api db:seed`; it cannot invoke Docker or write to a database. The current supported seed CLI remains separately classified with its target/role/TLS policy gap, and no database or seed command was executed.
