@@ -637,3 +637,13 @@ Hardened the legacy entrypoint:
 - Extracted the pre-connect policy into `reset-target-safety.ts` and added unit tests for allowed development/test, staging/production rejection, remote host rejection, URL database mismatch, missing role and incorrect confirmation.
 
 No reset was executed. The change was committed in the develop batch ending at `50154d20d2de4cdbbd48e5fac6c9fe15b49653b3`; the newest consolidated CI run must pass before this source/test change is considered validated.
+
+
+## Continuation — 30 November 2026: local/test bootstrap CLI and local admin target enforcement
+
+A further direct-entrypoint review found two remaining local/test target gaps:
+
+- `apps/api/src/scripts/bootstrap-issue-token.ts` previously performed the staging/production identity preflight but did not constrain development/test `DATABASE_URL` hosts or exact connected database/role. It now uses `resolveDatabaseCliTarget('migration', DATABASE_URL)` and `assertConnectedDatabaseCliTarget` for development/test before issuing a token. This requires explicit `SCS_LOCAL_DATABASE_CONFIRM` / `SCS_LOCAL_DATABASE` / `SCS_LOCAL_DATABASE_ROLE` or the corresponding disposable-test variables. The bootstrap CLI documentation now lists these variables. Integration tests set exact database and role from their disposable Testcontainers URI and restore the environment after the suite.
+- `apps/api/scripts/create-admin-user.ts` previously restricted to development/test and local hosts but did not bind the URL path or connected session/effective role to an explicit expected target. It now invokes the shared RBAC-seed target policy before connecting and verifies the same-session database and role before beginning its transaction. It requires the existing `SCS_ADMIN_BOOTSTRAP_CONFIRM=true` plus `SCS_LOCAL_DATABASE_CONFIRM=true`, exact local database and role values.
+
+No token or admin user was issued; no database was connected by these code changes. CI run #1895 is the first consolidated validation of the complete batch; do not mark these source controls validated until it finishes green.
