@@ -21,7 +21,7 @@ const BASE_URL = __ENV.BASE_URL || 'http://localhost:3000';
 
 export default function () {
   // ── Health check ─────────────────────────────────────────
-  const healthRes = http.get(`${BASE_URL}/healthz`);
+  const healthRes = http.get(`${BASE_URL}/v1/healthz`);
   check(healthRes, {
     'health status is 200': (r) => r.status === 200,
   });
