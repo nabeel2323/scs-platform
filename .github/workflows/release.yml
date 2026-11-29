@@ -155,6 +155,8 @@ jobs:
     # relying on workflow-level `env`. Steps below read it as shell $RENDER_SERVICE_ID.
     env:
       RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+      SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
+      SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
     # Runs for both invocation modes:
     #   - workflow_call from CI  -> github.event_name mirrors the CALLER event ('push')
     #   - workflow_dispatch      -> github.event_name == 'workflow_dispatch'
@@ -347,9 +349,19 @@ jobs:
             echo "Configure it as an environment-scoped variable for the 'staging' environment."
             exit 1
           fi
+
+          if [ -z "${SCS_STAGING_READ_ONLY_AUDIT_DATABASE:-}" ]; then
+            echo "✗ Missing required variable: SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
+            exit 1
+          fi
+          if [ "${SCS_STAGING_READ_ONLY_AUDIT_APPROVAL:-}" != "I_APPROVE_STAGING_READ_ONLY_AUDIT:$SCS_STAGING_READ_ONLY_AUDIT_DATABASE" ]; then
+            echo "✗ SCS_STAGING_READ_ONLY_AUDIT_APPROVAL does not match the exact staging database."
+            exit 1
+          fi
           
           echo "✓ All required secrets and variables are configured"
           echo "  RENDER_SERVICE_ID: [PRESENT]"
+          echo "  Read-only audit target: [PRESENT]"
           echo "  Secrets: [REDACTED]"
 
   # ── Step 4-7: Database release (migrations + seed + verification) ────────
@@ -511,6 +523,9 @@ jobs:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           NODE_ENV: staging
+          SCS_ENVIRONMENT: staging
+          SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
+          SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
         run: |
           set -euo pipefail
           
