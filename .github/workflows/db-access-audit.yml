@@ -54,12 +54,14 @@ jobs:
           NODE_ENV: staging
           SCS_ENVIRONMENT: staging
           SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
+          SCS_STAGING_READ_ONLY_AUDIT_ROLE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_ROLE }}
           SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
         run: |
           set -euo pipefail
           test -n "$DATABASE_URL"
           test -n "$PGSSLROOTCERT"
           test -n "$SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
+          test -n "$SCS_STAGING_READ_ONLY_AUDIT_ROLE"
           test "$SCS_STAGING_READ_ONLY_AUDIT_APPROVAL" = "I_APPROVE_STAGING_READ_ONLY_AUDIT:$SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
           pnpm db:audit-access
 
