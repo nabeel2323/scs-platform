@@ -583,7 +583,7 @@ The read-only ledger and manual audit contracts now also require `SCS_STAGING_RE
 - No protected environment value or secret was created or inferred. The release trigger remains hard-disabled; no DB connection, migration, seed, audit workflow, deployment, provider call or worker activation occurred.
 - New unit tests cover missing environment, loopback restriction, exact staging approval, staging demo denial, wrong connected database/role, migration elevated-prerequisite approval, RBAC role flags/table grants, and catalog owner/table grants.
 
-**Remaining:** CI must validate the grouped branch. G-002 remains open until protected staging migration/RBAC/catalog role values and grants are independently established; do not run the staging release. After CI, fix failures in one grouped pass, merge if all mandatory jobs pass, then finish the query-to-table AST/callsite matrix. PR #138 remains preserved and unmerged.
+**Remaining:** The grouped implementation was validated on the exact PR #189 head by CI #1866 (`46297475363`), with all 10 mandatory jobs passing; PR #189 was squash-merged to develop at `372343fffa13b91042bf86a4f24a7b4c142e1c8b`. This is disposable-CI/source evidence only. G-002 remains open until protected staging migration/RBAC/catalog role values and grants are independently established; do not run the staging release. Continue the query-to-table AST/callsite matrix and direct PostgreSQL constructor/call-graph inventory, keeping both explicitly provisional until exhaustive. PR #138 remains preserved and unmerged.
 
 
 ## Grant allowlist, local Compose compatibility and bootstrap sequencing — 29 November 2026
