@@ -1353,3 +1353,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Historical carrier-worker branch comparison was also verified: all 8 branch-only commits' changed files are content-identical to current develop; no cherry-pick is needed. The branch remains 8 ahead / 145 behind by commit graph only.
 - This is a bounded named-worker review, not proof that every detached callback, direct service invocation, module lifecycle hook or dynamic import across all 648 API source files has been audited. Continue with remaining outbox publisher call chains and repository-wide direct connection factory inventory; do not claim exhaustive coverage.
 - Safety: source inspection only. No staging/shared DB connection or query, seed/migration/reset, worker activation, external storage operation, provider call, deployment, restart, grant/ACL/RLS change or release occurred.
+
+
+## 30 November 2026 — additional direct PostgreSQL CLI scan (M6 local UAT)
+
+- Continued the direct pg.Pool/pg.Client constructor review across remaining M6 operational scripts. Confirmed m6-clean.ts, m6-diag.ts, m6-fix-cart-constraint.ts, m6-get-otp.ts, m6-restore-admin.ts, m6.1-inventory-concurrency.ts and m6.1-security-regression.ts all call assertLocalUatExecution before constructing their database pools. The guard requires explicit development/test environment and UAT confirmation and rejects remote DB/API/Redis/Docker targets as applicable.
+- m6-env-check.ts and scripts/bootstrap-staging.ts contain no direct pg.Pool/pg.Client constructor in the inspected source; bootstrap-staging delegates to the separately guarded staging bootstrap path.
+- Reconfirmed audit-db-access.ts invokes the exact staging read-only target helper before opening its read-only transaction, while verify-migration-ledger.mjs validates staging or disposable test target configuration before pool creation and verifies connected identity inside a READ ONLY transaction.
+- This closes the listed M6 local-UAT constructor candidates only. The repository-wide direct connection factory/import inventory remains provisional; do not describe it as exhaustive until every source blob and dynamic/indirect factory is checked.
+- No M6/UAT script, migration, seed, audit, reset or bootstrap was executed. No database connection, shared environment operation, worker activation, deployment or release occurred.
