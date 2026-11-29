@@ -398,3 +398,19 @@ The bounded shipment controller review initially isolated the LOST RTS branch, b
 **CI evidence:** PR-head run [46253300000](https://github.com/nabeel2323/scs-platform/actions/runs/46253300000) completed SUCCESS for head `29725d3963fad45da4119f49672c0470d6c76c20`; all 10 mandatory jobs passed. The post-merge develop run [46254596601](https://github.com/nabeel2323/scs-platform/actions/runs/46254596601) completed SUCCESS on the exact merge commit `7a72353d54ecde8affd9edb1d68c8db64e749357`; all 10 mandatory jobs passed. k6 smoke and Trigger Staging Release were SKIPPED in both runs, not passed or executed.
 
 The audit's operation-to-table matrix is a bounded architecture/ownership crosswalk, not a formally exhaustive per-query predicate proof. Continue the repository-wide raw query/caller inventory and direct PostgreSQL factory/subprocess scan. Do not treat green CI as staging authorization. No database connection, migration, seed, reset, release, deployment, provider call or worker activation occurred in this work.
+
+
+## Additional direct/subprocess target finding — demo-data Docker context, 29 November 2026
+
+The repository-wide targeted entrypoint pass found `apps/api/src/scripts/demo-data.ts`, invoked by package script `db:demo`. It performs many writes through `docker exec scs-postgres psql`. Its previous gate required a development/test label and `SCS_DEMO_SEED_CONFIRM=true`, and blocked a short list of production-like URL substrings; however, the script did not use `DATABASE_URL` for the actual connection and did not constrain the active Docker daemon/context. A remote Docker context could therefore target a remote container despite the nominal local environment label.
+
+The script now calls the shared local UAT guard and resolves the active Docker endpoint without connecting to the daemon: explicit `DOCKER_CONTEXT` is inspected when set (it takes precedence over `DOCKER_HOST`); otherwise `DOCKER_HOST` overrides the selected context endpoint. Only local Unix sockets, Windows named pipes, and loopback TCP endpoints are accepted. It also requires both `SCS_UAT_CONFIRM=true` and the existing `SCS_DEMO_SEED_CONFIRM=true`. Remote SSH/TCP contexts, unsupported protocols and malformed endpoints fail closed. Unit tests cover local endpoint forms and remote/unsupported endpoints. No Docker or psql command was executed.
+
+The targeted non-test CLI inventory now classifies these remaining policies:
+- Purpose-guarded staging bootstrap utilities and staging read-only preflight: exact environment/database/approval/role/TLS checks; keep their separate policies.
+- `reset-pg.ts`: exact database and destructive confirmation, separate staging approval, required verified CA; do not weaken.
+- `create-admin-user.ts`, M5/M6 UAT and migration verification harnesses: explicit development/test and confirmation gates; local host restrictions where the shared local UAT helper is used.
+- `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, `audit-db-access.ts`, and `verify-migration-ledger.mjs`: remain distinct policy/target assurance gaps (migration identity diagnostics non-fatal; seed target guard absent; audit/ledger checks read-only but no exact target gate and CA optional). Do not change these until supported local/CI/staging/production invocation policy and migration principal capabilities are designed together.
+- Legacy `apps/api/src/scripts/seed.ts` and root `b1-migration-test.js` have already been retired as fail-closed stubs in PR #183. The separate API `b1-migration-test.js` and `p311-migration-verify.js` are explicitly limited to confirmed development/test harness use.
+
+This is a targeted CLI/subprocess entrypoint pass, not yet a formally exhaustive static call graph for every indirect database factory or raw SQL query in all packages. Continue inventorying imports/aliases and runtime database callsites; do not connect to any database to validate this source-only audit.
