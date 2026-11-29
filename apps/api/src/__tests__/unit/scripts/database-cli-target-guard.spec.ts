@@ -3,7 +3,7 @@ import {
   assertConnectedDatabaseCliTarget,
   resolveDatabaseCliTarget,
   type DatabaseCliTargetPolicy,
-} from '../../../infra/drizzle/cli-target-guard';
+} from '../../../../infra/drizzle/cli-target-guard';
 
 const safeIdentity = {
   session_user: 'scs_seed',
