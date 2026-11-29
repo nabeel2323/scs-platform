@@ -16,10 +16,14 @@
  * Requires: DATABASE_URL
  */
 
-import * as fs from 'node:fs';
 import { Pool, PoolClient } from 'pg';
 import { setOperatorActorContext } from './operator-actor-context';
 import { randomUUID } from 'node:crypto';
+import {
+  assertConnectedDatabaseCliTarget,
+  databaseCliPoolOptions,
+  resolveDatabaseCliTarget,
+} from './cli-target-guard';
 
 // ─── Platform permissions ────────────────────────────────────────────────────
 // The canonical list.  Controller @RequirePermission() decorators must match
@@ -515,23 +519,15 @@ async function cli(): Promise<void> {
     process.exit(1);
   }
 
-  const sslCaFile = process.env['PGSSLROOTCERT'];
+  const target = resolveDatabaseCliTarget('rbac-seed', connectionString);
 
   console.log('🌱 Platform database seed starting...\n');
 
-  const pool = new Pool({
-    connectionString,
-    connectionTimeoutMillis: 10_000,
-    ...(sslCaFile && {
-      ssl: {
-        ca: fs.readFileSync(sslCaFile, 'utf8'),
-        rejectUnauthorized: true,
-      },
-    }),
-  });
+  const pool = new Pool(databaseCliPoolOptions(connectionString, target));
 
   const client = await pool.connect();
   try {
+    await assertConnectedDatabaseCliTarget(client, target);
     await client.query('SELECT 1');
     console.log('✓ Database connection established\n');
 

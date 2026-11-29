@@ -1190,3 +1190,52 @@ Branch promotion checkpoint:
 - PR #189 remains ahead of develop by 31 commits as of its last compare before the two security follow-up edits; refresh comparison after CI. No protected staging values, credentials, role grants or DB target names were invented/configured.
 - No staging/production DB connection, migration, seed, reset, deployment, provider call, worker activation, role/grant/RLS/default-ACL change or staging release was performed. The CI staging-release trigger remains hard-disabled.
 - PR #138 remains OPEN/DRAFT/UNMERGED and protected. Current branch promotion compare remains diverged: develop 489 commits ahead of main, main 4 commits ahead of develop. Review those four main-only commits before any release PR.
+
+
+## PR #189 branch memory synchronization
+
+Latest develop project-memory content is incorporated below, followed by the PR-specific implementation history so that the PR branch does not overwrite newer develop handoff instructions during merge.
+
+## 29 November 2026 — migration/RBAC/catalog CLI guard implementation in progress
+
+- PR #188 `fix(db): bind migration ledger verifier to approved target` merged to develop at `fde82cc95f6b217a9ad7e58556569761eac4016c`; exact PR head CI run `46282881756` passed all 10 mandatory jobs. k6 and staging release were skipped. It uses a separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` and exact read-only role/database/approval; never substitute the migration credential.
+- Branch `fix/g002-migration-rbac-catalog-target-guards` created from that develop head. Added shared purpose-specific target guard and applied to `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`; added unit tests and CI/release workflow contracts.
+- Staging migration target contract: `SCS_STAGING_MIGRATION_DATABASE`, `SCS_STAGING_MIGRATION_ROLE`, exact `I_APPROVE_STAGING_MIGRATION:<db>:<role>`; mandatory CA and same-session database/session/effective-role checks. Missing `anon`/ `authenticated`/ `pg_partman` prerequisites require connected role capability and a second exact elevated migration approval. This intentionally does not apply read-only role restrictions to a migration owner.
+- Staging RBAC seed has separate `STAGING_RBAC_SEED_DATABASE_URL`, exact DB/role/approval vars, and helper checks non-privileged/non-owning role with SELECT/INSERT on only permissions, roles and role_permissions. Release validate job fails before database-release if any required value is missing/mismatched.
+- Catalog seed requires explicit `CATALOG_SEED_PROFILE`; demo profile is denied on staging. Staging catalog role is exact-target checked and constrained to categories ownership plus catalog allowlist SELECT/INSERT/UPDATE grants; demo-only tables are added only for local/test demo runs.
+- CI migration gate now supplies explicit test environment, exact disposable database `scs_test`, role `scs`, and confirmation.
+- All staging names/role identities/approval variables and new RBAC seed URL are source contracts only, not configured. No DB connection or staging workflow; CI release trigger remains `false &&`. No migration, seed, deploy, provider or worker action.
+- New unit suite `database-cli-target-guard.spec.ts` covers target/role/approval, loopback, elevated migration prerequisites, RBAC and catalog grants. One consolidated PR CI run is expected.
+- PR #138 remains OPEN/DRAFT/UNMERGED and preserved. No reviewers required. G-002 remains open until protected staging environment config and actual migration/seed role capabilities are verified through approved paths.
+
+**Next:** open one grouped PR, run its single CI, repair all failures together, merge only if all 10 mandatory jobs pass. Continue the all-query AST/caller matrix without touching DB or staging. Keep release hard-disabled.
+
+
+## 29 November 2026 — PR #189 final grant and compatibility corrections
+
+- Continued `fix/g002-migration-rbac-catalog-target-guards` after the initial CI run started. Added a full public-table grant inventory for RBAC and catalog seeding, rather than merely checking required grants: RBAC writes are restricted to permissions/roles/role_permissions; catalog DML is restricted to the explicit catalog table allowlist. Both roles are non-privileged and non-owning.
+- Moved platform category partial unique index DDL from `seed-catalog.ts` to new migration `0078_platform_category_slug_uniqueness.sql`, with a duplicate-slug preflight. Catalog seed role no longer owns categories or performs DDL.
+- Added local container hostname support only via explicit `SCS_LOCAL_DATABASE_HOSTS`; updated `.env.example` and local prod-like Compose migration service to identify local database/role/confirmation explicitly. Test targets remain loopback-only.
+- Replaced the `db:bootstrap:staging` command chain with `scripts/bootstrap-staging.ts`: preflight uses bootstrap DATABASE_URL; RBAC seed uses separate `STAGING_RBAC_SEED_DATABASE_URL`; four existing bootstrap writers use original bootstrap URL. No database connection was made by the orchestrator.
+- Added explicit `db:seed:catalog:production` script and staging target equality check for migration/RBAC/read-only audit. Release validate now requires same DB, three distinct role names and three distinct credential URLs.
+- The first PR #189 CI run `46286259163` on earlier head `78d19f7048aa0ed1db4ca03d1319b01b67647c5f` had Lint/Typecheck, Mobile, Web/Admin, Migration Full Apply and Boundary Lint passing; Integration and Unit/Coverage were still in progress when this note was added. It does not validate the later compatibility/grant/migration changes; wait for the new head's consolidated CI.
+- No staging variables/secrets/role grants were configured, no DB connection/migration/seed/reset/deployment/provider/worker action occurred. Release trigger remains hard-disabled. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** inspect the latest PR #189 head and all CI runs, allow one consolidated CI for the final grouped diff, fix failures in one pass, then merge only if all 10 mandatory jobs pass. Verify post-merge develop CI. Continue only evidence-backed CLI closure; do not enable staging release.
+
+
+## 29 November 2026 — PR #189 migration 0078 CI correction
+
+- Corrected the TypeScript typecheck issue in `cli-target-guard.ts` by narrowing the privilege-key map to the SELECT/INSERT/UPDATE key union. The corrected head is `4d19f48c799df63b528fdb604ea2e7df438865b9` before this follow-up.
+- CI run `46287352831`: Lint & Typecheck and Mobile passed; Boundary Lint passed. Migration Full Apply failed only at new migration 0078 because the current migration runner split the PL/pgSQL dollar-quoted DO block as an unterminated string. Its dry-run validated order but did not execute SQL. Changed 0078 to a single plain CREATE UNIQUE INDEX statement; duplicate global slugs will now raise PostgreSQL's native unique-index error and rollback.
+- Reconciled stale CLI audit note: `audit-db-access.ts` and `check-merchant-rbac.ts` already use the exact staging read-only audit target/role/TLS helper and READ ONLY actor-scoped transactions. Do not report those as unguarded.
+- No staging DB or external DB was connected to; failure was in disposable CI PostgreSQL only. No release/deploy/provider/worker action.
+
+**Next:** allow one final consolidated CI run for the corrected migration 0078 and then merge PR #189 only if all 10 mandatory jobs pass. Keep release disabled and PR #138 preserved.
+
+## 29 November 2026 — follow-up hardening
+
+- Added pre-connect comparison of the database name embedded in DATABASE_URL against the exact approved database name; mismatched paths fail before opening a PostgreSQL connection.
+- Extended RBAC/catalog seed privilege inventory to detect column-level INSERT/UPDATE grants, public schema CREATE privilege, and public sequence privileges. Added unit regression coverage for the newly checked boundaries.
+- Latest exact-head CI must be obtained for the current PR head; the earlier green run 46287745589 was on the prior head and is not proof for these follow-up changes.
+- PR #138 remains open/draft/unmerged. No staging release or database operation is authorized.

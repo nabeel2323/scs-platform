@@ -90,6 +90,13 @@ services:
     restart: "no"
     environment:
       DATABASE_URL: postgresql://scs:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-scs_platform}
+      # This compose file is a local production-shaped rehearsal, not production.
+      # Explicitly allow its named local PostgreSQL service for the migration CLI.
+      SCS_ENVIRONMENT: development
+      SCS_LOCAL_DATABASE: ${POSTGRES_DB:-scs_platform}
+      SCS_LOCAL_DATABASE_ROLE: scs
+      SCS_LOCAL_DATABASE_CONFIRM: "true"
+      SCS_LOCAL_DATABASE_HOSTS: postgres
       # PGSSLROOTCERT: /run/secrets/pg-ca.pem   # uncomment for TLS to a managed Postgres
     # Absolute path: `working_dir` is /app/apps/api, so a relative `./apps/api/...`
     # would resolve to /app/apps/api/apps/api/... The `tsx` binary ships in the image
