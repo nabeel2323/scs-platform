@@ -1,0 +1,290 @@
+import * as fs from 'node:fs';
+import type { PoolClient } from 'pg';
+
+export type DatabaseCliPurpose = 'migration' | 'rbac-seed' | 'catalog-seed';
+export type DatabaseCliEnvironment = 'staging' | 'test' | 'development';
+
+export interface DatabaseCliTargetPolicy {
+  purpose: DatabaseCliPurpose;
+  environment: DatabaseCliEnvironment;
+  expectedDatabase: string;
+  expectedRole: string;
+  caFile?: string;
+  catalogProfile?: 'production' | 'demo';
+  elevatedMigrationApproval?: string;
+}
+
+type QueryClient = Pick<PoolClient, 'query'>;
+
+const STAGING_PURPOSE_CONFIG: Record<
+  DatabaseCliPurpose,
+  { database: string; role: string; approval: string; token: string }
+> = {
+  migration: {
+    database: 'SCS_STAGING_MIGRATION_DATABASE',
+    role: 'SCS_STAGING_MIGRATION_ROLE',
+    approval: 'SCS_STAGING_MIGRATION_APPROVAL',
+    token: 'I_APPROVE_STAGING_MIGRATION',
+  },
+  'rbac-seed': {
+    database: 'SCS_STAGING_RBAC_SEED_DATABASE',
+    role: 'SCS_STAGING_RBAC_SEED_ROLE',
+    approval: 'SCS_STAGING_RBAC_SEED_APPROVAL',
+    token: 'I_APPROVE_STAGING_RBAC_SEED',
+  },
+  'catalog-seed': {
+    database: 'SCS_STAGING_CATALOG_SEED_DATABASE',
+    role: 'SCS_STAGING_CATALOG_SEED_ROLE',
+    approval: 'SCS_STAGING_CATALOG_SEED_APPROVAL',
+    token: 'I_APPROVE_STAGING_CATALOG_SEED',
+  },
+};
+
+const RBAC_TABLES = ['permissions', 'roles', 'role_permissions'] as const;
+const CATALOG_TABLES = [
+  'categories',
+  'brands',
+  'attribute_groups',
+  'attribute_definitions',
+  'attribute_options',
+  'product_types',
+  'product_type_attributes',
+  'variant_dimensions',
+  'products',
+  'product_variants',
+  'product_attribute_values',
+  'variant_attribute_values',
+] as const;
+const CATALOG_DEMO_TABLES = [
+  'organizations',
+  'users',
+  'stores',
+  'warehouses',
+  'merchant_offers',
+] as const;
+
+function required(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name]?.trim();
+  if (!value) throw new Error(name + ' must be explicitly configured.');
+  return value;
+}
+
+function assertLoopbackDatabaseUrl(connectionString: string, purpose: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname)) {
+    throw new Error(purpose + ' is restricted to loopback PostgreSQL hosts outside staging.');
+  }
+}
+
+export function resolveDatabaseCliTarget(
+  purpose: DatabaseCliPurpose,
+  connectionString: string,
+  env: NodeJS.ProcessEnv = process.env,
+): DatabaseCliTargetPolicy {
+  if (!connectionString) throw new Error('DATABASE_URL must be set before the database CLI can run.');
+  const environment = env['SCS_ENVIRONMENT']?.trim().toLowerCase();
+  if (environment !== 'staging' && environment !== 'test' && environment !== 'development') {
+    throw new Error('SCS_ENVIRONMENT must explicitly be staging, test, or development.');
+  }
+
+  let expectedDatabase: string;
+  let expectedRole: string;
+  let caFile: string | undefined;
+
+  if (environment === 'staging') {
+    const config = STAGING_PURPOSE_CONFIG[purpose];
+    expectedDatabase = required(env, config.database);
+    expectedRole = required(env, config.role);
+    const approval = required(env, config.approval);
+    if (approval !== config.token + ':' + expectedDatabase + ':' + expectedRole) {
+      throw new Error(config.approval + ' must exactly name the approved database and role.');
+    }
+    caFile = required(env, 'PGSSLROOTCERT');
+    if (!fs.existsSync(caFile) || !fs.readFileSync(caFile, 'utf8').trim()) {
+      throw new Error('PGSSLROOTCERT must point to a non-empty CA certificate for staging.');
+    }
+  } else if (environment === 'test') {
+    if (env['SCS_TEST_DATABASE_CONFIRM'] !== 'true') {
+      throw new Error('SCS_TEST_DATABASE_CONFIRM=true is required for disposable test database operations.');
+    }
+    expectedDatabase = required(env, 'SCS_TEST_DATABASE');
+    expectedRole = required(env, 'SCS_TEST_DATABASE_ROLE');
+    assertLoopbackDatabaseUrl(connectionString, 'Test database operations');
+  } else {
+    if (env['SCS_LOCAL_DATABASE_CONFIRM'] !== 'true') {
+      throw new Error('SCS_LOCAL_DATABASE_CONFIRM=true is required for local database operations.');
+    }
+    expectedDatabase = required(env, 'SCS_LOCAL_DATABASE');
+    expectedRole = required(env, 'SCS_LOCAL_DATABASE_ROLE');
+    assertLoopbackDatabaseUrl(connectionString, 'Development database operations');
+  }
+
+  let catalogProfile: 'production' | 'demo' | undefined;
+  if (purpose === 'catalog-seed') {
+    const profile = env['CATALOG_SEED_PROFILE']?.trim().toLowerCase();
+    if (profile !== 'production' && profile !== 'demo') {
+      throw new Error('CATALOG_SEED_PROFILE must be explicitly set to production or demo.');
+    }
+    if (environment === 'staging' && profile !== 'production') {
+      throw new Error('The demo catalog profile is denied on staging targets.');
+    }
+    catalogProfile = profile;
+  }
+
+  return {
+    purpose,
+    environment,
+    expectedDatabase,
+    expectedRole,
+    caFile,
+    catalogProfile,
+    elevatedMigrationApproval: env['SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL']?.trim(),
+  };
+}
+
+export function databaseCliPoolOptions(
+  connectionString: string,
+  policy: DatabaseCliTargetPolicy,
+): {
+  connectionString: string;
+  connectionTimeoutMillis: number;
+  max: number;
+  ssl?: { ca: string; rejectUnauthorized: true };
+} {
+  return {
+    connectionString,
+    connectionTimeoutMillis: 10_000,
+    max: 1,
+    ...(policy.environment === 'staging' && policy.caFile
+      ? {
+          ssl: {
+            ca: fs.readFileSync(policy.caFile, 'utf8'),
+            rejectUnauthorized: true as const,
+          },
+        }
+      : {}),
+  };
+}
+
+export async function assertConnectedDatabaseCliTarget(
+  client: QueryClient,
+  policy: DatabaseCliTargetPolicy,
+): Promise<void> {
+  const result = await client.query(`
+    SELECT
+      session_user::text AS session_user,
+      current_user::text AS current_user,
+      current_database()::text AS current_database,
+      role.rolsuper AS is_superuser,
+      role.rolbypassrls AS bypass_rls,
+      role.rolcreaterole AS can_create_role,
+      role.rolcreatedb AS can_create_database,
+      pg_stat_ssl.ssl AS ssl,
+      EXISTS (
+        SELECT 1 FROM pg_namespace
+        WHERE nspname = 'public' AND nspowner = role.oid
+      ) AS owns_public_schema,
+      COALESCE((
+        SELECT array_agg(relation.relname::text ORDER BY relation.relname)
+        FROM pg_class AS relation
+        JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+        WHERE namespace.nspname = 'public'
+          AND relation.relkind IN ('r', 'p')
+          AND relation.relowner = role.oid
+      ), ARRAY[]::text[]) AS owned_public_tables,
+      EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') AS anon_role_exists,
+      EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') AS authenticated_role_exists,
+      EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_partman') AS pg_partman_installed
+    FROM pg_roles AS role
+    LEFT JOIN pg_stat_ssl ON pg_stat_ssl.pid = pg_backend_pid()
+    WHERE role.rolname = current_user
+  `);
+  const identity = result.rows[0];
+  if (!identity || identity.current_database !== policy.expectedDatabase) {
+    throw new Error('Connected database does not match the exact approved database target.');
+  }
+  if (identity.session_user !== policy.expectedRole || identity.current_user !== policy.expectedRole) {
+    throw new Error('Connected session/effective role does not match the exact approved purpose-specific role.');
+  }
+  if (policy.environment === 'staging' && identity.ssl !== true) {
+    throw new Error('Staging database CLI requires verified TLS on the connected PostgreSQL session.');
+  }
+
+  if (policy.purpose === 'migration' && policy.environment === 'staging') {
+    const missingPrerequisites: string[] = [];
+    if (!identity.anon_role_exists) missingPrerequisites.push('anon role');
+    if (!identity.authenticated_role_exists) missingPrerequisites.push('authenticated role');
+    if (!identity.pg_partman_installed) missingPrerequisites.push('pg_partman extension');
+    if (missingPrerequisites.length > 0) {
+      const needsRoleCreation = !identity.anon_role_exists || !identity.authenticated_role_exists;
+      const needsExtensionInstall = !identity.pg_partman_installed;
+      if (needsRoleCreation && !identity.can_create_role && !identity.is_superuser) {
+        throw new Error('Migration prerequisites missing (' + missingPrerequisites.join(', ') + '); approved migration role lacks CREATEROLE capability.');
+      }
+      if (needsExtensionInstall && !identity.is_superuser) {
+        throw new Error('pg_partman is not installed and the approved migration role is not a superuser; provision the extension through the managed database administration path before migration.');
+      }
+      const expected = 'I_APPROVE_ELEVATED_STAGING_MIGRATION:' + policy.expectedDatabase + ':' + policy.expectedRole;
+      if (policy.elevatedMigrationApproval !== expected) {
+        throw new Error('Missing SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL for the exact database and migration role prerequisites.');
+      }
+    }
+    return;
+  }
+
+  if (policy.environment === 'staging' && policy.purpose === 'rbac-seed') {
+    const unsafe: string[] = [];
+    if (identity.is_superuser) unsafe.push('superuser');
+    if (identity.bypass_rls) unsafe.push('BYPASSRLS');
+    if (identity.can_create_role) unsafe.push('CREATEROLE');
+    if (identity.can_create_database) unsafe.push('CREATEDB');
+    if (identity.owns_public_schema) unsafe.push('owns public schema');
+    if ((identity.owned_public_tables as string[]).length > 0) unsafe.push('owns public tables');
+    if (unsafe.length) throw new Error('RBAC seed role exceeds its least-privilege contract: ' + unsafe.join(', '));
+    for (const table of RBAC_TABLES) {
+      const privileges = await client.query(
+        `SELECT
+          has_table_privilege(current_user, 'public.${table}', 'SELECT') AS can_select,
+          has_table_privilege(current_user, 'public.${table}', 'INSERT') AS can_insert`,
+      );
+      if (!privileges.rows[0]?.can_select || !privileges.rows[0]?.can_insert) {
+        throw new Error('RBAC seed role requires SELECT and INSERT only on public.' + table + '.');
+      }
+    }
+    return;
+  }
+
+  if (policy.environment === 'staging' && policy.purpose === 'catalog-seed') {
+    const unsafe: string[] = [];
+    if (identity.is_superuser) unsafe.push('superuser');
+    if (identity.bypass_rls) unsafe.push('BYPASSRLS');
+    if (identity.can_create_role) unsafe.push('CREATEROLE');
+    if (identity.can_create_database) unsafe.push('CREATEDB');
+    if (identity.owns_public_schema) unsafe.push('owns public schema');
+    const owned = identity.owned_public_tables as string[];
+    if (owned.length !== 1 || owned[0] !== 'categories') {
+      unsafe.push('public table ownership must be limited to categories');
+    }
+    if (unsafe.length) throw new Error('Catalog seed role exceeds its least-privilege contract: ' + unsafe.join(', '));
+
+    const tables = policy.catalogProfile === 'demo'
+      ? [...CATALOG_TABLES, ...CATALOG_DEMO_TABLES]
+      : [...CATALOG_TABLES];
+    for (const table of tables) {
+      const privileges = await client.query(
+        `SELECT
+          has_table_privilege(current_user, 'public.${table}', 'SELECT') AS can_select,
+          has_table_privilege(current_user, 'public.${table}', 'INSERT') AS can_insert,
+          has_table_privilege(current_user, 'public.${table}', 'UPDATE') AS can_update`,
+      );
+      if (!privileges.rows[0]?.can_select || !privileges.rows[0]?.can_insert || !privileges.rows[0]?.can_update) {
+        throw new Error('Catalog seed role requires SELECT, INSERT and UPDATE on public.' + table + '.');
+      }
+    }
+  }
+}
