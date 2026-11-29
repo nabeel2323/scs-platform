@@ -270,3 +270,62 @@ Revalidated the live `develop` tree at `bbe3dcf092a3a0c1ae2bcc723897f7b0a67b8f39
 4. Continue the remaining non-test API source scan for indirect factories, `pg.Client`/`pg.Pool` aliases, `psql`/Docker subprocesses and dynamic connection creation. Current direct-callsite list is a verified sample, not an exhaustive inventory.
 5. The table/operation/tenant-predicate matrix remains a separate unfinished workstream. Existing domain classifications and the 53-file candidate set are not proof that every query predicate, transaction boundary and nested caller has been reconciled.
 6. PR #138 remains OPEN/DRAFT/UNMERGED and preserved. Do not merge wholesale or reimplement code already on develop. No database, staging, migration, seed, reset, grant/default-ACL/RLS, deployment, provider or worker action was performed.
+
+
+## Tenant query / actor-context review — bounded controller and service pass, 29 November 2026
+
+### Confirmed gap fixed in this change set
+
+The route `POST /shipments/:id/rts` in `ShipmentOperationsController` has no class-wide tenant interceptor. Its privileged LOST-special-case branch previously performed a direct `shipments.findFirst({ id })` using `DatabaseService.db` before entering any caller actor context and before verifying the shipment → store → order relationship. The later OrdersService transition had its own authorization, but that did not make the preliminary controller query safe or actor-scoped.
+
+The lookup now runs inside `withCallerDatabaseContext(user, ...)`, and calls `assertShipmentAccessible(current, caller)` before the LOST discriminator can select the atomic admin transition. A missing shipment returns 404; a broken/cross-store relationship or tenant authorization failure prevents the special transition. Regression tests assert the user actor and active organization are bound and that a failed ownership assertion prevents the privileged transition.
+
+### Controller/service scope map reviewed
+
+| Surface | Actor boundary observed | Data/transaction boundary notes |
+|---|---|---|
+| Admin | Method-level tenant interceptor on normal admin data routes; exceptional routes `reviewOrgUpdateRequest`, `productMediaPreviews`, and admin product updates use explicit service/CatalogService user actor scopes | Platform-wide reads are intentional only behind admin permission gates. Service-specific contexts must remain in place where external notifications or object storage occur after DB work. |
+| Analytics | Controller-level tenant interceptor | User/event analytics writes and reads inherit the request actor scope. |
+| Catalog and taxonomy | Explicit method interceptors for normal CRUD; product detail/update/delete routes create explicit user scopes around ownership checks and service writes | Product → variant → store ownership is derived from persisted relationships; public/global catalog rows use explicit null-store/global semantics. |
+| Catalog offers and catalog requests | Controller-level tenant interceptor | Store/product/offer ownership assertions are layered with the request actor scope. |
+| Catalog imports | Read endpoints use method-level interceptor; upload/execute/retry service paths explicitly use user and audit actors | Preview cache is non-DB; execute phases split DB scopes around planner/executor and audit work. |
+| Identity organizations | Controller-level tenant interceptor | Org membership and role operations inherit caller scope. |
+| Identity profile | Method-level interceptors on profile/device/favorites/supplier/session data routes; credential setup/change routes are separate identity operations | Authentication/account-linking routes use identity-specific auth context, not a generic tenant interceptor. Full identity-service method inventory remains outside this bounded matrix. |
+| Inventory | Controller-level tenant interceptor | Store/org/member checks derive store ownership; warehouse/variant/inventory relationships are validated before writes; stock row locks and movement rows share transaction clients. |
+| Merchant and store membership | Merchant routes use method-level interceptors; document presign service methods create short user scopes; store membership controller uses controller-level interceptor | Store → org and membership are checked; object-storage URL generation stays outside DB actor transactions. |
+| Notifications | Controller-level tenant interceptor | User-owned notifications/preferences/device tokens are scoped by request actor. |
+| Operations controls | No blanket interceptor; OpsControl/Pilot services create user, audit, policy-system or worker scopes per operation | Worker lease/monitor paths are distinct from human admin paths. |
+| Cart and orders | Cart controller uses controller-level interceptor. Orders routes use method-level interceptor where present; checkout/reject/cancel and several transition paths establish user actor scopes in OrdersService | Cart ownership is by authenticated buyer; order access derives buyer/store/order relationships. Checkout writes order, items, financials, payment/outbox and cart conversion in one transaction. Carrier/provider work is outside DB transaction. |
+| Payments | Method-level interceptor on payment routes plus PaymentsService user/worker actor helpers | Payment/refund/proof intents are linked through payment → order; provider/object-storage I/O is separated from short actor transactions; transaction clients are passed to atomic event/outbox writes. |
+| Pricing and promotions | Controller-level tenant interceptor | Price lists/tiers and promotions derive store ownership and require store membership; shared/global promotion resolution is a distinct read path. |
+| Returns and reconciliation | Returns controller-level tenant interceptor | Return request ownership derives from buyer/order; return/payment/inventory/financial writes are transaction-bound. Settlement adjustment org scope is derived from sub-order → store → org, with caller org treated only as an assertion. |
+| Reviews and disputes | Controller-level tenant interceptor | Order ownership/store membership is checked for merchant-sensitive review reads; disputes/conversations derive participants from persisted order/dispute relationships. |
+| Carrier admin | No controller interceptor; credential/configuration services create user actor scopes, and recovery controller methods create explicit user scopes | Credentials and configurations are org-owned; configuration → credential and optional store → org are cross-checked. |
+| Carrier webhook | No user interceptor; credential resolution and event processing use dedicated worker actor contexts bound to the credential organization | Unscoped credential resolution is limited to the named webhook system/worker identity; tenant credential reads require org-bound worker context. |
+| Shipment operations | Mixed: create/labels/list use method interceptor; cancel/tracking/detail use explicit caller helper; other state transitions delegate to caller-aware OrdersService methods | The one direct unscoped controller read found in LOST RTS was fixed in this branch. Shipment and order store IDs must match before tenant bypass; shipment/outbox creation and label queue writes share transactions. |
+| Shipping methods/zones | Controller-level tenant interceptor | Store ownership is checked against active organization and store membership before writes. |
+| Bootstrap | Dedicated bootstrap workflow/actor, not user tenant interceptor | Must retain its purpose-specific authorization and identity rules. |
+
+### Operation-to-table ownership matrix (reviewed domains)
+
+| Data family | Authoritative ownership chain / predicate | Mutation transaction expectations |
+|---|---|---|
+| Organizations and memberships | `organization_members.user_id + org_id + status=ACTIVE`; active org claim is an assertion, not a substitute for membership | Membership and role mutations use caller actor scope and atomic membership/role writes. |
+| Stores, warehouses, store members | `stores.id → stores.org_id`; warehouse `store_id → stores.id`; store membership `store_id + user_id + ACTIVE` | Store creation + initial owner membership + outbox event are atomic; warehouse/store changes must remain actor-scoped. |
+| Catalog products and variants | Product `store_id` (or explicit NULL for global catalog); variant → product → store; offers must agree on product/store/variant | Product/variant governance and attribute writes use scoped actor context; bulk import writes use transaction-aware executor and actor context. |
+| Inventory | Inventory item → warehouse → store and variant → product → store; both sides must resolve to the same store for transfer | Quantity changes, row locks and stock movement ledger writes share one transaction; do not split inventory update from movement insert. |
+| Cart and checkout | Cart `user_id` must equal authenticated buyer; cart line variant/product/store/offer relationships are resolved server-side | Checkout transaction includes master/sub-orders, items, financial snapshots, payment records/events, status history, outbox and cart conversion. |
+| Orders and fulfillment | Order buyer ownership or order → store → org membership; shipment → store and shipment → order must point to the same store | Status compare-and-set, stock settlement, history and outbox writes share transaction clients; provider HTTP calls are outside the DB scope. |
+| Payments, refunds and settlements | Payment → order; refund → payment record → order; settlement adjustment org derived from sub-order → store → org | Payment state/event/outbox writes and refund state changes are transaction-bound; provider execution remains gated and separate. |
+| Returns, disputes and reviews | Return → sub-order; dispute/conversation participants → persisted order/dispute; review access → order/store membership | State transitions and event/financial/inventory effects are transactional; no client-supplied org/store ID is authoritative. |
+| Shipping credentials/configuration | Credential `org_id`; config `org_id` must match credential and optional store `org_id` | Config writes and credential ownership checks remain in the same org-scoped user context. |
+| Platform-global/reference data | Explicitly global rows use `store_id IS NULL` or platform role permissions; global admin operations require explicit permission | Global catalog/reference reads must not accidentally broaden merchant write authority. |
+
+This is a bounded source review of the principal HTTP/controller and service paths above, not a claim that every SQL statement, dynamic query, raw SQL fragment, worker callsite, migration policy or direct PostgreSQL constructor in all 3,144 repository blobs has been exhaustively proven safe. The remaining follow-up is a machine-assisted full query/caller inventory with per-operation test evidence; do not infer that every row-level predicate has been formally verified solely from this table.
+
+### Validation and release boundary
+
+- Added unit coverage for the previously unscoped LOST RTS discriminator query and cross-tenant fail-closed behavior.
+- The source change is isolated on `fix/shipment-rts-actor-scope` and will be validated by one PR CI run; no staging-release workflow is requested or authorized.
+- No database was connected to; no migrations, seeds, resets, role/grant/default-ACL/RLS changes, deployment, provider calls or worker activation occurred.
+- PR #138 remains OPEN/DRAFT/UNMERGED and preserved; do not merge it wholesale.
