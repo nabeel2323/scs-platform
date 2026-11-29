@@ -1075,18 +1075,37 @@ export class AramexProvider extends ShippingProvider {
   }
 
   private withCredentialDatabaseContext<T>(
-    workerId: string,
+    scopeId: string,
     activeOrgId: string | null,
     operation: () => Promise<T>,
   ): Promise<T> {
     const active = this.db.currentActorContext;
     if (active) {
-      if (active.actorKind !== 'worker' || active.activeOrgId !== activeOrgId) {
-        throw new Error('Aramex credential lookup requires a worker context bound to the requested organization');
+      const hasApprovedScope =
+        activeOrgId === null
+          ? active.actorKind === 'system' &&
+            active.activeOrgId === null &&
+            active.actorId === scopeId
+          : active.actorKind === 'worker' && active.activeOrgId === activeOrgId;
+      if (!hasApprovedScope) {
+        throw new Error('Aramex credential lookup requires an explicitly scoped actor context');
       }
       return operation();
     }
-    return this.db.withActorContext({ actorKind: 'worker', workerId, activeOrgId }, operation);
+
+    if (activeOrgId === null) {
+      // Store-owner discovery is intentionally cross-tenant, so it uses one
+      // named platform-system scope rather than a generic null-org worker.
+      return this.db.withActorContext(
+        { actorKind: 'system', actorId: scopeId, activeOrgId: null },
+        operation,
+      );
+    }
+
+    return this.db.withActorContext(
+      { actorKind: 'worker', workerId: scopeId, activeOrgId },
+      operation,
+    );
   }
 
   // ── Private: HTTP Client ────────────────────────────────────────────────
