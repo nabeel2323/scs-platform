@@ -933,3 +933,12 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No DB access, migration, staging mutation, DDL, grant/default-ACL/RLS change, provider call, worker activation, deployment, restart or release.
 
 **Next:** continue G-002 operation-to-table ownership evidence using current develop; keep PR #138 preserved. Only extract additional PR #138 behavior if a concrete missing feature is demonstrated, not from raw blob-difference counts.
+
+## Latest continuation — 29 November 2026 (direct PostgreSQL CLI boundary refresh)
+
+- Refreshed `docs/remediation/G-002-DIRECT-POSTGRES-ENTRYPOINT-AUDIT-2026-11-28.md` against current develop. `seed-pg.ts` and `seed-catalog.ts` still accept only DATABASE_URL at the CLI boundary and make CA TLS optional; the staging package wrapper preflights `seed-pg`, but direct `db:seed` can bypass that wrapper. `seed-catalog` defaults to production profile. `migrate-pg.ts` still treats identity diagnostics as advisory and makes CA TLS optional. `audit-db-access.ts` is read-only and actor-attributed but optional-CA. `reset-pg.ts` has stronger explicit target/approval and required CA checks.
+- These are source-level assurance gaps, not proof of an unsafe live connection. Do not add a generic CLI guard until the intended dev/test/staging/production target policy and required migration/seed principal capabilities are defined. No CLI, database or script was executed.
+- Bounded outbox producer audit found reviewed writes covered by explicit transaction client or verified active actor/request context. No confirmed atomicity gap; generic dispatcher remains writer-only and disabled for polling.
+- PR #182 is squash-merged at `b6a575033f870259efd52e509449a0a0463bdf75`; exact code/test head passed CI #1810. Later commits are documentation-only. No CI run was associated with the squash merge commit.
+- PR #138 source and preservation refs remain synchronized at `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; no branch-only tests or safe unique application source slice found in current tree review. Keep protected and unmerged.
+- Next: complete all-source direct pg.Client/pg.Pool constructor scan and operation-to-table tenant predicate matrix. Prepare one bounded source/test PR only for proven target/identity gaps after explicit CLI policy is defined. No DB/staging/migration/role/grant/RLS/deployment/worker action.
