@@ -179,14 +179,14 @@ export async function assertConnectedDatabaseCliTarget(
       session_user::text AS session_user,
       current_user::text AS current_user,
       current_database()::text AS current_database,
-      role.rolsuper AS is_superuser,
-      role.rolbypassrls AS bypass_rls,
-      role.rolcreaterole AS can_create_role,
-      role.rolcreatedb AS can_create_database,
+      database_role.rolsuper AS is_superuser,
+      database_role.rolbypassrls AS bypass_rls,
+      database_role.rolcreaterole AS can_create_role,
+      database_role.rolcreatedb AS can_create_database,
       pg_stat_ssl.ssl AS ssl,
       EXISTS (
         SELECT 1 FROM pg_namespace
-        WHERE nspname = 'public' AND nspowner = role.oid
+        WHERE nspname = 'public' AND nspowner = database_role.oid
       ) AS owns_public_schema,
       COALESCE((
         SELECT array_agg(relation.relname::text ORDER BY relation.relname)
@@ -194,14 +194,14 @@ export async function assertConnectedDatabaseCliTarget(
         JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
         WHERE namespace.nspname = 'public'
           AND relation.relkind IN ('r', 'p')
-          AND relation.relowner = role.oid
+          AND relation.relowner = database_role.oid
       ), ARRAY[]::text[]) AS owned_public_tables,
       EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') AS anon_role_exists,
       EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') AS authenticated_role_exists,
       EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_partman') AS pg_partman_installed
-    FROM pg_roles AS role
+    FROM pg_roles AS database_role
     LEFT JOIN pg_stat_ssl ON pg_stat_ssl.pid = pg_backend_pid()
-    WHERE role.rolname = current_user
+    WHERE database_role.rolname = current_user
   `);
   const identity = result.rows[0];
   if (!identity || identity.current_database !== policy.expectedDatabase) {
@@ -219,18 +219,18 @@ export async function assertConnectedDatabaseCliTarget(
     if (!identity.anon_role_exists) missingPrerequisites.push('anon role');
     if (!identity.authenticated_role_exists) missingPrerequisites.push('authenticated role');
     if (!identity.pg_partman_installed) missingPrerequisites.push('pg_partman extension');
-    if (missingPrerequisites.length > 0) {
-      const needsRoleCreation = !identity.anon_role_exists || !identity.authenticated_role_exists;
-      const needsExtensionInstall = !identity.pg_partman_installed;
-      if (needsRoleCreation && !identity.can_create_role && !identity.is_superuser) {
-        throw new Error('Migration prerequisites missing (' + missingPrerequisites.join(', ') + '); approved migration role lacks CREATEROLE capability.');
-      }
-      if (needsExtensionInstall && !identity.is_superuser) {
-        throw new Error('pg_partman is not installed and the approved migration role is not a superuser; provision the extension through the managed database administration path before migration.');
-      }
+    const needsRoleCreation = !identity.anon_role_exists || !identity.authenticated_role_exists;
+    const needsExtensionInstall = !identity.pg_partman_installed;
+    if (needsRoleCreation && !identity.can_create_role && !identity.is_superuser) {
+      throw new Error('Migration prerequisites missing (' + missingPrerequisites.join(', ') + '); approved migration role lacks CREATEROLE capability.');
+    }
+    if (needsExtensionInstall && !identity.is_superuser) {
+      throw new Error('pg_partman is not installed and the approved migration role is not a superuser; provision the extension through the managed database administration path before migration.');
+    }
+    if (identity.is_superuser || identity.can_create_role) {
       const expected = 'I_APPROVE_ELEVATED_STAGING_MIGRATION:' + policy.expectedDatabase + ':' + policy.expectedRole;
       if (policy.elevatedMigrationApproval !== expected) {
-        throw new Error('Missing SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL for the exact database and migration role prerequisites.');
+        throw new Error('Missing SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL for the exact database and elevated migration role.');
       }
     }
     return;
