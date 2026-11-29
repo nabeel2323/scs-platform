@@ -34,7 +34,7 @@ const migrationsDir = path.resolve(apiRoot, '..', '..', 'infra', 'drizzle', 'mig
 
 function testEnv(overrides: Record<string, string | undefined> = {}) {
   const parsed = new URL(connectionString);
-  const database = decodeURIComponent(parsed.pathname.replace(/^\\/+/, ''));
+  const database = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
   return {
     ...process.env,
     DATABASE_URL: connectionString,
