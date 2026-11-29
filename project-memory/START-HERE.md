@@ -854,3 +854,13 @@ The 28 November source review also identified null-org actor-context reuse in th
 - CHECK constraints appear across identity/platform/reviews, stock movement, variant weight, store membership, import/inventory, payments/refunds/settlements, returns/business calendar, financial workflows, email identity, device trust and payment proof. No Drizzle check() builder exists in the 25 modules; DB CHECKs remain migration-owned.
 - No live catalog parity is asserted; the 182-FK catalog snapshot remains historical. No database query/mutation, migration, DDL/schema change, staging mutation, deployment, worker activation or release.
 - Next: focused consistency review of highest-risk unique/CHECK predicates against exact service behavior and tests; only evidence-backed source/test fixes, batched into one campaign. Avoid redundant CI and preserve PR #138.
+
+
+## Latest continuation — 29 November 2026 (automatic cart-offer uniqueness fix)
+
+- Focused consistency review found a concrete mismatch: CartService.addItem/addItems looked up NULL-offer cart rows before resolveOfferPrices automatically selected an offer with a price list. The inserted row then carried that offer ID, so repeated adds could collide with migration 0039's offer-aware partial unique index instead of increasing the existing line.
+- Fixed both paths by resolving the same automatic offer identity (variant-level precedence, then product-level) before looking up the cart line. Added a safe retry/skip if offer identity changes during pricing.
+- Added regression tests for repeated automatic-offer single and batch adds; they assert existing rows are updated and no duplicate insert is attempted.
+- Code commit 000c418f5c4d85c60c245e62a27ffabbeef0dad3; test commit b2c1d4503cd8ee7e5b8e6cdbb2939f11c4633ba5.
+- CI #1807 / run 46239276502 is running on the combined code/test head; no manual dispatch. Wait for exact-head results.
+- No DB access/mutation, migration, DDL, staging change, deployment, worker activation or release. PR #138 remains preserved and must never be merged wholesale.
