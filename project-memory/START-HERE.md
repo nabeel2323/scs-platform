@@ -1128,3 +1128,10 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Updated integration tests to pass explicit disposable test target data and cover missing staging approval without a connection. Need inspect script/test details, then run one PR CI, fix all failures in one grouped pass, and merge only if all mandatory jobs pass.
 - Remaining G-002 closure items: purpose-specific migration runner DDL capability/identity contract; standalone platform RBAC seed target/role/table privileges; catalog seed target/profile/role policy. Migration 0013 pg_partman and migration 0076 anon/authenticated role creation mean the migration policy cannot assume ordinary non-owner/no-CREATEROLE privileges. Need reconcile migration preconditions and supported Supabase role contract from source/config evidence; do not guess DB names, role identities, grants or protected variables.
 - No staging/production DB connection, migration, seed, reset, token issuance, deployment, provider call, worker activation, role/grant/default ACL/RLS change or staging release. No reviewers required; PR #138 remains open/draft/unmerged and preserved.
+
+
+## PR #188 review correction — separate read-only audit credential
+
+- Final cross-check found the release workflow was still passing `STAGING_DATABASE_URL` (migration credential) to the ledger verifier, which correctly rejects owner/privileged roles. Fixed the current PR branch to require a separate protected staging secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` and explicitly use it for both `verify-migration-ledger.mjs` in `release.yml` and the manual `db-access-audit.yml` workflow.
+- The secret is not configured/inferred. Release validation checks presence before DB operations; the read-only script then validates exact DB/approval, role flags, ownership and TLS. This avoids falsely describing the migration credential as a dedicated audit principal.
+- No staging workflow, database connection or mutation occurred.
