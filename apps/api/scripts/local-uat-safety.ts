@@ -29,8 +29,9 @@ function assertLocalUrl(value: string, label: string, allowedHosts: Set<string>)
 
 function assertLocalDockerHost(value: string): void {
   const endpoint = value.trim();
-  // Local Unix sockets and Windows named pipes cannot target a remote daemon.
-  if (/^(unix|npipe):\/\//i.test(endpoint)) return;
+  // Accept only path-form local sockets/pipes, not URI forms with a host.
+  if (endpoint.startsWith('unix:///')) return;
+  if (/^npipe:\/\/{4}\.\/pipe\//i.test(endpoint)) return;
 
   let parsed: URL;
   try {
