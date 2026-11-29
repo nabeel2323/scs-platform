@@ -487,3 +487,83 @@ All 25 source files re-exported by apps/api/src/drizzle/schema.ts were fetched f
 The scan confirms Drizzle currently models selected column uniqueness and the two explicit composite/partial unique indexes above, plus the two store-member lookup indexes. It does not model SQL CHECK constraints in any of the 25 modules. Many other SQL composite uniques and partial unique indexes are intentionally or historically migration-owned and are documented by comments or not mentioned in schema code. Those comments do not create ORM constraints.
 
 This scan is exact for builder-call presence in the 25 schema-barrel files at the current develop baseline. It does not prove that every SQL object has been mapped to a final object after all migrations; the full 77-file DDL ledger and later replacement/drop crosswalk remain in progress. No DB catalog parity is asserted.
+
+
+## Full 77-migration candidate scan and constraint lifecycle ledger — 29 November 2026
+
+All 77 numbered migration files (0001–0077) on develop were fetched and scanned line-by-line for candidate CREATE INDEX / CREATE UNIQUE INDEX, UNIQUE, CHECK, ADD CONSTRAINT, DROP INDEX and DROP CONSTRAINT statements. This is a source-token/candidate scan, not a SQL parser or live catalog proof; comments and guarded DO blocks were manually distinguished in the high-value lifecycle cases. Combined with the separate scan of all 25 Drizzle schema-barrel modules, this closes the repository-source inventory pass for these builder/DDL families. Object-by-object final mapping and any remaining ambiguity are still tracked below.
+
+### Consolidated unique and partial-unique ledger
+
+| Migration(s) | Unique rule / lifecycle | ORM status |
+|---|---|---|
+| 0001 | users phone/email, roles key, permissions key, organization_members(org_id,user_id), sessions token_hash | Selected single-column keys use Drizzle .unique(); organization member pair is migration-owned |
+| 0004 | categories(store_id,slug), brands.slug, products(store_id,slug), product_variants(product_id,sku) | brands.slug is .unique(); three composite rules are migration-owned |
+| 0005 | inventory_items(variant_id,warehouse_id) | Migration-owned |
+| 0006 | price_tiers(price_list_id,variant_id,min_qty) | Migration-owned |
+| 0008 | promotions(store_id,code) | Migration-owned |
+| 0009 → 0039 | Initial cart_items(cart_id,variant_id) is dropped; replaced by two offer-aware partial unique indexes | Migration-owned; cart.schema.ts documents both final predicates |
+| 0010 | master_orders.idempotency_key; order_financial_breakdown.order_id | Both represented by Drizzle .unique() |
+| 0011 | reviews(order_id,reviewer_id,subject_id,subject_type); conversations(order_id,participant_1,participant_2) | Migration-owned |
+| 0012 | notification_preferences(user_id,type,channel); device_tokens(user_id,token) | Migration-owned |
+| 0016 | organizations.invite_code | Drizzle .unique() |
+| 0017 | saved_suppliers(user_id,store_id) | Migration-owned |
+| 0023–0024 | attribute_definitions.code; attribute_groups.name; attribute_options(attribute_id,value); product_types(code,version); product_type_attributes(product_type_id,attribute_definition_id) | First two represented by Drizzle .unique(); three composite rules migration-owned |
+| 0025 | product_attribute_values(product_id,attribute_definition_id); variant_attribute_values(variant_id,attribute_definition_id); partial unique products.gtin/products.ean; partial unique product_variants(product_id,combination_key) where key is non-null | Migration-owned in inspected Drizzle schema; catalog comments document the combination rule |
+| 0026 | Partial unique merchant offers: (store_id,variant_id) where variant_id IS NOT NULL; (store_id,product_id) where variant_id IS NULL | Migration-owned |
+| 0037 | favorites(user_id,product_id) | Migration-owned |
+| 0038 | product_sources(product_id,source_type,source_url) | Migration-owned |
+| 0040 | shipments(order_id) | Migration-owned |
+| 0041 → 0043 | shipment_labels(shipment_id) uniqueness is removed by 0043 to support multi-label shipments; delivery_proofs(shipment_id) and driver_profiles(user_id) remain unique | Migration-owned; do not restore label one-to-one uniqueness |
+| 0041 → 0072 | carrier_webhook_events(provider_key,external_delivery_id) global unique is dropped by 0072 and replaced with credential-scoped partial unique (credential_id,external_delivery_id) where credential_id IS NOT NULL | Final 0072 rule is represented by shipping.schema.ts uniqueIndex() with the same predicate |
+| 0042 | Partial unique shipping_methods(store_id,key) where key IS NOT NULL | Migration-owned |
+| 0043 | carrier_credentials(org_id,provider_key,environment) unique; shipment-label uniqueness dropped and replaced with ordinary/partial lookup indexes | Migration-owned |
+| 0044 | carrier_credentials.webhook_token unique | Migration-owned |
+| 0046 | Partial unique shipment_events.external_event_id where external_event_id IS NOT NULL; replaces redundant non-unique event indexes from 0043/0045 | Migration-owned |
+| 0054 | store_members(store_id,user_id) | Represented by merchant.schema.ts uniqueIndex(); its store/user lookup indexes are also represented |
+| 0055 | import_job_chunks(import_job_id,chunk_index) | Migration-owned |
+| 0057 | product_offer_review_state(offer_id,review_cycle_id) | Migration-owned |
+| 0058 | Partial unique payment_records.idempotency_key; payment_events.provider_event_id; refunds.idempotency_key; settlement_records(sub_order_id,payment_record_id) for active statuses | Migration-owned |
+| 0059 | Partial unique return_requests.idempotency_key and one active return per sub_order_id | Migration-owned |
+| 0060 | business_calendar_holidays(calendar_id,holiday_date) | Migration-owned |
+| 0061 | commission_reversals.idempotency_key; settlement_adjustment_approvals(adjustment_id,approver_id) | Migration-owned |
+| 0062 → 0074 | Reconciliation unique index on (period_start,period_end,currency,version) is dropped/replaced by (period_start,period_end,currency,version,org_id) NULLS NOT DISTINCT | Final 0074 rule is migration-owned; NULL org scope is deliberately unique |
+| 0063 | ops_alerts.dedup_key; two partial unique pilot allowlist indexes split between store-specific and org-wide rows | Migration-owned |
+| 0064 | Partial unique users email on LOWER(BTRIM(email)) excluding NULL/blank values | Migration-owned; Drizzle users.email.unique() is not equivalent to this normalized expression/predicate |
+| 0066 | device_credentials.credential_hash unique | Represented by Drizzle .unique() |
+| 0067 | bootstrap_authorizations.token_digest unique | Represented by Drizzle .unique() |
+| 0075 | payment_proof_upload_intents.storage_key unique | Represented by Drizzle .unique() |
+
+### Consolidated CHECK ledger and replacement history
+
+| Migration(s) | Database CHECK rules / lifecycle |
+|---|---|
+| 0001 | User status; organization type; organization verification status; organization-member status |
+| 0002 → 0045 | Audit actor_type and outbox status vocabulary. Migration 0045 drops/recreates the outbox status CHECK to include PROCESSING and DEAD_LETTER |
+| 0011 | Review rating constrained to 1–5 |
+| 0020 | Stock movement type constrained to the documented movement vocabulary |
+| 0051 | Variant weight is NULL or positive |
+| 0054 | Store member role and status vocabularies |
+| 0055 | Import chunk status, non-negative chunk index, end_row >= start_row, non-negative attempt count; inventory on-hand and reserved quantities non-negative. It deliberately omits qty_reserved <= qty_on_hand because the migration documents a concurrency/locking hazard |
+| 0058 → 0059 → 0061 | Payment status/method, positive refund amount/status, settlement status. Settlement status is extended by 0059 to include ADJUSTMENT and by 0061 to include REJECTED |
+| 0059 → 0060 | Return request status, inspection/item condition, positive item quantity, positive requested refund; 0060 replaces return status to include ESCALATED and adds responsibility-category vocabulary |
+| 0060 | Business calendar working_days non-empty and within 1–7; start_time < end_time |
+| 0061 → 0062 | Commission reversal status, amount bounds and responsibility; settlement adjustment status/type/FX/amount; reconciliation run status. 0062 replaces settlement-adjustment type CHECK to include DELIVERY_FEE_EXCEPTION |
+| 0064 | At least one usable user identifier: phone non-null or email non-null/non-blank after BTRIM |
+| 0066 | Device credential expiry <= hard expiry; revocation reason requires revoked_at; credential hash must be lowercase 64-hex SHA-256 |
+| 0075 | Payment proof upload size bounds, status vocabulary, non-negative attempts, and lease owner/expiry NULL-pair consistency |
+
+The full 25-module Drizzle scan found no check() declarations. TypeScript unions, comments, application validation and SQL CHECK constraints are distinct enforcement layers; the SQL rules remain authoritative at the database boundary.
+
+### Important index lifecycle corrections
+
+- Cart: 0009's one-line-per-variant unique constraint is not part of final state after 0039. 0039 drops it and creates separate offer-present and offer-absent partial unique indexes.
+- Shipment labels: 0041's unique shipment_id is explicitly dropped by 0043; multiple labels per shipment are intended.
+- Shipment events: 0043/0045 create redundant non-unique external-event indexes; 0046 drops them and adds the partial unique external_event_id dedup index.
+- Carrier webhooks: 0041's provider/external-delivery global unique is explicitly dropped by 0072; credential_id-scoped partial uniqueness is the final rule. 0077 later handles legacy rows lacking credential binding without reintroducing global uniqueness.
+- Reconciliation runs: 0062's pre-org unique index is explicitly dropped by 0074; the final org-scoped NULLS NOT DISTINCT index is authoritative.
+- Operations alerts: 0063's open-alert query index is dropped/recreated by 0073 to include SENDING alongside PENDING/SENT/FAILED.
+
+### Final scope statement
+
+The 77-file migration candidate scan and 25-module ORM builder scan are complete at repository-source level. The object lifecycle crosswalk now includes the high-risk unique/check transitions above. This does not mean every ordinary query index has been individually compared to a Drizzle index declaration; it means the candidate DDL and ORM builder inventories are enumerated and all integrity-relevant unique/CHECK families and known drop/replace sequences have been classified. No live catalog parity is asserted; the historical staging snapshot remains stale pending separately authorized read-only inspection. No database connection/query, migration execution, schema/DDL change, staging mutation, CI dispatch, deployment, worker activation or release was performed.
