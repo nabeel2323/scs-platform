@@ -1018,3 +1018,13 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Unit tests cover accepted local endpoints and rejected remote/unsupported endpoints. No Docker daemon, psql or database command executed.
 - Remaining CLI gaps deliberately not patched: migrate-pg identity is advisory and CA optional; platform/catalog seed CLIs lack purpose-specific exact-target gate and CA is optional; read-only audit and migration-ledger verifier lack exact-target guard and CA is optional. Define the local/CI/staging/production invocation and migration-principal policy first; do not add generic guards or run these scripts.
 - One grouped PR/CI run after final source/test/doc update; no staging-release workflow. PR #138 remains preserved and unmerged.
+
+
+## 29 November 2026 — local Docker database tools hardening (PR pending)
+
+- Further source/package audit confirmed `apps/api/package.json` maps `db:reset` to legacy `infra/drizzle/reset.ts`, not the separately guarded `reset-pg.ts`. The actual package reset runner previously dropped all public tables/types with no environment, Docker target or destructive confirmation.
+- On `fix/demo-data-docker-target-guard`, `db:reset` now requires development/test, `SCS_UAT_CONFIRM=true`, a validated local Docker endpoint and exact `SCS_DB_RESET_CONFIRM=DROP:<environment>:scs_platform` before any Docker operation.
+- Guarded the older `infra/drizzle/migrate.ts` manual runner with development/test + UAT confirmation + local Docker endpoint + exact `SCS_LOCAL_MIGRATION_CONFIRM=APPLY:<environment>:scs_platform`. Current package `db:migrate` remains mapped to `migrate-pg.ts`.
+- Guarded `infra/pg-proxy.ts` / `dev:proxy` so it cannot tunnel through a remote Docker context and requires explicit local UAT confirmation before listening.
+- Shared `getActiveDockerEndpoint()` reads Docker context metadata only (no daemon connection), respects DOCKER_CONTEXT-over-DOCKER_HOST precedence, and is validated by the local endpoint guard. Demo-data, reset, legacy migration and proxy use the same endpoint resolver.
+- Source/tests/docs are grouped for one PR CI run; no Docker, psql, database connection, migration, seed, reset or proxy was executed.
