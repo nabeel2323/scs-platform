@@ -994,3 +994,17 @@ The 28 November source review also identified null-org actor-context reuse in th
 
 - Additional CLI scan found an unguarded root `b1-migration-test.js` duplicate that drops local test databases. Retired it as a fail-closed stub. Maintained API migration harnesses require development/test plus `SCS_UAT_CONFIRM=true`; `pg-proxy.ts` is loopback-only.
 - Confirmed release workflow staging DB contract: passes `NODE_ENV=staging`, staging DATABASE_URL and PGSSLROOTCERT, then runs migrate/seed/ledger verification; it does not currently pass exact target/approval variables used by purpose-specific staging guards. Staging release remains explicitly disabled. Do not add a generic CLI guard until release contract and migration principal capability policy are designed together.
+
+
+## 29 November 2026 — PR #183 merged and exact-head CI verified
+
+- PR #183: https://github.com/nabeel2323/scs-platform/pull/183 — `fix(security): scope shipment routes and retire legacy seeder`; merged 2026-11-29 10:54:29Z into develop. Merge commit `7a72353d54ecde8affd9edb1d68c8db64e749357`; 8 files changed (+352/-439).
+- Final scope is broader than the initial LOST RTS finding: all eight shipment exception/retry/RTS/return routes now execute their full DB-backed OrdersService path inside `withCallerDatabaseContext(user, ...)`. LOST lookup and transition share the same actor transaction. Merchant shipment access also revalidates active organization membership after checking shipment/order/store lineage; stale activeOrg JWT claims alone do not authorize membership.
+- Regression tests cover all eight route actor contexts, LOST cross-tenant fail-closed behavior and inactive/missing merchant membership. Inventory-return fixture includes the new membership query dependencies.
+- Retired legacy `apps/api/src/scripts/seed.ts` direct Docker/psql seed and root `b1-migration-test.js` unguarded drop-database harness as fail-closed stubs. Supported seed command remains `pnpm --filter @scs/api db:seed` -> `infra/drizzle/seed-pg.ts`. No Docker/psql/database/migration command was run.
+- CI PR-head run 46253300000 succeeded on `29725d3963fad45da4119f49672c0470d6c76c20`, all 10 mandatory jobs passed. Post-merge develop run 46254596601 succeeded on exact merge commit `7a72353d54ecde8affd9edb1d68c8db64e749357`, all 10 mandatory jobs passed. k6 Smoke Test and Trigger Staging Release were skipped in both runs.
+- PR #138 remains OPEN/DRAFT/UNMERGED. Preservation ref `preservation/pr138-remediation-2026-11-25` still points to `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; keep preserved, do not merge wholesale or duplicate work already in develop.
+- The G-002 operation-to-table matrix is bounded, not exhaustive per-query proof. Direct PostgreSQL/indirect factory and tenant predicate/caller inventory remain active follow-up tasks. Staging release remains disabled because the release workflow does not yet provide the exact target/approval policy expected by purpose-specific CLI guards.
+- No DB connection or state mutation, migration, seed, reset, grants/default ACL/RLS change, deployment, provider call or worker activation. Minimize CI; docs-only checkpoint commits use [skip ci]. No reviewers required.
+
+**Next:** continue the repository-wide direct PostgreSQL constructor, alias, subprocess and raw-query/caller inventory from merged develop; resolve only concrete source gaps in one grouped PR. Keep database/release actions on hold.
