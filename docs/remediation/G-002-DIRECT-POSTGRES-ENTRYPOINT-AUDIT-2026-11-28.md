@@ -602,3 +602,38 @@ The read-only ledger and manual audit contracts now also require `SCS_STAGING_RE
 - The first final-head CI attempt reached migration 0078 after 77 migrations had applied in the disposable CI database, then failed because the migration runner's statement splitter treated the PL/pgSQL dollar-quoted `DO` block as an unterminated string. The dry-run had validated ordering but did not execute SQL.
 - Replaced the DO block with a single plain `CREATE UNIQUE INDEX IF NOT EXISTS` statement. Duplicate global slugs now cause PostgreSQL's native duplicate-key error and transaction rollback; no staging database was involved.
 - Rechecked the current develop source: both `scripts/audit-db-access.ts` and `check-merchant-rbac.ts` already import `assertStagingReadOnlyAuditTarget`, require verified CA TLS, verify exact database/session/effective role, begin READ ONLY transactions, and set audit actor context. The older earlier note calling these target-unauthenticated is stale and should be treated as superseded by the implemented helper.
+
+
+## Continuation — 30 November 2026: manual audit workflow and legacy reset boundary
+
+### Default-branch manual read-only audit workflow
+
+The workflow exposed on `main` originally supplied the migration credential `STAGING_DATABASE_URL`, omitted the guarded CLI's explicit `SCS_ENVIRONMENT` / exact database / role / approval contract, and checked out mutable `develop`. This did not satisfy the source-level policy and risked using a credential intended for DDL rather than read-only inspection.
+
+Corrected `.github/workflows/db-access-audit.yml` on `main`:
+- Use `STAGING_READ_ONLY_AUDIT_DATABASE_URL`, never the migration URL.
+- Supply `SCS_ENVIRONMENT=staging`, exact read-only audit database and role variables, and the database-bound approval token.
+- Fail in the workflow shell before invoking the CLI if any required value is missing or the approval token differs.
+- Keep the staging protected environment and CA-backed verified TLS.
+- Pin the checked-out audit implementation to immutable reviewed commit `91165090639405e4d2aca4b0eb0f4906a2464a31`, rather than following mutable `develop`.
+
+Commits: `bb0d2d6c4a045bfb9298c73c16e39071f0e69b37` and `c483db6d598cda2c7d2d9471c40c00aa31c3b3ae`. The workflow was not dispatched; actual protected environment values were not inspected or inferred; no database was contacted. Validate the corrected workflow through its main-branch CI only; do not dispatch the protected audit as a CI test.
+
+### Reconciled manual diagnostics
+
+- `check-merchant-rbac.ts` already imports the shared staging read-only audit target guard, requires the exact target/approval/role and verified CA, checks the connected session/effective role and TLS, starts `BEGIN READ ONLY`, and establishes an audit actor. It is not an unguarded entrypoint.
+- `check-staging-users.ts` now follows the same guard and read-only actor path, and emits aggregate counts only (user status and organization role); it does not print names, emails, or phone numbers. Earlier inventory notes describing this as PII-printing/unguarded are superseded.
+
+### Legacy direct PostgreSQL reset entrypoint
+
+A separate executable `apps/api/infra/drizzle/reset-pg.ts` was still allowing `SCS_ENVIRONMENT=staging` with a database-only approval token and did not verify the exact connected role. It is not the package `db:reset` command (that command uses `reset.ts` with local Docker/UAT guard), but it could still be invoked directly via tsx.
+
+Hardened the legacy entrypoint:
+- Only explicit development/test environments are accepted; staging and production are rejected before connection.
+- PostgreSQL URL protocol and host are validated; only local/explicit local Compose hosts are allowed.
+- URL database path must equal `SCS_DB_RESET_DATABASE`.
+- `SCS_DB_RESET_ROLE` and exact `DROP:<environment>:<database>` confirmation are required.
+- The connected database, `session_user`, and `current_user` must all match the approved values before any transaction or destructive SQL.
+- Extracted the pre-connect policy into `reset-target-safety.ts` and added unit tests for allowed development/test, staging/production rejection, remote host rejection, URL database mismatch, missing role and incorrect confirmation.
+
+No reset was executed. The change was committed in the develop batch ending at `50154d20d2de4cdbbd48e5fac6c9fe15b49653b3`; the newest consolidated CI run must pass before this source/test change is considered validated.
