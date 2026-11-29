@@ -567,3 +567,22 @@ The full 25-module Drizzle scan found no check() declarations. TypeScript unions
 ### Final scope statement
 
 The 77-file migration candidate scan and 25-module ORM builder scan are complete at repository-source level. The object lifecycle crosswalk now includes the high-risk unique/check transitions above. This does not mean every ordinary query index has been individually compared to a Drizzle index declaration; it means the candidate DDL and ORM builder inventories are enumerated and all integrity-relevant unique/CHECK families and known drop/replace sequences have been classified. No live catalog parity is asserted; the historical staging snapshot remains stale pending separately authorized read-only inspection. No database connection/query, migration execution, schema/DDL change, staging mutation, CI dispatch, deployment, worker activation or release was performed.
+
+
+## Service/test consistency finding — automatic offer cart-line merge — 29 November 2026
+
+A bounded source review of the migration 0039 cart partial-unique rules found one concrete application mismatch in CartService:
+
+- Both addItem and addItems looked up an existing cart row using the explicitly supplied offerId, or offer_id IS NULL when the buyer did not explicitly select an offer.
+- The subsequent resolveOfferPrices call can automatically select an active variant-level or product-level merchant offer with a price_list_id and return that offer's ID. The inserted row is therefore offer-backed even though the earlier lookup searched only for a NULL offer.
+- A repeated add for that same variant/automatically selected offer could miss the existing row and attempt a second insert under the same (cart_id,variant_id,offer_id) partial unique key created by migration 0039. The database constraint protects integrity, but the user-facing operation would fail instead of incrementing the existing line.
+
+### Implemented correction
+
+- Added a shared CartService helper to resolve the automatic offer identity using the same active-offer scope and precedence as price-resolution: exact variant-level offer first, then product-level offer. It returns an offer ID only when the selected offer has a price list, matching resolveOfferPrices' persisted offerId semantics.
+- Both single-item and batch-add paths now query the existing cart line using that resolved identity before calculating final quantity and repricing.
+- If the offer identity changes between the identity lookup and the pricing resolution, single add fails with a retryable conflict and batch add skips the line with a retry message rather than merging into the wrong seller's line.
+- Added regression tests proving repeated automatic-offer additions update the existing row (quantity/line total) rather than attempting a duplicate insert in both addItem and addItems.
+- Explicitly selected offer behavior remains unchanged. No migration, DDL, schema builder or database object was changed.
+
+This is the first confirmed service-level implementation gap in the unique/index/CHECK review. It is limited to cart offer identity resolution; it does not imply that other migration-owned constraints need ORM builders. CI is running against the combined source/test head; await exact-head results before declaring validation complete.
