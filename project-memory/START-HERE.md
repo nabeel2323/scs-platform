@@ -978,3 +978,12 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Hardened `OrdersService.assertShipmentAccessibleForException`: merchant callers must still have an active organization membership after store/org ownership is established. The assigned-driver check remains separate; privileged platform roles retain the intended bypass. This prevents stale activeOrg JWT claims from being treated as proof of current membership.
 - Tests now cover actor context for all delegated route paths, missing caller rejection, LOST cross-tenant fail-closed behavior, and inactive/missing merchant membership denial.
 - One PR CI run is expected for the final grouped PR head. Do not dispatch staging DB audit, release, migration, or seed workflows.
+
+
+## 29 November 2026 — expanded shipment operations actor-scope remediation
+
+- Deeper call-chain review found the issue extended beyond the LOST discriminator query: eight routes in `ShipmentOperationsController` delegated DB-backed OrdersService operations without a caller actor transaction because the controller has no class-level tenant interceptor.
+- Fixed all eight: report exception, authorize retry, request RTS (including LOST special flow), approve RTS, reject RTS, complete RTS, get return eligibility, and record return. Each now wraps the full DB-only service operation in `withCallerDatabaseContext(user, ...)`; the LOST lookup and transition share one scope.
+- Hardened `OrdersService.assertShipmentAccessibleForException`: merchant callers must still have an active organization membership after store ownership is established. The assigned-driver check remains separate; privileged platform roles retain the intended bypass. This prevents stale activeOrg JWT claims from being treated as proof of current membership.
+- Tests cover actor context for all delegated route paths, missing caller rejection, LOST cross-tenant fail-closed behavior, and inactive/missing merchant membership denial.
+- One final consolidated PR CI run is expected for the current grouped head. Do not dispatch staging DB audit, release, migration, or seed workflows.
