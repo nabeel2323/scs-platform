@@ -1008,3 +1008,13 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No DB connection or state mutation, migration, seed, reset, grants/default ACL/RLS change, deployment, provider call or worker activation. Minimize CI; docs-only checkpoint commits use [skip ci]. No reviewers required.
 
 **Next:** continue the repository-wide direct PostgreSQL constructor, alias, subprocess and raw-query/caller inventory from merged develop; resolve only concrete source gaps in one grouped PR. Keep database/release actions on hold.
+
+
+## 29 November 2026 — demo-data remote Docker context hardening in progress
+
+- New branch `fix/demo-data-docker-target-guard` created from develop `6de3609d9a6110e2183d4e6dd2743632472b8295` after PR #183 merge and exact-head CI success.
+- Found `apps/api/src/scripts/demo-data.ts` / package `db:demo` performs bulk psql writes via `docker exec scs-postgres`. Its previous environment/confirmation check did not constrain Docker context; it did not use DATABASE_URL for the actual target. A remote Docker context could bypass the apparent local-only intent.
+- Added local Docker endpoint validation to shared `assertLocalUatExecution`: accept local Unix socket, Windows named pipe, or loopback TCP only; reject remote SSH/TCP, unsupported protocol and malformed endpoints. Resolve explicit DOCKER_CONTEXT first (takes precedence over DOCKER_HOST); otherwise respect DOCKER_HOST or inspect the active context. `db:demo` now requires SCS_ENVIRONMENT=development|test, SCS_UAT_CONFIRM=true and existing SCS_DEMO_SEED_CONFIRM=true.
+- Unit tests cover accepted local endpoints and rejected remote/unsupported endpoints. No Docker daemon, psql or database command executed.
+- Remaining CLI gaps deliberately not patched: migrate-pg identity is advisory and CA optional; platform/catalog seed CLIs lack purpose-specific exact-target gate and CA is optional; read-only audit and migration-ledger verifier lack exact-target guard and CA is optional. Define the local/CI/staging/production invocation and migration-principal policy first; do not add generic guards or run these scripts.
+- One grouped PR/CI run after final source/test/doc update; no staging-release workflow. PR #138 remains preserved and unmerged.
