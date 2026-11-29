@@ -49,7 +49,6 @@ const CATALOG_TABLES = [
   'attribute_options',
   'product_types',
   'product_type_attributes',
-  'variant_dimensions',
   'products',
   'product_variants',
   'product_attribute_values',
