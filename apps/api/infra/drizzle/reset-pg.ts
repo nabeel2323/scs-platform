@@ -10,43 +10,61 @@ const LOCAL_DATABASE_HOSTS = new Set([
   'scs-postgres',
 ]);
 
-function readResetAuthorization(connectionString: string): {
-  environment: 'development' | 'test' | 'staging';
+export interface ResetAuthorization {
+  environment: 'development' | 'test';
   expectedDatabase: string;
-} {
-  const environment = process.env['SCS_ENVIRONMENT']?.trim().toLowerCase();
-  if (environment !== 'development' && environment !== 'test' && environment !== 'staging') {
+  expectedRole: string;
+}
+
+export function readResetAuthorization(
+  connectionString: string,
+  env: NodeJS.ProcessEnv = process.env,
+): ResetAuthorization {
+  const environment = env['SCS_ENVIRONMENT']?.trim().toLowerCase();
+  if (environment !== 'development' && environment !== 'test') {
     throw new Error(
-      'SCS_ENVIRONMENT must explicitly be development, test or staging; production is never allowed.',
+      'SCS_ENVIRONMENT must explicitly be development or test; staging and production resets are prohibited.',
     );
   }
 
-  const expectedDatabase = process.env['SCS_DB_RESET_DATABASE']?.trim();
+  const expectedDatabase = env['SCS_DB_RESET_DATABASE']?.trim();
   if (!expectedDatabase) {
-    throw new Error('SCS_DB_RESET_DATABASE must name the exact database to reset.');
+    throw new Error('SCS_DB_RESET_DATABASE must name the exact local database to reset.');
+  }
+  const expectedRole = env['SCS_DB_RESET_ROLE']?.trim();
+  if (!expectedRole) {
+    throw new Error('SCS_DB_RESET_ROLE must name the exact local database role.');
   }
 
-  const confirmation = process.env['SCS_DB_RESET_CONFIRM'];
+  const confirmation = env['SCS_DB_RESET_CONFIRM'];
   if (confirmation !== 'DROP:' + environment + ':' + expectedDatabase) {
     throw new Error('SCS_DB_RESET_CONFIRM must exactly match DROP:<environment>:<database>.');
   }
 
-  const databaseUrl = new URL(connectionString);
-  if (environment !== 'staging' && !LOCAL_DATABASE_HOSTS.has(databaseUrl.hostname)) {
+  let databaseUrl: URL;
+  try {
+    databaseUrl = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  if (databaseUrl.protocol !== 'postgres:' && databaseUrl.protocol !== 'postgresql:') {
+    throw new Error('DATABASE_URL must use the postgres or postgresql protocol.');
+  }
+  if (!LOCAL_DATABASE_HOSTS.has(databaseUrl.hostname.toLowerCase())) {
     throw new Error('Development/test reset is restricted to a local PostgreSQL host.');
   }
 
-  if (
-    environment === 'staging' &&
-    process.env['SCS_STAGING_RESET_APPROVAL'] !== 'I_APPROVE_STAGING_RESET:' + expectedDatabase
-  ) {
-    throw new Error('Staging reset requires the separate SCS_STAGING_RESET_APPROVAL confirmation.');
+  let databaseFromUrl: string;
+  try {
+    databaseFromUrl = decodeURIComponent(databaseUrl.pathname.replace(/^\\//, ''));
+  } catch {
+    throw new Error('DATABASE_URL contains an invalid encoded database name.');
+  }
+  if (!databaseFromUrl || databaseFromUrl !== expectedDatabase) {
+    throw new Error('DATABASE_URL database path does not match SCS_DB_RESET_DATABASE.');
   }
 
-  return {
-    environment,
-    expectedDatabase,
-  };
+  return { environment, expectedDatabase, expectedRole };
 }
 
 async function main(): Promise<void> {
@@ -57,25 +75,29 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL is required');
   }
   if (!sslCaFile) {
-    throw new Error('PGSSLROOTCERT is required');
+    throw new Error('PGSSLROOTCERT is required for this direct PostgreSQL reset utility.');
   }
 
   const authorization = readResetAuthorization(connectionString);
   const ca = fs.readFileSync(sslCaFile, 'utf8');
+  if (!ca.trim()) throw new Error('PGSSLROOTCERT must contain a non-empty CA certificate.');
+
   const client = new Client({
     connectionString,
     ssl: {
       ca,
       rejectUnauthorized: true,
     },
+    application_name: 'scs-local-database-reset',
   });
 
   await client.connect();
 
   try {
     const identity = await client.query(`
-      SELECT current_database() AS current_database,
-             current_user AS current_user,
+      SELECT current_database()::text AS current_database,
+             session_user::text AS session_user,
+             current_user::text AS current_user,
              version() AS version
     `);
     const actualDatabase = identity.rows[0]?.current_database;
@@ -84,14 +106,18 @@ async function main(): Promise<void> {
         'Connected database does not match SCS_DB_RESET_DATABASE; refusing destructive reset.',
       );
     }
+    if (
+      identity.rows[0]?.session_user !== authorization.expectedRole ||
+      identity.rows[0]?.current_user !== authorization.expectedRole
+    ) {
+      throw new Error('Connected session/effective role does not match SCS_DB_RESET_ROLE; refusing destructive reset.');
+    }
 
-    console.log('\n=== TAIF Database Reset — explicit authorization required ===');
+    console.log('Local database reset authorization verified.');
     console.log('Environment: ' + authorization.environment);
     console.log('Database: ' + actualDatabase);
-    console.log('User: ' + identity.rows[0].current_user);
-    console.log('Version: ' + identity.rows[0].version);
-    console.log('\nWARNING: ALL PUBLIC APPLICATION TABLES WILL BE DELETED.');
-    console.log('Supabase-managed schemas and extensions will NOT be touched.\n');
+    console.log('Role: ' + authorization.expectedRole);
+    console.log('WARNING: ALL PUBLIC APPLICATION TABLES WILL BE DELETED.');
 
     await client.query('BEGIN');
 
@@ -134,14 +160,7 @@ async function main(): Promise<void> {
     }
 
     await client.query('COMMIT');
-
-    console.log('\n========================================');
     console.log('DATABASE RESET COMPLETED SUCCESSFULLY');
-    console.log('========================================');
-    console.log('Public application tables: 0');
-    console.log('pg_partman extension: preserved');
-    console.log('PostGIS extension: preserved');
-    console.log('Supabase schemas: preserved');
   } catch (error) {
     try {
       await client.query('ROLLBACK');
@@ -156,6 +175,6 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : 'Unknown error';
-  console.error('\nRESET FAILED:', message);
+  console.error('RESET FAILED:', message);
   process.exitCode = 1;
 });
