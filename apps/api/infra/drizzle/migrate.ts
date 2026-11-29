@@ -5,8 +5,9 @@
  * and applies them in order via `docker exec psql`.
  * Tracks applied migrations in _migration_log.
  *
- * Usage: pnpm --filter @scs/api db:migrate
- * Requires: docker compose -f infra/docker-compose.dev.yml up -d
+ * Legacy local Docker runner (the package db:migrate command uses migrate-pg.ts).
+ * Requires SCS_ENVIRONMENT=development|test, SCS_UAT_CONFIRM=true,
+ * SCS_LOCAL_MIGRATION_CONFIRM=APPLY:<environment>:scs_platform, and local Docker.
  *
  * ── P13 Phase 4.1 correctness fix ───────────────────────────────────────────
  * This runner used to execute each file with `psql -f` and no `ON_ERROR_STOP`, and did
@@ -29,6 +30,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
 import { DEV_MIGRATION_EXCLUSIONS } from './migration-config';
+import { assertLocalUatExecution, getActiveDockerEndpoint } from '../../scripts/local-uat-safety';
 
 const CONTAINER = 'scs-postgres';
 const DB_USER = 'scs';
@@ -102,6 +104,13 @@ COMMIT;
 }
 
 async function main() {
+  const environment = process.env['SCS_ENVIRONMENT']?.trim().toLowerCase();
+  assertLocalUatExecution('legacy-local-migrate', { dockerHost: getActiveDockerEndpoint() });
+  const expectedConfirmation = `APPLY:${environment}:${DB_NAME}`;
+  if (process.env['SCS_LOCAL_MIGRATION_CONFIRM'] !== expectedConfirmation) {
+    throw new Error('Legacy local migration runner requires SCS_LOCAL_MIGRATION_CONFIRM=' + expectedConfirmation);
+  }
+
   console.log(`\n📦 Smart Commerce — Database Migration Runner`);
   console.log(`   Container: ${CONTAINER}`);
   console.log(`   Database: ${DB_NAME}`);
