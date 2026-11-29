@@ -1,0 +1,125 @@
+# G-002 CLI database target policy — 29 November 2026
+
+**Status:** policy proposal for the remaining direct PostgreSQL CLI assurance gaps  
+**Scope:** source-level policy only. No credentials, database connection, staging release, migration, seed, reset, role grant, or production action is authorized or performed by this document.
+
+## 1. Why separate policies are required
+
+The current CLI set has materially different purposes and authority:
+
+- Schema migrations require DDL rights over application objects.
+- Platform RBAC seed creates/updates role and permission reference data.
+- Catalog seed writes product taxonomy/catalog records and selects a data profile.
+- Database access audit and migration-ledger verification are read-only.
+- Bootstrap token issuance is a privileged, one-time identity operation.
+- Reset is destructive and local-only.
+- Staging bootstrap tools have their own explicit target/role/TLS contract.
+
+A single permissive target guard would either leave bypasses or break legitimate least-privilege workflows. Keep policy purpose-specific and make every standalone command enforce its own preflight; a wrapper is not a security boundary for a command that can be invoked directly.
+
+## 2. Environment policy
+
+| Environment | Target rule | Approval | TLS | Default disposition |
+|---|---|---|---|---|
+| Development | Only loopback or explicitly named local container host; exact database name required | Explicit command-specific confirmation for writes/destructive operations | Verified TLS when configured; local socket/container may use local transport | Allow only local/test data |
+| Test / CI | Only disposable test service/DB; exact expected database name; reject production/staging URL patterns as a secondary signal | CI execution context plus test-only confirmation; no manual override to a shared target | Follow test service policy; do not silently downgrade if CA is required | Allow only disposable test data |
+| Staging | Exact target DB name supplied separately from DATABASE_URL; compare against current_database() on the connected session | Purpose-specific exact approval token naming the DB | CA required and pg_stat_ssl.ssl must be true | Deny until purpose-specific variables and least-privilege role are configured |
+| Production | No standalone CLI invocation | Approved release workflow only, with exact target approval | Verified TLS mandatory | Deny by default; no manual bypass |
+
+SCS_ENVIRONMENT must be explicit. Never infer environment from a URL substring, host name, or NODE_ENV fallback. Host checks are defense-in-depth, not a substitute for querying the identity of the actual connected session.
+
+## 3. Purpose-specific command policy
+
+### 3.1 Migrations (migrate-pg.ts)
+
+- Require explicit environment and expected database name.
+- Local/test: restrict to local/disposable targets and require an explicit migration confirmation.
+- Staging: require exact staging DB approval, verified TLS, session_user = current_user, and a dedicated migration principal.
+- The migration principal must not be superuser, BYPASSRLS, CREATEROLE, or CREATEDB. DDL rights should be granted through a controlled migration-owner role with only the required schema/object privileges. Do not reuse the staging bootstrap policy that forbids all object ownership; migrations may legitimately require controlled ownership or membership.
+- Make connected identity failure fatal before acquiring the advisory lock or applying any SQL. Keep advisory lock, transaction-per-migration and ledger semantics.
+- Production: only the release workflow may invoke it; keep disabled until the workflow passes the exact target/approval and role checks.
+
+### 3.2 Platform RBAC seed (seed-pg.ts)
+
+- Separate local/test, staging bootstrap, and production policy.
+- Local/test: local/disposable target only, explicit environment and seed confirmation.
+- Staging: only through the explicit staging bootstrap sequence or an independently guarded standalone invocation; exact target, verified TLS, non-privileged bootstrap/seed role, and an allowlist of RBAC tables.
+- Production: deny by default; do not make the standalone seed CLI a general production mutation path.
+- Preserve the transaction-scoped operator actor and idempotent seed semantics, but do not treat actor attribution as target authentication.
+
+### 3.3 Catalog seed (seed-catalog.ts)
+
+- Use the same environment/target checks as RBAC seed, but a distinct catalog-seed principal and table allowlist.
+- Require CATALOG_SEED_PROFILE explicitly for staging/production; remove the implicit production profile default. Local/test may explicitly choose demo or production catalog fixtures only after a confirmation token names the profile and database.
+- Keep db:seed:catalog:demo isolated from real catalog profiles.
+- Staging/production catalog changes must be deliberate, exact-target operations; they must not run as a side effect of a generic bootstrap unless explicitly in the release plan.
+
+### 3.4 Read-only audit (audit-db-access.ts)
+
+- Require explicit environment and exact expected DB name.
+- Always begin READ ONLY before application/catalog inspection and set an audit actor.
+- Staging/production: exact target approval, verified TLS, matching session/effective identity, and reject superuser/BYPASSRLS/CREATEROLE/CREATEDB and schema/table ownership for the audit principal.
+- Local/test: only local/disposable DB.
+- Never print DATABASE_URL, credentials, or personal/application rows.
+
+### 3.5 Migration-ledger verifier (verify-migration-ledger.mjs)
+
+- Treat as a read-only audit command with the same exact-target, approval and TLS requirements as audit-db-access.ts.
+- The current release workflow invokes this verifier in staging but does not pass the dedicated read-only target/approval variables. Do not harden the script alone and leave the release workflow broken; update the workflow contract and secrets/vars together.
+- Keep the verifier SELECT-only; fail closed if target identity cannot be proven.
+
+### 3.6 Bootstrap token issuance
+
+- Retain its existing explicit environment, production confirmation, TLS and role identity checks.
+- Add an exact target DB confirmation for staging as part of a separate change; do not conflate bootstrap token issuance with routine migration/seed authority.
+
+### 3.7 Reset and local Docker tools
+
+Already hardened in PR #184:
+- db:reset: development/test only, local Docker endpoint, UAT confirmation, exact destructive token.
+- db:demo: development/test only, local Docker endpoint, UAT and demo-seed confirmations.
+- legacy local migrate.ts: local Docker endpoint and exact migration confirmation.
+- dev:proxy: local Docker endpoint and UAT confirmation before binding.
+- obsolete P12 direct DB probes retired; maintained integration tests are the supported regression path.
+
+## 4. Release workflow contract
+
+The staging release workflow must not run migration/seed/audit commands until it can supply purpose-specific, non-empty configuration for:
+
+- expected staging database name;
+- migration approval token;
+- migration principal identity and DDL grants;
+- platform-seed approval and principal;
+- catalog-seed profile, approval and principal (if catalog seeding is part of release);
+- read-only audit/ledger target approval;
+- verified CA path.
+
+Use separate secrets/variables for migration, RBAC seed, catalog seed and read-only audit. Never reuse one generic approval token across different write/read purposes. If any required input is missing, the release job must fail before opening a connection. Do not add a permissive fallback.
+
+## 5. Required tests before implementation is considered complete
+
+1. Missing environment, expected DB, approval, or CA fails before mutation.
+2. A URL that points to a remote host is rejected for local/test.
+3. Connected current_database() differing from expected DB fails closed.
+4. TLS absent/unverified fails staging/production checks.
+5. session_user/current_user mismatch and superuser/BYPASSRLS/CREATEROLE/CREATEDB fail.
+6. Migration role with required DDL privileges succeeds; migration role with unrelated role/database administration privileges fails.
+7. RBAC seed principal can mutate only its allowlisted tables.
+8. Catalog seed principal can mutate only catalog allowlisted tables and must name its profile.
+9. Audit and ledger verifier run in READ ONLY and cannot mutate.
+10. Standalone invocations enforce the same policy as release wrappers.
+11. The release workflow is tested with missing secrets and wrong target values; both must fail before any migration or seed.
+12. All policy tests use mocked connections or disposable CI databases; never validate by connecting to the user's staging/production database.
+
+## 6. Current open findings and safe next action
+
+| Command | Current gap | Next bounded change |
+|---|---|---|
+| migrate-pg.ts | Identity diagnostic errors are non-fatal; CA optional | Implement environment-specific migration identity gate after defining migration-owner role grants |
+| seed-pg.ts | No standalone exact-target/role preflight; CA optional | Add RBAC-seed purpose guard and allowed-table role policy |
+| seed-catalog.ts | No standalone exact-target/role preflight; CA optional; profile defaults to production | Add catalog-seed purpose guard and explicit profile requirement |
+| audit-db-access.ts | Read-only, but no exact target/approval gate; CA optional | Add read-only audit target guard and mandatory verified TLS for staging |
+| verify-migration-ledger.mjs | Read-only, but no exact target/approval gate; CA optional | Update script and release workflow contract together |
+| bootstrap-issue-token.ts | Strong existing environment/TLS/role checks; staging exact DB approval not yet explicit | Add exact staging DB confirmation in separate identity-focused change |
+
+**Do not mark G-002 CLI target assurance fully closed until these policy-dependent gaps are implemented and tested.** The PR #183 shipment actor-scope remediation and PR #184 local Docker target hardening are merged, but they do not close the remaining migration/seed/read-only CLI policy findings.
