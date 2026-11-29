@@ -10,11 +10,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import {
-  assertStagingReadOnlyAuditTarget,
-  setStagingReadOnlyAuditActorContext,
-} from './staging-read-only-audit-safety.js';
-
 const { Pool } = pg;
 
 const __filename = fileURLToPath(import.meta.url);
@@ -27,6 +22,67 @@ function fail(message, exitCode = 2) {
   const error = new Error(message);
   error.exitCode = exitCode;
   throw error;
+}
+
+
+async function assertStagingLedgerIdentity(client, expectedDatabase) {
+  const result = await client.query(`
+    SELECT
+      session_user::text AS session_user,
+      current_user::text AS current_user,
+      current_database()::text AS current_database,
+      session_role.rolsuper AS session_role_superuser,
+      session_role.rolbypassrls AS session_role_bypassrls,
+      session_role.rolcreaterole AS session_role_createrole,
+      session_role.rolcreatedb AS session_role_createdb,
+      effective_role.rolsuper AS effective_role_superuser,
+      effective_role.rolbypassrls AS effective_role_bypassrls,
+      effective_role.rolcreaterole AS effective_role_createrole,
+      effective_role.rolcreatedb AS effective_role_createdb,
+      EXISTS (
+        SELECT 1 FROM pg_class AS relation
+        JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+        WHERE namespace.nspname = 'public'
+          AND relation.relkind IN ('r', 'p')
+          AND relation.relowner = effective_role.oid
+      ) AS owns_public_tables,
+      EXISTS (
+        SELECT 1 FROM pg_namespace AS namespace
+        WHERE namespace.nspname = 'public'
+          AND namespace.nspowner = effective_role.oid
+      ) AS owns_public_schema,
+      pg_stat_ssl.ssl AS ssl
+    FROM pg_roles AS session_role
+    JOIN pg_roles AS effective_role ON effective_role.rolname = current_user
+    LEFT JOIN pg_stat_ssl ON pg_stat_ssl.pid = pg_backend_pid()
+    WHERE session_role.rolname = session_user
+  `);
+  const identity = result.rows[0];
+  if (!identity || identity.current_database !== expectedDatabase) {
+    fail('Connected database does not match SCS_STAGING_READ_ONLY_AUDIT_DATABASE.');
+  }
+  const unsafe = [];
+  if (identity.session_user !== identity.current_user) unsafe.push('session/effective role mismatch');
+  if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
+  if (identity.session_role_bypassrls || identity.effective_role_bypassrls) unsafe.push('BYPASSRLS');
+  if (identity.session_role_createrole || identity.effective_role_createrole) unsafe.push('CREATEROLE');
+  if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
+  if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
+  if (identity.ssl !== true) unsafe.push('TLS disabled or unverified');
+  if (unsafe.length) fail('Read-only staging audit role is unsafe: ' + unsafe.join(', ') + '.');
+}
+
+async function setLedgerAuditActor(client, actorId) {
+  await client.query(
+    `SELECT
+      set_config('app.actor_id', $1, true),
+      set_config('app.actor_role', '', true),
+      set_config('app.active_org_id', '', true),
+      set_config('app.actor_kind', 'audit', true),
+      set_config('app.worker_id', '', true),
+      set_config('app.auth_operation', '', true)`,
+    [actorId],
+  );
 }
 
 function validatePreConnectConfiguration(connectionString) {
@@ -105,8 +161,8 @@ async function main() {
     transactionOpen = true;
 
     if (target.environment === 'staging') {
-      await assertStagingReadOnlyAuditTarget(client, 'migration-ledger-verifier');
-      await setStagingReadOnlyAuditActorContext(client, 'migration-ledger-verifier');
+      await assertStagingLedgerIdentity(client, target.expectedDatabase);
+      await setLedgerAuditActor(client, 'audit-cli:migration-ledger-verifier');
     } else {
       const identity = await client.query(
         'SELECT current_database()::text AS current_database',
@@ -114,7 +170,7 @@ async function main() {
       if (identity.rows[0]?.current_database !== target.expectedDatabase) {
         fail('Connected test database does not match SCS_TEST_DATABASE.');
       }
-      await setStagingReadOnlyAuditActorContext(client, 'migration-ledger-verifier-test');
+      await setLedgerAuditActor(client, 'audit-cli:migration-ledger-verifier-test');
     }
 
     const tableCheck = await client.query(
