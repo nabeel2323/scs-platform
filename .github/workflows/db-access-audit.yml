@@ -17,7 +17,9 @@ jobs:
     timeout-minutes: 10
     environment: staging
     steps:
-      - name: Checkout develop
+      # The default branch exposes the manual dispatch entrypoint. Execute the
+      # current develop implementation, where the guarded audit CLI lives.
+      - name: Checkout develop audit implementation
         uses: actions/checkout@v4
         with:
           ref: develop
@@ -46,12 +48,20 @@ jobs:
 
       - name: Run read-only database access audit
         env:
-          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.STAGING_READ_ONLY_AUDIT_DATABASE_URL }}
           PGSSLROOTCERT: ${{ runner.temp }}/staging-ca.crt
           NODE_ENV: staging
+          SCS_ENVIRONMENT: staging
+          SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
+          SCS_STAGING_READ_ONLY_AUDIT_ROLE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_ROLE }}
+          SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
         run: |
           set -euo pipefail
           test -n "$DATABASE_URL"
+          test -n "$PGSSLROOTCERT"
+          test -n "$SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
+          test -n "$SCS_STAGING_READ_ONLY_AUDIT_ROLE"
+          test "$SCS_STAGING_READ_ONLY_AUDIT_APPROVAL" = "I_APPROVE_STAGING_READ_ONLY_AUDIT:$SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
           pnpm db:audit-access
 
       - name: Remove temporary CA certificate
