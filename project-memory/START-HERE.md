@@ -1094,3 +1094,15 @@ The 28 November source review also identified null-org actor-context reuse in th
 - This closes only the read-only audit entrypoint gap when its staging environment variables are configured. Migration, RBAC seed, catalog seed and release ledger-verifier policies remain open because exact migration/seed roles, grants and workflow contract are not evidenced.
 
 **Next:** run one consolidated PR CI; merge only if all required jobs pass. Do not dispatch the read-only staging workflow. Continue purpose-specific migration/seed policy only after actual role grants and staging environment configuration are established.
+
+
+## 29 November 2026 — read-only staging audit guard merged
+
+- PR #186 `fix(db): enforce exact staging target for read-only audit` was squash-merged to develop at `bbb41230d5c1722f727cb67214f3a295a7b4da56`.
+- PR CI run `46274133882` completed SUCCESS on exact PR head `7584649a8830bfdf00764b9161027e73de13f8b2`: all 10 mandatory jobs passed (Mobile, Lint/Typecheck, Unit/Coverage, Boundary Lint, Web/Admin, Migration Full Apply, Integration, Contract/Codegen, Build, Container Build/Smoke); k6 and staging release were skipped. No post-merge run was returned for the merge commit at the time checked.
+- `audit-db-access.ts` now requires explicit staging environment, exact target database, exact approval token, DATABASE_URL and verified CA before connecting; after connection it validates the actual database/session/effective role/role flags/schema ownership/TLS, then begins READ ONLY and sets the audit actor. The manual read-only audit workflow validates both protected staging environment variables before invoking the CLI.
+- Required staging environment variables are `SCS_STAGING_READ_ONLY_AUDIT_DATABASE` and `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL=I_APPROVE_STAGING_READ_ONLY_AUDIT:<actual-database-name>`. They were not inferred or configured. The workflow was not dispatched; no staging database connection was made.
+- This closes only the standalone read-only audit entrypoint policy gap once the actual environment variables are configured. Migration, RBAC seed, catalog seed, migration-ledger verifier/release contract and bootstrap-token exact staging target remain open. Do not invent database/role/grant values or enable staging release.
+- PR #183 shipment actor-scope remediation remains merged; PR #138 remains OPEN/DRAFT/UNMERGED and preserved. No database, deployment, worker, provider or staging mutation occurred.
+
+**Next:** define purpose-specific migration and seed principal grants from actual repository migration/seed operations and verified environment contracts. Implement fail-closed checks only where role/target values are evidence-backed; otherwise retain the blocked release path and document the exact missing configuration. Keep the migration-ledger verifier coupled to the release workflow's separate read-only principal.
