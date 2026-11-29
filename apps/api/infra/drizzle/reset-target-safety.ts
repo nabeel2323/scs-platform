@@ -52,7 +52,7 @@ export function readResetAuthorization(
 
   let databaseFromUrl: string;
   try {
-    databaseFromUrl = decodeURIComponent(databaseUrl.pathname.replace(/^\\//, ''));
+    databaseFromUrl = decodeURIComponent(databaseUrl.pathname.startsWith('/') ? databaseUrl.pathname.slice(1) : databaseUrl.pathname);
   } catch {
     throw new Error('DATABASE_URL contains an invalid encoded database name.');
   }
