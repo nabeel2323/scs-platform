@@ -489,3 +489,34 @@ These remaining gaps are policy/target assurance differences; no connection was 
 - Two previously overlooked historical P12 database probes were unsafe to invoke directly despite being absent from package scripts. They are replaced with fail-closed compatibility stubs in this branch; their hard-coded DB connection and data-seeding logic is removed from the active source tree.
 - This closes the bounded direct-constructor inventory for non-test API JS/TS source patterns, not all possible dynamic connection creation in every workspace. The purpose-specific migration/seed/audit policy gaps in `G-002-CLI-TARGET-POLICY-2026-11-29.md` remain open by design until exact release principal grants and workflow configuration are available.
 - No DB connection, Docker command, psql, migration, seed, reset, staging operation, provider call or worker activation was performed. CI will run once on the grouped PR; no staging-release workflow is dispatched.
+
+
+## Service-level tenant-context inventory — 53 API module services, 29 November 2026
+
+### Coverage and method
+
+Enumerated and fetched all 53 `apps/api/src/modules/**.service.ts` files in the current API module tree. The pass recorded query/transaction markers, explicit actor-context helpers, ownership helper calls and external-I/O markers, then compared the principal service families with their controllers and the opt-in `TenantDatabaseContextInterceptor`. This is a structural inventory and targeted call-path review; it is not a formal AST-derived proof of every query predicate or every non-HTTP caller.
+
+The interceptor is explicitly **not global**. It must be attached at the reviewed controller or method boundary. It validates JWT identity and revalidates a non-null active organization membership inside the same transaction, then awaits the full handler. Services with no local `withActorContext` call rely on this upstream request scope or on a caller's existing actor scope; that reliance must be preserved when moving service calls to jobs, workers, events or other controllers.
+
+### Service family findings
+
+- Explicit actor-context ownership is present in key service families including Catalog, Catalog Import/Excel Executor, Identity, Merchant, Audit, Orders, Payments, Operations controls/monitor/worker lease, Carrier Configurations/Credentials/Reconciliation, Catalog Search and Bootstrap. These contexts are operation-specific (user, worker, audit, system or bootstrap); do not replace them with a generic system actor.
+- Request-scoped service families rely primarily on controller-level interceptors: Analytics, Inventory, Cart, Returns, Reviews/Disputes, Pricing, Promotions, Store Membership, Notifications and the reviewed database-only admin/catalog/shipping routes. Their service methods are not independently actor-safe when called outside those boundaries.
+- Catalog import parser/planner/resolver/validator helpers and carrier credential cryptography/webhook helpers include non-database or planning logic. They should remain outside DB actor transactions unless they enter a dedicated executor/credential-resolution scope.
+- Transaction-bearing Returns, Settlement Adjustment, Commission Reversal, Reconciliation, Disputes, Inventory, Product Governance and Orders paths rely on an upstream request/actor scope or an explicit caller-supplied transaction client. Their row mutations, ledger movements, status history and outbox inserts must remain in the same transaction; external provider/object-storage/notification work must remain outside the short DB transaction.
+- Analytics HTTP tracking derives `userId` and `orgId` from the verified JWT in the controller, not from request-body fields. The arbitrary `properties` object is telemetry payload only and is not used as an authorization predicate.
+- Promotions' active/nearby listing paths intentionally expose active offer projections across stores; merchant write/update paths validate store/org/member ownership. Preserve that public/read vs merchant-mutation distinction.
+- The Shipment Operations LOST RTS fix is now confirmed on develop: the controller keeps both the discriminator read and the complete delegated OrdersService state transition inside one `withCallerDatabaseContext` scope, and validates shipment → store → order same-store lineage before dispatch. The OrdersService method itself is deliberately not independently wrapped because the controller owns the complete actor scope; do not call it from an unscoped path.
+
+### Required preservation rules
+
+1. Any new HTTP route that uses these services must either attach the reviewed interceptor for the entire DB-only handler or explicitly scope each database phase; do not assume a global interceptor exists.
+2. Any worker/event/job caller must supply the dedicated worker/system context and verified tenant ID; never reuse a user context or an unscoped null-org worker.
+3. External carrier/provider, object-storage and notification I/O must not be awaited inside a transaction-bound actor scope unless the operation's contract explicitly requires it. Keep database state/outbox writes atomic and perform network work after commit.
+4. A service that accepts a caller or tenant identifier must derive authoritative store/org/order ownership from persisted relationships. Client-provided store/org IDs are assertions or filters only, never the sole authorization source.
+5. This review did not inspect every method body in all 53 services for every branch or every SQL predicate. It does not close the remaining full query/caller inventory or CLI target policy findings.
+
+### Remaining G-002 closure conditions
+
+The direct API source-pattern inventory is complete for the bounded set of 305 non-test API JS/TS files; the 53 service-family inventory now records actor-scope dependencies. The remaining database CLI policy gaps are still open: `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, `audit-db-access.ts`, `verify-migration-ledger.mjs`, and staging exact-target confirmation for bootstrap-token issuance. The release workflow currently supplies only `STAGING_DATABASE_URL` and `STAGING_PGSSLROOTCERT_PEM` for migration/seed/ledger operations; it does not supply the purpose-specific target/approval/role contract. Do not invent the actual Supabase database name, role identities, grants or environment variable values. No live DB role/privilege check or migration/seed was performed.
