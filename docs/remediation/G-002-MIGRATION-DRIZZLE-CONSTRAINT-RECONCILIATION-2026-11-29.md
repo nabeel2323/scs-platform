@@ -363,3 +363,45 @@ The dependency cycle is directly visible in the current source: `orders/shipment
 - 182 effective edges minus these four migration-owned edges = **178**, exactly matching the 178 inline Drizzle `.references()` declarations across the 25 schema modules.
 
 This closes the static source-count reconciliation. It does not prove the current live catalog equals migration history; the historical 182-FK catalog snapshot remains a separate, stale evidence layer pending a separately authorized read-only export. The earlier statement in this document that migration 0042's FK was represented in the final Drizzle schema is corrected by this section: the column exists in Drizzle, but its FK declaration is migration-owned and intentionally omitted from inline references.
+
+
+## Unique constraints, partial indexes and CHECK constraints — first source pass — 29 November 2026
+
+This is a bounded first pass, not a declaration that every unique/index/CHECK object across all 77 migrations and 25 schema modules has been reconciled. It deliberately keeps three categories separate: table-level UNIQUE constraints, unique indexes (including partial unique indexes), and ordinary partial indexes. No live catalog query was performed.
+
+### Exact SQL evidence inspected
+
+| Migration | SQL object | Current Drizzle representation / classification |
+|---|---|---|
+| 0001_identity.sql:13–14 | `users.phone` and `users.email` unique | Current `identity.schema.ts` uses `.unique()` on both. Migration 0064 later makes phone nullable; uniqueness remains a separate invariant. |
+| 0001_identity.sql:18, 27, 33, 66 | CHECK constraints for user status, organization type, organization verification status, and organization-membership status | The reviewed identity schema fields do not encode these SQL CHECK expressions. Keep the allowed-value checks in the migration-owned integrity layer; do not assume TypeScript unions/defaults replace DB enforcement. |
+| 0001_identity.sql:42, 49, 68, 75 | Unique role key, permission key, `(org_id,user_id)` membership pair, and session token hash | Identity schema has inline `.unique()` for role/permission keys and token hash. The composite membership uniqueness is migration-owned in the inspected schema representation. |
+| 0001_identity.sql:83 | Partial index on active sessions: `user_id WHERE revoked_at IS NULL` | Not represented by a matching partial-index declaration in the inspected `identity.schema.ts`; migration-owned query index. |
+| 0004_catalog.sql:30, 44, 81, 108 | Unique `(categories.store_id, slug)`, `brands.slug`, `(products.store_id, slug)`, and `(product_variants.product_id, sku)` | Current catalog schema has inline `.unique()` for `brands.slug`; the three composite constraints are not represented by inline unique declarations in the inspected schema module. |
+| 0004_catalog.sql:35–36, 52, 85–88, 113, 135, 162 | Partial indexes for category/store/active filters, brand activity, product category/brand/status/availability, non-null variant barcode/media variant, and unfinished import jobs | These are query indexes, not uniqueness rules. No corresponding partial-index declarations were found in the inspected catalog schema module. |
+| 0005_inventory.sql:24 | Unique `(variant_id, warehouse_id)` on inventory items | `inventory.schema.ts` documents one row per variant/warehouse but does not declare the composite unique constraint inline; classify as migration-owned and retain as a critical inventory invariant. |
+| 0005_inventory.sql:29 | Partial low-stock index on generated `qty_available`, filtered by reorder point and alert flag | Migration-owned partial query index; no matching Drizzle index declaration in the inspected inventory schema. |
+| 0005_inventory.sql:58 | Partial stock-movement reference index where `reference_id IS NOT NULL` | Migration-owned partial query index; distinct from FK or uniqueness semantics. |
+| 0009_cart.sql:21 | Partial active-cart index on `(user_id,status)` where status is ACTIVE | Migration-owned query index. |
+| 0009_cart.sql:40 | Initial unique `(cart_id,variant_id)` constraint on cart items | Superseded by migration 0039's offer-aware partial unique indexes; do not count this initial constraint as an additional final-state uniqueness rule. |
+| 0017_saved_suppliers.sql:14 | Unique `(user_id,store_id)` | `catalog.schema.ts` explicitly documents that uniqueness is enforced by migration 0017; no inline composite unique declaration. |
+| 0038_product_sources.sql:21 | Named unique `(product_id,source_type,source_url)` | `catalog.schema.ts` documents this idempotency constraint as database-enforced; no inline composite unique declaration. |
+| 0074_reconciliation_tenant_version_integrity.sql | Unique index `(period_start,period_end,currency,version,org_id) NULLS NOT DISTINCT` | `returns/financial.schema.ts` contains no index/unique builder in the inspected source. Treat this as a migration-owned unique index; NULLS NOT DISTINCT is material because the legacy/global NULL org scope must also be unique. |
+
+### Additional partial-unique-index candidates already recorded in source
+
+- `product_variants(product_id,combination_key)` is documented in `catalog.schema.ts` as a partial unique index; NULL combination keys are intentionally allowed until typed variant attributes exist. The exact creating migration and predicate still need to be re-opened and recorded with line-level evidence in the next pass.
+- Cart uniqueness after migration 0039 is documented in `orders/cart.schema.ts`: `(cart_id,variant_id,offer_id) WHERE offer_id IS NOT NULL` and `(cart_id,variant_id) WHERE offer_id IS NULL`. This preserves separate seller/offer lines while avoiding duplicate legacy no-offer lines. The exact 0039 SQL and drop/replace history remain to be re-verified directly before finalizing the migration ledger.
+
+### CHECK-constraint work still open
+
+- Migration 0001 CHECK expressions are directly confirmed above.
+- Earlier migration crosswalk notes identify additional CHECK work in migration 0020 (stock-movement type), 0051 (variant weight precision/range), and 0055 (inventory quantity relationships). Their exact SQL names, predicates, later alteration/drop history, and corresponding service/schema evidence remain to be fetched and mapped line-by-line.
+- Do not translate a CHECK into an application-only validator or change historical DDL during this audit. The database predicate and any service-level validation have different roles.
+
+### Interpretation and next bounded work
+
+- The first pass already shows why counting only Drizzle `.unique()` calls is insufficient: composite uniqueness, partial unique indexes, partial query indexes and CHECK constraints are separate SQL objects, and some are intentionally migration-owned.
+- No missing runtime implementation or database defect is asserted from these representation differences. In particular, do not add Drizzle imports/index builders or alter SQL until the full 77-migration inventory, final migration history, and intended ORM migration ownership are reconciled.
+- Next: reopen the exact migrations for 0016, 0020, 0025, 0039, 0051 and 0055; enumerate all remaining `UNIQUE`, `CREATE [UNIQUE] INDEX`, `CHECK`, and later `DROP/ALTER` statements; then inspect all 25 schema modules for matching `.unique()`, `uniqueIndex()`, `index()`, and `check()` declarations. Keep live catalog parity separate and unverified.
+- No database connection/query, migration, seed/reset/bootstrap, staging mutation, grant/default ACL/RLS change, CI dispatch, deployment, worker activation, provider call, Render mutation, restart or release was performed.
