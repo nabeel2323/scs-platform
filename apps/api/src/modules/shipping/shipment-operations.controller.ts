@@ -744,10 +744,19 @@ export class ShipmentOperationsController {
 
     // LOST special flow: ADMIN can request+approve atomically
     if (body?.notes && this.isAdminRole(caller.role)) {
-      const shipment = await this.db.db.query.shipments.findFirst({
-        where: eq(shipments.id, id),
+      // This controller does not use a class-wide tenant interceptor. Keep
+      // even the LOST-flow discriminator read inside the verified caller scope
+      // and validate the shipment -> store -> order ownership chain before
+      // selecting the privileged transition.
+      const shipment = await this.withCallerDatabaseContext(user, async () => {
+        const current = await this.db.db.query.shipments.findFirst({
+          where: eq(shipments.id, id),
+        });
+        if (!current) throw new NotFoundException('Shipment not found');
+        await this.assertShipmentAccessible(current, caller);
+        return current;
       });
-      if (shipment && (shipment as any)['exceptionType'] === 'LOST') {
+      if ((shipment as any)['exceptionType'] === 'LOST') {
         return this.ordersService.requestAndApproveLostRTS(id, body.notes, caller);
       }
     }
