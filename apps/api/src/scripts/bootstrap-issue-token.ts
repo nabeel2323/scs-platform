@@ -183,6 +183,43 @@ function tokenDigest(plaintext: string): string {
 
 const ISSUANCE_ADVISORY_LOCK_KEY = 0x53435343; // 'SCSC'
 
+/** Verify the purpose-specific target before bootstrap token issuance can mutate anything. */
+export async function assertBootstrapTokenTarget(
+  client: Pick<Client, 'query'>,
+  environment: Environment,
+): Promise<void> {
+  if (environment === 'staging') {
+    // Reuse the purpose-specific staging bootstrap target contract. It verifies
+    // the exact database, operator approval, session/effective identity,
+    // privileged role flags, object ownership and verified TLS on this client.
+    await assertStagingBootstrapTarget(client, 'bootstrap-issue-token');
+    return;
+  }
+
+  if (isProductionLikeEnv(environment)) {
+    const identityResult = await client.query(RUNTIME_DATABASE_IDENTITY_SQL);
+    const identity = identityResult.rows[0];
+    if (!identity) {
+      throw new Error('Operator database identity is unavailable; refusing to issue a bootstrap authorization.');
+    }
+
+    const unsafe: string[] = [];
+    if (identity.session_user !== identity.current_user) unsafe.push('session/effective role mismatch');
+    if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
+    if (identity.session_role_bypassrls || identity.effective_role_bypassrls) unsafe.push('BYPASSRLS');
+    if (identity.session_role_createrole || identity.effective_role_createrole) unsafe.push('CREATEROLE');
+    if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
+    if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
+    if (identity.ssl !== true) unsafe.push('TLS disabled or unverified');
+
+    if (unsafe.length > 0) {
+      throw new Error(
+        `Unsafe operator database identity (${unsafe.join(', ')}); refusing to issue a bootstrap authorization.`,
+      );
+    }
+  }
+}
+
 export async function issueToken(
   options: IssueTokenOptions,
 ): Promise<IssueTokenResult> {
@@ -225,33 +262,7 @@ export async function issueToken(
     await client.connect();
     connected = true;
 
-    if (environment === 'staging') {
-      // Reuse the purpose-specific staging bootstrap target contract. It verifies
-      // the exact database, operator approval, session/effective identity,
-      // privileged role flags, object ownership and verified TLS on this client.
-      await assertStagingBootstrapTarget(client, 'bootstrap-issue-token');
-    } else if (productionLike) {
-      const identityResult = await client.query(RUNTIME_DATABASE_IDENTITY_SQL);
-      const identity = identityResult.rows[0];
-      if (!identity) {
-        throw new Error('Operator database identity is unavailable; refusing to issue a bootstrap authorization.');
-      }
-
-      const unsafe: string[] = [];
-      if (identity.session_user !== identity.current_user) unsafe.push('session/effective role mismatch');
-      if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
-      if (identity.session_role_bypassrls || identity.effective_role_bypassrls) unsafe.push('BYPASSRLS');
-      if (identity.session_role_createrole || identity.effective_role_createrole) unsafe.push('CREATEROLE');
-      if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
-      if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
-      if (identity.ssl !== true) unsafe.push('TLS disabled or unverified');
-
-      if (unsafe.length > 0) {
-        throw new Error(
-          `Unsafe operator database identity (${unsafe.join(', ')}); refusing to issue a bootstrap authorization.`,
-        );
-      }
-    }
+    await assertBootstrapTokenTarget(client, environment);
 
     await client.query('BEGIN');
 
