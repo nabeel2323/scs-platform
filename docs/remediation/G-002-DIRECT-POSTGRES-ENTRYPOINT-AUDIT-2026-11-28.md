@@ -553,3 +553,15 @@ The current follow-up branch `fix/g002-readonly-ledger-target-guard` hardens `ap
 PR #187 bootstrap-token staging target enforcement was merged at `57be24ebb34733cc5be5c9fe8ee243435e43d651`; PR CI `46279426136` passed all 10 mandatory jobs. Post-merge develop CI `46281792071` was running when this note was authored. The release trigger remains hard-disabled by `false &&` in `ci.yml`. No database connection or staging workflow occurred.
 
 Remaining G-002 items are migration principal/DDL capability policy and standalone RBAC/catalog seed target/role/table privilege policy. Those must be designed from actual migration SQL and verified role contracts; do not guess Supabase DB names, role identities, grants, or secrets.
+
+
+### Dedicated read-only database credential correction — 29 November 2026
+
+A final workflow cross-check found that the previous release workflow still supplied the migration credential to the ledger verifier, despite the verifier's non-owning/read-only role requirements. This has been corrected in the current branch:
+
+- New protected staging secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` is required by the release validate job before any database-release work.
+- The release ledger verifier explicitly receives that read-only URL, not `STAGING_DATABASE_URL` (the migration credential).
+- The manual `db-access-audit.yml` workflow also uses `STAGING_READ_ONLY_AUDIT_DATABASE_URL`.
+- The existing exact target/approval variables remain required; the read-only role must match the helper's restrictions after connection.
+
+The new secret is not configured or inferred here. If it is absent, release validation fails before opening a database connection. No staging workflow or DB connection was run.
