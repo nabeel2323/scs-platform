@@ -429,3 +429,19 @@ Two additional legacy local Docker paths were guarded in the same grouped change
 The shared `getActiveDockerEndpoint()` inspects Docker context metadata without connecting to the daemon, honors Docker CLI precedence (`DOCKER_CONTEXT` over `DOCKER_HOST`), and feeds the same strict local endpoint validator. `db:demo` uses this shared resolver and requires both UAT and demo-specific confirmations. Tests exercise accepted local Unix socket/npipe/loopback TCP endpoint forms and reject remote or malformed endpoint values.
 
 No Docker daemon, psql, PostgreSQL connection, migration, seed, reset or proxy was executed during this audit. The guard code is source-only and will be checked by one consolidated PR CI run.
+
+
+## Additional manual RBAC and P12 probes — target policy closure, 29 November 2026
+
+- `apps/api/check-merchant-rbac.ts` was a direct PostgreSQL read-only diagnostic requiring a CA but without exact staging target authorization or a read-only transaction. It now uses the same purpose-specific `assertStagingReadOnlyAuditTarget` and audit actor helper as the staging aggregate audit, runs its role/permission queries inside `BEGIN READ ONLY`, and commits/rolls back safely. It is a staging-only diagnostic now; the exact staging database and approval variables are required before the connection is allowed to query.
+- `apps/api/_p12_d01_leak_check.js` and `_p12_d01_verify.js` were obsolete one-off probes with hard-coded localhost PostgreSQL endpoints; they performed inserts/deletes and HTTP requests without a disposable-target confirmation. They are retired as fail-closed stubs and point to the maintained P12 integration tests `p12-defect-01-idor-remediation.postgres.spec.ts` and `p12-independent-runtime-verification.postgres.spec.ts`. No test database was touched.
+
+### Remaining direct PostgreSQL assurance differences
+
+- `migrate-pg.ts`: identity query failures are still advisory/non-fatal and TLS CA remains optional. This is not changed until the supported local/CI/staging/production migration principal policy is explicit.
+- `seed-pg.ts` and `seed-catalog.ts`: direct seed CLIs still lack the exact target/role preflight and allow optional CA; their operator actor context does not authenticate the target. Keep distinct seed-purpose policy design pending.
+- `audit-db-access.ts` and `verify-migration-ledger.mjs`: read-only operations but no exact target/role approval gate; CA optional. The release workflow currently invokes the ledger verifier in staging without supplying the dedicated read-only target variables, so changing it blindly would break the existing (disabled) release contract.
+- `check-staging-users.ts`, `check-staging-merchant-bootstrap.ts`, `verify-staging-bootstrap-target.ts`, and staging bootstrap CLIs use purpose-specific target/TLS guards.
+- `bootstrap-issue-token.ts` has explicit environment, production confirmation, TLS and database-role checks.
+
+These remaining gaps are policy/target assurance differences; no connection was made to confirm any live target. No migrations, seed/reset, role grants/default ACL/RLS, staging release, provider or worker action was performed.
