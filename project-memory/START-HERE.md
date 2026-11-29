@@ -864,3 +864,13 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Code commit 000c418f5c4d85c60c245e62a27ffabbeef0dad3; test commit b2c1d4503cd8ee7e5b8e6cdbb2939f11c4633ba5.
 - CI #1807 / run 46239276502 is running on the combined code/test head; no manual dispatch. Wait for exact-head results.
 - No DB access/mutation, migration, DDL, staging change, deployment, worker activation or release. PR #138 remains preserved and must never be merged wholesale.
+
+
+## Latest continuation — 29 November 2026 (high-risk constraint/service/test crosswalk)
+
+- Completed a bounded service/test review of cart offer uniqueness, merchant offer uniqueness, variant combination keys, inventory quantity locks, normalized email, refund idempotency, active returns, carrier webhook dedup and reconciliation version scope.
+- Found and fixed the automatic-offer cart lookup mismatch in addItem/addItems; new tests assert repeat additions update the existing offer-backed line and do not insert a duplicate.
+- Existing evidence reviewed: catalog-offer.spec.ts duplicate offer rejection; catalog-taxonomy.spec.ts order-independent combination key; stock-lifecycle.spec.ts reserve/release; migration-0064-email-identity.postgres.spec.ts normalized email CHECK/index; p13-returns.postgres.spec.ts active return and ESCALATED behavior; m723c-carrier-operations.postgres.spec.ts C-07/C-08 webhook/tracking dedup; migration-0074-reconciliation-integrity.postgres.spec.ts fail-closed version history.
+- Service predicates align in the bounded paths: inventory uses row locks/available quantity; PaymentsService checks refund idempotency under payment lock; ReturnsService rechecks idempotency/active-return/cumulative limits under payment lock; webhook uses atomic credential-scoped insert and 23505 duplicate recovery; reconciliation uses scope-specific advisory locks.
+- No further confirmed gap found in this sample. 0055 deliberately omits qty_reserved <= qty_on_hand pending proven concurrency hardening. No DB/catalog access, migration, staging change, DDL or deployment.
+- CI #1809 / 46239344433 is the final exact-head run; at last check Mobile, Lint/Typecheck, Web/Admin, Migration Full Apply and Boundary Lint passed, while Integration Tests and Unit/Coverage were still running. No manual rerun. Earlier automatic runs #1806/#1807 were superseded/cancelled.
