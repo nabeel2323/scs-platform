@@ -823,3 +823,15 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Migration 0074 creates a unique reconciliation version index with `NULLS NOT DISTINCT`; preserve uniqueness in the NULL legacy/global org scope. Product variant `combination_key` partial uniqueness is documented in catalog.schema.ts; exact migration predicate remains pending.
 - This is a bounded first pass, not a complete 77-migration/25-schema inventory. No runtime/DDL changes, DB operations, CI, staging changes or deployment. PR #182 remains draft; PR #138 remains protected and must never be merged wholesale.
 - Next: re-open exact migrations 0016, 0020, 0025, 0039, 0051 and 0055; enumerate all unique/index/check and subsequent drop/alter statements; then inspect every schema module for matching Drizzle declarations. Keep CI batched until a meaningful source/test change exists.
+
+
+## Latest continuation — 29 November 2026 (G-002 unique/index/CHECK history expanded)
+
+- Re-opened exact migrations 0016, 0020, 0025, 0037, 0039, 0051, 0055, 0057, 0061, 0062, 0063, 0064, 0066 and 0074 on develop, plus 0001/0004/0005/0009/0017/0038.
+- Confirmed 0039 drops the initial 0009 cart-item unique constraint and replaces it with offer-aware partial unique indexes. Confirmed 0025 partial unique GTIN/EAN/variant-combination indexes; 0037 favorites unique; 0055 import chunk composite unique; 0061 commission reversal idempotency and adjustment-approval pair uniques; 0063 ops alert dedup and split org/store allowlist partial uniques; 0064 normalized email partial unique; and 0074 final reconciliation version unique.
+- Reconciliation index history is important: 0062's four-column unique index is dropped by 0074 and replaced by the org-scoped five-column unique index with NULLS NOT DISTINCT. Do not assess only the intermediate 0062 definition.
+- Confirmed CHECK constraints in 0020, 0051, 0055, 0061, 0062, 0064 and 0066. 0055 deliberately omits qty_reserved <= qty_on_hand because the migration documents a concurrency/locking concern; do not add it without proving the race is fixed.
+- 0064 makes phone nullable, adds a dual-identifier CHECK, and enforces normalized email uniqueness with LOWER(BTRIM(email)) and a non-null/nonblank partial predicate. The simple Drizzle .unique() on email does not represent this normalized index. 0066's credential hash unique is represented by Drizzle .unique(); its CHECK constraints are migration-owned.
+- Updated detailed G-002 audit document and PR #182 checkpoint with exact SQL findings. Still a bounded pass, not exhaustive across every migration/schema module. No DB, staging, DDL, runtime-code or deployment action.
+- CI run #1799 passed every mandatory job; k6 and staging release were skipped. PR #182 remains draft; PR #138 remains protected and must never be merged wholesale.
+- Next: enumerate all migration unique/index/CHECK DDL and later drops/replacements, then inspect all 25 schema modules for ORM builders and finish final source/ORM/test ledger.
