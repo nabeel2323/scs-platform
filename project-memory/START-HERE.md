@@ -1144,6 +1144,58 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No role name or secret value was inferred/configured. Missing values fail before DB connection. No staging audit/release was dispatched.
 
 
+## 29 November 2026 — integration plan reaffirmed; PR #188 merged; PR #189 validation checkpoint
+
+The owner reaffirmed the ordered integration plan and authorized continuation without step-by-step approval requests. Standing sequence:
+
+1. Complete the current G-002 work, starting with PR #188 and its dependent migration/seed protections.
+2. Finish the remaining G-002 target/identity/privilege policy gaps with source-evidenced role contracts.
+3. Preserve PR #138; extract only genuinely unique and safe implementation in bounded slices. Never merge PR #138 wholesale or reimplement changes already merged to develop.
+4. Consolidate completed, validated work on develop and run one grouped mandatory CI campaign rather than many CI runs for tiny changes.
+5. Stabilize develop and review main-only commits/migrations/production readiness.
+6. Only then create a dedicated develop-to-main release PR. Do not merge develop into main before the release candidate is validated and the four main-only commits are reconciled.
+
+PR #188 status correction:
+- PR #188 `fix(db): bind migration ledger verifier to approved target` is CLOSED/MERGED into develop.
+- Exact PR head: `5f22ae6159f652854a3fd233a17dcbb293deedbd`; merge commit: `fde82cc95f6b217a9ad7e58556569761eac4016c`.
+- Post-merge develop CI run `46282881756` completed SUCCESS; all 10 mandatory jobs passed (Lint/Typecheck, Mobile, Integration, Boundary Lint, Web/Admin, Migration Full Apply, Unit/Coverage, Build, Contract/Codegen, Container Build/Smoke). k6 and staging release were skipped as expected.
+- Dedicated read-only audit URL is `STAGING_READ_ONLY_AUDIT_DATABASE_URL`; exact role variable is `SCS_STAGING_READ_ONLY_AUDIT_ROLE`; these are separate from the migration credential. Do not invent or configure the actual protected secret/variable values.
+- Vercel web/admin commit statuses reported deployment-rate-limit failures; these are external preview-provider failures and do not negate the passing mandatory GitHub Actions jobs.
+
+PR #189 current status:
+- PR #189 `fix(db): enforce migration and seed CLI target policies` is OPEN, non-draft, base `develop`, head branch `fix/g002-migration-rbac-catalog-target-guards`.
+- Exact head: `234868e19d640aa0d07b15253c225ca262d599c3`; base is the PR #188 merge commit `fde82cc95f6b217a9ad7e58556569761eac4016c`.
+- Branch comparison against develop: 31 commits ahead, 0 behind; 15 changed paths.
+- Exact-head CI run `46287745589` (run #1860) completed SUCCESS. All 10 mandatory jobs passed; k6 and staging release skipped. No staging/production DB connection, migration, seed, deployment, provider call or worker activation was performed.
+- Scope includes a shared purpose-specific target guard for migration/RBAC seed/catalog seed, explicit staging/test/development target and role configuration, exact approvals, verified staging TLS, same-session database/role checks, migration prerequisites (anon/authenticated/pg_partman), RBAC/catalog table privilege allowlists, explicit catalog profile, and coordinated CI/release workflow configuration.
+- Do not merge PR #189 solely because CI is green. Continue code review against actual migration/seed SQL and migration capability requirements. In particular, verify the catalog seed's actual table/privilege needs, migration DDL ownership/capability assumptions and any role membership/inherited privileges; ensure release workflow's per-purpose credentials and target variables fail closed. No protected values or database grants should be guessed.
+- The staging release remains hard-disabled in `.github/workflows/ci.yml` (`false &&` safety hold). Keep it disabled. PR #189's workflow configuration is a guard contract, not permission to activate staging.
+
+PR #138 preservation:
+- PR #138 remains OPEN / DRAFT / UNMERGED. Never merge it wholesale. Keep its source and preservation refs intact; review only genuinely unique, non-scratch changes against current develop.
+- Latest PR metadata still shows draft/open. Do not recreate work already present in develop or the focused merged PRs.
+
+Branch promotion checkpoint:
+- Current comparison `main...develop` is DIVERGED: develop is 489 commits ahead of main, while main is 4 commits ahead of develop (300 file entries in compare response). These four main-only commits must be identified and reconciled before any release PR.
+- No develop-to-main merge or release PR is authorized at this stage. Complete G-002, preserve PR #138, stabilize develop, then reconcile the four main-only commits and validate release/rollback readiness before proposing promotion.
+- Keep the no-reviewer-request instruction. Batch source/test/workflow changes and avoid unnecessary CI runs for documentation-only or tiny edits.
+## 29 November 2026 — PR #189 hardening review and project-memory update
+
+- Project owner reaffirmed that the assistant should continue the ordered SCS integration plan without requesting approval for each routine step. Keep PR #138 preserved; complete G-002; consolidate validated work on develop; stabilize and reconcile main-only commits; only then prepare a develop-to-main release PR. No direct develop-to-main merge now.
+- PR #188 was confirmed merged at fde82cc95f6b217a9ad7e58556569761eac4016c; post-merge develop CI run 46282881756 passed all 10 mandatory jobs. k6 and staging release were skipped. Vercel preview statuses showed external build-rate-limit failures.
+- PR #189 fix(db): enforce migration and seed CLI target policies remains open, non-draft, base develop. Initial exact head 234868e19d640aa0d07b15253c225ca262d599c3 passed all 10 mandatory CI jobs in run 46287745589; this is not the latest head after subsequent security review edits.
+- Review identified that target verification should also compare the database name in the PostgreSQL URL before opening a connection. Added assertDatabaseUrlTarget to apps/api/infra/drizzle/cli-target-guard.ts and a regression test that rejects a mismatched URL database path. This is pre-connect validation; connected-session database/role checks remain mandatory.
+- Further least-privilege review found table-level allowlist checks alone do not explicitly detect column-level INSERT/UPDATE grants, public-schema CREATE capability, or public sequence privileges. The current PR #189 head additionally checks has_any_column_privilege, rejects public schema CREATE and public sequence privileges for RBAC/catalog seed principals, and adds unit regression coverage. The role must still be checked on the connected session; these checks do not create or grant any privileges.
+- Current latest PR #189 head after these grouped edits: 401a527708d7c7ecae9558337f7117dd783687b6. Exact-head CI has not yet been returned for this newest commit. Do not merge PR #189 until exact-head mandatory CI passes and review of migration DDL ownership/capability, RBAC/catalog table and column privileges, sequence/schema rights, workflow secret/variable contracts and source SQL is complete.
+- PR #189 remains ahead of develop by 31 commits as of its last compare before the two security follow-up edits; refresh comparison after CI. No protected staging values, credentials, role grants or DB target names were invented/configured.
+- No staging/production DB connection, migration, seed, reset, deployment, provider call, worker activation, role/grant/RLS/default-ACL change or staging release was performed. The CI staging-release trigger remains hard-disabled.
+- PR #138 remains OPEN/DRAFT/UNMERGED and protected. Current branch promotion compare remains diverged: develop 489 commits ahead of main, main 4 commits ahead of develop. Review those four main-only commits before any release PR.
+
+
+## PR #189 branch memory synchronization
+
+Latest develop project-memory content is incorporated below, followed by the PR-specific implementation history so that the PR branch does not overwrite newer develop handoff instructions during merge.
+
 ## 29 November 2026 — migration/RBAC/catalog CLI guard implementation in progress
 
 - PR #188 `fix(db): bind migration ledger verifier to approved target` merged to develop at `fde82cc95f6b217a9ad7e58556569761eac4016c`; exact PR head CI run `46282881756` passed all 10 mandatory jobs. k6 and staging release were skipped. It uses a separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` and exact read-only role/database/approval; never substitute the migration credential.
@@ -1180,3 +1232,10 @@ The 28 November source review also identified null-org actor-context reuse in th
 - No staging DB or external DB was connected to; failure was in disposable CI PostgreSQL only. No release/deploy/provider/worker action.
 
 **Next:** allow one final consolidated CI run for the corrected migration 0078 and then merge PR #189 only if all 10 mandatory jobs pass. Keep release disabled and PR #138 preserved.
+
+## 29 November 2026 — follow-up hardening
+
+- Added pre-connect comparison of the database name embedded in DATABASE_URL against the exact approved database name; mismatched paths fail before opening a PostgreSQL connection.
+- Extended RBAC/catalog seed privilege inventory to detect column-level INSERT/UPDATE grants, public schema CREATE privilege, and public sequence privileges. Added unit regression coverage for the newly checked boundaries.
+- Latest exact-head CI must be obtained for the current PR head; the earlier green run 46287745589 was on the prior head and is not proof for these follow-up changes.
+- PR #138 remains open/draft/unmerged. No staging release or database operation is authorized.
