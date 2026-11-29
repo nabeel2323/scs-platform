@@ -62,7 +62,7 @@ jobs:
           test -n "$SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
           test -n "$SCS_STAGING_READ_ONLY_AUDIT_ROLE"
           test "$SCS_STAGING_READ_ONLY_AUDIT_APPROVAL" = "I_APPROVE_STAGING_READ_ONLY_AUDIT:$SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
-          pnpm db:audit-access
+          pnpm --filter @scs/api exec tsx scripts/audit-db-access.ts
 
       - name: Remove temporary CA certificate
         if: always()
