@@ -15,6 +15,8 @@ const safeIdentity = {
   can_create_database: false,
   ssl: null,
   owns_public_schema: false,
+  can_create_public_schema_objects: false,
+  has_public_sequence_privileges: false,
   owned_public_tables: [],
   anon_role_exists: true,
   authenticated_role_exists: true,
@@ -30,6 +32,8 @@ const rbacGrantRows = ['permissions', 'roles', 'role_permissions'].map((relname)
   can_truncate: false,
   can_references: false,
   can_trigger: false,
+  any_column_insert: true,
+  any_column_update: false,
 }));
 
 const catalogTableNames = [
@@ -248,6 +252,11 @@ describe('purpose-specific database CLI target guard', () => {
       policy,
     )).rejects.toThrow('BYPASSRLS');
 
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[{ ...identity, can_create_public_schema_objects: true }]]),
+      policy,
+    )).rejects.toThrow('CREATE on public schema');
+
     const allowed = clientWith([[identity], [ ...rbacGrantRows, {
       relname: 'orders',
       can_select: true,
@@ -261,6 +270,24 @@ describe('purpose-specific database CLI target guard', () => {
     await expect(assertConnectedDatabaseCliTarget(allowed, policy)).resolves.toBeUndefined();
     expect(allowed.query).toHaveBeenCalledTimes(2);
 
+    const columnOverGranted = clientWith([[identity], [
+      ...rbacGrantRows,
+      {
+        relname: 'orders',
+        can_select: false,
+        can_insert: false,
+        can_update: false,
+        can_delete: false,
+        can_truncate: false,
+        can_references: false,
+        can_trigger: false,
+        any_column_insert: false,
+        any_column_update: true,
+      },
+    ]]);
+    await expect(assertConnectedDatabaseCliTarget(columnOverGranted, policy))
+      .rejects.toThrow('column-level UPDATE');
+
     const overGranted = clientWith([[identity], [
       ...rbacGrantRows,
       {
@@ -272,6 +299,8 @@ describe('purpose-specific database CLI target guard', () => {
         can_truncate: false,
         can_references: false,
         can_trigger: false,
+        any_column_insert: false,
+        any_column_update: false,
       },
     ]]);
     await expect(assertConnectedDatabaseCliTarget(overGranted, policy)).rejects.toThrow('outside its table allowlist');
