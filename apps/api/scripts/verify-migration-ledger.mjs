@@ -25,7 +25,7 @@ function fail(message, exitCode = 2) {
 }
 
 
-async function assertStagingLedgerIdentity(client, expectedDatabase) {
+async function assertStagingLedgerIdentity(client, expectedDatabase, expectedRole) {
   const result = await client.query(`
     SELECT
       session_user::text AS session_user,
@@ -61,6 +61,9 @@ async function assertStagingLedgerIdentity(client, expectedDatabase) {
   if (!identity || identity.current_database !== expectedDatabase) {
     fail('Connected database does not match SCS_STAGING_READ_ONLY_AUDIT_DATABASE.');
   }
+  if (identity.session_user !== expectedRole || identity.current_user !== expectedRole) {
+    fail('Connected session/effective role does not match SCS_STAGING_READ_ONLY_AUDIT_ROLE.');
+  }
   const unsafe = [];
   if (identity.session_user !== identity.current_user) unsafe.push('session/effective role mismatch');
   if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
@@ -94,6 +97,10 @@ function validatePreConnectConfiguration(connectionString) {
     if (!expectedDatabase) {
       fail('SCS_STAGING_READ_ONLY_AUDIT_DATABASE must name the exact target database.');
     }
+    const expectedRole = process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE']?.trim();
+    if (!expectedRole) {
+      fail('SCS_STAGING_READ_ONLY_AUDIT_ROLE must name the exact read-only database role.');
+    }
     if (
       process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'] !==
       'I_APPROVE_STAGING_READ_ONLY_AUDIT:' + expectedDatabase
@@ -104,7 +111,7 @@ function validatePreConnectConfiguration(connectionString) {
     if (!caFile || !fs.existsSync(caFile) || !fs.readFileSync(caFile, 'utf8').trim()) {
       fail('PGSSLROOTCERT must point to a non-empty verified CA certificate for staging.');
     }
-    return { environment, expectedDatabase };
+    return { environment, expectedDatabase, expectedRole };
   }
 
   if (environment === 'test') {
@@ -161,7 +168,7 @@ async function main() {
     transactionOpen = true;
 
     if (target.environment === 'staging') {
-      await assertStagingLedgerIdentity(client, target.expectedDatabase);
+      await assertStagingLedgerIdentity(client, target.expectedDatabase, target.expectedRole);
       await setLedgerAuditActor(client, 'audit-cli:migration-ledger-verifier');
     } else {
       const identity = await client.query(
