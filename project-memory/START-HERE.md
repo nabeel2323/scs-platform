@@ -1362,3 +1362,8 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Reconfirmed audit-db-access.ts invokes the exact staging read-only target helper before opening its read-only transaction, while verify-migration-ledger.mjs validates staging or disposable test target configuration before pool creation and verifies connected identity inside a READ ONLY transaction.
 - This closes the listed M6 local-UAT constructor candidates only. The repository-wide direct connection factory/import inventory remains provisional; do not describe it as exhaustive until every source blob and dynamic/indirect factory is checked.
 - No M6/UAT script, migration, seed, audit, reset or bootstrap was executed. No database connection, shared environment operation, worker activation, deployment or release occurred.
+
+
+## 30 November 2026 — branch ancestry count refresh
+
+- After the three documentation-only [skip ci] checkpoints added during this continuation, GitHub compare reports develop 522 commits ahead of main and 0 behind. Main remains an ancestor; this is not approval to promote develop. Latest code-validation run remains develop #1902 SUCCESS on code head 4d3323c37eaab9a8f7c45ea01571b4da8ba8406e; subsequent commits only append project-memory documentation and intentionally skip CI.
