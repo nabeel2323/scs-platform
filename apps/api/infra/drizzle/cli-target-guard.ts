@@ -212,7 +212,7 @@ async function assertPublicTableGrantAllowlist(
   const rows = result.rows as TableGrantRow[];
   const allowed = new Set(allowedTables);
   const byName = new Map(rows.map((row) => [row.relname, row]));
-  const privilegeKeys: Record<string, keyof TableGrantRow> = {
+  const privilegeKeys: Record<'SELECT' | 'INSERT' | 'UPDATE', keyof TableGrantRow> = {
     SELECT: 'can_select',
     INSERT: 'can_insert',
     UPDATE: 'can_update',
