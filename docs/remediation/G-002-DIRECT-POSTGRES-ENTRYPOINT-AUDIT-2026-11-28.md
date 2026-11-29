@@ -537,3 +537,19 @@ The direct API source-pattern inventory is complete for the bounded set of 305 n
 PR #186 was squash-merged to `develop` at `bbb41230d5c1722f727cb67214f3a295a7b4da56`. Its CI run `46274133882` passed all 10 mandatory jobs on PR head `7584649a8830bfdf00764b9161027e73de13f8b2`; k6 and staging release were skipped. No post-merge run was returned for the merge commit at the time checked.
 
 The read-only audit CLI and manual workflow now require the exact staging target/approval and mandatory verified CA before opening a connection. The protected staging variables remain unconfigured/unverified; the workflow was not dispatched and no database was connected. This closes only the audit CLI code-path gap, not the remaining migration/seed/ledger/bootstrap policy. PR #138 remains open/draft/unmerged.
+
+
+## Migration-ledger verifier exact target and transaction-bound read-only scope — 29 November 2026
+
+The current follow-up branch `fix/g002-readonly-ledger-target-guard` hardens `apps/api/scripts/verify-migration-ledger.mjs`:
+
+- Requires explicit `SCS_ENVIRONMENT`; only staging or test is accepted. Production, development, and unspecified environments are denied by this release-only verifier.
+- Staging requires the already-established `SCS_STAGING_READ_ONLY_AUDIT_DATABASE`, exact `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL=I_APPROVE_STAGING_READ_ONLY_AUDIT:<database>`, and non-empty `PGSSLROOTCERT` before constructing the Pool.
+- The exact connected session is placed in `BEGIN READ ONLY`, then validated for exact database, session/effective role match, non-superuser/non-BYPASSRLS/non-CREATEROLE/non-CREATEDB, no public schema/table ownership, and verified TLS. A transaction-local audit actor is set before querying the ledger.
+- All information-schema and `_migration_log` queries use the same checked client; the prior separate connection/release followed by unscoped Pool queries is removed.
+- Test mode is restricted to explicitly confirmed, named, loopback disposable Postgres and verifies the connected database name. Existing integration tests now pass explicit test target metadata and add a staging missing-approval/no-connect regression.
+- `.github/workflows/release.yml` validates the existing read-only target and approval variables in the pre-mutation validate job, then passes them with `SCS_ENVIRONMENT=staging` to the ledger verifier. No staging secrets/variables were created or inferred.
+
+PR #187 bootstrap-token staging target enforcement was merged at `57be24ebb34733cc5be5c9fe8ee243435e43d651`; PR CI `46279426136` passed all 10 mandatory jobs. Post-merge develop CI `46281792071` was running when this note was authored. The release trigger remains hard-disabled by `false &&` in `ci.yml`. No database connection or staging workflow occurred.
+
+Remaining G-002 items are migration principal/DDL capability policy and standalone RBAC/catalog seed target/role/table privilege policy. Those must be designed from actual migration SQL and verified role contracts; do not guess Supabase DB names, role identities, grants, or secrets.
