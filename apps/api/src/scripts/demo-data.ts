@@ -11,7 +11,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { assertLocalUatExecution } from '../../scripts/local-uat-safety';
+import { assertLocalUatExecution, getActiveDockerEndpoint } from '../../scripts/local-uat-safety';
 import crypto from 'node:crypto';
 
 const CONTAINER = 'scs-postgres';
@@ -75,21 +75,7 @@ async function main() {
   // This script writes through docker exec, so validating DATABASE_URL is
   // insufficient: the active Docker context itself must resolve locally.
   // DOCKER_CONTEXT takes precedence over DOCKER_HOST in the Docker CLI.
-  const contextName = process.env['DOCKER_CONTEXT']?.trim();
-  const contextEndpoint = execFileSync(
-    'docker',
-    [
-      'context',
-      'inspect',
-      '--format',
-      '{{.Endpoints.docker.Host}}',
-      ...(contextName ? [contextName] : []),
-    ],
-    { encoding: 'utf-8' },
-  ).trim();
-  const dockerHost = contextName ? contextEndpoint : (process.env['DOCKER_HOST']?.trim() || contextEndpoint);
-
-  assertLocalUatExecution('db:demo', { dockerHost });
+  assertLocalUatExecution('db:demo', { dockerHost: getActiveDockerEndpoint() });
   if (process.env['SCS_DEMO_SEED_CONFIRM'] !== 'true') {
     throw new Error('db:demo requires SCS_DEMO_SEED_CONFIRM=true in addition to SCS_UAT_CONFIRM=true.');
   }
