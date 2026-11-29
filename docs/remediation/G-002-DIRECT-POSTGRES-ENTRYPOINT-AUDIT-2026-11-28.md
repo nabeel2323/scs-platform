@@ -530,3 +530,10 @@ The direct API source-pattern inventory is complete for the bounded set of 305 n
 - Required staging environment configuration: `SCS_STAGING_READ_ONLY_AUDIT_DATABASE` must equal the actual staging `current_database()`; `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL` must equal `I_APPROVE_STAGING_READ_ONLY_AUDIT:<actual-database-name>`. These values have not been inferred or configured by this change.
 - Existing `staging-read-only-audit-safety.spec.ts` covers target, approval, identity, TLS and actor-context behavior. The PR CI run validates integration; no staging workflow was dispatched and no database connection was made.
 - Remaining gaps: `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, and `verify-migration-ledger.mjs` (which is coupled to the mutating release workflow) remain policy-dependent. Do not harden the ledger verifier alone or enable the release path before the migration/seed principal contracts are established.
+
+
+## PR #186 merge status — 29 November 2026
+
+PR #186 was squash-merged to `develop` at `bbb41230d5c1722f727cb67214f3a295a7b4da56`. Its CI run `46274133882` passed all 10 mandatory jobs on PR head `7584649a8830bfdf00764b9161027e73de13f8b2`; k6 and staging release were skipped. No post-merge run was returned for the merge commit at the time checked.
+
+The read-only audit CLI and manual workflow now require the exact staging target/approval and mandatory verified CA before opening a connection. The protected staging variables remain unconfigured/unverified; the workflow was not dispatched and no database was connected. This closes only the audit CLI code-path gap, not the remaining migration/seed/ledger/bootstrap policy. PR #138 remains open/draft/unmerged.
