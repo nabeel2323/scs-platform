@@ -35,8 +35,10 @@ SCS_ENVIRONMENT must be explicit. Never infer environment from a URL substring, 
 - Require explicit environment and expected database name.
 - Local/test: restrict to local/disposable targets and require an explicit migration confirmation.
 - Staging: require exact staging DB approval, verified TLS, session_user = current_user, and a dedicated migration principal.
-- The migration principal must not be superuser, BYPASSRLS, CREATEROLE, or CREATEDB. DDL rights should be granted through a controlled migration-owner role with only the required schema/object privileges. Do not reuse the staging bootstrap policy that forbids all object ownership; migrations may legitimately require controlled ownership or membership.
-- Make connected identity failure fatal before acquiring the advisory lock or applying any SQL. Keep advisory lock, transaction-per-migration and ledger semantics.
+- Do not yet hard-code a blanket "no CREATEROLE" migration rule. Migration 0076 conditionally creates `anon` and `authenticated` roles, so a fresh target without those roles needs role-creation authority; it also revokes table/sequence grants and alters default privileges for `current_user`. Migration 0013 creates the `partman` schema and installs `pg_partman`. These are concrete capability requirements that must be reconciled with the actual managed-Postgres/Supabase role contract.
+- Preferred least-privilege design to evaluate: pre-provision required extension and API roles through the platform's supported database administration path, then make the migration runner preflight their existence and run with a dedicated migration owner/member role that has only required DDL/ownership privileges. If the managed platform requires elevated capability for extension installation or role creation, isolate that bootstrap operation rather than silently granting a general superuser. Do not infer that the current `postgres` credential has or lacks any particular flag.
+- The migration role may legitimately need ownership or membership over objects it alters/drops; do not reuse the staging bootstrap/read-only audit policy that forbids all public object ownership.
+- Make connected identity failure fatal before acquiring the advisory lock or applying any SQL, once the required capability contract is proven. Keep advisory lock, transaction-per-migration and ledger semantics.
 - Production: only the release workflow may invoke it; keep disabled until the workflow passes the exact target/approval and role checks.
 
 ### 3.2 Platform RBAC seed (seed-pg.ts)
@@ -71,7 +73,8 @@ SCS_ENVIRONMENT must be explicit. Never infer environment from a URL substring, 
 ### 3.6 Bootstrap token issuance
 
 - Retain its existing explicit environment, production confirmation, TLS and role identity checks.
-- Add an exact target DB confirmation for staging as part of a separate change; do not conflate bootstrap token issuance with routine migration/seed authority.
+- PR #187 now adds the exact staging target/database approval using the existing staging bootstrap guard on the same issuing connection. It is pending its single CI run at this checkpoint; no actual staging target values are configured.
+- Keep bootstrap-token authority separate from routine migration/seed authority.
 
 ### 3.7 Reset and local Docker tools
 
@@ -120,7 +123,7 @@ Use separate secrets/variables for migration, RBAC seed, catalog seed and read-o
 | seed-catalog.ts | No standalone exact-target/role preflight; CA optional; profile defaults to production | Add catalog-seed purpose guard and explicit profile requirement |
 | audit-db-access.ts | Read-only, but no exact target/approval gate; CA optional | Add read-only audit target guard and mandatory verified TLS for staging |
 | verify-migration-ledger.mjs | Read-only, but no exact target/approval gate; CA optional | Update script and release workflow contract together |
-| bootstrap-issue-token.ts | Strong existing environment/TLS/role checks; staging exact DB approval not yet explicit | Add exact staging DB confirmation in separate identity-focused change |
+| bootstrap-issue-token.ts | Staging exact DB approval was missing | PR #187 adds exact staging target/approval and same-session role/TLS checks; merge only after CI passes |
 
 **Do not mark G-002 CLI target assurance fully closed until these policy-dependent gaps are implemented and tested.** The PR #183 shipment actor-scope remediation and PR #184 local Docker target hardening are merged, but they do not close the remaining migration/seed/read-only CLI policy findings.
 
@@ -139,3 +142,15 @@ This closes the standalone read-only audit CLI's target/role/TLS assurance gap o
 The operator `bootstrap-issue-token.ts` CLI now reuses the existing `assertStagingBootstrapTarget` policy on the exact issuing PostgreSQL client when `SCS_ENVIRONMENT=staging`. Before the token issuance transaction, the helper requires `SCS_STAGING_BOOTSTRAP_CONFIRM=true`, an explicit `SCS_STAGING_BOOTSTRAP_DATABASE`, and exact `SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>`; after connect it verifies `current_database()`, session/effective role equality, rejects superuser/BYPASSRLS/CREATEROLE/CREATEDB and public schema/table ownership, and requires verified TLS. The CLI cannot issue a staging bootstrap/recovery token against an unapproved or mismatched target.
 
 Added unit coverage for successful approved staging target, missing approval (before identity query), wrong connected database, and unsafe role/TLS. This reuses the existing staging-bootstrap policy and does not introduce a new secret or infer the actual staging database. The required target/approval values are not configured here; no database connection or token issuance was performed. Production continues to use its existing explicit `--confirm-production` and production-like identity checks; no production behavior was broadened.
+
+
+## Migration privilege contract correction — source evidence, 29 November 2026
+
+A focused review of migrations 0013 and 0076 shows the earlier blanket prohibition on `CREATEROLE` for the migration principal was premature and must not be implemented as written:
+
+- Migration 0013 creates schema `partman` and runs `CREATE EXTENSION IF NOT EXISTS pg_partman WITH SCHEMA partman`. The required managed-Postgres capability for extension installation must be confirmed; do not assume an ordinary schema owner can install it.
+- Migration 0076 conditionally creates `anon` and `authenticated` roles when absent. On a fresh target, that requires role-creation authority. It then revokes table/sequence privileges and alters default privileges for `current_user`, so the migration identity needs appropriate ownership/grantor authority for those operations.
+- Therefore the migration role contract cannot be reduced to "no CREATEROLE/no ownership" without first pre-provisioning these objects/roles and proving the extension capability path. A dedicated migration owner/member role may need controlled ownership; that is materially different from a read-only audit or bootstrap principal.
+- No role or grant changes were made, no live identity was queried, and no database was connected. The exact role contract remains blocked on the actual staging/Supabase capability model. Prefer a preflight that proves extension and role prerequisites exist, then a least-privilege DDL role; do not guess current flags or grants.
+
+This correction supersedes the blanket negative-role recommendation in §3.1 until the prerequisite/role model is validated with disposable CI and actual managed-platform documentation/configuration. It does not authorize a staging migration.
