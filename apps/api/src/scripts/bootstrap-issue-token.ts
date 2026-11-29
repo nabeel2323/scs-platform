@@ -10,6 +10,14 @@
  *   SCS_ENVIRONMENT     Explicitly named target environment:
  *                       development | test | staging | production
  *   SCS_OPERATOR        Name/identifier of the operator issuing the token
+ *   Development only:
+ *     SCS_LOCAL_DATABASE_CONFIRM=true
+ *     SCS_LOCAL_DATABASE=<exact database>
+ *     SCS_LOCAL_DATABASE_ROLE=<exact database role>
+ *   Test only:
+ *     SCS_TEST_DATABASE_CONFIRM=true
+ *     SCS_TEST_DATABASE=<exact disposable database>
+ *     SCS_TEST_DATABASE_ROLE=<exact disposable database role>
  *   Staging only:
  *     SCS_STAGING_BOOTSTRAP_CONFIRM=true
  *     SCS_STAGING_BOOTSTRAP_DATABASE=<exact current_database()>
@@ -37,6 +45,8 @@
  *     without --confirm-production, when a Super Admin already exists, or
  *     when an unexpired token already exists (unless --revoke-existing).
  *   - Never infers environment from DATABASE_URL; never prints credentials.
+ *   - Development/test require an exact database and role, explicit purpose
+ *     confirmation, a loopback PostgreSQL host, and same-session identity checks.
  *   - Production-like issuance requires verified TLS and a non-privileged,
  *     non-owning database identity on the exact issuing connection.
  *   - The issuance transaction carries an explicit bootstrap operator context.
@@ -157,6 +167,14 @@ Required env vars:
   DATABASE_URL        PostgreSQL connection string (never printed)
   SCS_ENVIRONMENT     development | test | staging | production
   SCS_OPERATOR        Operator name/identifier
+  Development only:
+    SCS_LOCAL_DATABASE_CONFIRM=true
+    SCS_LOCAL_DATABASE=<exact database>
+    SCS_LOCAL_DATABASE_ROLE=<exact database role>
+  Test only:
+    SCS_TEST_DATABASE_CONFIRM=true
+    SCS_TEST_DATABASE=<exact disposable database>
+    SCS_TEST_DATABASE_ROLE=<exact disposable database role>
   Staging only:
     SCS_STAGING_BOOTSTRAP_CONFIRM=true
     SCS_STAGING_BOOTSTRAP_DATABASE=<exact target database>
@@ -174,6 +192,8 @@ Operator safety:
     DATABASE_URL.
   - DATABASE_URL is never printed or logged.
   - Production requires --confirm-production.
+  - Development/test require exact target database and role, explicit
+    confirmation, loopback-only URL and same-session identity checks.
   - Staging requires an exact database name and purpose-specific approval token;
     the connected database, session/effective role and verified TLS are checked.
   - The plaintext token is shown exactly once on stdout and never stored.
