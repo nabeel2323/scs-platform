@@ -84,6 +84,7 @@ describe('Migration Ledger Verification', () => {
         DATABASE_URL: 'postgres://invalid:invalid@127.0.0.1:1/postgres',
         SCS_ENVIRONMENT: 'staging',
         SCS_STAGING_READ_ONLY_AUDIT_DATABASE: 'scs_staging',
+        SCS_STAGING_READ_ONLY_AUDIT_ROLE: 'scs_audit',
         SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: '',
         PGSSLROOTCERT: '/nonexistent/staging-ca.pem',
       };
