@@ -987,3 +987,6 @@ The 28 November source review also identified null-org actor-context reuse in th
 - Hardened `OrdersService.assertShipmentAccessibleForException`: merchant callers must still have an active organization membership after store ownership is established. The assigned-driver check remains separate; privileged platform roles retain the intended bypass. This prevents stale activeOrg JWT claims from being treated as proof of current membership.
 - Tests cover actor context for all delegated route paths, missing caller rejection, LOST cross-tenant fail-closed behavior, and inactive/missing merchant membership denial.
 - One final consolidated PR CI run is expected for the current grouped head. Do not dispatch staging DB audit, release, migration, or seed workflows.
+
+
+- Additional constructor/subprocess pass found legacy `apps/api/src/scripts/seed.ts` using direct `docker exec psql` with no environment/confirmation guard. It was not the package's supported `db:seed` mapping; that maps to `infra/drizzle/seed-pg.ts`. Disabled the legacy script as a fail-closed compatibility stub pointing to the supported command. No Docker or database command was executed.
