@@ -89,6 +89,23 @@ describe('purpose-specific database CLI target guard', () => {
     ).toThrow('loopback');
   });
 
+  it('rejects a DATABASE_URL database path that differs from the approved target before connecting', () => {
+    const env = {
+      SCS_ENVIRONMENT: 'test',
+      SCS_TEST_DATABASE_CONFIRM: 'true',
+      SCS_TEST_DATABASE: 'scs_test',
+      SCS_TEST_DATABASE_ROLE: 'scs_seed',
+    } as NodeJS.ProcessEnv;
+    expect(() =>
+      resolveDatabaseCliTarget('rbac-seed', 'postgres://scs:pw@localhost:5432/other_database', env),
+    ).toThrow('database path does not match');
+    expect(resolveDatabaseCliTarget(
+      'rbac-seed',
+      'postgres://scs:pw@localhost:5432/scs_test',
+      env,
+    )).toMatchObject({ expectedDatabase: 'scs_test', expectedRole: 'scs_seed' });
+  });
+
   it('allows a named local Docker database host only when explicitly allowlisted', () => {
     const base = {
       SCS_ENVIRONMENT: 'development',
