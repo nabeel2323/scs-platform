@@ -1083,3 +1083,14 @@ The 28 November source review also identified null-org actor-context reuse in th
 - PR #138 remains open/draft/unmerged. No DB connection, migration, seed, reset, role/grant/default ACL/RLS change, staging release, deployment, provider call or worker activation. Do not infer Supabase database name/role/grants or create new secrets/vars without a verified repository/environment contract.
 
 **Next:** verify run `46273379814`; continue CLI target-policy work only where existing contracts and actual role grants are evidenced. Keep staging release and all database execution disabled pending the required target/role configuration.
+
+
+## 29 November 2026 — read-only audit CLI target guard (PR pending)
+
+- Branch `fix/g002-readonly-audit-target-guard` created from develop head `f4cd98ee1b4c45e3e7e9d296106efa96ad9db5b1`.
+- Hardened `apps/api/scripts/audit-db-access.ts` with pre-connect checks for explicit staging environment, exact expected database, exact approval token, DATABASE_URL and mandatory CA. After connect it verifies actual target, session/effective role, no superuser/BYPASSRLS/CREATEROLE/CREATEDB, no ownership of public schema/tables, and verified TLS via the already-tested read-only audit helper. The inspection remains inside BEGIN READ ONLY and uses the dedicated audit actor.
+- Updated manual `.github/workflows/db-access-audit.yml` to pass `SCS_STAGING_READ_ONLY_AUDIT_DATABASE` and `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL` from staging environment variables and shell-check them before running the CLI. Missing config fails before a database connection. Required values must be set to the actual database name and `I_APPROVE_STAGING_READ_ONLY_AUDIT:<actual-db-name>`; they were not inferred or configured.
+- Existing `staging-read-only-audit-safety.spec.ts` tests the helper's missing/wrong env/target/approval, wrong DB, unsafe roles, TLS and actor context. No DB connection or staging workflow was executed.
+- This closes only the read-only audit entrypoint gap when its staging environment variables are configured. Migration, RBAC seed, catalog seed and release ledger-verifier policies remain open because exact migration/seed roles, grants and workflow contract are not evidenced.
+
+**Next:** run one consolidated PR CI; merge only if all required jobs pass. Do not dispatch the read-only staging workflow. Continue purpose-specific migration/seed policy only after actual role grants and staging environment configuration are established.

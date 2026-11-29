@@ -123,3 +123,12 @@ Use separate secrets/variables for migration, RBAC seed, catalog seed and read-o
 | bootstrap-issue-token.ts | Strong existing environment/TLS/role checks; staging exact DB approval not yet explicit | Add exact staging DB confirmation in separate identity-focused change |
 
 **Do not mark G-002 CLI target assurance fully closed until these policy-dependent gaps are implemented and tested.** The PR #183 shipment actor-scope remediation and PR #184 local Docker target hardening are merged, but they do not close the remaining migration/seed/read-only CLI policy findings.
+
+
+## Implementation checkpoint — read-only audit target enforcement, 29 November 2026
+
+The standalone `scripts/audit-db-access.ts` entrypoint now enforces the read-only staging policy before connecting: explicit `SCS_ENVIRONMENT=staging`, exact `SCS_STAGING_READ_ONLY_AUDIT_DATABASE`, matching `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL`, `DATABASE_URL`, and mandatory verified CA TLS. After connecting, it calls the existing `assertStagingReadOnlyAuditTarget` helper to verify `current_database()`, matching session/effective role, non-superuser/non-BYPASSRLS/non-CREATEROLE/non-CREATEDB, non-owning role, and `pg_stat_ssl.ssl=true`; then begins READ ONLY and establishes the transaction-local audit actor.
+
+The manual `.github/workflows/db-access-audit.yml` now passes the exact database and approval from staging environment variables `SCS_STAGING_READ_ONLY_AUDIT_DATABASE` and `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL`, and shell-validates both before running the CLI. If either variable is absent/mismatched, the workflow stops before invoking the script or opening a database connection. No staging workflow was dispatched. Existing unit tests for the shared helper cover missing/wrong target, wrong environment, unsafe role attributes, database mismatch, TLS and actor setup.
+
+This closes the standalone read-only audit CLI's target/role/TLS assurance gap once those two staging environment variables are configured with the actual database name and exact approval token. The migration, RBAC seed, catalog seed, and migration-ledger release workflow gaps remain open; do not claim all G-002 CLI assurance is closed.

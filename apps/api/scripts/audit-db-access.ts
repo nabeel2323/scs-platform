@@ -9,15 +9,35 @@
  * It never reads application rows, prints connection strings, or mutates schema.
  */
 import * as fs from 'node:fs';
-import { Pool } from 'pg';
-import { setOperatorActorContext } from '../infra/drizzle/operator-actor-context';
+import { Pool, type PoolClient } from 'pg';
+import {
+  assertStagingReadOnlyAuditTarget,
+  setStagingReadOnlyAuditActorContext,
+} from './staging-read-only-audit-safety';
 
 type QueryResultRow = Record<string, unknown>;
 
 async function main(): Promise<void> {
   const connectionString = process.env['DATABASE_URL'];
+  const sslCaFile = process.env['PGSSLROOTCERT'];
+  const expectedDatabase = process.env['SCS_STAGING_READ_ONLY_AUDIT_DATABASE']?.trim();
+  const approval = process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'];
+
+  // Reject incomplete invocation policy before opening a database connection.
+  if (process.env['SCS_ENVIRONMENT']?.trim().toLowerCase() !== 'staging') {
+    throw new Error('SCS_ENVIRONMENT must explicitly be staging.');
+  }
+  if (!expectedDatabase) {
+    throw new Error('SCS_STAGING_READ_ONLY_AUDIT_DATABASE must name the exact target database.');
+  }
+  if (approval !== 'I_APPROVE_STAGING_READ_ONLY_AUDIT:' + expectedDatabase) {
+    throw new Error('SCS_STAGING_READ_ONLY_AUDIT_APPROVAL must match the exact target database.');
+  }
   if (!connectionString) {
     throw new Error('DATABASE_URL must be set. The value is never printed.');
+  }
+  if (!sslCaFile) {
+    throw new Error('PGSSLROOTCERT must be set; verified TLS is mandatory.');
   }
 
   const pool = new Pool({
@@ -25,18 +45,20 @@ async function main(): Promise<void> {
     max: 1,
     connectionTimeoutMillis: 10_000,
     application_name: 'scs-db-access-audit',
-    ...(process.env['PGSSLROOTCERT'] && {
-      ssl: {
-        ca: fs.readFileSync(process.env['PGSSLROOTCERT'], 'utf8'),
-        rejectUnauthorized: true,
-      },
-    }),
+    ssl: {
+      ca: fs.readFileSync(sslCaFile, 'utf8'),
+      rejectUnauthorized: true,
+    },
   });
 
-  const client = await pool.connect();
+  let client: PoolClient | undefined;
+  let transactionStarted = false;
   try {
+    client = await pool.connect();
+    await assertStagingReadOnlyAuditTarget(client, 'db-access');
     await client.query('BEGIN READ ONLY');
-    await setOperatorActorContext(client, 'audit', 'audit-cli:db-access');
+    transactionStarted = true;
+    await setStagingReadOnlyAuditActorContext(client, 'db-access');
 
     const identity = await client.query<QueryResultRow>(`
       SELECT current_user AS effective_role,
@@ -670,15 +692,18 @@ async function main(): Promise<void> {
 
     console.log(JSON.stringify(report, null, 2));
     await client.query('COMMIT');
+    transactionStarted = false;
   } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Preserve the original diagnostic error.
+    if (transactionStarted && client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Preserve the original diagnostic error.
+      }
     }
     throw error;
   } finally {
-    client.release();
+    client?.release();
     await pool.end();
   }
 }
