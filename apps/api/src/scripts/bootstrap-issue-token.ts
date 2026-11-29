@@ -10,6 +10,10 @@
  *   SCS_ENVIRONMENT     Explicitly named target environment:
  *                       development | test | staging | production
  *   SCS_OPERATOR        Name/identifier of the operator issuing the token
+ *   Staging only:
+ *     SCS_STAGING_BOOTSTRAP_CONFIRM=true
+ *     SCS_STAGING_BOOTSTRAP_DATABASE=<exact current_database()>
+ *     SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>
  *
  * Flags:
  *   --ttl-seconds       Token lifetime in seconds (default: 86400 = 24h;
@@ -44,6 +48,7 @@ import { readFileSync } from 'node:fs';
 import { isProductionLikeEnv } from '../config/env-gate';
 import { RUNTIME_DATABASE_IDENTITY_SQL } from '../common/database/runtime-database-identity';
 import { setOperatorActorContext } from '../common/database/operator-actor-context';
+import { assertStagingBootstrapTarget } from '../../scripts/staging-bootstrap-safety';
 
 type Environment = 'development' | 'test' | 'staging' | 'production';
 
@@ -148,6 +153,10 @@ Required env vars:
   DATABASE_URL        PostgreSQL connection string (never printed)
   SCS_ENVIRONMENT     development | test | staging | production
   SCS_OPERATOR        Operator name/identifier
+  Staging only:
+    SCS_STAGING_BOOTSTRAP_CONFIRM=true
+    SCS_STAGING_BOOTSTRAP_DATABASE=<exact target database>
+    SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>
 
 Flags:
   --ttl-seconds       Token lifetime in seconds (default: 86400, min: 300, max: 604800)
@@ -161,6 +170,8 @@ Operator safety:
     DATABASE_URL.
   - DATABASE_URL is never printed or logged.
   - Production requires --confirm-production.
+  - Staging requires an exact database name and purpose-specific approval token;
+    the connected database, session/effective role and verified TLS are checked.
   - The plaintext token is shown exactly once on stdout and never stored.
 `);
       process.exit(0);
@@ -181,6 +192,43 @@ function tokenDigest(plaintext: string): string {
 }
 
 const ISSUANCE_ADVISORY_LOCK_KEY = 0x53435343; // 'SCSC'
+
+/** Verify the purpose-specific target before bootstrap token issuance can mutate anything. */
+export async function assertBootstrapTokenTarget(
+  client: Pick<Client, 'query'>,
+  environment: Environment,
+): Promise<void> {
+  if (environment === 'staging') {
+    // Reuse the purpose-specific staging bootstrap target contract. It verifies
+    // the exact database, operator approval, session/effective identity,
+    // privileged role flags, object ownership and verified TLS on this client.
+    await assertStagingBootstrapTarget(client, 'bootstrap-issue-token');
+    return;
+  }
+
+  if (isProductionLikeEnv(environment)) {
+    const identityResult = await client.query(RUNTIME_DATABASE_IDENTITY_SQL);
+    const identity = identityResult.rows[0];
+    if (!identity) {
+      throw new Error('Operator database identity is unavailable; refusing to issue a bootstrap authorization.');
+    }
+
+    const unsafe: string[] = [];
+    if (identity.session_user !== identity.current_user) unsafe.push('session/effective role mismatch');
+    if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
+    if (identity.session_role_bypassrls || identity.effective_role_bypassrls) unsafe.push('BYPASSRLS');
+    if (identity.session_role_createrole || identity.effective_role_createrole) unsafe.push('CREATEROLE');
+    if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
+    if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
+    if (identity.ssl !== true) unsafe.push('TLS disabled or unverified');
+
+    if (unsafe.length > 0) {
+      throw new Error(
+        `Unsafe operator database identity (${unsafe.join(', ')}); refusing to issue a bootstrap authorization.`,
+      );
+    }
+  }
+}
 
 export async function issueToken(
   options: IssueTokenOptions,
@@ -224,28 +272,7 @@ export async function issueToken(
     await client.connect();
     connected = true;
 
-    if (productionLike) {
-      const identityResult = await client.query(RUNTIME_DATABASE_IDENTITY_SQL);
-      const identity = identityResult.rows[0];
-      if (!identity) {
-        throw new Error('Operator database identity is unavailable; refusing to issue a bootstrap authorization.');
-      }
-
-      const unsafe: string[] = [];
-      if (identity.session_user !== identity.current_user) unsafe.push('session/effective role mismatch');
-      if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
-      if (identity.session_role_bypassrls || identity.effective_role_bypassrls) unsafe.push('BYPASSRLS');
-      if (identity.session_role_createrole || identity.effective_role_createrole) unsafe.push('CREATEROLE');
-      if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
-      if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
-      if (identity.ssl !== true) unsafe.push('TLS disabled or unverified');
-
-      if (unsafe.length > 0) {
-        throw new Error(
-          `Unsafe operator database identity (${unsafe.join(', ')}); refusing to issue a bootstrap authorization.`,
-        );
-      }
-    }
+    await assertBootstrapTokenTarget(client, environment);
 
     await client.query('BEGIN');
 
