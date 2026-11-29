@@ -197,6 +197,125 @@ describe('CartService.addItem selected offer pricing', () => {
   });
 });
 
+function automaticOfferCartFixture() {
+  const offer = {
+    id: 'offer-auto',
+    storeId: 'store-1',
+    productId: 'product-1',
+    variantId: 'variant-1',
+    status: 'ACTIVE',
+    isAvailable: true,
+    moq: 1,
+    orderIncrement: null,
+    priceListId: 'price-list-1',
+  };
+  const existingLine = {
+    id: 'cart-line-existing',
+    cartId: 'cart-1',
+    storeId: 'store-1',
+    variantId: 'variant-1',
+    offerId: 'offer-auto',
+    quantity: 2,
+  };
+  const inserted: any[] = [];
+  const updated: any[] = [];
+  const priceBuilder: Record<string, any> = {};
+  priceBuilder['from'] = () => priceBuilder;
+  priceBuilder['innerJoin'] = () => priceBuilder;
+  priceBuilder['where'] = () => priceBuilder;
+  priceBuilder['orderBy'] = () => priceBuilder;
+  priceBuilder['then'] = (resolve: (rows: unknown[]) => unknown) =>
+    Promise.resolve([
+      {
+        variantId: 'variant-1',
+        minQty: 1,
+        unitPriceMinor: 1000,
+        priceListId: 'price-list-1',
+        priceListName: 'Store price book',
+        currency: 'SAR',
+      },
+    ]).then(resolve);
+
+  const db = {
+    query: {
+      productVariants: {
+        findFirst: vi.fn(async () => ({
+          id: 'variant-1',
+          productId: 'product-1',
+          isActive: true,
+        })),
+        findMany: vi.fn(async () => [{ id: 'variant-1', productId: 'product-1' }]),
+      },
+      products: {
+        findFirst: vi.fn(async () => ({ id: 'product-1', storeId: 'store-1', moq: 1 })),
+      },
+      merchantOffers: {
+        findFirst: vi.fn(async () => offer),
+        findMany: vi.fn(async () => [offer]),
+      },
+      cartItems: {
+        findFirst: vi.fn(async (query: { where: unknown }) => {
+          const predicate = inspect(query.where, { depth: 12, breakLength: Infinity, compact: true });
+          return predicate.includes('offer-auto') ? existingLine : null;
+        }),
+      },
+    },
+    select: vi.fn(() => priceBuilder),
+    update: vi.fn(() => ({
+      set: vi.fn((values: unknown) => ({
+        where: vi.fn(async () => {
+          updated.push(values);
+        }),
+      })),
+    })),
+    insert: vi.fn(() => ({
+      values: vi.fn(async (values: unknown) => {
+        inserted.push(values);
+      }),
+    })),
+  };
+  const svc = new CartService({ db } as any, { resolveApplicable: async () => null } as any);
+  (svc as any).getOrCreateCart = vi.fn(async () => ({ id: 'cart-1', userId: 'buyer-1' }));
+  (svc as any).recalculateTotal = vi.fn(async () => undefined);
+  (svc as any).getActiveCartWithItems = vi.fn(async () => ({ id: 'cart-1', items: [] }));
+  return { svc, db, inserted, updated };
+}
+
+describe('CartService automatic offer line identity', () => {
+  it('merges a repeated add into the existing automatically priced offer line', async () => {
+    const fixture = automaticOfferCartFixture();
+
+    await fixture.svc.addItem('buyer-1', { variantId: 'variant-1', quantity: 1 });
+
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0]).toMatchObject({
+      quantity: 3,
+      priceMinor: 1000,
+      offerId: 'offer-auto',
+      lineTotalMinor: 3000,
+    });
+    expect(fixture.inserted).toHaveLength(0);
+  });
+
+  it('uses the resolved offer identity when batch-adding a repeated line', async () => {
+    const fixture = automaticOfferCartFixture();
+
+    const result = await fixture.svc.addItems('buyer-1', [
+      { variantId: 'variant-1', quantity: 1 },
+    ]);
+
+    expect(result.added).toEqual(['variant-1']);
+    expect(result.skipped).toEqual([]);
+    expect(fixture.updated).toHaveLength(1);
+    expect(fixture.updated[0]).toMatchObject({
+      quantity: 3,
+      offerId: 'offer-auto',
+      lineTotalMinor: 3000,
+    });
+    expect(fixture.inserted).toHaveLength(0);
+  });
+});
+
 describe('CartService.listCartItems', () => {
   it('filters the join by the requested cart', async () => {
     const captured: Captured = {};
