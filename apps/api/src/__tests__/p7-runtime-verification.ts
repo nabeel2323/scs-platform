@@ -3,6 +3,8 @@
  * Real PostgreSQL + real transactions + real concurrency
  */
 import { Pool } from 'pg';
+import { assertLocalUatExecution } from '../../scripts/local-uat-safety';
+import { assertConnectedDatabaseCliTarget, resolveDatabaseCliTarget } from '../../infra/drizzle/cli-target-guard';
 
 const CONN = 'postgresql://scs:scs_dev_2026@localhost:25433/scs_platform';
 let pass = 0, fail = 0, blocked = 0;
@@ -19,10 +21,13 @@ async function main() {
   console.log('  P7 INDEPENDENT RUNTIME RE-VERIFICATION');
   console.log('═══════════════════════════════════════════════════════\n');
 
+  assertLocalUatExecution('p7-runtime-verification.ts', { databaseUrl: CONN });
+  const target = resolveDatabaseCliTarget('migration', CONN);
   const pool = new Pool({ connectionString: CONN });
   const c = await pool.connect();
 
   try {
+    await assertConnectedDatabaseCliTarget(c, target);
     // ── §1 DATABASE ───────────────────────────────────────────────────
     console.log('── §1 Database Verification ──');
     const migCt = await c.query("SELECT count(*) FROM _migration_log");
