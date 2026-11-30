@@ -56,3 +56,50 @@ The inventory is schema-level and not an exhaustive call-site or historical-data
 - PR #175 is closed as superseded; its 12-file feature was ported to a clean branch based on current develop.
 - No DB query, migration, seed, reset, staging release, deployment or worker activation was performed.
 - Do not merge PR #190 while global formatters and only selected write paths use ISO-specific scaling without legacy-data/scale-snapshot compatibility.
+
+
+## Follow-up source audit — frontend formatters and amount-entry paths (30 November 2026)
+
+This follow-up inspected the current `develop` source at `2162014c9dff34a9203364dc3aceb85b64ec56f2` and compared the exact 12-file behavior in draft PR #190. It remains source-only; no database was queried and no historical values were inspected.
+
+### Confirmed persisted arithmetic contract
+
+- Core API order pricing describes all money as integer minor units and performs arithmetic directly on those integers. Cart tier resolution copies `unitPriceMinor` from the price tier; checkout snapshots the same integer values into cart/order/payment/settlement records. No currency-specific scale conversion occurs in these API paths.
+- Payments validate and aggregate integer minor amounts, refunds, commissions, fees and settlement net amounts without currency-scale normalization.
+- Promotions accept fixed discount/minimum-order/maximum-discount values as integer minor amounts. The percentage calculation operates on the same integer total.
+- Shipping fee, minimum-order and free-shipping thresholds are stored/compared as integer minor values. The existing merchant UI labels these as halalas and passes the entered integer directly.
+- The API schemas and reviewed pricing/order/payment/return/settlement/shipping financial paths carry currency codes, but the reviewed amount snapshots do not carry a per-record minor-unit scale/version.
+
+### Formatter parity gap introduced by PR #190
+
+| Surface | Current develop behavior | PR #190 behavior |
+|---|---|---|
+| Shared web formatter (`apps/web/src/components/Shared.tsx`) | `minor / 100`, 2 decimals | Uses ISO currency precision |
+| Mobile shared formatter (`mobile/lib/models/models.dart`) | `minor / 100`, 2 decimals | Uses ISO currency precision |
+| Admin detail formatter (`apps/admin/src/components/detail/formatUtils.ts`) | `minor / 100`, 2 decimals | Unchanged |
+| Admin settlement adjustments and commission pages | `minor / 100`, 2 decimals | Unchanged |
+| Buyer and merchant return detail pages | Hard-coded SYP `minor / 100`, 2 decimals | Unchanged |
+
+Thus, even if the PR #190 ISO formatter changes were correct for newly created values, the same persisted amount would render differently in web/mobile versus admin and return surfaces. The PR does not migrate those remaining readers.
+
+### Offer and other amount-entry paths
+
+- Web merchant offers currently converts the major-unit price input to `basePriceMinor` using `* 100`; PR #190 changes only this path to `10 ** currencyMinorUnits(currency)`.
+- Mobile offer creation currently converts price and compare-at inputs using `* 100`; PR #190 changes these paths to `currencyMinorUnitScale(currency)`.
+- Web Product Studio's offer input is already a raw integer `basePriceMinor`; PR #190 changes its explanatory label and preview divisor to the ISO scale, without introducing a matching versioned scale field in the API/database.
+- Other existing web monetary forms still pass raw integer minor values: promotions minimum order and max discount, and shipping base fee/minimum/free-above thresholds. They do not convert the entered major-unit amount by ISO precision. Their labels/documentation continue to use SAR/halalas assumptions.
+- API catalog offer create/update persists the supplied `basePriceMinor` and `compareAtPriceMinor` unchanged. The price resolver/cart/order paths then copy and snapshot those integers; they do not infer scale from currency.
+
+### Compatibility conclusion
+
+The source evidence reinforces the original blocker: PR #190 changes only selected writers and two shared formatters to ISO precision while the rest of the platform continues to store, calculate and display the legacy fixed-two-decimal integer convention. That creates both historical-data reinterpretation risk and live cross-surface inconsistencies.
+
+**Recommended compatibility-first contract:** retain a platform-wide fixed-two-decimal persisted amount unit for existing `*_minor` fields until a deliberate, versioned ISO-scale migration is designed. Keep ISO 4217 minor-unit metadata for reference/validation only; do not use it to scale existing persisted amounts or the offer write paths. Under that policy, amount formatting remains `minor / 100`, and major-unit inputs continue to write `round(major * 100)` consistently. Currency selectors can still expose the expanded ISO currency list, but must not imply that persisted amounts already use each currency's ISO minor-unit scale.
+
+If the product instead requires true ISO minor-unit persistence, that is a separate platform-wide migration: define a versioned scale snapshot, cover every persisted amount boundary and every web/mobile/admin/API writer and reader, and design historical-data conversion only after an authorized read-only data audit. Do not mix the two contracts.
+
+### Scope still outstanding
+
+- Complete the full API/web/mobile/admin writer-reader matrix for less common financial domains and any imports/exports or external provider payloads.
+- Confirm API validation and documentation for raw `*_minor` inputs are explicit about the current fixed-two-decimal contract.
+- No decision or code change has been applied to PR #190; it remains OPEN / DRAFT / UNMERGED and must not merge while the current mixed-scale implementation remains.
