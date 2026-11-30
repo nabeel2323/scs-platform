@@ -175,3 +175,56 @@ describe('connected local UAT PostgreSQL identity', () => {
     await expect(assertLocalUatDatabaseIdentity(pool, 'm6-uat', 'postgresql://localhost/')).rejects.toThrow(/explicitly name/);
   });
 });
+
+
+describe('Docker-backed demo seed PostgreSQL identity', () => {
+  it('accepts only the fixed database and role over the container Unix socket', () => {
+    expect(() =>
+      assertLocalUatPsqlDatabaseIdentity(
+        'scs_platform|scs|scs|unix-socket',
+        'db:demo',
+        'scs_platform',
+        'scs',
+      ),
+    ).not.toThrow();
+  });
+
+  it('rejects a different connected database', () => {
+    expect(() =>
+      assertLocalUatPsqlDatabaseIdentity(
+        'staging|scs|scs|unix-socket',
+        'db:demo',
+        'scs_platform',
+        'scs',
+      ),
+    ).toThrow(/database does not match/);
+  });
+
+  it('rejects a different login or effective role', () => {
+    for (const output of [
+      'scs_platform|admin|scs|unix-socket',
+      'scs_platform|scs|admin|unix-socket',
+    ]) {
+      expect(() =>
+        assertLocalUatPsqlDatabaseIdentity(output, 'db:demo', 'scs_platform', 'scs'),
+      ).toThrow(/session\/effective role/);
+    }
+  });
+
+  it('rejects TCP connections, including private Docker bridge addresses', () => {
+    expect(() =>
+      assertLocalUatPsqlDatabaseIdentity(
+        'scs_platform|scs|scs|172.18.0.2',
+        'db:demo',
+        'scs_platform',
+        'scs',
+      ),
+    ).toThrow(/Unix socket/);
+  });
+
+  it('rejects malformed identity output', () => {
+    expect(() =>
+      assertLocalUatPsqlDatabaseIdentity('scs_platform|scs', 'db:demo', 'scs_platform', 'scs'),
+    ).toThrow(/invalid result/);
+  });
+});

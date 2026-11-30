@@ -11,7 +11,11 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { assertLocalUatExecution, getActiveDockerEndpoint } from '../../scripts/local-uat-safety';
+import {
+  assertLocalUatExecution,
+  assertLocalUatPsqlDatabaseIdentity,
+  getActiveDockerEndpoint,
+} from '../../scripts/local-uat-safety';
 import crypto from 'node:crypto';
 
 const CONTAINER = 'scs-postgres';
@@ -20,7 +24,8 @@ const DB_NAME = 'scs_platform';
 
 function psql(query: string): string {
   return execFileSync('docker', [
-    'exec', CONTAINER, 'psql', '-U', DB_USER, '-d', DB_NAME, '-t', '-A', '-c', query,
+    'exec', CONTAINER, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-h', '/var/run/postgresql',
+    '-U', DB_USER, '-d', DB_NAME, '-t', '-A', '-c', query,
   ], { encoding: 'utf-8' }).trim();
 }
 
@@ -80,6 +85,14 @@ async function main() {
     throw new Error('db:demo requires SCS_DEMO_SEED_CONFIRM=true in addition to SCS_UAT_CONFIRM=true.');
   }
   console.log('  ✓ Local Docker target and explicit demo-seed confirmations passed');
+
+  // Verify the actual PostgreSQL session before even the first lookup. Force a
+  // Unix socket inside the fixed container so a PGHOST/tunnel cannot redirect psql.
+  const identity = psql(
+    "SELECT current_database(), session_user, current_user, COALESCE(inet_server_addr()::text, 'unix-socket');",
+  );
+  assertLocalUatPsqlDatabaseIdentity(identity, 'db:demo', DB_NAME, DB_USER);
+  console.log('  ✓ Connected PostgreSQL database, login/effective role and Unix socket verified');
 
   // ── 0. Look up role IDs ────────────────────────────────────
   for (const key of ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'MERCHANT_OWNER', 'MERCHANT_STAFF', 'BUYER']) {

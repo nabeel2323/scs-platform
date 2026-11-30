@@ -184,3 +184,31 @@ export async function assertLocalUatDatabaseIdentity(
     throw error;
   }
 }
+
+
+/**
+ * Verify the first Docker-executed psql response before a demo seed performs
+ * any writes. The caller forces a Unix-domain socket inside the fixed local
+ * PostgreSQL container; a TCP server address indicates a different route.
+ */
+export function assertLocalUatPsqlDatabaseIdentity(
+  output: string,
+  scriptName: string,
+  expectedDatabase: string,
+  expectedRole: string,
+): void {
+  const fields = output.trim().split('|');
+  if (fields.length !== 4) {
+    throw new Error(scriptName + ': PostgreSQL identity preflight returned an invalid result.');
+  }
+  const [database, sessionUser, currentUser, serverAddress] = fields;
+  if (database !== expectedDatabase) {
+    throw new Error(scriptName + ': connected PostgreSQL database does not match the fixed demo target.');
+  }
+  if (sessionUser !== expectedRole || currentUser !== expectedRole) {
+    throw new Error(scriptName + ': connected PostgreSQL session/effective role does not match the fixed demo target.');
+  }
+  if (serverAddress !== 'unix-socket') {
+    throw new Error(scriptName + ': demo seed must connect through the PostgreSQL Unix socket inside the local container.');
+  }
+}

@@ -265,6 +265,7 @@ The manually invoked M5/M6 scripts that connect directly to PostgreSQL now fail 
 - Loopback TCP and Unix-socket connections do not need an address pin. If PostgreSQL reports a non-loopback private Docker/network address, set `SCS_UAT_EXPECTED_DB_SERVER_ADDRESS` to that exact server address. The guard rejects public server addresses and rejects unpinned or mismatched private addresses.
 - Never set the expected address to a remote database. A private routed address still depends on the operator ensuring that it belongs to the local development/test environment.
 - `m6-env-check.ts` does not open a direct PostgreSQL connection; it retains its separate API/Redis local-target checks.
+- `src/scripts/demo-data.ts` uses Docker-executed `psql`, requires the local Docker context plus both `SCS_UAT_CONFIRM=true` and `SCS_DEMO_SEED_CONFIRM=true`, forces a Unix socket inside the fixed `scs-postgres` container, and verifies the actual database, login role and effective role before its first lookup or write.
 
 Example for a Docker PostgreSQL container (run locally to inspect the container address; use the actual container name in your environment):
 
