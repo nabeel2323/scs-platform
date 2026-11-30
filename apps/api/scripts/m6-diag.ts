@@ -1,7 +1,7 @@
 /**
  * Diagnostic: capture exact error responses for the 9 failing M6 tests.
  */
-import { Pool } from 'pg';
+import { Client } from 'pg';
 import Redis from 'ioredis';
 import crypto from 'node:crypto';
 import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
@@ -65,7 +65,8 @@ async function api(m: string, p: string, t: string, b?: any) {
 }
 
 async function main() {
-  const pool = new Pool({ connectionString: DB_URL, max: 1 });
+  const pool = new Client({ connectionString: DB_URL });
+  await pool.connect();
   await assertLocalUatDatabaseIdentity(pool, 'm6-diag', DB_URL);
 
   const adminToken = await getToken('admin@scsp.dev', 'Admin@2026!', '+10000000000');
