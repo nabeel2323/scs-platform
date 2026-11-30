@@ -1,5 +1,21 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertBootstrapTokenTarget } from '../../../scripts/bootstrap-issue-token';
+import {
+  assertBootstrapTokenTarget,
+  resolveBootstrapTokenConnectionOptions,
+} from '../../../scripts/bootstrap-issue-token';
+
+const temporaryDirectories: string[] = [];
+
+function makeCaFile(): string {
+  const directory = mkdtempSync(resolve(tmpdir(), 'scs-bootstrap-token-'));
+  temporaryDirectories.push(directory);
+  const path = resolve(directory, 'ca.pem');
+  writeFileSync(path, 'test CA certificate', 'utf8');
+  return path;
+}
 
 const stagingIdentity = {
   session_user: 'scs_bootstrap',
@@ -20,6 +36,64 @@ const stagingIdentity = {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+describe('bootstrap token connection preflight', () => {
+  it('validates development/test target before a PostgreSQL client can be created', () => {
+    vi.stubEnv('SCS_ENVIRONMENT', 'development');
+    vi.stubEnv('SCS_LOCAL_DATABASE_CONFIRM', 'true');
+    vi.stubEnv('SCS_LOCAL_DATABASE', 'scs_platform');
+    vi.stubEnv('SCS_LOCAL_DATABASE_ROLE', 'scs_local_admin');
+
+    expect(() => resolveBootstrapTokenConnectionOptions(
+      'postgresql://scs:secret@db.example.com:5432/scs_platform',
+      'development',
+      false,
+    )).toThrow(/loopback PostgreSQL hosts/);
+  });
+
+  it('requires the exact staging database path and CA before connecting', () => {
+    vi.stubEnv('SCS_ENVIRONMENT', 'staging');
+    vi.stubEnv('SCS_STAGING_BOOTSTRAP_CONFIRM', 'true');
+    vi.stubEnv('SCS_STAGING_BOOTSTRAP_DATABASE', 'scs_staging');
+    vi.stubEnv('SCS_STAGING_BOOTSTRAP_APPROVAL', 'I_APPROVE_STAGING_BOOTSTRAP:scs_staging');
+
+    expect(() => resolveBootstrapTokenConnectionOptions(
+      'postgres://scs:secret@db.example.com:5432/production',
+      'staging',
+      false,
+    )).toThrow(/DATABASE_URL database path does not match/);
+
+    const caFile = makeCaFile();
+    vi.stubEnv('PGSSLROOTCERT', caFile);
+    expect(resolveBootstrapTokenConnectionOptions(
+      'postgres://scs:secret@db.example.com:5432/scs_staging',
+      'staging',
+      false,
+    )).toEqual({ ssl: { ca: 'test CA certificate', rejectUnauthorized: true } });
+  });
+
+  it('requires production confirmation before constructing a client', () => {
+    vi.stubEnv('SCS_ENVIRONMENT', 'production');
+    expect(() => resolveBootstrapTokenConnectionOptions(
+      'postgres://scs:secret@db.example.com:5432/scs_production',
+      'production',
+      false,
+    )).toThrow(/--confirm-production/);
+  });
+
+  it('enables verified TLS for explicitly confirmed production issuance', () => {
+    vi.stubEnv('SCS_ENVIRONMENT', 'production');
+    expect(resolveBootstrapTokenConnectionOptions(
+      'postgres://scs:secret@db.example.com:5432/scs_production',
+      'production',
+      true,
+    )).toEqual({ ssl: { rejectUnauthorized: true } });
+  });
 });
 
 describe('bootstrap token target preflight', () => {
