@@ -140,7 +140,7 @@ export async function assertLocalUatDatabaseIdentity(
   let expectedDatabase: string;
   let expectedRole: string;
   try {
-    expectedDatabase = decodeURIComponent(parsed.pathname.replace(/^\\//, ''));
+    expectedDatabase = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
     expectedRole = decodeURIComponent(parsed.username);
   } catch {
     throw new Error(scriptName + ': DATABASE_URL contains invalid encoded identity values.');
