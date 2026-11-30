@@ -1,9 +1,10 @@
 import { Pool } from 'pg';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 const DB_URL = 'postgresql://scs:scs_dev_2026@localhost:5432/scs_platform';
 assertLocalUatExecution('m6-clean', { databaseUrl: DB_URL });
-const p = new Pool({ connectionString: DB_URL });
+const p = new Pool({ connectionString: DB_URL, max: 1 });
 async function main() {
+  await assertLocalUatDatabaseIdentity(p, 'm6-clean', DB_URL);
   console.log('Cleaning M6 test data...');
   // Clean in dependency order
   const tables = [
