@@ -1,3 +1,5 @@
+> **Historical / superseded (2026-11-30):** This map predates the outbox containment work and describes a generic polling dispatcher that is no longer active. OutboxDispatcher currently persists events only; it does not poll or mark events dispatched. Carrier events are owned by ShippingCarrierWorker. Use [OUTBOX-EVENT-OWNERSHIP-INVENTORY.md](./OUTBOX-EVENT-OWNERSHIP-INVENTORY.md) and [OUTBOX-DISPATCH-SAFETY-2026-11-25.md](./OUTBOX-DISPATCH-SAFETY-2026-11-25.md) for the current operating model.
+
 # Outbox Event Ownership Map
 
 **Date:** 18 November 2026  
