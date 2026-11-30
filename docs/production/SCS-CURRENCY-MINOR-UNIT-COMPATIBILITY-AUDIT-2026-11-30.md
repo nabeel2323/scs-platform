@@ -70,6 +70,21 @@ A bounded follow-up inspected representative web entrypoints and API domain serv
 
 No database was queried, no rows or currency distribution were inspected, and no code, migration, or runtime behavior was changed as part of this source review.
 
+### Additional admin and mobile callsites
+
+A second bounded pass included the active `mobile/` tree and admin application (not the archived scratch copy under `.m73b6-scratch/`).
+
+| Area | Observed behavior | Compatibility implication |
+|---|---|---|
+| Mobile shared formatter | `mobile/lib/models/models.dart` implements `formatMinor` as `minor / 100` with two decimal places. | The mobile app's common display path is fixed-2, not ISO-scale-aware. |
+| Mobile offer creation/edit | `mobile/lib/screens/merchant/offer_create_screen.dart` converts base and compare-at major-unit inputs with `*100`; `offer_detail_screen.dart` displays edit values with `/100` and writes updates with `*100`. | Both mobile offer creation and edit remain fixed-2 across selected currencies. |
+| Mobile cart/checkout/orders | `cart_screen.dart`, `checkout_screen.dart` and `order_detail_screen.dart` route cart, delivery, tax, order, refund and line-item amounts through `formatMinor`. | A shared formatter change affects mobile commerce and refund surfaces broadly. |
+| Admin commission/settlement | `apps/admin/src/app/commission/page.tsx`, `settlements/page.tsx` and `settlement-adjustments/page.tsx` format integer values with `/100`. | Admin financial oversight also assumes fixed-2. |
+| Admin payments/refunds | `apps/admin/src/app/payments/page.tsx` formats refunds with `/100` and defaults missing currency to SYP; `returns/[id]/page.tsx` divides refund values by 100. | Admin refund views repeat fixed-2 assumptions and fallback currency behavior. |
+| Admin offer analytics | `apps/admin/src/app/offers-kpis/page.tsx` formats revenue with `/100`; `offers-trend/page.tsx` uses `/100` in its revenue formatter. | Analytics and KPI displays would also be reinterpreted by a global scale switch. |
+
+This confirms that the scale contract is shared across active web, mobile, admin and API layers. The bounded scan did not include every DTO, API adapter, discount/promotion/tax rule, or every admin/mobile feature; the complete writer-reader ledger remains outstanding.
+
 ## Required decision and safe implementation sequence
 
 1. **Choose the canonical contract.** Explicitly decide whether all platform amounts use a fixed two-decimal platform unit, or whether they use ISO 4217 minor units per currency. Do not mix the two.
