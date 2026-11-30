@@ -110,6 +110,16 @@ describe('connected local UAT PostgreSQL identity', () => {
     }), 'm6-uat', localDatabaseUrl)).resolves.toBeUndefined();
   });
 
+  it('rejects a missing or malformed connected server address', async () => {
+    for (const identity of [
+      { current_database: 'scs_platform', session_user: 'scs', current_user: 'scs' },
+      { current_database: 'scs_platform', session_user: 'scs', current_user: 'scs', server_address: 42 },
+    ]) {
+      await expect(assertLocalUatDatabaseIdentity(clientWithIdentity(identity), 'm6-uat', localDatabaseUrl))
+        .rejects.toThrow(/server address is missing or malformed/);
+    }
+  });
+
   it('rejects a connection forwarded to a different database', async () => {
     await expect(assertLocalUatDatabaseIdentity(clientWithIdentity({
       current_database: 'staging',

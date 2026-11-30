@@ -162,6 +162,11 @@ export async function assertLocalUatDatabaseIdentity(
       throw new Error(scriptName + ': connected PostgreSQL session/effective role does not match DATABASE_URL.');
     }
     const serverAddress = identity['server_address'];
+    // PostgreSQL returns NULL for Unix-socket sessions and a string for TCP.
+    // Missing or non-string values are not proof of a local transport.
+    if (serverAddress !== null && typeof serverAddress !== 'string') {
+      throw new Error(scriptName + ': connected PostgreSQL server address is missing or malformed.');
+    }
     if (typeof serverAddress === 'string') {
       const normalizedAddress = serverAddress.toLowerCase();
       const isLoopback =
