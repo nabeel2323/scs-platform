@@ -13,10 +13,10 @@ import { acquireMigrationLock, releaseMigrationLock } from './migration-lock';
 import { DEV_MIGRATION_EXCLUSIONS } from './migration-config';
 import { setOperatorActorContext } from './operator-actor-context';
 import {
-  assertConnectedDatabaseCliTarget,
-  type DatabaseCliTargetPolicy,
-} from '../../../infra/drizzle/cli-target-guard';
-import { resolveRuntimeDatabaseTarget } from './runtime-database-target';
+  assertConnectedRuntimeDatabaseTarget,
+  resolveRuntimeDatabaseTarget,
+  type RuntimeDatabaseTargetPolicy,
+} from './runtime-database-target';
 import {
   logRuntimeDatabaseIdentity,
   RUNTIME_DATABASE_IDENTITY_SQL,
@@ -310,7 +310,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       try {
         const client = await this.pool.connect();
         try {
-          await assertConnectedDatabaseCliTarget(client, localDatabaseTarget);
+          await assertConnectedRuntimeDatabaseTarget(client, localDatabaseTarget);
         } finally {
           client.release();
         }
@@ -377,7 +377,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private async runDevMigrationsAndSeed(
     connectionString: string,
     sslCaFile: string | undefined,
-    target: DatabaseCliTargetPolicy,
+    target: RuntimeDatabaseTargetPolicy,
   ): Promise<void> {
     const bootstrapPool = new Pool({
       connectionString,
@@ -396,7 +396,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     let migrationLockAcquired = false;
     try {
       client = await bootstrapPool.connect();
-      await assertConnectedDatabaseCliTarget(client, target);
+      await assertConnectedRuntimeDatabaseTarget(client, target);
       await client.query('SELECT 1'); // prove connectivity
       await acquireMigrationLock(client);
       migrationLockAcquired = true;
