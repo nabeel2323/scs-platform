@@ -11,7 +11,7 @@
  * Offer duplicate race:
  * - Concurrent offer creation for same (store, variant) → at most 1 succeeds
  */
-import { Pool } from 'pg';
+import { Client } from 'pg';
 import Redis from 'ioredis';
 import crypto from 'node:crypto';
 import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
@@ -24,7 +24,7 @@ assertLocalUatExecution('m6.1-security-regression', {
   apiUrl: API,
   redisUrl: REDIS_URL,
 });
-const pool = new Pool({ connectionString: DB_URL, max: 1 });
+const pool = new Client({ connectionString: DB_URL });
 
 // ── Auth ────────────────────────────────────────────────────
 
@@ -97,6 +97,7 @@ function rec(id: string, name: string, status: string, detail: string) {
 // ── Main ────────────────────────────────────────────────────
 
 async function main() {
+  await pool.connect();
   await assertLocalUatDatabaseIdentity(pool, 'm6.1-security-regression', DB_URL);
   console.log('=== M6.1 SECURITY REGRESSION + OFFER RACE ===\n');
 
