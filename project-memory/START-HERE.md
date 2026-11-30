@@ -1,3 +1,16 @@
+## Latest continuation — 30 November 2026 (manual UAT connected-session hardening PR #195)
+
+- Opened draft PR #195: `https://github.com/nabeel2323/scs-platform/pull/195`, branch `hardening/local-uat-connected-db-identity`, base `develop`. This remains a separate review unit; do not merge automatically.
+- Added `assertLocalUatDatabaseIdentity` to `apps/api/scripts/local-uat-safety.ts`. It reads `current_database()`, `session_user`, `current_user`, and `inet_server_addr()` on the connected PostgreSQL session; compares database and login/effective role to the explicit `DATABASE_URL`; rejects publicly addressed PostgreSQL backends; and releases the checked-out connection. Checked scripts configure their pools with `max: 1` so subsequent pool queries reuse the verified session while it remains healthy.
+- Added unit cases for matching DB/roles on Docker private bridge IP, Unix sockets, wrong database, changed session/effective role, public backend address, and malformed/incomplete URLs.
+- Connected-session verification was added to 9 direct-PG manual UAT scripts: M5 roundtrip, M5 UAT run, M5 UAT verification, M6 diagnostics, M6 OTP inspection, M6 UAT run, M6 admin restore, M6.1 inventory concurrency, and M6.1 security regression.
+- Two destructive utility scripts, `m6-clean.ts` and `m6-fix-cart-constraint.ts`, were intentionally not modified: the repository write safety gate blocked edits to their SQL-destructive source. Their existing environment/URL preflight remains, but they are not covered by the new connected-session check. Handle them in a separate reviewed refactor that isolates destructive actions behind an explicit verified-target boundary; do not claim all M5/M6 direct-PG scripts are fully covered yet.
+- Residual limitation: a private remote PostgreSQL server reachable through a private tunnel may report a private address and can still match the expected database and role. SQL identity and private-address filtering cannot prove physical locality. The helper documents this; an exact backend address/instance fingerprint policy would be needed for stronger tunnel resistance.
+- No UAT script was run, no database was queried or changed, and no staging/production action was taken. PR CI run #1926 / `46418751326` was triggered automatically by PR creation and is being monitored; no manual CI dispatch.
+- PR #192, #193, #190 and #138 remain untouched and unmerged. Do not merge/promote without the established review and authorization boundary.
+
+---
+
 ## Latest continuation — 30 November 2026 (currency callsite audit expanded; exact-head CI rechecked)
 
 - Refreshed GitHub state: `develop` is at `24582342c52ee922af7c2bdfa694fc783a05bf49`. The immediately preceding code head `88b65859f0cb7e278df359a81432b9d0bc817097` passed develop CI run #1912 / `46361513111` with all 10 mandatory jobs green: Lint & Typecheck, Mobile, Migration Full Apply, Boundary Lint, Unit/Coverage, Web/Admin Tests, Integration Tests, Build, Contract Spec & Codegen, and Container Build & Smoke. k6 and staging release were skipped by policy. The two commits after that validated code head are documentation-only checkpoint/audit updates marked `[skip ci]`; no code changed after the green run.
