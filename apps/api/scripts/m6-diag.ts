@@ -4,7 +4,7 @@
 import { Pool } from 'pg';
 import Redis from 'ioredis';
 import crypto from 'node:crypto';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 
 const API = 'http://localhost:3000/v1';
 const DB_URL = 'postgresql://scs:scs_dev_2026@localhost:5432/scs_platform';
@@ -65,7 +65,8 @@ async function api(m: string, p: string, t: string, b?: any) {
 }
 
 async function main() {
-  const pool = new Pool({ connectionString: DB_URL });
+  const pool = new Pool({ connectionString: DB_URL, max: 1 });
+  await assertLocalUatDatabaseIdentity(pool, 'm6-diag', DB_URL);
 
   const adminToken = await getToken('admin@scsp.dev', 'Admin@2026!', '+10000000000');
   const adminPayload = JSON.parse(Buffer.from(adminToken.split('.')[1], 'base64').toString());
