@@ -1,9 +1,23 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   assertStagingBootstrapTarget,
+  resolveStagingBootstrapTarget,
   setStagingBootstrapActorContext,
   type StagingBootstrapIdentity,
 } from '../../../../scripts/staging-bootstrap-safety';
+
+const temporaryDirectories: string[] = [];
+
+function makeCaFile(): string {
+  const directory = mkdtempSync(resolve(tmpdir(), 'scs-staging-bootstrap-'));
+  temporaryDirectories.push(directory);
+  const path = resolve(directory, 'ca.pem');
+  writeFileSync(path, 'test CA certificate\n', 'utf8');
+  return path;
+}
 
 const safeIdentity: StagingBootstrapIdentity = {
   session_user: 'scs_bootstrap',
@@ -38,6 +52,58 @@ describe('staging bootstrap target guard', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    for (const directory of temporaryDirectories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+
+  it('rejects a non-staging environment before any connection is possible', () => {
+    vi.stubEnv('SCS_ENVIRONMENT', 'production');
+    expect(() => resolveStagingBootstrapTarget(
+      'postgres://user:pass@db.example/scs_staging',
+      '/missing/ca.pem',
+    )).toThrow(/SCS_ENVIRONMENT=staging/);
+  });
+
+  it('requires explicit confirmation and exact database approval before connecting', () => {
+    vi.stubEnv('SCS_STAGING_BOOTSTRAP_CONFIRM', 'false');
+    expect(() => resolveStagingBootstrapTarget(
+      'postgres://user:pass@db.example/scs_staging',
+      '/missing/ca.pem',
+    )).toThrow(/SCS_STAGING_BOOTSTRAP_CONFIRM/);
+
+    vi.stubEnv('SCS_STAGING_BOOTSTRAP_CONFIRM', 'true');
+    vi.stubEnv('SCS_STAGING_BOOTSTRAP_APPROVAL', 'I_APPROVE_STAGING_BOOTSTRAP:another_db');
+    expect(() => resolveStagingBootstrapTarget(
+      'postgres://user:pass@db.example/scs_staging',
+      '/missing/ca.pem',
+    )).toThrow(/APPROVAL/);
+  });
+
+  it('rejects a URL database path that differs from the approved database before connecting', () => {
+    expect(() => resolveStagingBootstrapTarget(
+      'postgres://user:pass@db.example/scs_production',
+      '/missing/ca.pem',
+    )).toThrow(/DATABASE_URL database path does not match/);
+  });
+
+  it('validates CA material and returns it for verified TLS connection options', () => {
+    const caFile = makeCaFile();
+    expect(resolveStagingBootstrapTarget(
+      'postgres://user:pass@db.example/scs_staging',
+      caFile,
+    )).toEqual({
+      expectedDatabase: 'scs_staging',
+      ca: 'test CA certificate\\n',
+    });
+  });
+
+  it('rejects missing CA material before connecting', () => {
+    expect(() => resolveStagingBootstrapTarget(
+      'postgres://user:pass@db.example/scs_staging',
+      '/missing/ca.pem',
+    )).toThrow(/PGSSLROOTCERT/);
   });
 
   it('sets a transaction-local bootstrap principal for staging CLI work', async () => {
