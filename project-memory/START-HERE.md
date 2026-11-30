@@ -1,3 +1,13 @@
+## Latest checkpoint — 30 November 2026 (currency-scale audit PR opened)
+
+- PR #194 — [expanded currency minor-unit compatibility audit](https://github.com/nabeel2323/scs-platform/pull/194) — OPEN / DRAFT / UNMERGED, documentation-only, based on current `develop`. It records the cross-surface fixed-two-decimal contract evidence, mobile offer/price-list editor gaps, Aramex provider `*100`/`/100` conversions and API scale-documentation gaps. No code or behavior changes, and no CI is expected for its `[skip ci]` documentation commits.
+- PR #190 remains OPEN / DRAFT / UNMERGED; it is 13 commits ahead and 33 behind current develop. Its mixed ISO-scale arithmetic is not safe to merge. PR #194 is the review record for the blocker; do not merge #190 until the scale contract and historical compatibility are resolved.
+- Compatibility-first recommendation: preserve fixed-two-decimal persisted `*_minor` values; treat ISO precision as reference metadata only until a versioned platform-wide migration and authorized historical-data audit are designed. No product decision or code change has been applied.
+- PR #192 remains draft with exact code-head CI #1915 green (10/10 mandatory). PR #193 remains draft with exact code-head CI #1925 green (10/10 mandatory, including container smoke). Neither was merged. No database or staging operation, migration, seed, provider call, worker activation, deployment or release was performed.
+- Continue the remaining source-only import/export/provider and money reader/writer inventory; do not run a historical data query or modify PR #190 arithmetic until the scale contract is decided. Keep PR #138 protected and do not merge it wholesale. Avoid redundant CI and routine per-step approval questions.
+
+---
+
 ## Latest checkpoint — 30 November 2026 (currency-scale audit expanded; compatibility decision pending)
 
 - PR #192 (outbox state/event atomicity) remains OPEN / DRAFT / UNMERGED at `f691ff79642ec07efa7054c776638a26749cdcb7`. Exact code-head CI #1915 (`46373516343`) passed all 10 mandatory jobs; only docs-only `[skip ci]` commits followed. Do not merge automatically.
