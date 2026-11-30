@@ -97,7 +97,7 @@ export interface LocalUatDatabasePool {
   }>;
 }
 
-function isLocalOrPrivateDatabaseAddress(address: string): boolean {
+function isPrivateDatabaseAddress(address: string): boolean {
   const normalized = address.toLowerCase().split('%')[0];
   if (normalized === '::1' || normalized === '::' || normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe80:')) return true;
   const mappedIpv4 = normalized.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/)?.[1];
@@ -167,8 +167,18 @@ export async function assertLocalUatDatabaseIdentity(
       throw new Error(scriptName + ': connected PostgreSQL session/effective role does not match DATABASE_URL.');
     }
     const serverAddress = identity.server_address;
-    if (typeof serverAddress === 'string' && !isLocalOrPrivateDatabaseAddress(serverAddress)) {
-      throw new Error(scriptName + ': connected PostgreSQL server has a public address; refusing possible remote tunnel.');
+    if (typeof serverAddress === 'string') {
+      const normalizedAddress = serverAddress.toLowerCase();
+      const isLoopback = normalizedAddress === '::1' || normalizedAddress === '127.0.0.1' || normalizedAddress.startsWith('127.');
+      if (!isLoopback) {
+        if (!isPrivateDatabaseAddress(serverAddress)) {
+          throw new Error(scriptName + ': connected PostgreSQL server has a public address; refusing possible remote tunnel.');
+        }
+        const expectedServerAddress = process.env['SCS_UAT_EXPECTED_DB_SERVER_ADDRESS']?.trim().toLowerCase();
+        if (!expectedServerAddress || expectedServerAddress !== normalizedAddress) {
+          throw new Error(scriptName + ': non-loopback PostgreSQL server address must exactly match SCS_UAT_EXPECTED_DB_SERVER_ADDRESS.');
+        }
+      }
     }
   } finally {
     client.release();
