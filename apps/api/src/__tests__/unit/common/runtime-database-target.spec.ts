@@ -27,6 +27,21 @@ describe('runtime database target guard', () => {
     });
   });
 
+  it('rejects a host query override even when the URL authority is loopback', () => {
+    const env = {
+      SCS_ENVIRONMENT: 'development',
+      SCS_LOCAL_DATABASE_CONFIRM: 'true',
+      SCS_LOCAL_DATABASE: 'scs_platform',
+      SCS_LOCAL_DATABASE_ROLE: 'scs',
+    } as NodeJS.ProcessEnv;
+
+    expect(() => resolveRuntimeDatabaseTarget(
+      'development',
+      'postgres://scs:pw@localhost:5432/scs_platform?host=staging.example',
+      env,
+    )).toThrow('host query overrides');
+  });
+
   it('rejects a remote database URL before a runtime pool can be created', () => {
     const env = {
       SCS_ENVIRONMENT: 'development',

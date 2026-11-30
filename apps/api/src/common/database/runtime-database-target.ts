@@ -25,6 +25,12 @@ function assertLoopback(connectionString: string, environment: 'development' | '
   if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
     throw new Error('DATABASE_URL must use the postgres or postgresql protocol.');
   }
+  // node-postgres connection-string parsing honors the `host` query parameter,
+  // which can override the authority hostname. Reject it rather than validating
+  // one host here and connecting to another host when the pool is created.
+  if (parsed.searchParams.has('host')) {
+    throw new Error('DATABASE_URL host query overrides are not permitted for local runtime database access.');
+  }
   const allowed = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
   if (environment === 'development') {
     for (const host of (env['SCS_LOCAL_DATABASE_HOSTS'] ?? '').split(',')) {
