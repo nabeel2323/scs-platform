@@ -123,30 +123,30 @@ export async function assertLocalUatDatabaseIdentity(
   scriptName: string,
   databaseUrl: string,
 ): Promise<void> {
-  let parsed: URL;
   try {
-    parsed = new URL(databaseUrl);
-  } catch {
-    throw new Error(scriptName + ': DATABASE_URL must be a valid PostgreSQL URL.');
-  }
-  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
-    throw new Error(scriptName + ': DATABASE_URL must use PostgreSQL.');
-  }
-  assertLocalUrl(databaseUrl, 'DATABASE_URL', LOCAL_DATABASE_HOSTS);
+    let parsed: URL;
+    try {
+      parsed = new URL(databaseUrl);
+    } catch {
+      throw new Error(scriptName + ': DATABASE_URL must be a valid PostgreSQL URL.');
+    }
+    if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
+      throw new Error(scriptName + ': DATABASE_URL must use PostgreSQL.');
+    }
+    assertLocalUrl(databaseUrl, 'DATABASE_URL', LOCAL_DATABASE_HOSTS);
 
-  let expectedDatabase: string;
-  let expectedRole: string;
-  try {
-    expectedDatabase = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
-    expectedRole = decodeURIComponent(parsed.username);
-  } catch {
-    throw new Error(scriptName + ': DATABASE_URL contains invalid encoded identity values.');
-  }
-  if (!expectedDatabase || !expectedRole) {
-    throw new Error(scriptName + ': DATABASE_URL must explicitly name the expected database and role.');
-  }
+    let expectedDatabase: string;
+    let expectedRole: string;
+    try {
+      expectedDatabase = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
+      expectedRole = decodeURIComponent(parsed.username);
+    } catch {
+      throw new Error(scriptName + ': DATABASE_URL contains invalid encoded identity values.');
+    }
+    if (!expectedDatabase || !expectedRole) {
+      throw new Error(scriptName + ': DATABASE_URL must explicitly name the expected database and role.');
+    }
 
-  try {
     const result = await client.query(`
       SELECT
         current_database()::text AS current_database,
