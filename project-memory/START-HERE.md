@@ -1,3 +1,16 @@
+## Latest continuation — 30 November 2026 (PR #193 memory conflict resolved; PR #195 validation pending)
+
+- Project-memory checkpoint synchronized across `develop`, PR #193 and PR #195 so these branches no longer conflict on `project-memory/START-HERE.md`. Develop checkpoint commit: `1216f10cf5e8ed7521766053d7145040d987c65b`; branch-only sync commits are documentation-only and use `[skip ci]`.
+- PR #193 latest branch head `87fc86575092af2aa0e98ca2f6c672e5c13d54aa` contains the already-validated runtime DB guard code plus a memory-only sync. Exact code head `73b0561205246c6e0fa9242cdd748d7449922a5c` passed all 10 mandatory CI jobs in run #1925. Its prior mergeability conflict was solely the shared memory file; after syncing, GitHub reports mergeable=true (state unstable). Keep it draft and do not merge automatically.
+- PR #195 latest branch head `f186d0aa6dad7012542805eff242dfda07d4ec5f`; latest code commit `49f0cc88a0b159e4ab2f09b4fa2761728d00c6c2` adds the Docker-exec `db:demo` identity gate. Previous code head `79b6c57e9514aa179bdcf48ee8e400f75576a326` passed all 10 mandatory CI jobs in run #1948, but that run does not cover the later `db:demo` changes. No new Actions run has appeared for the latest code despite a PR reopen event; treat the added psql identity gate as awaiting exact-head CI. Vercel preview statuses currently report free-plan deployment-rate-limit failures; these are not GitHub Actions results.
+- PR #195 remains OPEN / DRAFT / UNMERGED and is mergeable against develop after memory synchronization. Keep it separate from PR #193. Do not mark the new code CI-green until an exact-head run passes.
+- The Docker demo seeder now forces `psql` through the Unix socket at `/var/run/postgresql` in the fixed `scs-postgres` container and verifies database, session role and effective role before any lookup/write. Unit tests cover expected identity, DB/role mismatches, TCP rejection and malformed output. No demo/UAT script was run.
+- No database was contacted or queried; no migration, seed, reset, staging/production action, deployment, provider call, worker activation or release occurred. PR #192/#193/#190/#138 remain separate draft review units; do not merge automatically or promote develop to main.
+
+**Next:** obtain exact-head CI validation for PR #195's new `db:demo` guard. If the connector still does not trigger Actions, keep validation explicitly pending rather than treating older CI or Vercel statuses as a substitute. Keep PR #193 separate and review-ready after its existing code CI result.
+
+---
+
 ## Latest continuation — 30 November 2026 (Docker demo-seed identity gate added to PR #195)
 
 - PR #195 latest code commit `49f0cc88a0b159e4ab2f09b4fa2761728d00c6c2` extends the local-UAT safety change to the Docker-exec demo seeder `apps/api/src/scripts/demo-data.ts`. In addition to its local Docker context, `SCS_ENVIRONMENT`, `SCS_UAT_CONFIRM=true` and `SCS_DEMO_SEED_CONFIRM=true` gates, it forces `psql` through `/var/run/postgresql` inside the fixed `scs-postgres` container and checks `current_database()`, `session_user`, `current_user`, and Unix-socket transport before the first lookup or write. Unit tests cover matching/mismatched database and roles, TCP rejection and malformed identity output. The M6 UAT guide and PR description were updated.
