@@ -13,6 +13,11 @@ import { acquireMigrationLock, releaseMigrationLock } from './migration-lock';
 import { DEV_MIGRATION_EXCLUSIONS } from './migration-config';
 import { setOperatorActorContext } from './operator-actor-context';
 import {
+  assertConnectedDatabaseCliTarget,
+  type DatabaseCliTargetPolicy,
+} from '../../../infra/drizzle/cli-target-guard';
+import { resolveRuntimeDatabaseTarget } from './runtime-database-target';
+import {
   logRuntimeDatabaseIdentity,
   RUNTIME_DATABASE_IDENTITY_SQL,
   type RuntimeDatabaseIdentity,
@@ -275,6 +280,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       nodeEnv,
       url: process.env['DATABASE_URL'],
     });
+    // Development/test startup automatically applies migrations and RBAC seed data.
+    // Require the same exact local database/role contract as the standalone migration
+    // CLI before opening a write-capable runtime or bootstrap pool.
+    const localDatabaseTarget = resolveRuntimeDatabaseTarget(nodeEnv, connectionString);
 
     const sslCaFile = process.env['PGSSLROOTCERT'];
     // Deployed environments must use verified TLS even when a CA file is not
@@ -296,6 +305,20 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       connectionTimeoutMillis: 10_000,
       ...(ssl && { ssl }),
     });
+
+    if (localDatabaseTarget) {
+      try {
+        const client = await this.pool.connect();
+        try {
+          await assertConnectedDatabaseCliTarget(client, localDatabaseTarget);
+        } finally {
+          client.release();
+        }
+      } catch (error) {
+        await this.pool.end().catch(() => undefined);
+        throw error;
+      }
+    }
 
     // Use the shared diagnostic query, but keep the production startup gate here:
     // diagnostics may be non-fatal in development; an unverified identity is fatal
@@ -333,7 +356,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
     // Auto-migrate and seed in development mode so debugging "just works".
     if (nodeEnv === 'development' || nodeEnv === 'test') {
-      await this.runDevMigrationsAndSeed(connectionString, sslCaFile);
+      if (!localDatabaseTarget) {
+        throw new Error('Development/test database target was not validated; refusing automatic migrations and seed.');
+      }
+      await this.runDevMigrationsAndSeed(connectionString, sslCaFile, localDatabaseTarget);
     }
 
     this.db = drizzle(this.pool, { schema });
@@ -351,6 +377,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private async runDevMigrationsAndSeed(
     connectionString: string,
     sslCaFile: string | undefined,
+    target: DatabaseCliTargetPolicy,
   ): Promise<void> {
     const bootstrapPool = new Pool({
       connectionString,
@@ -369,6 +396,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     let migrationLockAcquired = false;
     try {
       client = await bootstrapPool.connect();
+      await assertConnectedDatabaseCliTarget(client, target);
       await client.query('SELECT 1'); // prove connectivity
       await acquireMigrationLock(client);
       migrationLockAcquired = true;
