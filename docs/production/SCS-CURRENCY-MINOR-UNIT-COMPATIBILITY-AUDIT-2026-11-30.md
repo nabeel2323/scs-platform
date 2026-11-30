@@ -179,3 +179,14 @@ The source trace now identifies the store currency field:
 - The generic pricing controller checks caller access to `input.storeId` and delegates creation; the service create path itself writes the supplied/default currency and does not visibly compare it with the store's currency.
 
 Because stores themselves also default to SAR, this may be benign for a SAR-only deployment and may have been intentional. It is nevertheless an inconsistency for stores explicitly configured with another currency: a price list can be created with SAR by omission even when the owning store has a different currency. This is a confirmed source-level behavior, not a claim about the current database distribution. A safe implementation must decide whether price-list currency is intentionally independent of store currency (valid for multi-currency lists) or should default to the owning store currency, and then apply one consistent rule to API creation and CSV-import auto-creation. Do not silently force equality if multi-currency price lists are a supported product feature.
+
+### Store currency lifecycle and price-list coupling
+
+The merchant service adds two further facts to the default review:
+
+- Store creation accepts an optional currency and defaults it to SAR.
+- Store update permits changing `stores.currency` directly; the reviewed update path does not cascade a currency change to price lists or rewrite price tiers. That may be correct if price lists intentionally retain their own currency, but it means store currency is not a reliable substitute for each price list's currency after creation.
+- Pricing list creation independently accepts an optional currency and defaults to SAR; catalog CSV auto-creation independently defaults to SAR. The current source therefore has three separate currency-default points: store creation, price-list creation, and import-created price list.
+- The system returns store currency in store-facing responses, while pricing responses return each price list's currency. That separation supports the possibility that a store can own price lists denominated in currencies different from the store's default.
+
+Recommended product/API rule to resolve before implementation: define `stores.currency` as the store's default/display currency, while each price list's `currency` is authoritative for its tier amounts. When creating a price list, either require explicit currency or default it from the store's current currency; CSV import should use the same rule. A later store-currency update must not mutate existing price-list currencies or price-tier amounts. If the intended model is single-currency-only, enforce that explicitly and design a controlled transition rather than silently cascading updates. This is a contract recommendation, not an applied change.
