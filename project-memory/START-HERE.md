@@ -1435,3 +1435,10 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Reconfirmed PR #192 exact code-head run #1915 (`46373516343`) SUCCESS on `db5719fe3beb0e75c7219cd595e2a03e5876b6cf`, and PR #193 exact code-head run #1925 (`46380102901`) SUCCESS on `73b0561205246c6e0fa9242cdd748d7449922a5c`. Both have later documentation-only `[skip ci]` heads; these runs validate their code commits, not the later docs-only commits.
 - PR #190, #192, #193 and #194 are all still OPEN / DRAFT / UNMERGED. PR #190 remains blocked by mixed money-scale behavior; PR #192 and #193 remain separate remediation drafts; PR #194 remains documentation-only. No merge was performed.
 - The latest PR #194 docs/memory commits use `[skip ci]`; no redundant CI run was triggered. No database or staging operation, migration, seed, reset, deployment, provider call, worker activation or release occurred.
+
+## 30 November 2026 — authoritative store currency and price-list defaults (source-only)
+
+- Confirmed `stores.currency` is a required 3-character field with SAR database default in `apps/api/src/modules/merchant/merchant.schema.ts`.
+- `PricingService.createPriceList` defaults omitted currency to SAR instead of resolving the owning store's currency; merchant CSV import's `getOrCreateDefaultPriceList` also creates missing lists with SAR. The generic controller checks store access but the reviewed create path does not compare the supplied/default list currency to the store currency.
+- This is a source-level inconsistency for explicitly non-SAR stores, not proof of any mislabelled current rows. Before fixing it, decide whether price lists may intentionally use a currency independent of store currency (multi-currency price lists) or must inherit the store currency by default. If both are supported, default from the store but allow explicit validated overrides; keep API and import creation behavior consistent. Do not silently force equality without confirming product semantics.
+- Updated PR #194's audit document. Documentation-only; no database read/write, import/export, CI, provider call or deployment.
