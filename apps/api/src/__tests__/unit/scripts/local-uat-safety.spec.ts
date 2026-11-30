@@ -82,6 +82,14 @@ function clientWithIdentity(identity: Record<string, unknown>): LocalUatDatabase
 const localDatabaseUrl = 'postgresql://scs:secret@localhost:5432/scs_platform';
 
 describe('connected local UAT PostgreSQL identity', () => {
+  beforeEach(() => {
+    vi.stubEnv('SCS_UAT_EXPECTED_DB_SERVER_ADDRESS', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('accepts the expected database and both roles on an explicitly pinned private Docker bridge address', async () => {
     vi.stubEnv('SCS_UAT_EXPECTED_DB_SERVER_ADDRESS', '172.18.0.2');
     await expect(assertLocalUatDatabaseIdentity(clientWithIdentity({

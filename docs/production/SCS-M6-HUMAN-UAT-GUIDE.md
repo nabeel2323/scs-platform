@@ -272,7 +272,7 @@ Example for a Docker PostgreSQL container (run locally to inspect the container 
 docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' scs-postgres
 export SCS_ENVIRONMENT=development
 export SCS_UAT_CONFIRM=true
-export SCS_UAT_EXPECTED_DB_SERVER_ADDRESS=<exact-local-container-ip>
+export SCS_UAT_EXPECTED_DB_SERVER_ADDRESS=172.18.0.2 # replace with the exact local container IP
 ```
 
 If PostgreSQL is exposed on a loopback host port and reports a loopback server address, omit the address pin. The guard is a second safety boundary for direct UAT scripts; it does not inspect the database behind a separately running API process.
