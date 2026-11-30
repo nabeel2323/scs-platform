@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
-import fs from 'node:fs';
 import {
   assertStagingBootstrapTarget,
+  resolveStagingBootstrapTarget,
   setStagingBootstrapActorContext,
 } from './scripts/staging-bootstrap-safety';
 
@@ -13,10 +13,12 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL or PGSSLROOTCERT is not set');
   }
 
+  const target = resolveStagingBootstrapTarget(connectionString, caFile);
+
   const pool = new Pool({
     connectionString,
     ssl: {
-      ca: fs.readFileSync(caFile, 'utf8'),
+      ca: target.ca,
       rejectUnauthorized: true,
     },
   });
