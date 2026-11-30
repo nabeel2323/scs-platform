@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   assertLocalUatDatabaseIdentity,
   assertLocalUatExecution,
-  type LocalUatDatabasePool,
+  type LocalUatDatabaseClient,
 } from '../../../../scripts/local-uat-safety';
 
 describe('local UAT safety guard', () => {
@@ -75,13 +75,8 @@ describe('local UAT safety guard', () => {
 });
 
 
-function poolWithIdentity(identity: Record<string, unknown>): LocalUatDatabasePool {
-  return {
-    connect: async () => ({
-      query: async () => ({ rows: [identity] }),
-      release: vi.fn(),
-    }),
-  };
+function clientWithIdentity(identity: Record<string, unknown>): LocalUatDatabaseClient {
+  return { query: async () => ({ rows: [identity] }) };
 }
 
 const localDatabaseUrl = 'postgresql://scs:secret@localhost:5432/scs_platform';
@@ -89,7 +84,7 @@ const localDatabaseUrl = 'postgresql://scs:secret@localhost:5432/scs_platform';
 describe('connected local UAT PostgreSQL identity', () => {
   it('accepts the expected database and both roles on an explicitly pinned private Docker bridge address', async () => {
     vi.stubEnv('SCS_UAT_EXPECTED_DB_SERVER_ADDRESS', '172.18.0.2');
-    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+    await expect(assertLocalUatDatabaseIdentity(clientWithIdentity({
       current_database: 'scs_platform',
       session_user: 'scs',
       current_user: 'scs',
@@ -98,7 +93,7 @@ describe('connected local UAT PostgreSQL identity', () => {
   });
 
   it('accepts Unix socket connections with no server IP', async () => {
-    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+    await expect(assertLocalUatDatabaseIdentity(clientWithIdentity({
       current_database: 'scs_platform',
       session_user: 'scs',
       current_user: 'scs',
@@ -107,7 +102,7 @@ describe('connected local UAT PostgreSQL identity', () => {
   });
 
   it('rejects a connection forwarded to a different database', async () => {
-    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+    await expect(assertLocalUatDatabaseIdentity(clientWithIdentity({
       current_database: 'staging',
       session_user: 'scs',
       current_user: 'scs',
@@ -120,13 +115,13 @@ describe('connected local UAT PostgreSQL identity', () => {
       { current_database: 'scs_platform', session_user: 'admin', current_user: 'scs', server_address: '10.0.0.4' },
       { current_database: 'scs_platform', session_user: 'scs', current_user: 'admin', server_address: '10.0.0.4' },
     ]) {
-      await expect(assertLocalUatDatabaseIdentity(poolWithIdentity(identity), 'm6-uat', localDatabaseUrl))
+      await expect(assertLocalUatDatabaseIdentity(clientWithIdentity(identity), 'm6-uat', localDatabaseUrl))
         .rejects.toThrow(/session\/effective role/);
     }
   });
 
   it('rejects an unpinned private PostgreSQL server address that could be a remote tunnel', async () => {
-    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+    await expect(assertLocalUatDatabaseIdentity(clientWithIdentity({
       current_database: 'scs_platform',
       session_user: 'scs',
       current_user: 'scs',
@@ -135,7 +130,7 @@ describe('connected local UAT PostgreSQL identity', () => {
   });
 
   it('rejects a public PostgreSQL server address even when names match', async () => {
-    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+    await expect(assertLocalUatDatabaseIdentity(clientWithIdentity({
       current_database: 'scs_platform',
       session_user: 'scs',
       current_user: 'scs',
@@ -145,7 +140,7 @@ describe('connected local UAT PostgreSQL identity', () => {
 
   it('rejects a pinned address that does not match the connected server', async () => {
     vi.stubEnv('SCS_UAT_EXPECTED_DB_SERVER_ADDRESS', '10.0.0.5');
-    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+    await expect(assertLocalUatDatabaseIdentity(clientWithIdentity({
       current_database: 'scs_platform',
       session_user: 'scs',
       current_user: 'scs',
@@ -154,7 +149,7 @@ describe('connected local UAT PostgreSQL identity', () => {
   });
 
   it('rejects malformed or incomplete PostgreSQL URLs', async () => {
-    const pool = poolWithIdentity({ current_database: 'scs_platform', session_user: 'scs', current_user: 'scs' });
+    const pool = clientWithIdentity({ current_database: 'scs_platform', session_user: 'scs', current_user: 'scs' });
     await expect(assertLocalUatDatabaseIdentity(pool, 'm6-uat', 'not-a-url')).rejects.toThrow(/valid PostgreSQL URL/);
     await expect(assertLocalUatDatabaseIdentity(pool, 'm6-uat', 'postgresql://localhost/')).rejects.toThrow(/explicitly name/);
   });
