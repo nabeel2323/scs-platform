@@ -136,6 +136,7 @@ export async function assertLocalUatDatabaseIdentity(
   if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
     throw new Error(scriptName + ': DATABASE_URL must use PostgreSQL.');
   }
+  assertLocalUrl(databaseUrl, 'DATABASE_URL', LOCAL_DATABASE_HOSTS);
 
   let expectedDatabase: string;
   let expectedRole: string;
