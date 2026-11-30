@@ -1,9 +1,10 @@
 import { Pool } from 'pg';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 const DB_URL = 'postgresql://scs:scs_dev_2026@localhost:5432/scs_platform';
 assertLocalUatExecution('m6-fix-cart-constraint', { databaseUrl: DB_URL });
-const p = new Pool({ connectionString: DB_URL });
+const p = new Pool({ connectionString: DB_URL, max: 1 });
 async function main() {
+  await assertLocalUatDatabaseIdentity(p, 'm6-fix-cart-constraint', DB_URL);
   // Check existing cart_items constraints
   const r = await p.query(
     "SELECT conname, contype, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'cart_items'::regclass",
