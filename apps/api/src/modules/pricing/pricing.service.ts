@@ -82,9 +82,10 @@ export class PricingService {
     if (input.validFrom !== undefined) updates['validFrom'] = input.validFrom;
     if (input.validUntil !== undefined) updates['validUntil'] = input.validUntil;
 
-    await this.db.db.update(priceLists).set(updates).where(eq(priceLists.id, id));
-
-    await this.outbox.publish('pricing.price_list.updated', id, { priceListId: id });
+    await this.db.db.transaction(async (tx) => {
+      await tx.update(priceLists).set(updates).where(eq(priceLists.id, id));
+      await this.outbox.publish('pricing.price_list.updated', id, { priceListId: id }, {}, null, tx);
+    });
     return this.getPriceList(id);
   }
 
@@ -95,18 +96,20 @@ export class PricingService {
     await this.assertVariantBelongsToStore(input.variantId, list.storeId);
     const id = crypto.randomUUID();
 
-    await this.db.db.insert(priceTiers).values({
-      id,
-      priceListId,
-      variantId: input.variantId,
-      minQty: input.minQty || 1,
-      maxQty: input.maxQty || null,
-      unitPriceMinor: input.unitPriceMinor,
-    });
+    await this.db.db.transaction(async (tx) => {
+      await tx.insert(priceTiers).values({
+        id,
+        priceListId,
+        variantId: input.variantId,
+        minQty: input.minQty || 1,
+        maxQty: input.maxQty || null,
+        unitPriceMinor: input.unitPriceMinor,
+      });
 
-    await this.outbox.publish('pricing.price_list.updated', priceListId, {
-      priceListId,
-      variantId: input.variantId,
+      await this.outbox.publish('pricing.price_list.updated', priceListId, {
+        priceListId,
+        variantId: input.variantId,
+      }, {}, null, tx);
     });
 
     return this.getTier(id);

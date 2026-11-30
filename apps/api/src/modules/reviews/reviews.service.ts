@@ -84,29 +84,30 @@ export class ReviewsService {
     if (existing) throw new ConflictException('Review already exists for this subject');
 
     const id = crypto.randomUUID();
-    await this.db.db.insert(reviews).values({
-      id,
-      orderId: input.orderId,
-      reviewerId: input.reviewerId,
-      subjectId: input.subjectId,
-      subjectType,
-      rating: input.rating,
-      title: input.title || null,
-      body: input.body || null,
-      dimensions: input.dimensions || {},
+    await this.db.db.transaction(async (tx) => {
+      await tx.insert(reviews).values({
+        id,
+        orderId: input.orderId,
+        reviewerId: input.reviewerId,
+        subjectId: input.subjectId,
+        subjectType,
+        rating: input.rating,
+        title: input.title || null,
+        body: input.body || null,
+        dimensions: input.dimensions || {},
+      });
+
+      await this.outbox.publish('review.created', id, {
+        reviewId: id,
+        orderId: input.orderId,
+        subjectId: input.subjectId,
+        subjectType,
+        rating: input.rating,
+      }, {}, null, tx);
     });
 
-    // Recompute trust score for the subject
+    // Recompute trust score for the subject after the review and outbox event commit.
     await this.recomputeTrust(input.subjectId, subjectType);
-
-    // Emit event
-    await this.outbox.publish('review.created', id, {
-      reviewId: id,
-      orderId: input.orderId,
-      subjectId: input.subjectId,
-      subjectType,
-      rating: input.rating,
-    });
 
     return this.getReview(id);
   }
