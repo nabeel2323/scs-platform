@@ -87,7 +87,8 @@ function poolWithIdentity(identity: Record<string, unknown>): LocalUatDatabasePo
 const localDatabaseUrl = 'postgresql://scs:secret@localhost:5432/scs_platform';
 
 describe('connected local UAT PostgreSQL identity', () => {
-  it('accepts the expected database and both roles on a private Docker bridge address', async () => {
+  it('accepts the expected database and both roles on an explicitly pinned private Docker bridge address', async () => {
+    vi.stubEnv('SCS_UAT_EXPECTED_DB_SERVER_ADDRESS', '172.18.0.2');
     await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
       current_database: 'scs_platform',
       session_user: 'scs',
@@ -124,6 +125,15 @@ describe('connected local UAT PostgreSQL identity', () => {
     }
   });
 
+  it('rejects an unpinned private PostgreSQL server address that could be a remote tunnel', async () => {
+    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+      current_database: 'scs_platform',
+      session_user: 'scs',
+      current_user: 'scs',
+      server_address: '10.0.0.4',
+    }), 'm6-uat', localDatabaseUrl)).rejects.toThrow(/SCS_UAT_EXPECTED_DB_SERVER_ADDRESS/);
+  });
+
   it('rejects a public PostgreSQL server address even when names match', async () => {
     await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
       current_database: 'scs_platform',
@@ -131,6 +141,16 @@ describe('connected local UAT PostgreSQL identity', () => {
       current_user: 'scs',
       server_address: '203.0.113.10',
     }), 'm6-uat', localDatabaseUrl)).rejects.toThrow(/public address/);
+  });
+
+  it('rejects a pinned address that does not match the connected server', async () => {
+    vi.stubEnv('SCS_UAT_EXPECTED_DB_SERVER_ADDRESS', '10.0.0.5');
+    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+      current_database: 'scs_platform',
+      session_user: 'scs',
+      current_user: 'scs',
+      server_address: '10.0.0.4',
+    }), 'm6-uat', localDatabaseUrl)).rejects.toThrow(/SCS_UAT_EXPECTED_DB_SERVER_ADDRESS/);
   });
 
   it('rejects malformed or incomplete PostgreSQL URLs', async () => {
