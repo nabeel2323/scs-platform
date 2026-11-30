@@ -8,10 +8,10 @@
  *
  * It never reads application rows, prints connection strings, or mutates schema.
  */
-import * as fs from 'node:fs';
 import { Pool, type PoolClient } from 'pg';
 import {
   assertStagingReadOnlyAuditTarget,
+  resolveStagingReadOnlyAuditTarget,
   setStagingReadOnlyAuditActorContext,
 } from './staging-read-only-audit-safety';
 
@@ -40,13 +40,15 @@ async function main(): Promise<void> {
     throw new Error('PGSSLROOTCERT must be set; verified TLS is mandatory.');
   }
 
+  const target = resolveStagingReadOnlyAuditTarget(connectionString, sslCaFile);
+
   const pool = new Pool({
     connectionString,
     max: 1,
     connectionTimeoutMillis: 10_000,
     application_name: 'scs-db-access-audit',
     ssl: {
-      ca: fs.readFileSync(sslCaFile, 'utf8'),
+      ca: target.ca,
       rejectUnauthorized: true,
     },
   });
