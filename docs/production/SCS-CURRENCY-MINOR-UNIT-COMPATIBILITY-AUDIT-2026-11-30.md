@@ -127,3 +127,14 @@ This further confirms that the scale is a shared persisted-data contract, not a 
 
 These provider and schema paths make the compatibility-first fixed-two-decimal recommendation stronger: changing only web/mobile formatters and offer-entry multipliers would also disagree with carrier quote/COD/customs conversions and the API's existing raw-integer financial model.
 
+
+
+### API boundary and documentation gap
+
+- The reviewed Drizzle schemas store money as integer/bigint `*_minor` columns beside a three-character currency code, but do not persist a scale or scale version. The pricing schema comment uses "smallest currency unit" with SAR halalas as its example; the orders schema says "minor units of orders.currency"; payments describe integer minor units for the SYP deployment. These comments are not a consistent, explicit platform-wide contract for currencies with ISO precision 0 or 3.
+- Several controllers expose inline request-body types such as `amountMinor`, `verifiedAmountMinor`, and `amountCollectedMinor` without describing the expected major/minor conversion or ISO precision. Shipping provider types say "minor units" but similarly do not state a fixed scale.
+- Service validation is inconsistent by domain: payments require positive safe integer minor amounts; shipping fee inputs primarily check non-negative values and do not centralize a currency-scale contract. This is separate from the scale mismatch but makes future multi-currency conversion harder to validate safely.
+- The API currently treats these values as opaque integers after input. It does not derive or normalize them from the currency code. Any true ISO-scale transition must therefore change request validation/docs, all clients, persistence snapshots, provider adapters and financial calculations together.
+
+Recommended follow-up if the compatibility-first contract is adopted: add a shared API money-contract constant/helper and explicitly document all `*_minor` request/response fields as platform minor units at 100 units per major unit, independent of ISO 4217 display precision. Centralize safe-integer/non-negative validation where appropriate. This is a future implementation task, not part of PR #190's reference-data selector scope.
+
