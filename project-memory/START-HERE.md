@@ -1,3 +1,12 @@
+## Latest continuation — 30 November 2026 (PR #195 final CI green)
+
+- PR #195 remains OPEN / DRAFT / UNMERGED on `hardening/local-uat-connected-db-identity`, base `develop`. Latest code commit: `79b6c57e9514aa179bdcf48ee8e400f75576a326`.
+- The follow-up test isolation fix adds setup/teardown for `SCS_UAT_EXPECTED_DB_SERVER_ADDRESS` inside the connected-identity suite. This ensures the unpinned-private-address regression test tests a genuinely absent pin instead of inheriting the earlier test's Docker address. The UAT guide's Docker export example now uses a valid shell assignment with an instruction to replace it with the actual local container IP.
+- Exact-head GitHub Actions PR CI run #1948 (`46437099728`) completed SUCCESS on commit `79b6c57...`. All 10 mandatory jobs passed: Mobile, Lint & Typecheck, Web/Admin Tests, Unit Tests + Coverage Gates, Migration Full Apply, Boundary Lint, Integration Tests, Contract Spec & Codegen, Build, and Container Build & Smoke Test. Optional k6 Smoke Test and Trigger Staging Release were skipped as expected; no staging release was triggered.
+- This completes code/CI validation for the local UAT PostgreSQL identity hardening change. No manual UAT script was run, no database was contacted or changed, and no staging/production action, deployment, release, or worker activation occurred. The PR remains a separate draft review unit; do not merge automatically. PRs #192, #193, #190 and #138 remain untouched.
+
+---
+
 ## Latest continuation — 30 November 2026 (PR #195: persistent local UAT PostgreSQL identity gate)
 
 - Draft PR #195: https://github.com/nabeel2323/scs-platform/pull/195, branch `hardening/local-uat-connected-db-identity`, base `develop`. Keep it as a separate review unit; do not merge automatically.
