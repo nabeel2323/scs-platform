@@ -140,6 +140,7 @@ async function createOrgStoreShipment(pool: Pool, opts: {
 
 // ── Top-level setup: create databases once for all phases ─────────────────
 let adminPool: Pool;
+let adminTargetVerified = false;
 
 beforeAll(async () => {
   const isCi = process.env['CI'] === 'true';
@@ -199,6 +200,7 @@ beforeAll(async () => {
     await adminPool.end();
     throw new Error('M7.2.4-A.1 connected PostgreSQL identity does not match the approved test target; refusing database creation/drop.');
   }
+  adminTargetVerified = true;
 
   // Create the "fresh" database with all migrations — used by Phases 4-12
   await createFreshDatabase(adminPool, 'scs_m724a1_fresh');
@@ -208,10 +210,15 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  try { await adminPool.query(`DROP DATABASE IF EXISTS scs_m724a1_fresh`); } catch {}
-  try { await adminPool.query(`DROP DATABASE IF EXISTS scs_m724a1_existing`); } catch {}
-  try { await adminPool.query(`DROP DATABASE IF EXISTS scs_m724a1_dup`); } catch {}
-  await adminPool.end();
+  // Cleanup is destructive too: only run it after the connected target was
+  // positively verified. A failed/mismatched setup must never retry DROP via
+  // a newly acquired pool connection.
+  if (adminPool && adminTargetVerified) {
+    try { await adminPool.query(`DROP DATABASE IF EXISTS scs_m724a1_fresh`); } catch {}
+    try { await adminPool.query(`DROP DATABASE IF EXISTS scs_m724a1_existing`); } catch {}
+    try { await adminPool.query(`DROP DATABASE IF EXISTS scs_m724a1_dup`); } catch {}
+  }
+  if (adminPool) await adminPool.end().catch(() => undefined);
   if (container) {
     try { await container.stop(); } catch {}
   }
