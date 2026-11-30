@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { isIP } from 'node:net';
 
 const LOCAL_DATABASE_HOSTS = new Set([
   'localhost',
@@ -86,4 +87,89 @@ export function getActiveDockerEndpoint(): string {
     { encoding: 'utf-8' },
   ).trim();
   return contextName ? contextEndpoint : (process.env['DOCKER_HOST']?.trim() || contextEndpoint);
+}
+
+
+export interface LocalUatDatabasePool {
+  connect(): Promise<{
+    query(sql: string): Promise<{ rows: Array<Record<string, unknown>> }>;
+    release(): void;
+  }>;
+}
+
+function isLocalOrPrivateDatabaseAddress(address: string): boolean {
+  const normalized = address.toLowerCase().split('%')[0];
+  if (normalized === '::1' || normalized === '::' || normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe80:')) return true;
+  const mappedIpv4 = normalized.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/)?.[1];
+  const candidate = mappedIpv4 ?? normalized;
+  if (isIP(candidate) !== 4) return false;
+  const octets = candidate.split('.').map(Number);
+  return (
+    octets[0] === 10 ||
+    octets[0] === 127 ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+    (octets[0] === 192 && octets[1] === 168) ||
+    (octets[0] === 169 && octets[1] === 254)
+  );
+}
+
+/**
+ * Verify the actual PostgreSQL session before a manually invoked M5/M6 script
+ * issues application SQL. The caller must configure its Pool with max: 1 so
+ * later pool.query calls reuse the session whose identity was checked here.
+ * Public server addresses are rejected to catch localhost port-forwarding to
+ * publicly reachable databases. Private routed networks still require an
+ * operator-controlled local network boundary; SQL identity alone cannot prove
+ * physical locality when a tunnel targets a private remote host.
+ */
+export async function assertLocalUatDatabaseIdentity(
+  pool: LocalUatDatabasePool,
+  scriptName: string,
+  databaseUrl: string,
+): Promise<void> {
+  let parsed: URL;
+  try {
+    parsed = new URL(databaseUrl);
+  } catch {
+    throw new Error(scriptName + ': DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
+    throw new Error(scriptName + ': DATABASE_URL must use PostgreSQL.');
+  }
+
+  let expectedDatabase: string;
+  let expectedRole: string;
+  try {
+    expectedDatabase = decodeURIComponent(parsed.pathname.replace(/^\\//, ''));
+    expectedRole = decodeURIComponent(parsed.username);
+  } catch {
+    throw new Error(scriptName + ': DATABASE_URL contains invalid encoded identity values.');
+  }
+  if (!expectedDatabase || !expectedRole) {
+    throw new Error(scriptName + ': DATABASE_URL must explicitly name the expected database and role.');
+  }
+
+  const client = await pool.connect();
+  try {
+    const result = await client.query(`
+      SELECT
+        current_database()::text AS current_database,
+        session_user::text AS session_user,
+        current_user::text AS current_user,
+        inet_server_addr()::text AS server_address
+    `);
+    const identity = result.rows[0];
+    if (!identity || identity.current_database !== expectedDatabase) {
+      throw new Error(scriptName + ': connected PostgreSQL database does not match DATABASE_URL.');
+    }
+    if (identity.session_user !== expectedRole || identity.current_user !== expectedRole) {
+      throw new Error(scriptName + ': connected PostgreSQL session/effective role does not match DATABASE_URL.');
+    }
+    const serverAddress = identity.server_address;
+    if (typeof serverAddress === 'string' && !isLocalOrPrivateDatabaseAddress(serverAddress)) {
+      throw new Error(scriptName + ': connected PostgreSQL server has a public address; refusing possible remote tunnel.');
+    }
+  } finally {
+    client.release();
+  }
 }
