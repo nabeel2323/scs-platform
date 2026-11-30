@@ -96,18 +96,18 @@ export interface LocalUatDatabaseClient {
 }
 
 function isPrivateDatabaseAddress(address: string): boolean {
-  const normalized = address.toLowerCase().split('%')[0];
+  const normalized = address.toLowerCase().split('%')[0] ?? '';
   if (normalized === '::1' || normalized === '::' || normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe80:')) return true;
   const mappedIpv4 = normalized.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/)?.[1];
   const candidate = mappedIpv4 ?? normalized;
   if (isIP(candidate) !== 4) return false;
   const octets = candidate.split('.').map(Number);
   return (
-    octets[0] === 10 ||
-    octets[0] === 127 ||
-    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
-    (octets[0] === 192 && octets[1] === 168) ||
-    (octets[0] === 169 && octets[1] === 254)
+    octets[0]! === 10 ||
+    octets[0]! === 127 ||
+    (octets[0]! === 172 && octets[1]! >= 16 && octets[1]! <= 31) ||
+    (octets[0]! === 192 && octets[1]! === 168) ||
+    (octets[0]! === 169 && octets[1]! === 254)
   );
 }
 
@@ -155,13 +155,13 @@ export async function assertLocalUatDatabaseIdentity(
         inet_server_addr()::text AS server_address
     `);
     const identity = result.rows[0];
-    if (!identity || identity.current_database !== expectedDatabase) {
+    if (!identity || identity['current_database'] !== expectedDatabase) {
       throw new Error(scriptName + ': connected PostgreSQL database does not match DATABASE_URL.');
     }
-    if (identity.session_user !== expectedRole || identity.current_user !== expectedRole) {
+    if (identity['session_user'] !== expectedRole || identity['current_user'] !== expectedRole) {
       throw new Error(scriptName + ': connected PostgreSQL session/effective role does not match DATABASE_URL.');
     }
-    const serverAddress = identity.server_address;
+    const serverAddress = identity['server_address'];
     if (typeof serverAddress === 'string') {
       const normalizedAddress = serverAddress.toLowerCase();
       const isLoopback =
