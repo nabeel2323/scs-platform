@@ -92,6 +92,7 @@ export function getActiveDockerEndpoint(): string {
 
 export interface LocalUatDatabaseClient {
   query(sql: string): Promise<{ rows: Array<Record<string, unknown>> }>;
+  end(): Promise<void>;
 }
 
 function isPrivateDatabaseAddress(address: string): boolean {
@@ -145,36 +146,41 @@ export async function assertLocalUatDatabaseIdentity(
     throw new Error(scriptName + ': DATABASE_URL must explicitly name the expected database and role.');
   }
 
-  const result = await client.query(`
-    SELECT
-      current_database()::text AS current_database,
-      session_user::text AS session_user,
-      current_user::text AS current_user,
-      inet_server_addr()::text AS server_address
-  `);
-  const identity = result.rows[0];
-  if (!identity || identity.current_database !== expectedDatabase) {
-    throw new Error(scriptName + ': connected PostgreSQL database does not match DATABASE_URL.');
-  }
-  if (identity.session_user !== expectedRole || identity.current_user !== expectedRole) {
-    throw new Error(scriptName + ': connected PostgreSQL session/effective role does not match DATABASE_URL.');
-  }
-  const serverAddress = identity.server_address;
-  if (typeof serverAddress === 'string') {
-    const normalizedAddress = serverAddress.toLowerCase();
-    const isLoopback =
-      normalizedAddress === '::1' ||
-      normalizedAddress === '127.0.0.1' ||
-      normalizedAddress.startsWith('127.') ||
-      normalizedAddress === '::ffff:127.0.0.1';
-    if (!isLoopback) {
-      if (!isPrivateDatabaseAddress(serverAddress)) {
-        throw new Error(scriptName + ': connected PostgreSQL server has a public address; refusing possible remote tunnel.');
-      }
-      const expectedServerAddress = process.env['SCS_UAT_EXPECTED_DB_SERVER_ADDRESS']?.trim().toLowerCase();
-      if (!expectedServerAddress || expectedServerAddress !== normalizedAddress) {
-        throw new Error(scriptName + ': non-loopback PostgreSQL server address must exactly match SCS_UAT_EXPECTED_DB_SERVER_ADDRESS.');
+  try {
+    const result = await client.query(`
+      SELECT
+        current_database()::text AS current_database,
+        session_user::text AS session_user,
+        current_user::text AS current_user,
+        inet_server_addr()::text AS server_address
+    `);
+    const identity = result.rows[0];
+    if (!identity || identity.current_database !== expectedDatabase) {
+      throw new Error(scriptName + ': connected PostgreSQL database does not match DATABASE_URL.');
+    }
+    if (identity.session_user !== expectedRole || identity.current_user !== expectedRole) {
+      throw new Error(scriptName + ': connected PostgreSQL session/effective role does not match DATABASE_URL.');
+    }
+    const serverAddress = identity.server_address;
+    if (typeof serverAddress === 'string') {
+      const normalizedAddress = serverAddress.toLowerCase();
+      const isLoopback =
+        normalizedAddress === '::1' ||
+        normalizedAddress === '127.0.0.1' ||
+        normalizedAddress.startsWith('127.') ||
+        normalizedAddress === '::ffff:127.0.0.1';
+      if (!isLoopback) {
+        if (!isPrivateDatabaseAddress(serverAddress)) {
+          throw new Error(scriptName + ': connected PostgreSQL server has a public address; refusing possible remote tunnel.');
+        }
+        const expectedServerAddress = process.env['SCS_UAT_EXPECTED_DB_SERVER_ADDRESS']?.trim().toLowerCase();
+        if (!expectedServerAddress || expectedServerAddress !== normalizedAddress) {
+          throw new Error(scriptName + ': non-loopback PostgreSQL server address must exactly match SCS_UAT_EXPECTED_DB_SERVER_ADDRESS.');
+        }
       }
     }
+  } catch (error) {
+    await client.end().catch(() => undefined);
+    throw error;
   }
 }
