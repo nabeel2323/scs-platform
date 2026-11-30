@@ -95,7 +95,7 @@ describe('staging bootstrap target guard', () => {
       caFile,
     )).toEqual({
       expectedDatabase: 'scs_staging',
-      ca: 'test CA certificate\\n',
+      ca: 'test CA certificate\n',
     });
   });
 
