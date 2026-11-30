@@ -1,9 +1,10 @@
 import { Pool } from 'pg';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 const DB_URL = 'postgresql://scs:scs_dev_2026@localhost:5432/scs_platform';
 assertLocalUatExecution('m6-restore-admin', { databaseUrl: DB_URL });
-const p = new Pool({ connectionString: DB_URL });
+const p = new Pool({ connectionString: DB_URL, max: 1 });
 async function main() {
+  await assertLocalUatDatabaseIdentity(p, 'm6-restore-admin', DB_URL);
   // Find admin user and platform org
   const admin = await p.query("SELECT id FROM users WHERE email = 'admin@scsp.dev'");
   const platformOrg = await p.query("SELECT id FROM organizations WHERE type = 'PLATFORM' LIMIT 1");
