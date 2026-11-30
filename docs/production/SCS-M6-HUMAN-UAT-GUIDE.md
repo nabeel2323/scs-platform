@@ -256,6 +256,29 @@ curl -X POST http://localhost:3000/v1/auth/otp/verify \
 
 ---
 
+## Direct PostgreSQL script safety gate
+
+The manually invoked M5/M6 scripts that connect directly to PostgreSQL now fail closed unless the connected PostgreSQL session matches the target declared by `DATABASE_URL`:
+
+- `SCS_ENVIRONMENT` must be `development` or `test`, and `SCS_UAT_CONFIRM=true` remains mandatory.
+- The script connects one PostgreSQL `Client`, verifies `current_database()`, `session_user` and `current_user`, and keeps that same client for every later SQL statement. It does not use a pool that could silently open a replacement, unverified connection.
+- Loopback TCP and Unix-socket connections do not need an address pin. If PostgreSQL reports a non-loopback private Docker/network address, set `SCS_UAT_EXPECTED_DB_SERVER_ADDRESS` to that exact server address. The guard rejects public server addresses and rejects unpinned or mismatched private addresses.
+- Never set the expected address to a remote database. A private routed address still depends on the operator ensuring that it belongs to the local development/test environment.
+- `m6-env-check.ts` does not open a direct PostgreSQL connection; it retains its separate API/Redis local-target checks.
+
+Example for a Docker PostgreSQL container (run locally to inspect the container address; use the actual container name in your environment):
+
+```bash
+docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' scs-postgres
+export SCS_ENVIRONMENT=development
+export SCS_UAT_CONFIRM=true
+export SCS_UAT_EXPECTED_DB_SERVER_ADDRESS=<exact-local-container-ip>
+```
+
+If PostgreSQL is exposed on a loopback host port and reports a loopback server address, omit the address pin. The guard is a second safety boundary for direct UAT scripts; it does not inspect the database behind a separately running API process.
+
+---
+
 ## How to Re-Run
 
 ```bash
