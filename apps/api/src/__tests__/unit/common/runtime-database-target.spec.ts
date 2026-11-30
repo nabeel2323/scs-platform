@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveRuntimeDatabaseTarget } from '../../../common/database/runtime-database-target';
+import { assertConnectedRuntimeDatabaseTarget, resolveRuntimeDatabaseTarget } from '../../../common/database/runtime-database-target';
 
 describe('runtime database target guard', () => {
   it('does not apply the local-only policy to production-like runtimes', () => {
@@ -80,5 +80,49 @@ describe('runtime database target guard', () => {
       'postgres://scs_test_role:pw@staging.example:5432/scs_test',
       env,
     )).toThrow('loopback');
+  });
+
+  it('rejects a mismatched database path even when the host is local', () => {
+    const env = {
+      SCS_ENVIRONMENT: 'development',
+      SCS_LOCAL_DATABASE_CONFIRM: 'true',
+      SCS_LOCAL_DATABASE: 'scs_platform',
+      SCS_LOCAL_DATABASE_ROLE: 'scs',
+    } as NodeJS.ProcessEnv;
+
+    expect(() => resolveRuntimeDatabaseTarget(
+      'development',
+      'postgres://scs:pw@localhost:5432/other_database',
+      env,
+    )).toThrow('database path');
+  });
+
+  it('verifies the connected database and both session/effective roles', async () => {
+    const policy = {
+      purpose: 'migration' as const,
+      environment: 'test' as const,
+      expectedDatabase: 'scs_test',
+      expectedRole: 'scs_test_role',
+    };
+    const client = {
+      query: async () => ({
+        rows: [{ current_database: 'scs_test', session_user: 'scs_test_role', current_user: 'scs_test_role' }],
+      }),
+    };
+    await expect(assertConnectedRuntimeDatabaseTarget(client as never, policy)).resolves.toBeUndefined();
+
+    const wrongDatabase = {
+      query: async () => ({
+        rows: [{ current_database: 'staging', session_user: 'scs_test_role', current_user: 'scs_test_role' }],
+      }),
+    };
+    await expect(assertConnectedRuntimeDatabaseTarget(wrongDatabase as never, policy)).rejects.toThrow('database');
+
+    const wrongRole = {
+      query: async () => ({
+        rows: [{ current_database: 'scs_test', session_user: 'scs_test_role', current_user: 'postgres' }],
+      }),
+    };
+    await expect(assertConnectedRuntimeDatabaseTarget(wrongRole as never, policy)).rejects.toThrow('role');
   });
 });
