@@ -138,3 +138,22 @@ These provider and schema paths make the compatibility-first fixed-two-decimal r
 
 Recommended follow-up if the compatibility-first contract is adopted: add a shared API money-contract constant/helper and explicitly document all `*_minor` request/response fields as platform minor units at 100 units per major unit, independent of ISO 4217 display precision. Centralize safe-integer/non-negative validation where appropriate. This is a future implementation task, not part of PR #190's reference-data selector scope.
 
+### Catalog CSV import/export compatibility findings (30 November 2026)
+
+A focused source review of the merchant CSV catalog pipeline found another fixed-scale dependency:
+
+- `apps/web/src/app/merchant/import/page.tsx` labels the required field `priceMinor` as “Price (minor units)” and instructs merchants to enter halalas (for example, 10.50 SAR as 1050).
+- `apps/api/src/modules/catalog/catalog.service.ts` parses the mapped `priceMinor` field as an integer and rejects non-integer/negative values; the error explicitly describes the expected value as minor units (example 1050). It persists the integer directly as `price_tiers.unit_price_minor`; no currency-derived conversion occurs at import.
+- The same service's merchant product CSV export emits the stored `unitPriceMinor` directly as the `priceMinor` column. The CSV does not include a currency or scale/version column, so the file itself cannot distinguish platform fixed-2 values from ISO 0/3-decimal values.
+- The import path's `getOrCreateDefaultPriceList` currently creates a missing default price list with `currency: 'SAR'`. The import mapping does not accept a currency/scale field. If that path creates a price list for a store whose intended currency is not SAR, the imported integer is still persisted without currency normalization. This is a separate import-currency correctness issue that should be resolved explicitly before treating the CSV as a general multi-currency interchange format.
+- The separate full-catalog XLSX template/export pipeline (`TemplateGeneratorService`) exports product/catalog taxonomy sheets and does not currently define a monetary price column in its sheet headers; do not conflate that workbook with the merchant price-bearing CSV export.
+
+Implication: the fixed-two-decimal contract is present in merchant catalog data interchange, not only in UI and financial services. A future CSV format that supports true ISO scales must carry explicit currency and scale/version metadata and define conversion/validation rules. Until then, preserve the current integer semantics and document the expected platform scale. The hard-coded SAR default-price-list creation path should be tracked as a distinct compatibility/correctness issue; no data was inspected and no import was run.
+
+### Payment provider implementation scope clarification
+
+The payment abstraction and request/response types carry `amountMinor` and `currency` separately, without scale metadata. The current registry's default/only built-in implementation is `ManualVerificationProvider`; it logs and returns the amount/currency without converting to an external provider's major-unit representation, and it does not support webhooks. The interface is designed to accommodate future digital providers, but this source pass did not establish an active digital gateway integration. Therefore, the confirmed external fixed-`100` conversion in this audit is the Aramex shipping adapter; payment provider scale risk is presently an API contract/future-adapter concern, not evidence of an active payment gateway conversion.
+
+### Bounded scope update
+
+This pass covered the named merchant CSV import/export paths, catalog price filtering, the catalog workbook template headers, the payment provider registry/default implementation, and the already-reviewed Aramex boundary. It remains a bounded source review, not a complete scan of every import/export route, every dynamically registered provider, or every financial call site. No database was queried, no file was imported/exported against live data, and no provider was called.
