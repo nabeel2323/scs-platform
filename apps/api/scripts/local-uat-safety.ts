@@ -101,13 +101,13 @@ function isPrivateDatabaseAddress(address: string): boolean {
   const mappedIpv4 = normalized.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/)?.[1];
   const candidate = mappedIpv4 ?? normalized;
   if (isIP(candidate) !== 4) return false;
-  const octets = candidate.split('.').map(Number);
+  const [first, second] = candidate.split('.').map(Number);
   return (
-    octets[0]! === 10 ||
-    octets[0]! === 127 ||
-    (octets[0]! === 172 && octets[1]! >= 16 && octets[1]! <= 31) ||
-    (octets[0]! === 192 && octets[1]! === 168) ||
-    (octets[0]! === 169 && octets[1]! === 254)
+    first === 10 ||
+    first === 127 ||
+    (first === 172 && second !== undefined && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168) ||
+    (first === 169 && second === 254)
   );
 }
 
