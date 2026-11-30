@@ -76,7 +76,7 @@ describe('local UAT safety guard', () => {
 
 
 function clientWithIdentity(identity: Record<string, unknown>): LocalUatDatabaseClient {
-  return { query: async () => ({ rows: [identity] }) };
+  return { query: async () => ({ rows: [identity] }), end: async () => undefined };
 }
 
 const localDatabaseUrl = 'postgresql://scs:secret@localhost:5432/scs_platform';
