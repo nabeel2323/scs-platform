@@ -116,3 +116,14 @@ A focused pass through the mobile cart/checkout/order/offer/price-list screens f
 
 This further confirms that the scale is a shared persisted-data contract, not a local formatting preference. A partial conversion creates inconsistent entry/edit behavior even within mobile: new offers use ISO scale while editing existing offers and price-list tiers continue to use fixed `*100`.
 
+
+
+### External provider and schema evidence
+
+- The Aramex adapter explicitly converts carrier quote amounts from provider major units into SCS minor units using `Math.round(amountMajor * 100)` for amount, tax and total. It converts COD and customs values back using `minor / 100`. This is a live integration contract that would be wrong for 0- or 3-decimal ISO currencies if only selected frontends switched to ISO scaling.
+- Shipping provider interfaces label COD, declared value and quote amounts as minor units, but do not carry a scale/version field. The adapter assumes the same fixed factor of 100 at the external boundary.
+- Payment provider/manual-verification types carry `amountMinor` and `currency` independently; no per-record scale metadata is provided. Payment schema comments identify integer minor amounts for the SYP deployment, while order schemas snapshot currency separately and describe amount columns as minor units.
+- Pricing schema documentation calls the amount the smallest currency unit (with SAR halalas as its example), but no schema field snapshots the number of decimal places. That wording is not sufficient to make legacy persisted values ISO-scale-aware.
+
+These provider and schema paths make the compatibility-first fixed-two-decimal recommendation stronger: changing only web/mobile formatters and offer-entry multipliers would also disagree with carrier quote/COD/customs conversions and the API's existing raw-integer financial model.
+
