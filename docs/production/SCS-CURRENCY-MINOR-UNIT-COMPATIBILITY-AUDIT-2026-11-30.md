@@ -41,6 +41,35 @@ The inventory is schema-level and not an exhaustive call-site or historical-data
 - `apps/api/src/modules/payments/payments.schema.ts` stores integer minor amounts with currency codes, but no scale metadata.
 - Existing web/mobile formatters used fixed `/100`; existing merchant offer creation paths used `*100`. The initial PR #190 changes shared formatters and only selected write paths.
 
+## Additional source-level writer/reader callsites — 30 November 2026
+
+A bounded follow-up inspected representative web entrypoints and API domain services on `develop`. This expands the evidence but is not yet a complete repository-wide callsite ledger.
+
+| Area | Observed behavior | Compatibility implication |
+|---|---|---|
+| Web merchant offer creation | `apps/web/src/app/merchant/offers/page.tsx` converts major-unit input with `Math.round(Number(formPrice) * 100)`; offer display and revenue use shared `formatMinor`. | Existing writer remains fixed-2 even when the currency selector accepts other currency codes. |
+| Web product studio | `apps/web/src/app/merchant/product-studio/steps/StepOffer.tsx` accepts a field explicitly labeled minor units and previews with `basePriceMinor / 100`. | UI assumes a 100-unit scale independent of selected currency. |
+| Web price lists | `apps/web/src/app/merchant/pricing/page.tsx` displays tiers with `n / 100` and creates tier values with `Math.round(parseFloat(input) * 100)`. | Price-list read/write remains fixed-2. |
+| Web cart and checkout | `apps/web/src/app/cart/page.tsx` and `apps/web/src/app/checkout/page.tsx` render item, line, delivery and totals through the shared `formatMinor`; cart totals aggregate integer line totals. | A global formatter change affects multiple persisted money domains, not only offer creation. |
+| Web returns | `apps/web/src/app/returns/[id]/page.tsx` and `apps/web/src/app/merchant/returns/[id]/page.tsx` divide requested/actual refund values by 100 and label them SYP directly. | These views are both fixed-2 and hard-code a currency label instead of deriving the displayed currency from the record. This is a separate correctness issue to resolve before claiming full multi-currency UI support. |
+| Web shipping configuration | `apps/web/src/app/merchant/shipping/page.tsx` labels base fee and thresholds as halalas and submits integer values directly. | The configuration UI exposes the fixed platform unit rather than an ISO-derived scale. |
+| Shared web formatter | `apps/web/src/components/Shared.tsx` computes `minor / 100` and renders two decimal places. | The common display contract is fixed-2 across its callers. |
+| API cart/order | `apps/api/src/modules/orders/cart.service.ts` snapshots the resolved tier's integer `unitPriceMinor`; `order-pricing.ts` explicitly documents integer minor units/halalas; `orders.schema.ts` snapshots currency but has no scale/version field. | Server-side snapshots preserve the integer but cannot later distinguish fixed-2 from ISO-scale values. |
+| API price lists | `apps/api/src/modules/pricing/pricing.schema.ts` stores `price_lists.currency` separately from `price_tiers.unit_price_minor`; `pricing.service.ts` writes the supplied integer tier value without a currency-scale conversion. | The API relies on callers to agree on the unit convention; the schema does not record that convention. |
+| API payments and settlements | `apps/api/src/modules/payments/payments.schema.ts` stores integer amounts and currency codes for payments, refunds and settlement aggregates without scale metadata; `payments.service.ts` validates integer minor amounts. | Financial records preserve currency identity but not the scale used to interpret their integer amounts. |
+| API returns and reversals | `apps/api/src/modules/returns/returns-financials.ts` and `commission-reversal.service.ts` perform exact integer/BigInt proportional calculations; `financial.schema.ts` stores currency alongside reversal and adjustment amounts without scale metadata. | Arithmetic remains exact in integer units but cannot repair an inconsistent upstream scale contract. |
+| API shipping | `apps/api/src/modules/shipping/shipping.schema.ts` stores fee/threshold integers and a currency code; `shipping-cost.resolver.ts` compares and returns those integers without scale conversion. | Shipping fees must use the same canonical unit as order subtotals and merchant configuration. |
+| Settlement adjustment | `apps/api/src/modules/returns/settlement-adjustment.service.ts` includes a fixed `thresholdMinor: 1000` annotated as $10.00 in cents. | This is additional evidence of fixed-2 assumptions in a financial policy threshold; any scale redesign must review thresholds and rounding rules, not just formatters. |
+
+### Follow-up findings
+
+1. The incompatibility is not limited to PR #190's changed formatter and offer writer. Existing web offer creation, price-list creation, product-studio previews, shipping configuration, and refund views continue to encode fixed-2 assumptions.
+2. API services largely accept and propagate integer amounts without applying a currency conversion. That is internally consistent only if every producer agrees on one canonical unit. Adding ISO scale to a selector does not automatically make these service boundaries ISO-aware.
+3. The two returns detail pages hard-code `SYP` while the surrounding order/payment/settlement model is multi-currency. Treat this as a separate UI correctness item; do not silently fold it into a currency-scale migration without tracing API response contracts and legacy records.
+4. A complete audit still needs a repository-wide search of all amount writers/readers, including mobile, admin, promotions/discounts, taxes, and any indirect API DTO/client adapters. No claim of exhaustive coverage is made here.
+
+No database was queried, no rows or currency distribution were inspected, and no code, migration, or runtime behavior was changed as part of this source review.
+
 ## Required decision and safe implementation sequence
 
 1. **Choose the canonical contract.** Explicitly decide whether all platform amounts use a fixed two-decimal platform unit, or whether they use ISO 4217 minor units per currency. Do not mix the two.
