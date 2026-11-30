@@ -1,6 +1,5 @@
 import { Client } from 'pg';
-import * as fs from 'node:fs';
-import { assertStagingBootstrapTarget } from './staging-bootstrap-safety';
+import { assertStagingBootstrapTarget, resolveStagingBootstrapTarget } from './staging-bootstrap-safety';
 
 async function main(): Promise<void> {
   const connectionString = process.env['DATABASE_URL'];
@@ -8,10 +7,12 @@ async function main(): Promise<void> {
   if (!connectionString) throw new Error('DATABASE_URL is required');
   if (!sslCaFile) throw new Error('PGSSLROOTCERT is required');
 
+  const target = resolveStagingBootstrapTarget(connectionString, sslCaFile);
+
   const client = new Client({
     connectionString,
     ssl: {
-      ca: fs.readFileSync(sslCaFile, 'utf8'),
+      ca: target.ca,
       rejectUnauthorized: true,
     },
   });
