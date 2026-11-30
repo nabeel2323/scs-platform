@@ -157,3 +157,14 @@ The payment abstraction and request/response types carry `amountMinor` and `curr
 ### Bounded scope update
 
 This pass covered the named merchant CSV import/export paths, catalog price filtering, the catalog workbook template headers, the payment provider registry/default implementation, and the already-reviewed Aramex boundary. It remains a bounded source review, not a complete scan of every import/export route, every dynamically registered provider, or every financial call site. No database was queried, no file was imported/exported against live data, and no provider was called.
+
+### Price-list currency defaults — additional source trace
+
+The pricing module confirms that currency is not inferred consistently from the store:
+
+- `apps/api/src/modules/pricing/pricing.service.ts:createPriceList` writes `input.currency || 'SAR'`.
+- `apps/api/src/modules/pricing/pricing.schema.ts` defines `price_lists.currency` with a database default of `SAR`.
+- The merchant CSV import helper `CatalogService.getOrCreateDefaultPriceList` also hard-codes `currency: 'SAR'`.
+- The generic price-list create input allows an optional currency, but the reviewed create path does not show a scale/version snapshot or an explicit validation tying the list currency to the store's configured currency.
+
+These defaults may be intentional for the current deployment, but they are unsafe assumptions for a generalized multi-currency catalog unless the product contract explicitly limits the supported store currencies or callers always supply/validate currency. Before changing the default, trace all price-list creation callers and the authoritative store currency source; do not silently substitute store currency because that may alter existing deployment behavior. Record this as a separate price-list currency-default audit item, not as proof that current production data is mislabelled.
