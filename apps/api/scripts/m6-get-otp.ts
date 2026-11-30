@@ -1,10 +1,11 @@
 import { Pool } from 'pg';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 const DB_URL = 'postgresql://scs:scs_dev_2026@localhost:5432/scs_platform';
 assertLocalUatExecution('m6-get-otp', { databaseUrl: DB_URL });
 
 async function main() {
-  const pool = new Pool({ connectionString: DB_URL });
+  const pool = new Pool({ connectionString: DB_URL, max: 1 });
+  await assertLocalUatDatabaseIdentity(pool, 'm6-get-otp', DB_URL);
   try {
     const tables = [
       'categories',
