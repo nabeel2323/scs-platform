@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assertLocalUatExecution } from '../../../../scripts/local-uat-safety';
+import {
+  assertLocalUatDatabaseIdentity,
+  assertLocalUatExecution,
+  type LocalUatDatabasePool,
+} from '../../../../scripts/local-uat-safety';
 
 describe('local UAT safety guard', () => {
   beforeEach(() => {
@@ -70,10 +74,6 @@ describe('local UAT safety guard', () => {
   });
 });
 
-import {
-  assertLocalUatDatabaseIdentity,
-  type LocalUatDatabasePool,
-} from '../../../../scripts/local-uat-safety';
 
 function poolWithIdentity(identity: Record<string, unknown>): LocalUatDatabasePool {
   return {
