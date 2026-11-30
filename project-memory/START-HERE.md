@@ -1422,3 +1422,9 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Updated `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md` on PR #194 with these findings. This was source-only and documentation-only; no database was queried, no CSV/XLSX was imported/exported against live data, and no provider was called.
 - PR #190 remains OPEN / DRAFT / UNMERGED; preserve its reference-data selector work but do not merge its mixed ISO-scale arithmetic. PR #194 remains documentation-only. No database/staging operation, migration, seed, reset, deployment, worker activation, credential change, release or CI run was performed.
 - Next: trace the catalog-import default price-list currency source and remaining admin/web/mobile money writer/reader edges; prepare a compatibility-safe implementation slice only after the fixed-two-decimal contract is formally adopted. Keep the work source-only and avoid redundant CI.
+
+## 30 November 2026 — price-list currency default trace (source-only)
+
+- Followed the merchant-import default SAR finding into the pricing module. `PricingService.createPriceList` stores `input.currency || 'SAR'`; the Drizzle `price_lists.currency` column also defaults to SAR; the catalog CSV import helper separately creates a missing default list with SAR.
+- The generic price-list create input accepts an optional currency, but the reviewed path does not snapshot a scale/version or visibly validate the list currency against the store's configured currency. These defaults may be intentional for the current deployment; they are not proof that existing data is wrong. Before changing them, trace every caller and the authoritative store-currency source, then define explicit multi-currency behavior. Do not silently substitute store currency.
+- Updated PR #194's audit document with this source trace. No code change, database query, import, provider call, or CI run was performed.
