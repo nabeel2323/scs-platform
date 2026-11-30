@@ -168,3 +168,14 @@ The pricing module confirms that currency is not inferred consistently from the 
 - The generic price-list create input allows an optional currency, but the reviewed create path does not show a scale/version snapshot or an explicit validation tying the list currency to the store's configured currency.
 
 These defaults may be intentional for the current deployment, but they are unsafe assumptions for a generalized multi-currency catalog unless the product contract explicitly limits the supported store currencies or callers always supply/validate currency. Before changing the default, trace all price-list creation callers and the authoritative store currency source; do not silently substitute store currency because that may alter existing deployment behavior. Record this as a separate price-list currency-default audit item, not as proof that current production data is mislabelled.
+
+### Authoritative store-currency source and price-list default behavior
+
+The source trace now identifies the store currency field:
+
+- `apps/api/src/modules/merchant/merchant.schema.ts` defines `stores.currency` as a required three-character code with a database default of SAR.
+- `PricingService.createPriceList` accepts optional `input.currency`, but defaults it to SAR instead of resolving the owning store's configured currency.
+- `CatalogService.getOrCreateDefaultPriceList` also hard-codes SAR when creating a missing default price list during merchant CSV import.
+- The generic pricing controller checks caller access to `input.storeId` and delegates creation; the service create path itself writes the supplied/default currency and does not visibly compare it with the store's currency.
+
+Because stores themselves also default to SAR, this may be benign for a SAR-only deployment and may have been intentional. It is nevertheless an inconsistency for stores explicitly configured with another currency: a price list can be created with SAR by omission even when the owning store has a different currency. This is a confirmed source-level behavior, not a claim about the current database distribution. A safe implementation must decide whether price-list currency is intentionally independent of store currency (valid for multi-currency lists) or should default to the owning store currency, and then apply one consistent rule to API creation and CSV-import auto-creation. Do not silently force equality if multi-currency price lists are a supported product feature.
