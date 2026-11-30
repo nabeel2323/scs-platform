@@ -103,3 +103,16 @@ If the product instead requires true ISO minor-unit persistence, that is a separ
 - Complete the full API/web/mobile/admin writer-reader matrix for less common financial domains and any imports/exports or external provider payloads.
 - Confirm API validation and documentation for raw `*_minor` inputs are explicit about the current fixed-two-decimal contract.
 - No decision or code change has been applied to PR #190; it remains OPEN / DRAFT / UNMERGED and must not merge while the current mixed-scale implementation remains.
+
+
+### Additional mobile price-edit paths confirmed
+
+A focused pass through the mobile cart/checkout/order/offer/price-list screens found additional fixed-two-decimal paths not changed by PR #190:
+
+- `mobile/lib/screens/merchant/offer_detail_screen.dart` renders the edit seed value using `basePriceMinor / 100` and writes edited prices using `round(major * 100)`.
+- `mobile/lib/screens/merchant/price_list_detail_screen.dart` seeds tier edit fields using `unitPriceMinor / 100` and creates/updates tiers using `round(major * 100)`.
+- `mobile/lib/screens/merchant/offer_create_screen.dart` is the only one of these offer entry paths changed by PR #190 to use ISO scale; the edit/detail and price-list paths remain fixed at 100.
+- Cart, checkout, order detail, product detail, merchant offer list/detail and order list display through the shared `formatMinor` helper. PR #190 changes that helper to ISO scaling, so all these screens change interpretation together, while the separate admin formatter and hard-coded return views remain fixed at 100.
+
+This further confirms that the scale is a shared persisted-data contract, not a local formatting preference. A partial conversion creates inconsistent entry/edit behavior even within mobile: new offers use ISO scale while editing existing offers and price-list tiers continue to use fixed `*100`.
+
