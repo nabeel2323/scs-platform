@@ -1,7 +1,7 @@
 import { Pool, type PoolClient } from 'pg';
-import fs from 'node:fs';
 import {
   assertStagingReadOnlyAuditTarget,
+  resolveStagingReadOnlyAuditTarget,
   setStagingReadOnlyAuditActorContext,
 } from './scripts/staging-read-only-audit-safety';
 
@@ -18,13 +18,15 @@ async function main(): Promise<void> {
     throw new Error('PGSSLROOTCERT is not set; verified TLS is required.');
   }
 
+  const target = resolveStagingReadOnlyAuditTarget(connectionString, caFile);
+
   const pool = new Pool({
     connectionString,
     max: 1,
     connectionTimeoutMillis: 10_000,
     application_name: 'scs-staging-users-audit',
     ssl: {
-      ca: fs.readFileSync(caFile, 'utf8'),
+      ca: target.ca,
       rejectUnauthorized: true,
     },
   });
