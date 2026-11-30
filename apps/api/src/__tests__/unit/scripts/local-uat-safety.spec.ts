@@ -148,6 +148,19 @@ describe('connected local UAT PostgreSQL identity', () => {
     }), 'm6-uat', localDatabaseUrl)).rejects.toThrow(/SCS_UAT_EXPECTED_DB_SERVER_ADDRESS/);
   });
 
+  it('closes the connected client when identity verification fails', async () => {
+    const end = vi.fn(async () => undefined);
+    const client: LocalUatDatabaseClient = {
+      query: async () => ({
+        rows: [{ current_database: 'staging', session_user: 'scs', current_user: 'scs', server_address: null }],
+      }),
+      end,
+    };
+    await expect(assertLocalUatDatabaseIdentity(client, 'm6-uat', localDatabaseUrl))
+      .rejects.toThrow(/database does not match/);
+    expect(end).toHaveBeenCalledOnce();
+  });
+
   it('rejects malformed or incomplete PostgreSQL URLs', async () => {
     const pool = clientWithIdentity({ current_database: 'scs_platform', session_user: 'scs', current_user: 'scs' });
     await expect(assertLocalUatDatabaseIdentity(pool, 'm6-uat', 'not-a-url')).rejects.toThrow(/valid PostgreSQL URL/);
