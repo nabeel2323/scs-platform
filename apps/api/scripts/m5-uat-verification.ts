@@ -5,7 +5,7 @@
  * Usage: DATABASE_URL=... pnpm tsx scripts/m5-uat-verification.ts
  */
 import { Pool } from 'pg';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import bcrypt from 'bcrypt';
@@ -366,7 +366,8 @@ async function buildAcceptanceWorkbook(): Promise<Buffer> {
 // ── Main UAT Flow ────────────────────────────────────────────────────────
 
 async function main() {
-  const pool = new Pool({ connectionString: DB_URL });
+  const pool = new Pool({ connectionString: DB_URL, max: 1 });
+  await assertLocalUatDatabaseIdentity(pool, 'm5-uat-verification', DB_URL);
   const results: Array<{ id: string; scenario: string; status: string; evidence: string }> = [];
 
   function record(id: string, scenario: string, status: string, evidence: string) {
