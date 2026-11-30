@@ -194,6 +194,9 @@ describe('InventoryService — stock lifecycle', () => {
       'inventory.low_stock',
       'inv-001',
       expect.objectContaining({ variantId: VARIANT_ID, reorderPoint: 10 }),
+      {},
+      null,
+      harness.db,
     );
   });
 
@@ -252,6 +255,9 @@ describe('InventoryService — stock lifecycle', () => {
         toWarehouseId: WH_B,
         quantity: 20,
       }),
+      {},
+      null,
+      harness.db,
     );
   });
 
