@@ -1,4 +1,5 @@
 import type { Client } from 'pg';
+import * as fs from 'node:fs';
 import { setOperatorActorContext } from '../infra/drizzle/operator-actor-context';
 
 export interface StagingReadOnlyAuditIdentity {
@@ -16,6 +17,67 @@ export interface StagingReadOnlyAuditIdentity {
   owns_public_tables: boolean;
   owns_public_schema: boolean;
   ssl: boolean | null;
+}
+
+
+export interface StagingReadOnlyAuditPreflight {
+  expectedDatabase: string;
+  expectedRole: string;
+  ca: string;
+}
+
+/** Validate the read-only audit target and CA before opening PostgreSQL. */
+export function resolveStagingReadOnlyAuditTarget(
+  connectionString: string,
+  caFile: string,
+  env: NodeJS.ProcessEnv = process.env,
+): StagingReadOnlyAuditPreflight {
+  if (env['SCS_ENVIRONMENT']?.trim().toLowerCase() !== 'staging') {
+    throw new Error('SCS_ENVIRONMENT must explicitly be staging before connecting.');
+  }
+  const expectedDatabase = env['SCS_STAGING_READ_ONLY_AUDIT_DATABASE']?.trim();
+  if (!expectedDatabase) {
+    throw new Error('SCS_STAGING_READ_ONLY_AUDIT_DATABASE must name the exact target database.');
+  }
+  const expectedRole = env['SCS_STAGING_READ_ONLY_AUDIT_ROLE']?.trim();
+  if (!expectedRole) {
+    throw new Error('SCS_STAGING_READ_ONLY_AUDIT_ROLE must name the exact read-only database role.');
+  }
+  if (env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'] !== 'I_APPROVE_STAGING_READ_ONLY_AUDIT:' + expectedDatabase) {
+    throw new Error('SCS_STAGING_READ_ONLY_AUDIT_APPROVAL must match the exact target database.');
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
+    throw new Error('DATABASE_URL must use the postgres or postgresql protocol.');
+  }
+  let databaseFromUrl: string;
+  try {
+    databaseFromUrl = decodeURIComponent(parsed.pathname.startsWith('/') ? parsed.pathname.slice(1) : parsed.pathname);
+  } catch {
+    throw new Error('DATABASE_URL contains an invalid encoded database name.');
+  }
+  if (!databaseFromUrl || databaseFromUrl !== expectedDatabase) {
+    throw new Error('DATABASE_URL database path does not match SCS_STAGING_READ_ONLY_AUDIT_DATABASE.');
+  }
+
+  if (!caFile.trim() || !fs.existsSync(caFile)) {
+    throw new Error('PGSSLROOTCERT must point to a readable CA certificate before connecting.');
+  }
+  let ca: string;
+  try {
+    ca = fs.readFileSync(caFile, 'utf8');
+  } catch {
+    throw new Error('PGSSLROOTCERT could not be read before connecting.');
+  }
+  if (!ca.trim()) throw new Error('PGSSLROOTCERT must contain a non-empty CA certificate.');
+
+  return { expectedDatabase, expectedRole, ca };
 }
 
 /**

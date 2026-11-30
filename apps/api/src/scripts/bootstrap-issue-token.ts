@@ -58,7 +58,7 @@ import { readFileSync } from 'node:fs';
 import { isProductionLikeEnv } from '../config/env-gate';
 import { RUNTIME_DATABASE_IDENTITY_SQL } from '../common/database/runtime-database-identity';
 import { setOperatorActorContext } from '../common/database/operator-actor-context';
-import { assertStagingBootstrapTarget } from '../../scripts/staging-bootstrap-safety';
+import { assertStagingBootstrapTarget, resolveStagingBootstrapTarget } from '../../scripts/staging-bootstrap-safety';
 import {
   assertConnectedDatabaseCliTarget,
   resolveDatabaseCliTarget,
@@ -215,6 +215,67 @@ function tokenDigest(plaintext: string): string {
   return crypto.createHash('sha256').update(plaintext).digest('hex');
 }
 
+
+export interface BootstrapTokenConnectionOptions {
+  ssl?: { ca: string; rejectUnauthorized: true } | { rejectUnauthorized: true };
+}
+
+/**
+ * Resolve the environment-specific database target and TLS options before
+ * constructing or connecting a PostgreSQL client. The connected-session
+ * identity check in assertBootstrapTokenTarget() remains mandatory.
+ */
+export function resolveBootstrapTokenConnectionOptions(
+  databaseUrl: string,
+  environment: Environment,
+  confirmProduction: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): BootstrapTokenConnectionOptions {
+  if (env['SCS_ENVIRONMENT']?.trim().toLowerCase() !== environment) {
+    throw new Error('SCS_ENVIRONMENT must match the explicitly selected bootstrap target before connecting.');
+  }
+
+  const caFile = env['PGSSLROOTCERT']?.trim();
+  const readCa = (): string => {
+    if (!caFile) throw new Error('PGSSLROOTCERT is required for this bootstrap target.');
+    let ca: string;
+    try {
+      ca = readFileSync(caFile, 'utf8');
+    } catch {
+      throw new Error('PGSSLROOTCERT must point to a readable CA certificate before connecting.');
+    }
+    if (!ca.trim()) throw new Error('PGSSLROOTCERT must contain a non-empty CA certificate.');
+    return ca;
+  };
+
+  if (environment === 'development' || environment === 'test') {
+    resolveDatabaseCliTarget('migration', databaseUrl, env);
+    return caFile ? { ssl: { ca: readCa(), rejectUnauthorized: true } } : {};
+  }
+
+  if (environment === 'staging') {
+    const target = resolveStagingBootstrapTarget(databaseUrl, caFile ?? '', env);
+    return { ssl: { ca: target.ca, rejectUnauthorized: true } };
+  }
+
+  if (!confirmProduction) {
+    throw new Error('Refusing to issue a bootstrap token against production without --confirm-production.');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(databaseUrl);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  if ((parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') || !parsed.hostname) {
+    throw new Error('Production DATABASE_URL must be a PostgreSQL URL with an explicit host.');
+  }
+
+  return caFile
+    ? { ssl: { ca: readCa(), rejectUnauthorized: true } }
+    : { ssl: { rejectUnauthorized: true } };
+}
+
 const ISSUANCE_ADVISORY_LOCK_KEY = 0x53435343; // 'SCSC'
 
 /** Verify the purpose-specific target before bootstrap token issuance can mutate anything. */
@@ -290,16 +351,14 @@ export async function issueToken(
     );
   }
 
-  const productionLike = isProductionLikeEnv(environment);
-  const sslCaFile = process.env['PGSSLROOTCERT'];
-  const ssl = sslCaFile
-    ? { ca: readFileSync(sslCaFile, 'utf8'), rejectUnauthorized: true }
-    : productionLike
-      ? { rejectUnauthorized: true }
-      : undefined;
+  const connectionOptions = resolveBootstrapTokenConnectionOptions(
+    databaseUrl,
+    environment,
+    confirmProduction,
+  );
   const client = new Client({
     connectionString: databaseUrl,
-    ...(ssl && { ssl }),
+    ...connectionOptions,
   });
   let connected = false;
   try {

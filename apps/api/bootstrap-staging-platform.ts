@@ -1,7 +1,6 @@
 import { Client } from 'pg';
-import * as fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { assertStagingBootstrapTarget, setStagingBootstrapActorContext } from './scripts/staging-bootstrap-safety';
+import { assertStagingBootstrapTarget, resolveStagingBootstrapTarget, setStagingBootstrapActorContext } from './scripts/staging-bootstrap-safety';
 
 async function main() {
   const connectionString = process.env['DATABASE_URL'];
@@ -15,12 +14,12 @@ async function main() {
     throw new Error('PGSSLROOTCERT is required');
   }
 
-  const ca = fs.readFileSync(sslCaFile, 'utf8');
+  const target = resolveStagingBootstrapTarget(connectionString, sslCaFile);
 
   const client = new Client({
     connectionString,
     ssl: {
-      ca,
+      ca: target.ca,
       rejectUnauthorized: true,
     },
   });
