@@ -69,3 +69,73 @@ describe('local UAT safety guard', () => {
     }
   });
 });
+
+import {
+  assertLocalUatDatabaseIdentity,
+  type LocalUatDatabasePool,
+} from '../../../../scripts/local-uat-safety';
+
+function poolWithIdentity(identity: Record<string, unknown>): LocalUatDatabasePool {
+  return {
+    connect: async () => ({
+      query: async () => ({ rows: [identity] }),
+      release: vi.fn(),
+    }),
+  };
+}
+
+const localDatabaseUrl = 'postgresql://scs:secret@localhost:5432/scs_platform';
+
+describe('connected local UAT PostgreSQL identity', () => {
+  it('accepts the expected database and both roles on a private Docker bridge address', async () => {
+    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+      current_database: 'scs_platform',
+      session_user: 'scs',
+      current_user: 'scs',
+      server_address: '172.18.0.2',
+    }), 'm6-uat', localDatabaseUrl)).resolves.toBeUndefined();
+  });
+
+  it('accepts Unix socket connections with no server IP', async () => {
+    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+      current_database: 'scs_platform',
+      session_user: 'scs',
+      current_user: 'scs',
+      server_address: null,
+    }), 'm6-uat', localDatabaseUrl)).resolves.toBeUndefined();
+  });
+
+  it('rejects a connection forwarded to a different database', async () => {
+    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+      current_database: 'staging',
+      session_user: 'scs',
+      current_user: 'scs',
+      server_address: '10.0.0.4',
+    }), 'm6-uat', localDatabaseUrl)).rejects.toThrow(/database does not match/);
+  });
+
+  it('rejects a changed login role or effective role', async () => {
+    for (const identity of [
+      { current_database: 'scs_platform', session_user: 'admin', current_user: 'scs', server_address: '10.0.0.4' },
+      { current_database: 'scs_platform', session_user: 'scs', current_user: 'admin', server_address: '10.0.0.4' },
+    ]) {
+      await expect(assertLocalUatDatabaseIdentity(poolWithIdentity(identity), 'm6-uat', localDatabaseUrl))
+        .rejects.toThrow(/session\/effective role/);
+    }
+  });
+
+  it('rejects a public PostgreSQL server address even when names match', async () => {
+    await expect(assertLocalUatDatabaseIdentity(poolWithIdentity({
+      current_database: 'scs_platform',
+      session_user: 'scs',
+      current_user: 'scs',
+      server_address: '203.0.113.10',
+    }), 'm6-uat', localDatabaseUrl)).rejects.toThrow(/public address/);
+  });
+
+  it('rejects malformed or incomplete PostgreSQL URLs', async () => {
+    const pool = poolWithIdentity({ current_database: 'scs_platform', session_user: 'scs', current_user: 'scs' });
+    await expect(assertLocalUatDatabaseIdentity(pool, 'm6-uat', 'not-a-url')).rejects.toThrow(/valid PostgreSQL URL/);
+    await expect(assertLocalUatDatabaseIdentity(pool, 'm6-uat', 'postgresql://localhost/')).rejects.toThrow(/explicitly name/);
+  });
+});
