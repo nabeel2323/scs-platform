@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { assertLocalUatExecution, getActiveDockerEndpoint } from '../../../scripts/local-uat-safety';
 
 // This file creates real databases and runs heavy concurrent workloads.
 // Override the default 5 s test / 10 s hook timeouts for the entire file.
@@ -141,28 +142,63 @@ async function createOrgStoreShipment(pool: Pool, opts: {
 let adminPool: Pool;
 
 beforeAll(async () => {
-  // Try testcontainers first (works on CI/Linux); fall back to direct
-  // connection for local Windows Docker Desktop setups.
+  const isCi = process.env['CI'] === 'true';
+  // Local runs must explicitly confirm a local Docker daemon before attempting
+  // Testcontainers. CI is isolated by the disposable runner and Testcontainers.
+  if (!isCi) {
+    assertLocalUatExecution('m724a1-runtime-verification.postgres.spec.ts', {
+      dockerHost: getActiveDockerEndpoint(),
+    });
+  }
+
+  // Testcontainers remains the primary strategy. CI must never fall back to an
+  // environment-supplied PostgreSQL host; local Windows may use the guarded fallback.
   try {
     container = await new PostgreSqlContainer('postgres:16-alpine').start();
     const uri = new URL(container.getConnectionUri());
     PG_HOST = uri.hostname;
     PG_PORT = parseInt(uri.port, 10);
-    PG_USER = uri.username;
-    PG_PASS = uri.password;
+    PG_USER = decodeURIComponent(uri.username);
+    PG_PASS = decodeURIComponent(uri.password);
     console.log('M7.2.4-A.1 PG: using testcontainers');
-  } catch {
+  } catch (error) {
     container = undefined;
+    if (isCi) {
+      throw new Error('M7.2.4-A.1 requires Testcontainers in CI; refusing PostgreSQL fallback.', { cause: error });
+    }
     PG_HOST = FALLBACK_PG_HOST;
     PG_PORT = FALLBACK_PG_PORT;
     PG_USER = FALLBACK_PG_USER;
     PG_PASS = FALLBACK_PG_PASS;
-    console.log('M7.2.4-A.1 PG: testcontainers unavailable, using direct connection');
+    const fallbackUrl = new URL('postgres://localhost/scs_b21_test');
+    fallbackUrl.hostname = PG_HOST;
+    fallbackUrl.port = String(PG_PORT);
+    fallbackUrl.username = PG_USER;
+    fallbackUrl.password = PG_PASS;
+    assertLocalUatExecution('m724a1-runtime-verification.postgres.spec.ts fallback', {
+      databaseUrl: fallbackUrl.toString(),
+    });
+    console.log('M7.2.4-A.1 PG: Testcontainers unavailable, using explicitly confirmed local fallback');
   }
 
-  // Connect to an admin database (testcontainers uses 'postgres'; fallback uses 'scs_b21_test')
+  // Connect to the admin database (Testcontainers uses 'postgres'; local fallback uses 'scs_b21_test').
   const adminDb = container ? 'postgres' : 'scs_b21_test';
   adminPool = new Pool({ host: PG_HOST, port: PG_PORT, user: PG_USER, password: PG_PASS, database: adminDb });
+  // Verify the actual connected target and both PostgreSQL identities before any
+  // CREATE/DROP DATABASE operation. This applies to Testcontainers and fallback.
+  const connected = await adminPool.query(
+    'SELECT current_database() AS database, session_user, current_user',
+  );
+  const identity = connected.rows[0];
+  if (
+    !identity ||
+    identity.database !== adminDb ||
+    identity.session_user !== PG_USER ||
+    identity.current_user !== PG_USER
+  ) {
+    await adminPool.end();
+    throw new Error('M7.2.4-A.1 connected PostgreSQL identity does not match the approved test target; refusing database creation/drop.');
+  }
 
   // Create the "fresh" database with all migrations — used by Phases 4-12
   await createFreshDatabase(adminPool, 'scs_m724a1_fresh');
