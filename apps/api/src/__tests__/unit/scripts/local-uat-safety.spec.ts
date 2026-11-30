@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   assertLocalUatDatabaseIdentity,
   assertLocalUatExecution,
+  assertLocalUatPsqlDatabaseIdentity,
   type LocalUatDatabaseClient,
 } from '../../../../scripts/local-uat-safety';
 
