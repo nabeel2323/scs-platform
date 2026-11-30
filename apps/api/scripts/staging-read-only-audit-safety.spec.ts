@@ -1,10 +1,24 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
 import type { Client } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   assertStagingReadOnlyAuditTarget,
+  resolveStagingReadOnlyAuditTarget,
   setStagingReadOnlyAuditActorContext,
   type StagingReadOnlyAuditIdentity,
 } from './staging-read-only-audit-safety';
+
+const temporaryDirectories: string[] = [];
+
+function makeCaFile(): string {
+  const directory = mkdtempSync(resolve(tmpdir(), 'scs-readonly-audit-'));
+  temporaryDirectories.push(directory);
+  const path = resolve(directory, 'ca.pem');
+  writeFileSync(path, 'test CA certificate', 'utf8');
+  return path;
+}
 
 const safeIdentity: StagingReadOnlyAuditIdentity = {
   session_user: 'scs_audit',
@@ -42,7 +56,60 @@ describe('staging read-only audit safety', () => {
     delete process.env['SCS_STAGING_READ_ONLY_AUDIT_DATABASE'];
     delete process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE'];
     delete process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'];
+    for (const directory of temporaryDirectories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
     vi.restoreAllMocks();
+  });
+
+
+  it('rejects a non-staging environment before opening a connection', () => {
+    process.env['SCS_ENVIRONMENT'] = 'production';
+    expect(() => resolveStagingReadOnlyAuditTarget(
+      'postgres://audit:pass@db.example/scs_staging',
+      '/missing/ca.pem',
+    )).toThrow('SCS_ENVIRONMENT must explicitly be staging');
+  });
+
+  it('requires exact database, role and approval before connecting', () => {
+    delete process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE'];
+    expect(() => resolveStagingReadOnlyAuditTarget(
+      'postgres://audit:pass@db.example/scs_staging',
+      '/missing/ca.pem',
+    )).toThrow('SCS_STAGING_READ_ONLY_AUDIT_ROLE');
+
+    process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE'] = 'scs_audit';
+    process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'] = 'I_APPROVE_STAGING_READ_ONLY_AUDIT:wrong';
+    expect(() => resolveStagingReadOnlyAuditTarget(
+      'postgres://audit:pass@db.example/scs_staging',
+      '/missing/ca.pem',
+    )).toThrow('must match the exact target database');
+  });
+
+  it('rejects a DATABASE_URL database path that differs from the approved target', () => {
+    expect(() => resolveStagingReadOnlyAuditTarget(
+      'postgres://audit:pass@db.example/production',
+      '/missing/ca.pem',
+    )).toThrow('DATABASE_URL database path does not match');
+  });
+
+  it('validates CA material before connecting and returns the exact approved target', () => {
+    const caFile = makeCaFile();
+    expect(resolveStagingReadOnlyAuditTarget(
+      'postgres://audit:pass@db.example/scs_staging',
+      caFile,
+    )).toEqual({
+      expectedDatabase: 'scs_staging',
+      expectedRole: 'scs_audit',
+      ca: 'test CA certificate',
+    });
+  });
+
+  it('rejects missing CA material before connecting', () => {
+    expect(() => resolveStagingReadOnlyAuditTarget(
+      'postgres://audit:pass@db.example/scs_staging',
+      '/missing/ca.pem',
+    )).toThrow('PGSSLROOTCERT');
   });
 
   it('rejects a non-staging environment before querying', async () => {
