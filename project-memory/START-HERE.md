@@ -1428,3 +1428,10 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Followed the merchant-import default SAR finding into the pricing module. `PricingService.createPriceList` stores `input.currency || 'SAR'`; the Drizzle `price_lists.currency` column also defaults to SAR; the catalog CSV import helper separately creates a missing default list with SAR.
 - The generic price-list create input accepts an optional currency, but the reviewed path does not snapshot a scale/version or visibly validate the list currency against the store's configured currency. These defaults may be intentional for the current deployment; they are not proof that existing data is wrong. Before changing them, trace every caller and the authoritative store-currency source, then define explicit multi-currency behavior. Do not silently substitute store currency.
 - Updated PR #194's audit document with this source trace. No code change, database query, import, provider call, or CI run was performed.
+
+## 30 November 2026 — CI checkpoint refresh
+
+- Rechecked the latest completed develop workflow: CI run #1912 (`46361513111`) completed SUCCESS on exact merge commit `88b65859f0cb7e278df359a81432b9d0bc817097`. This closes the previously queued post-merge check for PR #191.
+- Reconfirmed PR #192 exact code-head run #1915 (`46373516343`) SUCCESS on `db5719fe3beb0e75c7219cd595e2a03e5876b6cf`, and PR #193 exact code-head run #1925 (`46380102901`) SUCCESS on `73b0561205246c6e0fa9242cdd748d7449922a5c`. Both have later documentation-only `[skip ci]` heads; these runs validate their code commits, not the later docs-only commits.
+- PR #190, #192, #193 and #194 are all still OPEN / DRAFT / UNMERGED. PR #190 remains blocked by mixed money-scale behavior; PR #192 and #193 remain separate remediation drafts; PR #194 remains documentation-only. No merge was performed.
+- The latest PR #194 docs/memory commits use `[skip ci]`; no redundant CI run was triggered. No database or staging operation, migration, seed, reset, deployment, provider call, worker activation or release occurred.
