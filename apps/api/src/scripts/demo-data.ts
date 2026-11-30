@@ -22,6 +22,7 @@ const CONTAINER = 'scs-postgres';
 const DB_USER = 'scs';
 const DB_NAME = 'scs_platform';
 
+// Force the official local PostgreSQL container's Unix socket; the identity preflight below rejects TCP routes.
 function psql(query: string): string {
   return execFileSync('docker', [
     'exec', CONTAINER, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-h', '/var/run/postgresql',
