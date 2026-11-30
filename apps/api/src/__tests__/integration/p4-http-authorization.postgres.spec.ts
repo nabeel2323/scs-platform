@@ -176,7 +176,7 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
     const testDatabase = new URL(testDatabaseUrl);
     process.env['SCS_ENVIRONMENT'] = 'test';
     process.env['SCS_TEST_DATABASE_CONFIRM'] = 'true';
-    process.env['SCS_TEST_DATABASE'] = decodeURIComponent(testDatabase.pathname.replace(/^\\/+/, ''));
+    process.env['SCS_TEST_DATABASE'] = decodeURIComponent(testDatabase.pathname.replace(/^\/+/, ''));
     process.env['SCS_TEST_DATABASE_ROLE'] = decodeURIComponent(testDatabase.username);
     pool = new Pool({ connectionString: testDatabaseUrl });
 
