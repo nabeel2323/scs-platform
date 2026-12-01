@@ -33,6 +33,7 @@ import {
   roles,
   permissions,
   rolePermissions,
+  sessions,
 } from '../identity/identity.schema';
 import { products, productMedia, productVariants } from '../catalog/catalog.schema';
 import { merchantOffers } from '../catalog/catalog.offer.schema';
@@ -1161,6 +1162,15 @@ export class AdminService {
           .values(permissionIds.map((pid) => ({ roleId, permissionId: pid })));
       }
 
+      // Revoke sessions for all active members of this role so stale JWT grants cannot survive.
+      const affectedMembers = await tx.select({ userId: organizationMembers.userId }).from(organizationMembers)
+        .where(and(eq(organizationMembers.roleId, roleId), eq(organizationMembers.status, 'ACTIVE')));
+      const affectedUserIds = [...new Set(affectedMembers.map((member) => member.userId))];
+      if (affectedUserIds.length > 0) {
+        await tx.update(sessions).set({ revokedAt: new Date() })
+          .where(and(inArray(sessions.userId, affectedUserIds), isNull(sessions.revokedAt)));
+      }
+
       // Get after permissions for audit
       const afterKeys = new Set(
         permissionIds.map((pid) => {
@@ -1289,25 +1299,17 @@ export class AdminService {
       }
     }
 
-    if (existing) {
-      // Update existing membership role
-      await this.db.db
-        .update(organizationMembers)
-        .set({ roleId })
-        .where(eq(organizationMembers.id, existing.id));
-      return { orgId, userId, roleId, action: 'updated' };
-    }
-
-    // Create new membership
-    await this.db.db.insert(organizationMembers).values({
-      id: crypto.randomUUID(),
-      orgId,
-      userId,
-      roleId,
-      status: 'ACTIVE',
+    const action = existing ? 'updated' : 'created';
+    await this.db.db.transaction(async (tx) => {
+      if (existing) {
+        await tx.update(organizationMembers).set({ roleId }).where(eq(organizationMembers.id, existing.id));
+      } else {
+        await tx.insert(organizationMembers).values({ id: crypto.randomUUID(), orgId, userId, roleId, status: 'ACTIVE' });
+      }
+      await tx.update(sessions).set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
     });
-
-    return { orgId, userId, roleId, action: 'created' };
+    return { orgId, userId, roleId, action };
   }
 
   /**
@@ -1604,6 +1606,8 @@ export class AdminService {
       }
 
       await tx.delete(organizationMembers).where(eq(organizationMembers.id, membershipId));
+      await tx.update(sessions).set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 
       // Record audit event (non-throwing)
       await this.audit.record({

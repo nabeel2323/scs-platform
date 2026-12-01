@@ -1243,6 +1243,8 @@ export class IdentityService {
         roleId: ownerRole.id,
         status: 'ACTIVE',
       });
+      await this.db.db.update(sessions).set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, creatorId), isNull(sessions.revokedAt)));
     }
 
     return this.getOrg(orgId);
@@ -1296,6 +1298,8 @@ export class IdentityService {
       roleId: memberRole.id,
       status: 'ACTIVE',
     });
+    await this.db.db.update(sessions).set({ revokedAt: new Date() })
+      .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 
     return this.getOrg(org.id);
   }
@@ -1522,6 +1526,8 @@ export class IdentityService {
       roleId,
       status: 'ACTIVE',
     });
+    await this.db.db.update(sessions).set({ revokedAt: new Date() })
+      .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 
     return { orgId, userId, roleId, status: 'ACTIVE' };
   }
@@ -1615,6 +1621,8 @@ export class IdentityService {
       await tx
         .delete(organizationMembers)
         .where(and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)));
+      await tx.update(sessions).set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 
       return { success: true };
     });
