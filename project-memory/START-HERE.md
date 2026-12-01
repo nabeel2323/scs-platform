@@ -1,3 +1,13 @@
+## Latest continuation — 1 December 2026 (PR #193 exact-head CI passed)
+
+- Correction to the previous checkpoint: PR #193 code head `2cac3579a2ffc03617f0b40b8bbd10da62d8a15e` **did pass exact-head GitHub Actions run #1950** (`46465491724`). All 10 mandatory jobs succeeded: Lint & Typecheck, Mobile, Web & Admin Tests, Unit Tests + Coverage Gates, Migration Full Apply, Boundary Lint (E6), Integration Tests, Contract Spec & Codegen, Build, and Container Build & Smoke Test. k6 and staging release were skipped. This run covers the PostgreSQL URL `host` query-override rejection and regression test.
+- The subsequent PR #193 memory-only commit `bf77b0a5b0489e0874f7dcf228064c1844ca8040` changes no source. PR #193 remains OPEN / DRAFT / UNMERGED. Its GitHub mergeability is currently `dirty` because its project-memory file diverged from current develop; synchronize that documentation file before any merge-readiness assessment. Do not merge automatically.
+- PR #193 branch is 20 commits ahead / 17 behind current develop. Its source changes remain the runtime DB target guard and host-query-override rejection; no database was accessed or changed.
+- Current develop Actions status is still not exact-head green: run #1912 succeeded on older runtime-code SHA `88b65859f0cb7e278df359a81432b9d0bc817097`; the changes after that run are documentation-only. Do not represent this as exact-head CI.
+- No database query, migration, seed, reset, staging/production action, deployment, provider call, worker activation or release was performed.
+
+---
+
 ## Latest continuation — 1 December 2026 (outbox review and exact-head CI reconciliation)
 
 - Refreshed GitHub state: `develop` is at `61cc8f74dfb24c3f1fbe06ce8ede1914e7278dbb`. Compared with the prior memory checkpoint `4e22946f724e0208ef7701dadc06bccd746fd950`, the eight commits change only `project-memory/START-HERE.md` (+94 lines); no runtime source changed. Latest visible develop Actions success remains run #1912 (`46361513111`) on `88b65859f0cb7e278df359a81432b9d0bc817097`; do not call current develop exact-head CI green. The Web Vercel preview rate-limit failure is external to GitHub Actions and must not be reported as a code CI failure.
