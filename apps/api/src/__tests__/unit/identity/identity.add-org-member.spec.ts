@@ -228,7 +228,7 @@ describe('IdentityService.removeOrgMember — final owner protection', () => {
     ]);
 
     await expect(service.removeOrgMember(ORG_ID, 'owner-1')).rejects.toThrow(ConflictException);
-    expect(mocks.db.transaction).toHaveBeenCalledTimes(1);
+    expect((mocks.db as any).transaction).toHaveBeenCalledTimes(1);
   });
 
   it('allows removal of an owner when another active owner remains', async () => {
