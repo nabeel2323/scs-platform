@@ -868,14 +868,18 @@ export class AdminService {
           throw new ForbiddenException('Role ' + role.key + ' cannot receive platform-only permission ' + permissionKey);
         }
       }
+      const actor = await this.actorEffectivePermissions(actorId);
       if (isPlatformRoleKey(role.key)) {
-        const actor = await this.actorEffectivePermissions(actorId);
         if (actor.isMerchant) throw new ForbiddenException('Merchants cannot be assigned platform roles');
-        if (!actor.permissions.has('admin:roles:write')) throw new ForbiddenException('admin:roles:write is required to assign platform roles');
-        for (const permissionKey of targetPermissions) {
-          if (!actor.permissions.has(permissionKey)) {
-            throw new ForbiddenException('Actor cannot assign role ' + role.key + ': missing permission ' + permissionKey);
-          }
+        if (!actor.permissions.has('admin:roles:write')) {
+          throw new ForbiddenException('admin:roles:write is required to assign platform roles');
+        }
+      }
+      // S-002 applies to every membership role, not only platform roles:
+      // an administrator may not grant a role containing permissions they do not hold.
+      for (const permissionKey of targetPermissions) {
+        if (!actor.permissions.has(permissionKey)) {
+          throw new ForbiddenException('Actor cannot assign role ' + role.key + ': missing permission ' + permissionKey);
         }
       }
       if (role.key === 'SUPER_ADMIN') {
@@ -1227,19 +1231,19 @@ export class AdminService {
       }
     }
 
-    // S-001 #3: platform role assignment requires admin:roles:write and the actor
-    // must hold every permission the target role grants (no privilege escalation)
-    if (isPlatformRole) {
-      if (!hasPlatformRolesWrite) {
-        throw new ForbiddenException('admin:roles:write is required to assign platform roles');
+    // S-002: role assignment must never grant permissions the actor does not hold.
+    // This applies to tenant roles as well as platform roles.
+    for (const permissionKey of assignedPerms) {
+      if (!actorPerms.has(permissionKey)) {
+        throw new ForbiddenException(
+          'Actor cannot assign role ' + role.key + ': missing permission ' + permissionKey,
+        );
       }
-      for (const p of assignedPerms) {
-        if (!actorPerms.has(p)) {
-          throw new ForbiddenException(
-            'Actor cannot assign role ' + role.key + ': missing permission ' + p,
-          );
-        }
-      }
+    }
+
+    // Platform roles additionally require explicit platform role-management authority.
+    if (isPlatformRole && !hasPlatformRolesWrite) {
+      throw new ForbiddenException('admin:roles:write is required to assign platform roles');
     }
 
     // S-001 #5: prevent self-escalation - a user cannot assign themselves a role they do not already hold

@@ -75,6 +75,12 @@ describe('AdminService.createUser', () => {
       role: { id: 'role-1', key: 'STAFF', name: 'Staff' },
     });
     service = createService(mocks);
+    vi.spyOn(service as any, 'actorEffectivePermissions').mockResolvedValue({
+      permissions: new Set(['admin:users:write', 'merchant:products:write']),
+      roleKeys: new Set(['ADMIN']),
+      orgIds: ['org-1'],
+      isMerchant: false,
+    });
   });
 
   it('creates a user, membership and audit record', async () => {
@@ -127,6 +133,21 @@ describe('AdminService.createUser', () => {
     );
     expect(mocks.transaction).not.toHaveBeenCalled();
     expect(mocks.audit.record).not.toHaveBeenCalled();
+  });
+
+  it('prevents assigning a tenant role containing permissions the actor does not hold', async () => {
+    vi.spyOn(service as any, 'rolePermissionKeys').mockResolvedValue(['merchant:products:write']);
+    vi.spyOn(service as any, 'actorEffectivePermissions').mockResolvedValue({
+      permissions: new Set(['admin:users:write']),
+      roleKeys: new Set(['ADMIN']),
+      orgIds: ['org-1'],
+      isMerchant: false,
+    });
+
+    await expect(service.createUser(baseDto, 'admin-1')).rejects.toThrow(
+      'missing permission merchant:products:write',
+    );
+    expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
   it('requires platform-role assignment authority and every target permission', async () => {

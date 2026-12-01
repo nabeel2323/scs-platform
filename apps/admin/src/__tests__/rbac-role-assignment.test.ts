@@ -8,6 +8,12 @@ describe('admin role assignment affordances', () => {
     expect(canAssignAdminRole({ key: 'FINANCE', permissions: ['finance:approvals:read'] }, merchant)).toBe(false);
   });
 
+  it('requires every target permission for tenant role assignment too', () => {
+    const limitedAdmin = { role: 'ADMIN', perms: ['admin:roles:write', 'merchant:stores:read'] };
+    expect(canAssignAdminRole({ key: 'MERCHANT_STAFF', permissions: ['merchant:products:write'] }, limitedAdmin)).toBe(false);
+    expect(canAssignAdminRole({ key: 'MERCHANT_STAFF', permissions: ['merchant:stores:read'] }, limitedAdmin)).toBe(true);
+  });
+
   it('requires role-write and every target permission for platform role assignment', () => {
     const admin = { role: 'ADMIN', perms: ['admin:roles:write', 'admin:users:read'] };
     expect(canAssignAdminRole({ key: 'ADMIN', permissions: ['admin:users:read'] }, admin)).toBe(true);
