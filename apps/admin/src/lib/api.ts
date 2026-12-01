@@ -559,6 +559,17 @@ export interface RoleInfo {
   permissions: string[];
 }
 
+export interface PermissionCatalogItem {
+  id: string;
+  key: string;
+  description: string;
+}
+
+export interface PermissionCatalog {
+  domains: Array<{ domain: string; permissions: PermissionCatalogItem[] }>;
+  total: number;
+}
+
 export interface AdminOrg {
   id: string;
   name: string;
@@ -837,7 +848,14 @@ export async function fetchPermissions(): Promise<PermissionCatalog> {
 // ── Role Detail & Permission Management ────────────────────────
 
 export interface RoleDetail extends RoleInfo {
+  permissionIds: string[];
   memberCount: number;
+}
+
+export async function fetchPermissionCatalog(): Promise<PermissionCatalog> {
+  const res = await authFetch(`${API_URL}/v1/admin/permissions`);
+  if (!res.ok) throw new Error(`Failed to fetch permission catalogue: ${res.status}`);
+  return res.json();
 }
 
 export async function fetchRoleDetail(id: string): Promise<RoleDetail> {
@@ -849,7 +867,7 @@ export async function fetchRoleDetail(id: string): Promise<RoleDetail> {
 export async function updateRolePermissions(
   roleId: string,
   permissionIds: string[],
-): Promise<{ id: string; key: string; name: string; permissions: string[] }> {
+): Promise<{ id: string; key: string; name: string; permissions: string[]; permissionIds: string[] }> {
   const res = await authFetch(
     `${API_URL}/v1/admin/roles/${encodeURIComponent(roleId)}/permissions`,
     {
