@@ -18,12 +18,11 @@ describe('merchant import history route', () => {
 
     expect(
       screen.getByRole('heading', { name: 'Merchant imports are not available yet' }),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
     expect(
       screen.getByText(/merchant-scoped import API is not implemented in this release/i),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open merchant catalogue' })).toHaveAttribute(
-      'href',
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open merchant catalogue' }).getAttribute('href')).toBe(
       '/merchant/catalog',
     );
   });
