@@ -103,6 +103,10 @@ describe('M7.3-B.2 — Actor Resolution', () => {
     expect(resolveActorType({ sub: 'u1', role: 'MERCHANT_MANAGER' })).toBe('MERCHANT');
   });
 
+  it('resolves MERCHANT_STAFF to MERCHANT actor', () => {
+    expect(resolveActorType({ sub: 'u1', role: 'MERCHANT_STAFF' })).toBe('MERCHANT');
+  });
+
   it('resolves ADMIN to ADMIN actor', () => {
     expect(resolveActorType({ sub: 'u1', role: 'ADMIN' })).toBe('ADMIN');
   });
@@ -176,7 +180,7 @@ describe('M7.3-B.2 — Cancellation Reason Validation', () => {
 });
 
 describe('M7.3-B.2 — Cancellation Eligibility by Status', () => {
-  it('allows cancellation of pre-fulfillment statuses', () => {
+  it('allows cancellation of every status permitted by the current B.5 rules', () => {
     const cancellable = [
       'PENDING_CONFIRMATION', 'ACCEPTED',
       'PARTIALLY_ACCEPTED', 'PREPARING', 'READY', 'PAYMENT_PENDING', 'PAYMENT_CONFIRMED', 'OUT_FOR_DELIVERY',
