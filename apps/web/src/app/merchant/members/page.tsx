@@ -10,6 +10,7 @@ import { fetchMyStores } from '../../../lib/api';
 import { pickStore } from '../../../lib/merchant-store';
 import { LoadingSpinner, ErrorBanner, EmptyState } from '../../../components/Shared';
 import { PageHeader } from '@scs/ui-kit';
+import { useAuth } from '../../../components/AuthProvider';
 
 const ROLE_COLORS: Record<string, string> = {
   OWNER: '#0f3340',
@@ -18,6 +19,8 @@ const ROLE_COLORS: Record<string, string> = {
 };
 
 export default function StoreMembersPage() {
+  const { user } = useAuth();
+  const canManageMembers = user?.perms?.includes('merchant:products:write') ?? false;
   const [storeId, setStoreId] = useState('');
   const [storeName, setStoreName] = useState('');
   const [noStore, setNoStore] = useState(false);
@@ -145,17 +148,17 @@ export default function StoreMembersPage() {
       {error && <ErrorBanner message={error} />}
 
       {/* Add member button */}
-      <div style={{ marginBottom: 16 }}>
+      {canManageMembers && <div style={{ marginBottom: 16 }}>
         <button onClick={handleOpenAdd} style={{
           padding: '8px 16px', fontSize: 13, border: '1px solid #0f3340',
           borderRadius: 6, cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600,
         }}>
           + Add Member
         </button>
-      </div>
+      </div>}
 
       {/* Add member form */}
-      {addOpen && (
+      {addOpen && canManageMembers && (
         <div style={{ padding: 16, marginBottom: 16, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
           <h3 style={{ margin: '0 0 12px', fontSize: 14 }}>Add Member</h3>
           <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -269,6 +272,7 @@ export default function StoreMembersPage() {
                   </td>
                   <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+                      {canManageMembers && <>
                       <button onClick={() => { setRoleChangeUserId(m.userId); setNewRole(m.role === 'OWNER' ? 'ADMIN' : 'MEMBER'); }}
                         style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #d9e2e6', borderRadius: 4, cursor: 'pointer', background: '#fff' }}>
                         Change Role
@@ -288,6 +292,7 @@ export default function StoreMembersPage() {
                         style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #fca5a5', borderRadius: 4, cursor: 'pointer', background: '#fff', color: '#991b1b' }}>
                         Remove
                       </button>
+                      </>}
                     </div>
                   </td>
                 </tr>

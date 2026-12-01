@@ -10,12 +10,15 @@ import {
   ShippingMethod, DeliveryZone,
 } from '../../../lib/buyer-api';
 import { LoadingSpinner, ErrorBanner, EmptyState } from '../../../components/Shared';
+import { useAuth } from '../../../components/AuthProvider';
 import {
   PageHeader, Card, Button, TextInput, Select,
   colors, typeScale, radii,
 } from '@scs/ui-kit';
 
 export default function MerchantShippingPage() {
+  const { user } = useAuth();
+  const canManageShipping = user?.perms?.includes('merchant:shipping:write') ?? false;
   const [storeId, setStoreId] = useState('');
   const [stores, setStores] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -185,7 +188,7 @@ export default function MerchantShippingPage() {
         <Card style={{ marginBottom: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <h2 style={{ ...typeScale.h3, color: colors.brand[700], margin: 0 }}>Shipping Methods</h2>
-            <Button size="sm" onClick={() => setShowMethodForm(!showMethodForm)}>
+            <Button size="sm" onClick={() => setShowMethodForm(!showMethodForm)} disabled={!canManageShipping}>
               {showMethodForm ? 'Cancel' : '+ Add Method'}
             </Button>
           </div>
@@ -204,7 +207,7 @@ export default function MerchantShippingPage() {
                 <TextInput label="Est. Days Max" value={mDaysMax} onChange={e => setMDaysMax(e.target.value)} type="number" />
               </div>
               <TextInput label="Description" value={mDesc} onChange={e => setMDesc(e.target.value)} placeholder="Optional description" style={{ marginTop: 12 }} />
-              <Button size="sm" onClick={handleCreateMethod} style={{ marginTop: 12 }}>Create Method</Button>
+              <Button size="sm" onClick={handleCreateMethod} style={{ marginTop: 12 }} disabled={!canManageShipping}>Create Method</Button>
             </div>
           )}
 
@@ -218,7 +221,7 @@ export default function MerchantShippingPage() {
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <TextInput label="Name" value={editName} onChange={e => setEditName(e.target.value)} style={{ flex: 1 }} />
                       <TextInput label="Base Fee" value={editBaseFee} onChange={e => setEditBaseFee(e.target.value)} type="number" style={{ width: 100 }} />
-                      <Button size="sm" onClick={handleSaveEditMethod}>Save</Button>
+                      <Button size="sm" onClick={handleSaveEditMethod} disabled={!canManageShipping}>Save</Button>
                       <Button size="sm" onClick={() => setEditingMethodId(null)}>Cancel</Button>
                     </div>
                   ) : (
@@ -238,8 +241,8 @@ export default function MerchantShippingPage() {
                         <span style={{ ...typeScale.bodySm, color: m.isActive ? colors.ok : colors.muted }}>
                           {m.isActive ? 'Active' : 'Inactive'}
                         </span>
-                        <Button size="sm" onClick={() => handleStartEditMethod(m)}>Edit</Button>
-                        <Button size="sm" onClick={() => handleToggleActive(m)}>
+                        <Button size="sm" onClick={() => handleStartEditMethod(m)} disabled={!canManageShipping}>Edit</Button>
+                        <Button size="sm" onClick={() => handleToggleActive(m)} disabled={!canManageShipping}>
                           {m.isActive ? 'Deactivate' : 'Activate'}
                         </Button>
                       </div>
@@ -255,7 +258,7 @@ export default function MerchantShippingPage() {
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <h2 style={{ ...typeScale.h3, color: colors.brand[700], margin: 0 }}>Delivery Zones</h2>
-            <Button size="sm" onClick={() => setShowZoneForm(!showZoneForm)}>
+            <Button size="sm" onClick={() => setShowZoneForm(!showZoneForm)} disabled={!canManageShipping}>
               {showZoneForm ? 'Cancel' : '+ Add Zone'}
             </Button>
           </div>
@@ -268,7 +271,7 @@ export default function MerchantShippingPage() {
                 <TextInput label="Postal Code" value={zPostal} onChange={e => setZPostal(e.target.value)} placeholder="12345" />
                 <TextInput label="Country" value={zCountry} onChange={e => setZCountry(e.target.value)} placeholder="SA" />
               </div>
-              <Button size="sm" onClick={handleCreateZone} style={{ marginTop: 12 }}>Create Zone</Button>
+              <Button size="sm" onClick={handleCreateZone} style={{ marginTop: 12 }} disabled={!canManageShipping}>Create Zone</Button>
             </div>
           )}
 
@@ -281,7 +284,7 @@ export default function MerchantShippingPage() {
                   {editingZoneId === z.id ? (
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 12px' }}>
                       <TextInput label="Zone Name" value={editZoneName} onChange={e => setEditZoneName(e.target.value)} style={{ flex: 1 }} />
-                      <Button size="sm" onClick={handleSaveEditZone}>Save</Button>
+                      <Button size="sm" onClick={handleSaveEditZone} disabled={!canManageShipping}>Save</Button>
                       <Button size="sm" onClick={() => setEditingZoneId(null)}>Cancel</Button>
                     </div>
                   ) : (
@@ -297,11 +300,11 @@ export default function MerchantShippingPage() {
                           <span style={{ ...typeScale.bodySm, color: z.isActive ? colors.ok : colors.muted }}>
                             {z.isActive ? 'Active' : 'Inactive'}
                           </span>
-                          <Button size="sm" onClick={() => handleStartEditZone(z)}>Edit</Button>
+                          <Button size="sm" onClick={() => handleStartEditZone(z)} disabled={!canManageShipping}>Edit</Button>
                           <Button size="sm" onClick={() => handleToggleZoneExpand(z)}>
                             {expandedZoneId === z.id ? 'Hide Methods' : 'Methods'}
                           </Button>
-                          <Button size="sm" onClick={() => handleToggleZone(z)}>
+                          <Button size="sm" onClick={() => handleToggleZone(z)} disabled={!canManageShipping}>
                             {z.isActive ? 'Deactivate' : 'Activate'}
                           </Button>
                         </div>
@@ -317,8 +320,8 @@ export default function MerchantShippingPage() {
                                 <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px' }}>
                                   <span style={{ ...typeScale.bodySm }}>{m.name}</span>
                                   <div style={{ display: 'flex', gap: 4 }}>
-                                    <Button size="sm" onClick={() => handleAttachMethod(z.id, m.id)}>Attach</Button>
-                                    <Button size="sm" onClick={() => handleDetachMethod(z.id, m.id)}>Detach</Button>
+                                    <Button size="sm" onClick={() => handleAttachMethod(z.id, m.id)} disabled={!canManageShipping}>Attach</Button>
+                                    <Button size="sm" onClick={() => handleDetachMethod(z.id, m.id)} disabled={!canManageShipping}>Detach</Button>
                                   </div>
                                 </div>
                               ))}
