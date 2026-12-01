@@ -67,6 +67,8 @@ const CANCELLABLE_STATUSES = [
   'PREPARING',
   'READY',
   'PAYMENT_PENDING',
+  'PAYMENT_CONFIRMED',
+  'OUT_FOR_DELIVERY',
 ];
 
 function isCancellable(status: string): boolean {
@@ -177,7 +179,7 @@ describe('M7.3-B.2 — Cancellation Eligibility by Status', () => {
   it('allows cancellation of pre-fulfillment statuses', () => {
     const cancellable = [
       'PENDING_CONFIRMATION', 'ACCEPTED',
-      'PARTIALLY_ACCEPTED', 'PREPARING', 'READY', 'PAYMENT_PENDING',
+      'PARTIALLY_ACCEPTED', 'PREPARING', 'READY', 'PAYMENT_PENDING', 'PAYMENT_CONFIRMED', 'OUT_FOR_DELIVERY',
     ];
     for (const status of cancellable) {
       expect(isCancellable(status)).toBe(true);
@@ -187,7 +189,7 @@ describe('M7.3-B.2 — Cancellation Eligibility by Status', () => {
   it('blocks cancellation of terminal/post-fulfillment statuses', () => {
     const nonCancellable = [
       'SUBMITTED', 'DELIVERED', 'COMPLETED', 'CANCELLED', 'REJECTED', 'DISPUTED',
-      'OUT_FOR_DELIVERY', 'ASSIGNED', 'PICKED_UP', 'DRAFT',
+      'ASSIGNED', 'PICKED_UP', 'DRAFT',
     ];
     for (const status of nonCancellable) {
       expect(isCancellable(status)).toBe(false);
