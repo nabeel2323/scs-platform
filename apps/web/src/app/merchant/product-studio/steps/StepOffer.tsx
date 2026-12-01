@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { type StudioState } from '../../../../hooks/useProductStudio';
 import { StepCard, Field } from './StepIdentity';
 import { ProductVariant } from '../../../../lib/buyer-api';
-import { CURRENCY_OPTIONS, currencyMinorUnits } from '../../../../lib/reference-data';
+import { CURRENCY_OPTIONS } from '../../../../lib/reference-data';
 import { fetchWarehouses, type Warehouse } from '../../../../lib/api';
 
 interface StepOfferProps {
@@ -155,7 +155,7 @@ export default function StepOffer({
             }
           />
           <span style={{ fontSize: 11, color: '#5b6b74' }}>
-            Enter price in the smallest unit for this currency ({currencyMinorUnits(state.currency)} decimal places).
+            Enter price in the platform's fixed two-decimal minor-unit format (100 units per major unit).
           </span>
         </Field>
         <Field label="Minimum Order Qty">
@@ -238,7 +238,7 @@ export default function StepOffer({
             Price Preview
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: '#166534' }}>
-            {(state.basePriceMinor / (10 ** currencyMinorUnits(state.currency))).toFixed(currencyMinorUnits(state.currency))} {state.currency}
+            {(state.basePriceMinor / 100).toFixed(2)} {state.currency}
           </div>
           <div style={{ fontSize: 11, color: '#5b6b74', marginTop: 4 }}>
             MOQ: {state.moq} unit(s) · Lead time: {state.leadTimeDays} day(s)
