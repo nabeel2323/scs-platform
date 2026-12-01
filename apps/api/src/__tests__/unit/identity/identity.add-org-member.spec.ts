@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ForbiddenException, BadRequestException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
 import { IdentityService } from '../../../modules/identity/identity.service';
 
 process.env['OTP_HMAC_SECRET'] = 'test-hmac-secret-for-unit-tests-only-32chars-min!!';
@@ -38,6 +38,12 @@ function createMocks() {
     }),
     insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
   };
+  const transaction = {
+    execute: vi.fn().mockResolvedValue(undefined),
+    query: db.query,
+    delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+  };
+  db.transaction = vi.fn(async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction));
 
   const mockDb = {
     withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
@@ -189,6 +195,55 @@ describe('IdentityService.addOrgMember — privilege-escalation guard', () => {
     ).rejects.toThrow(/already a member/);
 
     expect(mocks.db.insert).not.toHaveBeenCalled();
+  });
+});
+
+describe('IdentityService.removeOrgMember — final owner protection', () => {
+  let service: IdentityService;
+  let mocks: ReturnType<typeof createMocks>;
+
+  beforeEach(() => {
+    mocks = createMocks();
+    service = createService(mocks);
+  });
+
+  it('rejects removal of the final active MERCHANT_OWNER', async () => {
+    mocks.db.query.organizationMembers.findFirst.mockResolvedValue({
+      orgId: ORG_ID,
+      userId: 'owner-1',
+      roleId: 'role-owner',
+      status: 'ACTIVE',
+    });
+    mocks.db.query.roles.findFirst.mockResolvedValue({ key: 'MERCHANT_OWNER' });
+    mocks.db.query.organizationMembers.findMany.mockResolvedValue([
+      { roleId: 'role-owner' },
+    ]);
+    mocks.db.query.roles.findMany.mockResolvedValue([
+      { id: 'role-owner', key: 'MERCHANT_OWNER' },
+    ]);
+
+    await expect(service.removeOrgMember(ORG_ID, 'owner-1')).rejects.toThrow(ConflictException);
+    expect(mocks.db.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows removal of an owner when another active owner remains', async () => {
+    mocks.db.query.organizationMembers.findFirst.mockResolvedValue({
+      orgId: ORG_ID,
+      userId: 'owner-1',
+      roleId: 'role-owner',
+      status: 'ACTIVE',
+    });
+    mocks.db.query.roles.findFirst.mockResolvedValue({ key: 'MERCHANT_OWNER' });
+    mocks.db.query.organizationMembers.findMany.mockResolvedValue([
+      { roleId: 'role-owner' },
+      { roleId: 'role-owner-2' },
+    ]);
+    mocks.db.query.roles.findMany.mockResolvedValue([
+      { id: 'role-owner', key: 'MERCHANT_OWNER' },
+      { id: 'role-owner-2', key: 'MERCHANT_OWNER' },
+    ]);
+
+    await expect(service.removeOrgMember(ORG_ID, 'owner-1')).resolves.toEqual({ success: true });
   });
 });
 
