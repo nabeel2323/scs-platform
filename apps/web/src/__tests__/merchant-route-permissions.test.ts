@@ -23,7 +23,7 @@ describe('merchant route permission policy', () => {
     ['/merchant/members', 'merchant:stores:read'],
     ['/merchant/warehouses', 'merchant:stores:read'],
     ['/merchant/import', 'merchant:products:write'],
-    ['/merchant/imports', 'merchant:products:write'],
+    ['/merchant/imports', 'catalog:products:read'],
     ['/merchant/product-studio', 'merchant:products:write'],
     ['/merchant/product-studio/product-1/edit', 'merchant:products:write'],
     ['/merchant/promotions', 'merchant:promotions:write'],

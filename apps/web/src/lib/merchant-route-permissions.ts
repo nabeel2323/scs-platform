@@ -27,8 +27,8 @@ export const MERCHANT_NAV_ITEMS: readonly MerchantNavigationItem[] = [
   { href: '/merchant/store', label: 'Store', permission: 'merchant:stores:read' },
   { href: '/merchant/members', label: 'Members', permission: 'merchant:stores:read' },
   { href: '/merchant/warehouses', label: 'Warehouses', permission: 'merchant:stores:read' },
-  // Merchant-scoped import endpoints are not implemented yet; the legacy routes
-  // show an explicit unavailable state rather than advertising a broken workflow.
+  { href: '/merchant/import', label: 'Import', permission: 'merchant:products:write' },
+  { href: '/merchant/imports', label: 'Import history', permission: 'catalog:products:read' },
   { href: '/merchant/promotions', label: 'Promotions', permission: 'merchant:promotions:write' },
   { href: '/merchant/returns', label: 'Returns', permission: 'merchant:orders:read' },
   { href: '/merchant/organization', label: 'Organization', permission: 'merchant:stores:read' },
@@ -49,7 +49,7 @@ const MERCHANT_ROUTE_RULES: ReadonlyArray<readonly [string, string]> = [
   ['/merchant/members', 'merchant:stores:read'],
   ['/merchant/warehouses', 'merchant:stores:read'],
   ['/merchant/import', 'merchant:products:write'],
-  ['/merchant/imports', 'merchant:products:write'],
+  ['/merchant/imports', 'catalog:products:read'],
   ['/merchant/product-studio', 'merchant:products:write'],
   ['/merchant/promotions', 'merchant:promotions:write'],
   ['/merchant/returns', 'merchant:orders:read'],
