@@ -7,7 +7,6 @@ import { getUser } from '../lib/auth';
 import { canAssignAdminRole } from '../lib/rbac';
 import { useAdminResource } from '../hooks/useAdminTable';
 import { ErrorNotice, RecordFields, textValue } from './RecordFields';
-import { getUser } from '../lib/auth';
 import styles from './management.module.css';
 
 export function useAdminMutation(onDone: () => void, canRun: () => boolean = () => true) {

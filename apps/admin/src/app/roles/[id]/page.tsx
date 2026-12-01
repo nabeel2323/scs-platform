@@ -9,7 +9,7 @@
 import { Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import {
-  fetchPermissionCatalog,
+  fetchPermissions,
   fetchRoleDetail,
   updateRolePermissions,
   type PermissionCatalog,
@@ -44,7 +44,7 @@ function RoleDetailContent({ id }: { id: string }) {
     try {
       const [data, catalog] = await Promise.all([
         fetchRoleDetail(id),
-        fetchPermissionCatalog(),
+        fetchPermissions(),
       ]);
       if (requestId === requestVersion.current) {
         setRole(data);

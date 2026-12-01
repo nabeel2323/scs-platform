@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const { fetchRoleDetail, fetchPermissionCatalog, updateRolePermissions } = vi.hoisted(() => ({
+const { fetchRoleDetail, fetchPermissions, updateRolePermissions } = vi.hoisted(() => ({
   fetchRoleDetail: vi.fn(),
-  fetchPermissionCatalog: vi.fn(),
+  fetchPermissions: vi.fn(),
   updateRolePermissions: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'role-1' }) }));
 vi.mock('../lib/api', () => ({
   fetchRoleDetail: (...args: unknown[]) => fetchRoleDetail(...args),
-  fetchPermissionCatalog: (...args: unknown[]) => fetchPermissionCatalog(...args),
+  fetchPermissions: (...args: unknown[]) => fetchPermissions(...args),
   updateRolePermissions: (...args: unknown[]) => updateRolePermissions(...args),
 }));
 vi.mock('../lib/auth', () => ({ getUser: () => ({ perms: ['admin:roles:write', 'catalog:products:read', 'catalog:products:write'] }) }));
@@ -29,7 +29,7 @@ import RoleDetailPage from '../app/roles/[id]/page';
 describe('admin role permission editor', () => {
   beforeEach(() => {
     fetchRoleDetail.mockReset();
-    fetchPermissionCatalog.mockReset();
+    fetchPermissions.mockReset();
     updateRolePermissions.mockReset();
     fetchRoleDetail.mockResolvedValue({
       id: 'role-1',
@@ -39,7 +39,7 @@ describe('admin role permission editor', () => {
       permissionIds: ['permission-1'],
       memberCount: 2,
     });
-    fetchPermissionCatalog.mockResolvedValue({
+    fetchPermissions.mockResolvedValue({
       total: 2,
       domains: [{
         domain: 'catalog',

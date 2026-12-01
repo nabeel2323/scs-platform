@@ -566,11 +566,6 @@ export interface PermissionCatalogItem {
   scope: 'PLATFORM' | 'TENANT';
 }
 
-export interface PermissionCatalog {
-  domains: Array<{ domain: string; permissions: PermissionCatalogItem[] }>;
-  total: number;
-}
-
 export interface AdminOrg {
   id: string;
   name: string;
@@ -832,7 +827,7 @@ export async function updateUserProfile(
 
 export interface PermissionDomain {
   domain: string;
-  permissions: Array<{ key: string; description: string }>;
+  permissions: PermissionCatalogItem[];
 }
 
 export interface PermissionCatalog {
@@ -851,12 +846,6 @@ export async function fetchPermissions(): Promise<PermissionCatalog> {
 export interface RoleDetail extends RoleInfo {
   permissionIds: string[];
   memberCount: number;
-}
-
-export async function fetchPermissionCatalog(): Promise<PermissionCatalog> {
-  const res = await authFetch(`${API_URL}/v1/admin/permissions`);
-  if (!res.ok) throw new Error(`Failed to fetch permission catalogue: ${res.status}`);
-  return res.json();
 }
 
 export async function fetchRoleDetail(id: string): Promise<RoleDetail> {
