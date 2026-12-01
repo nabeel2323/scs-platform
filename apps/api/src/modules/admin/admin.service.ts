@@ -1002,7 +1002,7 @@ export class AdminService {
     const allPermissions = await this.db.db.select().from(permissions).orderBy(permissions.key);
 
     // Group permissions by domain (module prefix before first colon)
-    const byDomain = new Map<string, Array<{ key: string; description: string }>>();
+    const byDomain = new Map<string, Array<{ id: string; key: string; description: string }>>();
     for (const p of allPermissions) {
       const domain = p.key.split(':')[0] ?? 'general';
       const entry = {

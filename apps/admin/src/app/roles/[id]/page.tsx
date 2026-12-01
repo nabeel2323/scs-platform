@@ -16,11 +16,13 @@ import {
   type RoleDetail,
 } from '@/lib/api';
 import { useRequirePerms } from '@/hooks/useRequirePerms';
+import { getUser } from '@/lib/auth';
 import { AdminLoadingSkeleton, AdminErrorState } from '@/components/detail';
 
 function RoleDetailContent({ id }: { id: string }) {
   const { hasAccess: canRead } = useRequirePerms(['admin:users:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:roles:write']);
+  const actorPermissions = getUser()?.perms ?? [];
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<RoleDetail | null>(null);
   const [permissionCatalog, setPermissionCatalog] = useState<PermissionCatalog | null>(null);
@@ -107,7 +109,7 @@ function RoleDetailContent({ id }: { id: string }) {
         </div>
         {canWrite && (
           <button
-            disabled={saving}
+            disabled={saving || role.key === 'SUPER_ADMIN'}
             onClick={handleSave}
             style={{
               padding: '8px 16px',
@@ -186,7 +188,7 @@ function RoleDetailContent({ id }: { id: string }) {
           ) : (
             <>
               <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 16 }}>
-                Select the permissions this role should grant, then save. Changes are audited.
+                Select the permissions this role should grant, then save. Changes are audited. You can only grant permissions you currently hold; permissions already assigned can still be removed.
               </p>
               <div
                 style={{
@@ -218,7 +220,7 @@ function RoleDetailContent({ id }: { id: string }) {
                             : selectedPerms.filter((p) => p !== permission.id);
                           setSelectedPerms(next);
                         }}
-                        disabled={!canWrite || role.key === 'SUPER_ADMIN'}
+                        disabled={!canWrite || role.key === 'SUPER_ADMIN' || (!checked && !actorPermissions.includes(permission.key))}
                         style={{ accentColor: '#0f766e' }}
                       />
                       <span style={{ color: '#334155' }}>

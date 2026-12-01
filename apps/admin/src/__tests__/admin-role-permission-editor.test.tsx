@@ -13,6 +13,7 @@ vi.mock('../lib/api', () => ({
   fetchPermissionCatalog: (...args: unknown[]) => fetchPermissionCatalog(...args),
   updateRolePermissions: (...args: unknown[]) => updateRolePermissions(...args),
 }));
+vi.mock('../lib/auth', () => ({ getUser: () => ({ perms: ['admin:roles:write', 'catalog:products:read', 'catalog:products:write'] }) }));
 vi.mock('../hooks/useRequirePerms', () => ({
   useRequirePerms: () => ({ hasAccess: true }),
 }));
