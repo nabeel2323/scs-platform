@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ForbiddenException } from '@nestjs/common';
 import { OrganizationsController } from '../../../modules/identity/organizations.controller';
 import { IdentityService } from '../../../modules/identity/identity.service';
 import { PERMISSIONS_KEY } from '../../../common/guards/current-user.decorator';
@@ -22,6 +23,9 @@ function mockIdentity() {
     addOrgMember: vi.fn(),
     listOrgMembers: vi.fn(),
     removeOrgMember: vi.fn(),
+    lookupUser: vi.fn(),
+    requestOrgUpdate: vi.fn(),
+    listOrgUpdateRequests: vi.fn(),
   };
 }
 
@@ -52,10 +56,19 @@ describe('OrganizationsController authorization metadata', () => {
 describe('OrganizationsController', () => {
   let svc: ReturnType<typeof mockIdentity>;
   let controller: OrganizationsController;
+  let db: any;
 
   beforeEach(() => {
     svc = mockIdentity();
-    controller = new OrganizationsController(svc as unknown as IdentityService);
+    db = {
+      db: {
+        query: {
+          organizationMembers: { findFirst: vi.fn().mockResolvedValue({ id: 'membership-1' }) },
+          organizations: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
+        },
+      },
+    };
+    controller = new OrganizationsController(svc as unknown as IdentityService, db);
   });
 
   it('createOrg forwards body + the caller sub', async () => {
@@ -70,13 +83,13 @@ describe('OrganizationsController', () => {
   });
 
   it('getOrg forwards the id', async () => {
-    await controller.getOrg('org-1');
+    await controller.getOrg('org-1', payload());
     expect(svc.getOrg).toHaveBeenCalledWith('org-1');
   });
 
   it('updateOrg forwards id + body', async () => {
     const body = { name: 'Renamed' };
-    await controller.updateOrg('org-1', body);
+    await controller.updateOrg('org-1', body, payload());
     expect(svc.updateOrg).toHaveBeenCalledWith('org-1', body);
   });
 
@@ -93,12 +106,25 @@ describe('OrganizationsController', () => {
   });
 
   it('listMembers forwards the orgId (API-B8 batched path)', async () => {
-    await controller.listMembers('org-1');
+    await controller.listMembers('org-1', payload());
     expect(svc.listOrgMembers).toHaveBeenCalledWith('org-1');
   });
 
   it('removeMember forwards orgId + userId', async () => {
-    await controller.removeMember('org-1', 'u2');
+    await controller.removeMember('org-1', 'u2', payload());
     expect(svc.removeOrgMember).toHaveBeenCalledWith('org-1', 'u2');
+  });
+
+  it('rejects a request for a different organization than the caller active tenant', async () => {
+    await expect(controller.getOrg('org-2', payload())).rejects.toThrow(ForbiddenException);
+    expect(svc.getOrg).not.toHaveBeenCalled();
+  });
+
+  it('requires organization-write authority and tenant scope for member lookup', async () => {
+    await controller.lookupMember('org-1', { query: { q: 'abc' } }, payload());
+    expect(svc.lookupUser).toHaveBeenCalledWith('abc');
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, OrganizationsController.prototype.lookupMember)).toEqual([
+      'identity:organizations:write',
+    ]);
   });
 });

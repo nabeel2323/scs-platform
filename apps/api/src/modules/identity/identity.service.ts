@@ -1625,8 +1625,9 @@ export class IdentityService {
    *
    * Security: this backs GET /v1/roles, consumed by the merchant web app's
    * add-member dropdown. Platform roles are filtered out so they are never
-   * surfaced to merchant clients. The Admin Console lists all roles via the
-   * separate GET /v1/admin/roles endpoint (admin.controller.ts).
+   * surfaced to merchant clients. Permission keys are included so the UI can
+   * disable roles whose grants exceed the caller's effective permissions.
+   * The Admin Console lists all roles via GET /v1/admin/roles.
    */
   async listRoles() {
     const roleRows = await this.db.db.query.roles.findMany({

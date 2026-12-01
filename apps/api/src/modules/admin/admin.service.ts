@@ -1533,8 +1533,6 @@ export class AdminService {
       const actor = await this.actorEffectivePermissions(actorId);
       const { permissions: actorPerms, orgIds: actorOrgIds, isMerchant } = actor;
 
-      const PLATFORM_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MODERATOR'];
-
       // Fetch and lock the target membership row using raw SQL FOR UPDATE
       const membershipResult = await tx.execute(sql`
         SELECT id, role_id
@@ -1558,7 +1556,8 @@ export class AdminService {
       const roleKey = roleRow[0].key;
 
       // Merchant users may never remove platform role memberships
-      if (isMerchant && PLATFORM_ROLES.includes(roleKey)) {
+      const isPlatformRole = isPlatformRoleKey(roleKey);
+      if (isMerchant && isPlatformRole) {
         throw new ForbiddenException('Merchants cannot remove platform role memberships');
       }
 
@@ -1573,9 +1572,9 @@ export class AdminService {
 
       // Prevent privilege escalation: removing a SUPER_ADMIN membership requires
       // admin:roles:write (platform-level authority)
-      if (roleKey === 'SUPER_ADMIN' && !hasPlatformRolesWrite) {
+      if (isPlatformRole && !hasPlatformRolesWrite) {
         throw new ForbiddenException(
-          'admin:roles:write is required to remove SUPER_ADMIN membership',
+          'admin:roles:write is required to remove platform role memberships',
         );
       }
 
