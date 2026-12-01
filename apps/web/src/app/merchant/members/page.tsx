@@ -11,7 +11,12 @@ import { pickStore } from '../../../lib/merchant-store';
 import { LoadingSpinner, ErrorBanner, EmptyState } from '../../../components/Shared';
 import { PageHeader } from '@scs/ui-kit';
 import { useAuth } from '../../../components/AuthProvider';
-import { canManageStoreMembers } from '../../../lib/merchant-store-permissions';
+import {
+  canManageStoreMembers,
+  canModifyStoreMember,
+  getAssignableStoreMemberRoles,
+  getChangeableStoreMemberRoles,
+} from '../../../lib/merchant-store-permissions';
 
 const ROLE_COLORS: Record<string, string> = {
   OWNER: '#0f3340',
@@ -28,6 +33,7 @@ export default function StoreMembersPage() {
   const [error, setError] = useState('');
   const [members, setMembers] = useState<StoreMember[]>([]);
   const canManageMembers = canManageStoreMembers(user, members);
+  const assignableRoles = getAssignableStoreMemberRoles(user, members);
 
   // Add member form
   const [addOpen, setAddOpen] = useState(false);
@@ -183,9 +189,11 @@ export default function StoreMembersPage() {
                 onChange={e => setSelectedRole(e.target.value)}
                 style={{ padding: '6px 8px', border: '1px solid #d9e2e6', borderRadius: 4, fontSize: 13 }}
               >
-                <option value="MEMBER">Member</option>
-                <option value="ADMIN">Admin</option>
-                <option value="OWNER">Owner</option>
+                {assignableRoles.map((role) => (
+                  <option key={role} value={role}>
+                    {role === 'OWNER' ? 'Owner' : role === 'ADMIN' ? 'Admin' : 'Member'}
+                  </option>
+                ))}
               </select>
             </div>
             <button onClick={handleAddMember} disabled={!selectedUserId || addLoading} style={{
@@ -239,7 +247,12 @@ export default function StoreMembersPage() {
               </tr>
             </thead>
             <tbody>
-              {members.map(m => (
+              {members.map(m => {
+                const changeableRoles = getChangeableStoreMemberRoles(user, members, m.userId);
+                const canRemove = canModifyStoreMember(user, members, m.userId, 'remove');
+                const canDeactivate = canModifyStoreMember(user, members, m.userId, 'deactivate');
+                const canActivate = canModifyStoreMember(user, members, m.userId, 'activate');
+                return (
                 <tr key={m.id} style={{ borderBottom: '1px solid #f0f4f8' }}>
                   <td style={{ padding: '10px 12px' }}>
                     <span style={{ fontWeight: 600, color: '#0f3340' }}>{m.userId.slice(0, 8)}…</span>
@@ -249,9 +262,11 @@ export default function StoreMembersPage() {
                       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                         <select value={newRole} onChange={e => setNewRole(e.target.value)}
                           style={{ padding: '2px 6px', fontSize: 12, border: '1px solid #d9e2e6', borderRadius: 4 }}>
-                          <option value="MEMBER">Member</option>
-                          <option value="ADMIN">Admin</option>
-                          <option value="OWNER">Owner</option>
+                          {changeableRoles.map((role) => (
+                            <option key={role} value={role}>
+                              {role === 'OWNER' ? 'Owner' : role === 'ADMIN' ? 'Admin' : 'Member'}
+                            </option>
+                          ))}
                         </select>
                         <button onClick={() => handleChangeRole(m.userId)} style={{ padding: '2px 8px', fontSize: 11, border: 'none', borderRadius: 4, cursor: 'pointer', background: '#0f3340', color: '#fff' }}>Save</button>
                         <button onClick={() => setRoleChangeUserId(null)} style={{ padding: '2px 8px', fontSize: 11, border: '1px solid #d9e2e6', borderRadius: 4, cursor: 'pointer', background: '#fff' }}>Cancel</button>
@@ -274,30 +289,38 @@ export default function StoreMembersPage() {
                   <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
                       {canManageMembers && <>
-                      <button onClick={() => { setRoleChangeUserId(m.userId); setNewRole(m.role === 'OWNER' ? 'ADMIN' : 'MEMBER'); }}
-                        style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #d9e2e6', borderRadius: 4, cursor: 'pointer', background: '#fff' }}>
-                        Change Role
-                      </button>
-                      {m.status === 'ACTIVE' ? (
+                      {changeableRoles.length > 0 && (
+                        <button onClick={() => {
+                          setRoleChangeUserId(m.userId);
+                          setNewRole(m.role === 'OWNER' ? 'ADMIN' : m.role === 'ADMIN' ? 'MEMBER' : 'ADMIN');
+                        }}
+                          style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #d9e2e6', borderRadius: 4, cursor: 'pointer', background: '#fff' }}>
+                          Change Role
+                        </button>
+                      )}
+                      {m.status === 'ACTIVE' && canDeactivate ? (
                         <button onClick={() => setConfirmAction({ type: 'deactivate', userId: m.userId, name: m.userId.slice(0, 8) })}
                           style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #fbbf24', borderRadius: 4, cursor: 'pointer', background: '#fff', color: '#92400e' }}>
                           Deactivate
                         </button>
-                      ) : (
+                      ) : m.status !== 'ACTIVE' && canActivate ? (
                         <button onClick={() => setConfirmAction({ type: 'activate', userId: m.userId, name: m.userId.slice(0, 8) })}
                           style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #86efac', borderRadius: 4, cursor: 'pointer', background: '#fff', color: '#166534' }}>
                           Activate
                         </button>
+                      ) : null}
+                      {canRemove && (
+                        <button onClick={() => setConfirmAction({ type: 'remove', userId: m.userId, name: m.userId.slice(0, 8) })}
+                          style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #fca5a5', borderRadius: 4, cursor: 'pointer', background: '#fff', color: '#991b1b' }}>
+                          Remove
+                        </button>
                       )}
-                      <button onClick={() => setConfirmAction({ type: 'remove', userId: m.userId, name: m.userId.slice(0, 8) })}
-                        style={{ padding: '3px 8px', fontSize: 11, border: '1px solid #fca5a5', borderRadius: 4, cursor: 'pointer', background: '#fff', color: '#991b1b' }}>
-                        Remove
-                      </button>
-                      </>}
+                    </>}
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

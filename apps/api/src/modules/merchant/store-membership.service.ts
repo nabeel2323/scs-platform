@@ -464,9 +464,13 @@ export class StoreMembershipService {
       if (operation === 'add' && newRole && newRole !== 'MEMBER') {
         throw new ForbiddenException('Store admins can only add members');
       }
-      // Can only change MEMBER role
+      // Admins may manage MEMBER targets and promote them to peer ADMINs,
+      // but they cannot create or grant OWNER authority.
       if (operation === 'role_change' && targetRole && targetRole !== 'MEMBER') {
         throw new ForbiddenException('Store admins can only change member roles');
+      }
+      if (operation === 'role_change' && newRole === 'OWNER') {
+        throw new ForbiddenException('Store admins cannot promote members to owners');
       }
     }
 
