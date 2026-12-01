@@ -460,6 +460,8 @@ export default function MerchantOrderDetailPage() {
                   <button
                     onClick={() => {
                       setCancelOpen(true);
+                      setCancelReason('');
+                      setCancelNotes('');
                       setRejectOpen(false);
                     }}
                     disabled={busy}
@@ -580,7 +582,7 @@ export default function MerchantOrderDetailPage() {
                     )}
                     <button
                       onClick={handleCancel}
-                      disabled={busy}
+                      disabled={busy || !cancelReason || (cancelReason === 'OTHER' && !cancelNotes.trim())}
                       style={{
                         padding: '8px 16px',
                         fontSize: 12,
