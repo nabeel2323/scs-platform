@@ -1,3 +1,5 @@
+> **Current checkpoint (2026-12-01):** The active priority is the UI/API parity and user/role-permission audit, before any further develop-to-main promotion. See [UI/API and RBAC audit checkpoint](UI-API-RBAC-AUDIT-2026-12-01.md). This supersedes older task-order and PR-status notes below: PR #138 is now closed unmerged, its preservation branch remains, there are no open PRs, and `develop` is 20 commits ahead / 1 behind `main` pending final CI and history reconciliation.
+
 ## Latest continuation — 1 December 2026 (integration-first objective)
 
 - User's current priority is explicit: integrate the open PR work into `develop` first, then promote `develop` to `main`; continue the G-002/source audit only after the integration task. Do not spend the next work cycle on further auditing ahead of this integration sequence.
