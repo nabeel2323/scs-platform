@@ -53,3 +53,18 @@ This remains a bounded source pass, not a complete repository-wide proof: commis
 - The dedicated carrier worker is the only concrete outbox event consumer found in this scan.
 - The carrier worker previously logged unknown `shipping.carrier.*` event types and then marked them `DISPATCHED`. The remediation in this slice changes unknown types to terminal/unsupported errors so they enter the existing dead-letter path.
 - No generic event delivery is implemented by this inventory. Non-carrier event rows remain `PENDING` until a separately implemented consumer owns them.
+
+## 2026-11-30 follow-up — transaction-bound publisher review
+
+Source-level review was extended across Orders, Returns, Payments, Disputes, Commission Reversal, Settlement Adjustment, Store Membership, Merchant, Catalog, Inventory, Pricing, Reviews, and Shipping.
+
+- State-changing publisher paths reviewed in Orders, Returns, Disputes, Store Membership, Inventory, Pricing, and Reviews execute under TenantDatabaseContextInterceptor or an explicit service-owned transaction. In those request paths, DatabaseService.db resolves to the actor-context transaction handle.
+- Payment creation, proof submission, confirmation, refund, and settlement transitions pass the transaction client explicitly; proof upload keeps object-store work outside the DB transaction and commits the payment/event/outbox rows together.
+- Merchant store creation and verification submission persist the domain state and outbox row in the same transaction.
+- Carrier webhook retry persistence runs inside the credential actor context; carrier worker processing remains owned by ShippingCarrierWorker.
+- PR #192 closes the identified catalog publication, inventory adjustment/transfer, merchant verification submission, pricing update/tier, review creation, and webhook retry atomicity gaps. The inventory stock lifecycle unit tests now assert that the transaction client reaches the outbox writer.
+- No additional unscoped publisher was identified in this bounded review. This is a source/call-path review, not a claim that every repository file was exhaustively scanned.
+
+**Validation:** PR #192 code head db5719fe3beb0e75c7219cd595e2a03e5876b6cf passed all 10 mandatory CI jobs in run #1915. k6 and staging release were skipped by workflow policy. No staging or production database was queried or modified.
+
+**Operating invariant:** OutboxDispatcher remains write-only and events remain PENDING until a real, explicitly owned delivery adapter is approved and registered. Do not re-enable generic polling as part of this remediation.

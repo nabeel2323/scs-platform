@@ -322,8 +322,8 @@ export class CatalogController {
   @UseGuards(PermissionsGuard)
   @RequirePermission('merchant:products:write')
   // These mixed operations intentionally avoid a request-wide interceptor:
-  // their database phases are scoped in CatalogService, while cache invalidation,
-  // outbox publication and audit recording happen after those short scopes close.
+  // product writes and publication outbox rows share short actor-scoped transactions
+  // in CatalogService; cache invalidation and audit recording happen after those scopes close.
   async updateProduct(
     @CurrentUser() user: JwtPayload,
     @Param('id') id: string,

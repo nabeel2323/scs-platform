@@ -15,8 +15,12 @@ const product = {
 
 function buildService() {
   let activeActor: Record<string, unknown> | null = null;
+  let activeScopeId = 0;
+  let nextScopeId = 0;
   const contexts: Record<string, unknown>[] = [];
   const updateConditions: unknown[] = [];
+  const updateScopeIds: number[] = [];
+  const outboxScopeIds: number[] = [];
   const returning = vi.fn().mockResolvedValue([{ id: product.id }]);
   const where = vi.fn((condition: unknown) => {
     updateConditions.push(condition);
@@ -25,14 +29,20 @@ function buildService() {
     return query;
   });
   const set = vi.fn(() => ({ where }));
-  const update = vi.fn(() => ({ set }));
+  const update = vi.fn(() => {
+    updateScopeIds.push(activeScopeId);
+    return { set };
+  });
   const withActorContext = vi.fn(async (context: Record<string, unknown>, operation: () => Promise<unknown>) => {
     contexts.push(context);
+    const previousScopeId = activeScopeId;
+    activeScopeId = ++nextScopeId;
     activeActor = context;
     try {
       return await operation();
     } finally {
       activeActor = null;
+      activeScopeId = previousScopeId;
     }
   });
   const db = {
@@ -74,6 +84,7 @@ function buildService() {
   const outbox = {
     publish: vi.fn(async () => {
       expect(activeActor).toMatchObject({ actorKind: 'user', actorId: actor.sub });
+      outboxScopeIds.push(activeScopeId);
       return 'outbox-event';
     }),
   };
@@ -97,7 +108,7 @@ function buildService() {
     expect(activeActor).toBeNull();
   });
 
-  return { service, contexts, withActorContext, update, updateConditions, audit, outbox, invalidate };
+  return { service, contexts, withActorContext, update, updateConditions, updateScopeIds, outboxScopeIds, audit, outbox, invalidate };
 }
 
 describe('CatalogService mixed product mutation actor boundaries (G-002)', () => {
@@ -153,13 +164,15 @@ describe('CatalogService mixed product mutation actor boundaries (G-002)', () =>
     expect(bulkWhere.sql.toLowerCase()).toContain('is null');
   });
 
-  it('keeps publication outbox insertion in a separate short user actor scope', async () => {
+  it('writes the publication outbox row in the same user actor scope as the product update', async () => {
     const f = buildService();
     vi.spyOn(f.service, 'validatePublish').mockResolvedValue({ valid: true });
 
     await f.service.updateProduct('product-1', { status: 'ACTIVE' }, undefined, actor);
 
     expect(f.outbox.publish).toHaveBeenCalledOnce();
+    expect(f.updateScopeIds).toHaveLength(1);
+    expect(f.outboxScopeIds).toEqual(f.updateScopeIds);
     expect(f.audit.record).toHaveBeenCalledTimes(2);
     expect(f.contexts.some((context) => context['actorKind'] === 'user' && context['actorId'] === actor.sub)).toBe(true);
   });

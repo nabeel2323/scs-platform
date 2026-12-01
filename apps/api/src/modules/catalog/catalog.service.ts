@@ -1750,13 +1750,20 @@ export class CatalogService {
         return this.withUserActorContext(actor, () => this.getProduct(id));
       }
 
-      const [updated] = await this.withUserActorContext(actor, async () =>
-        await this.db.db
+      const [updated] = await this.withUserActorContext(actor, async () => {
+        const result = await this.db.db
           .update(products)
           .set(updates)
           .where(and(eq(products.id, id), storePredicate, isNull(products.deletedAt), eq(products.updatedAt, clientDate)))
-          .returning(),
-      );
+          .returning();
+        if (result[0] && (input.status === 'ACTIVE' || input.status === 'PUBLISHED')) {
+          await this.outbox.publish('catalog.product.published', id, {
+            productId: id,
+            storeId: product['storeId'],
+          });
+        }
+        return result;
+      });
 
       if (!updated) {
         const current = await this.withUserActorContext(actor, () =>
@@ -1782,12 +1789,6 @@ export class CatalogService {
         metadata: { storeId: product['storeId'], fields: Object.keys(updates) },
       });
       if (input.status === 'ACTIVE' || input.status === 'PUBLISHED') {
-        await this.withUserActorContext(actor, async () => {
-          await this.outbox.publish('catalog.product.published', id, {
-            productId: id,
-            storeId: product['storeId'],
-          });
-        });
         await this.audit.record({
           actorType: 'MERCHANT',
           action: 'product.published',
@@ -1822,6 +1823,12 @@ export class CatalogService {
 
     await this.withUserActorContext(actor, async () => {
       await this.db.db.update(products).set(updates).where(and(eq(products.id, id), storePredicate, isNull(products.deletedAt)));
+      if (input.status === 'ACTIVE' || input.status === 'PUBLISHED') {
+        await this.outbox.publish('catalog.product.published', id, {
+          productId: id,
+          storeId: product['storeId'],
+        });
+      }
     });
     await this.invalidateProductCache(id);
     await this.audit.record({
@@ -1833,12 +1840,6 @@ export class CatalogService {
     });
 
     if (input.status === 'ACTIVE' || input.status === 'PUBLISHED') {
-      await this.withUserActorContext(actor, async () => {
-        await this.outbox.publish('catalog.product.published', id, {
-          productId: id,
-          storeId: product['storeId'],
-        });
-      });
       await this.audit.record({
         actorType: 'MERCHANT',
         action: 'product.published',
@@ -1919,6 +1920,12 @@ export class CatalogService {
             await tx.update(products).set(updates).where(and(eq(products.id, id), storePredicate, isNull(products.deletedAt)));
           }
         });
+        if (input.status === 'ACTIVE') {
+          await this.outbox.publish('catalog.product.published', id, {
+            productId: id,
+            storeId: product['storeId'],
+          });
+        }
       });
     } catch (err) {
       if (
@@ -1942,12 +1949,6 @@ export class CatalogService {
     await this.invalidateProductCache(id);
 
     if (input.status === 'ACTIVE') {
-      await this.withUserActorContext(actor, async () => {
-        await this.outbox.publish('catalog.product.published', id, {
-          productId: id,
-          storeId: product['storeId'],
-        });
-      });
       await this.audit.record({
         actorType: 'MERCHANT',
         action: 'product.published',

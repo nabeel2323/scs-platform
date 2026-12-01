@@ -603,27 +603,31 @@ export class MerchantService {
     if (existing) throw new ConflictException('Verification request already pending');
 
     const requestId = crypto.randomUUID();
-    await this.db.db.insert(verificationRequests).values({
-      id: requestId,
-      storeId,
-      orgId: store['orgId'],
-      status: 'SUBMITTED',
-      submittedBy: userId,
-      autoVerified: false,
+    await this.db.db.transaction(async (tx) => {
+      await tx.insert(verificationRequests).values({
+        id: requestId,
+        storeId,
+        orgId: store['orgId'],
+        status: 'SUBMITTED',
+        submittedBy: userId,
+        autoVerified: false,
+      });
+
+      // Update store verification status
+      await tx
+        .update(stores)
+        .set({ verificationStatus: 'PENDING', updatedAt: new Date() })
+        .where(eq(stores.id, storeId));
+
+      await this.outbox.publish(
+        'merchant.verification.submitted',
+        requestId,
+        { requestId, storeId, orgId: store['orgId'] },
+        { userId },
+        null,
+        tx,
+      );
     });
-
-    // Update store verification status
-    await this.db.db
-      .update(stores)
-      .set({ verificationStatus: 'PENDING', updatedAt: new Date() })
-      .where(eq(stores.id, storeId));
-
-    await this.outbox.publish(
-      'merchant.verification.submitted',
-      requestId,
-      { requestId, storeId, orgId: store['orgId'] },
-      { userId },
-    );
 
     return this.getVerificationRequest(requestId);
   }

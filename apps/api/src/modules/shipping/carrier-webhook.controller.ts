@@ -408,25 +408,17 @@ export class CarrierWebhookController {
           .update(carrierWebhookEvents)
           .set({ processed: false, processingError: safeError })
           .where(eq(carrierWebhookEvents.id, webhookEventId));
-      });
-    } catch (updateError: any) {
-      this.logger.error(`Failed to persist pending webhook state: ${updateError?.message}`);
-    }
 
-    try {
-      const pendingRetry = await this.withCredentialContext(credential, () =>
-        this.db.db.query.outboxEvents.findFirst({
+        const pendingRetry = await this.db.db.query.outboxEvents.findFirst({
           where: and(
             eq(outboxEvents.aggregateId, webhookEventId),
             eq(outboxEvents.eventType, 'shipping.carrier.webhook.retry'),
             eq(outboxEvents.status, 'PENDING'),
           ),
           columns: { id: true },
-        }),
-      );
-      if (!pendingRetry) {
-        await this.withCredentialContext(credential, () =>
-          this.db.db.insert(outboxEvents).values({
+        });
+        if (!pendingRetry) {
+          await this.db.db.insert(outboxEvents).values({
             id: randomUUID(),
             eventType: 'shipping.carrier.webhook.retry',
             aggregateId: webhookEventId,
@@ -439,11 +431,11 @@ export class CarrierWebhookController {
             },
             status: 'PENDING',
             organizationId: credential.orgId,
-          }),
-        );
-      }
-    } catch (outboxError: any) {
-      this.logger.error(`Failed to insert webhook retry outbox event: ${outboxError?.message}`);
+          });
+        }
+      });
+    } catch (retryError: any) {
+      this.logger.error(`Failed to persist pending webhook state and retry event: ${retryError?.message}`);
     }
   }
 

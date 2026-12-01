@@ -347,18 +347,17 @@ export class InventoryService {
         reason: input.reason || null,
         performedBy: input.userId || null,
       });
-    });
 
-    // Emit low-stock alert if stock dropped below reorder point
-    if (item['lowStockAlert'] && newQty <= item['reorderPoint']) {
-      await this.outbox.publish('inventory.low_stock', input.inventoryItemId, {
-        inventoryItemId: input.inventoryItemId,
-        variantId: item['variantId'],
-        warehouseId: item['warehouseId'],
-        qtyOnHand: newQty,
-        reorderPoint: item['reorderPoint'],
-      });
-    }
+      if (item['lowStockAlert'] && newQty <= item['reorderPoint']) {
+        await this.outbox.publish('inventory.low_stock', input.inventoryItemId, {
+          inventoryItemId: input.inventoryItemId,
+          variantId: item['variantId'],
+          warehouseId: item['warehouseId'],
+          qtyOnHand: newQty,
+          reorderPoint: item['reorderPoint'],
+        }, {}, null, tx);
+      }
+    });
 
     return { movementId, newQty };
   }
@@ -610,20 +609,19 @@ export class InventoryService {
         performedBy: input.userId || null,
       });
 
+      await this.outbox.publish('inventory.transferred', input.inventoryItemId, {
+        inventoryItemId: input.inventoryItemId,
+        variantId: item['variantId'],
+        fromWarehouseId: input.fromWarehouseId,
+        toWarehouseId: input.toWarehouseId,
+        quantity: input.quantity,
+      }, {}, null, tx);
+
       return {
         sourceNewQty: sourceQty,
         destId,
         destNewQty: destItem ? destItem['qtyOnHand'] + input.quantity : input.quantity,
       };
-    });
-
-    // Emit outbox event for notifications / audit (after commit)
-    await this.outbox.publish('inventory.transferred', input.inventoryItemId, {
-      inventoryItemId: input.inventoryItemId,
-      variantId: item['variantId'],
-      fromWarehouseId: input.fromWarehouseId,
-      toWarehouseId: input.toWarehouseId,
-      quantity: input.quantity,
     });
 
     return result;
