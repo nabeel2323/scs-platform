@@ -7,6 +7,7 @@ import {
   CurrentUser,
   JwtPayload,
   RequirePermission,
+  RequireAnyPermission,
 } from '../../common/guards/current-user.decorator';
 
 @Controller()
@@ -152,7 +153,7 @@ export class OrdersController {
 
   @Post('orders/:id/cancel')
   @UseGuards(PermissionsGuard)
-  @RequirePermission('orders:cancel')
+  @RequireAnyPermission('orders:cancel', 'merchant:orders:write')
   async cancelOrder(
     @CurrentUser() user: JwtPayload,
     @Param('id') id: string,
