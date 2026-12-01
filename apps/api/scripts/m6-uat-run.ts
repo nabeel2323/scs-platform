@@ -13,10 +13,10 @@
  *
  * Outputs a JSON results file for the release gate report.
  */
-import { Pool } from 'pg';
+import { Client } from 'pg';
 import Redis from 'ioredis';
 import crypto from 'node:crypto';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 
 const API = 'http://localhost:3000/v1';
 const DB_URL = 'postgresql://scs:scs_dev_2026@localhost:5432/scs_platform';
@@ -107,7 +107,9 @@ async function api(
 // ── Main ─────────────────────────────────────────────────────────
 
 async function main() {
-  const pool = new Pool({ connectionString: DB_URL });
+  const pool = new Client({ connectionString: DB_URL });
+  await pool.connect();
+  await assertLocalUatDatabaseIdentity(pool, 'm6-uat-run', DB_URL);
   console.log('=== M6 RUNTIME VERIFICATION ===\n');
 
   // ── 0. Authenticate ──────────────────────────────────────────

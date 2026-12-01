@@ -1,8 +1,8 @@
 /**
  * Clean round-trip test: export → re-import → verify idempotency
  */
-import { Pool } from 'pg';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { Client } from 'pg';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 
 const API = 'http://localhost:3000/v1';
 const DB_URL = 'postgresql://scs:scs_dev_2026@localhost:5432/scs_platform';
@@ -27,7 +27,9 @@ async function main() {
   console.log('Auth OK');
 
   // Pre-export counts
-  const pool = new Pool({ connectionString: DB_URL });
+  const pool = new Client({ connectionString: DB_URL });
+  await pool.connect();
+  await assertLocalUatDatabaseIdentity(pool, 'm5-roundtrip-check', DB_URL);
   const before = await pool.query(`
     SELECT 'categories' AS tbl, COUNT(*) FROM categories WHERE store_id IS NULL
     UNION ALL SELECT 'product_types', COUNT(*) FROM product_types

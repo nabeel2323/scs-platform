@@ -10,10 +10,10 @@
  *
  * Verifies final DB state directly via psql.
  */
-import { Pool } from 'pg';
+import { Client } from 'pg';
 import Redis from 'ioredis';
 import crypto from 'node:crypto';
-import { assertLocalUatExecution } from './local-uat-safety';
+import { assertLocalUatDatabaseIdentity, assertLocalUatExecution } from './local-uat-safety';
 
 const API = 'http://localhost:3000/v1';
 const DB_URL = 'postgresql://scs:scs_dev_2026@localhost:5432/scs_platform';
@@ -24,7 +24,7 @@ assertLocalUatExecution('m6.1-inventory-concurrency', {
   redisUrl: REDIS_URL,
 });
 
-const pool = new Pool({ connectionString: DB_URL });
+const pool = new Client({ connectionString: DB_URL });
 
 // ── Auth helper ─────────────────────────────────────────────
 
@@ -296,6 +296,8 @@ async function test3(
 // ── Main ────────────────────────────────────────────────────
 
 async function main() {
+  await pool.connect();
+  await assertLocalUatDatabaseIdentity(pool, 'm6.1-inventory-concurrency', DB_URL);
   console.log('M6.1 Inventory Concurrency Stress Test');
   console.log('======================================');
 
