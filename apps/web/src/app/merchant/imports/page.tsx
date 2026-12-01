@@ -14,6 +14,7 @@ import { authFetch } from '../../../lib/auth';
 import { fetchMyStores } from '../../../lib/api';
 import { pickStore } from '../../../lib/merchant-store';
 import { PageHeader } from '@scs/ui-kit';
+import { useAuth } from '../../../components/AuthProvider';
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3000';
 
@@ -75,6 +76,8 @@ function formatDate(iso: string): string {
 }
 
 export default function ImportHistoryPage() {
+  const { user } = useAuth();
+  const canManageImports = user?.perms?.includes('merchant:products:write') ?? false;
   const [storeId, setStoreId] = useState('');
   const [storeName, setStoreName] = useState('');
   const [jobs, setJobs] = useState<ImportJobRow[]>([]);
@@ -184,6 +187,7 @@ export default function ImportHistoryPage() {
 
   /** R5 — cancel a READY/PROCESSING job (cooperative). */
   const handleCancel = async (jobId: string) => {
+    if (!canManageImports) return;
     try {
       const res = await authFetch(`${API_URL}/v1/imports/${jobId}/cancel`, { method: 'POST' });
       if (!res.ok) {
@@ -198,6 +202,7 @@ export default function ImportHistoryPage() {
 
   /** R5 — retry a FAILED/CANCELLED job, then re-process it. */
   const handleRetry = async (jobId: string) => {
+    if (!canManageImports) return;
     try {
       const res = await authFetch(`${API_URL}/v1/imports/${jobId}/retry`, { method: 'POST' });
       if (!res.ok) {
@@ -305,7 +310,7 @@ export default function ImportHistoryPage() {
               <div style={{ fontSize: 13, color: '#666' }}>
                 {storeName ? `Store: ${storeName}` : 'Store'}
               </div>
-              <Link
+              {canManageImports && <Link
                 href="/merchant/import"
                 style={{
                   padding: '8px 20px',
@@ -318,7 +323,7 @@ export default function ImportHistoryPage() {
                 }}
               >
                 + New Import
-              </Link>
+              </Link>}
             </div>
 
             {jobsReadError && (
@@ -361,7 +366,7 @@ export default function ImportHistoryPage() {
                 <div style={{ fontSize: 13, color: '#666', marginBottom: 16 }}>
                   Upload a CSV or XLSX file to bulk import products into your catalog.
                 </div>
-                <Link
+                {canManageImports && <Link
                   href="/merchant/import"
                   style={{
                     padding: '10px 24px',
@@ -374,7 +379,7 @@ export default function ImportHistoryPage() {
                   }}
                 >
                   Start Your First Import
-                </Link>
+                </Link>}
               </div>
             ) : (
               <div style={{ border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
@@ -544,7 +549,7 @@ export default function ImportHistoryPage() {
                                 Error Report
                               </button>
                             )}
-                            {['READY', 'PROCESSING', 'IMPORTING'].includes(job.status) && (
+                            {canManageImports && ['READY', 'PROCESSING', 'IMPORTING'].includes(job.status) && (
                               <button
                                 onClick={() => handleCancel(job.id)}
                                 style={{
@@ -561,7 +566,7 @@ export default function ImportHistoryPage() {
                                 Cancel
                               </button>
                             )}
-                            {['FAILED', 'CANCELLED'].includes(job.status) && (
+                            {canManageImports && ['FAILED', 'CANCELLED'].includes(job.status) && (
                               <button
                                 onClick={() => handleRetry(job.id)}
                                 style={{
