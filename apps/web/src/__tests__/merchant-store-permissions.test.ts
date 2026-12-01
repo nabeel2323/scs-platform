@@ -21,6 +21,17 @@ describe('store member management affordances', () => {
     expect(canManageStoreMembers({ id: 'inactive-owner', role: 'MERCHANT_OWNER', perms: ['merchant:products:write'] }, members)).toBe(false);
   });
 
+  it('requires the same write permission alternatives as the API for platform managers', () => {
+    expect(canManageStoreMembers(
+      { id: 'platform-admin', role: 'ADMIN', perms: ['merchant:stores:write'] },
+      members,
+    )).toBe(true);
+    expect(canManageStoreMembers(
+      { id: 'platform-admin', role: 'ADMIN', perms: ['admin:users:write'] },
+      members,
+    )).toBe(false);
+  });
+
   it('matches the API store ADMIN role matrix and prevents owner escalation', () => {
     const actor = { id: 'admin', role: 'MERCHANT_STAFF', perms: ['merchant:products:write'] };
     expect(getAssignableStoreMemberRoles(actor, members)).toEqual(['MEMBER']);

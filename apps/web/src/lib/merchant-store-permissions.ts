@@ -23,13 +23,18 @@ export function getStoreMemberRole(
   return members.find((member) => member.userId === actor.id && member.status === 'ACTIVE')?.role ?? null;
 }
 
+function hasStoreMembershipWritePermission(actor: StoreMemberAccessActor): boolean {
+  return actor.perms?.some((permission) =>
+    permission === 'merchant:products:write' || permission === 'merchant:stores:write',
+  ) ?? false;
+}
+
 export function canManageStoreMembers(
   actor: StoreMemberAccessActor | null,
   members: StoreMemberAccessRecord[],
 ): boolean {
-  if (!actor) return false;
+  if (!actor || !hasStoreMembershipWritePermission(actor)) return false;
   if (PLATFORM_BYPASS_ROLES.has(actor.role ?? '')) return true;
-  if (!actor.perms?.includes('merchant:products:write')) return false;
   const role = getStoreMemberRole(actor, members);
   return role === 'OWNER' || role === 'ADMIN';
 }
@@ -68,8 +73,8 @@ export function canModifyStoreMember(
     return false;
   }
 
+  if (!hasStoreMembershipWritePermission(actor)) return false;
   if (PLATFORM_BYPASS_ROLES.has(actor.role ?? '')) return true;
-  if (!actor.perms?.includes('merchant:products:write')) return false;
   const callerRole = getStoreMemberRole(actor, members);
   if (callerRole !== 'OWNER' && callerRole !== 'ADMIN') return false;
 
