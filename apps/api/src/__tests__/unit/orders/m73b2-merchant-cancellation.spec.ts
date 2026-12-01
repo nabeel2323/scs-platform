@@ -52,7 +52,7 @@ function resolveActorType(caller?: CallerContext): string {
   const role = caller.role;
   if (['ADMIN', 'SUPER_ADMIN', 'MODERATOR'].includes(role)) return 'ADMIN';
   if (role === 'BUYER') return 'BUYER';
-  if (['MERCHANT_OWNER', 'MERCHANT_MANAGER'].includes(role)) return 'MERCHANT';
+  if (['MERCHANT_OWNER', 'MERCHANT_MANAGER', 'MERCHANT_STAFF'].includes(role)) return 'MERCHANT';
   if (role === 'DRIVER') return 'DRIVER';
   return 'SYSTEM';
 }
@@ -67,6 +67,8 @@ const CANCELLABLE_STATUSES = [
   'PREPARING',
   'READY',
   'PAYMENT_PENDING',
+  'PAYMENT_CONFIRMED',
+  'OUT_FOR_DELIVERY',
 ];
 
 function isCancellable(status: string): boolean {
@@ -99,6 +101,10 @@ describe('M7.3-B.2 — Actor Resolution', () => {
 
   it('resolves MERCHANT_MANAGER to MERCHANT actor', () => {
     expect(resolveActorType({ sub: 'u1', role: 'MERCHANT_MANAGER' })).toBe('MERCHANT');
+  });
+
+  it('resolves MERCHANT_STAFF to MERCHANT actor', () => {
+    expect(resolveActorType({ sub: 'u1', role: 'MERCHANT_STAFF' })).toBe('MERCHANT');
   });
 
   it('resolves ADMIN to ADMIN actor', () => {
@@ -174,10 +180,10 @@ describe('M7.3-B.2 — Cancellation Reason Validation', () => {
 });
 
 describe('M7.3-B.2 — Cancellation Eligibility by Status', () => {
-  it('allows cancellation of pre-fulfillment statuses', () => {
+  it('allows cancellation of every status permitted by the current B.5 rules', () => {
     const cancellable = [
       'PENDING_CONFIRMATION', 'ACCEPTED',
-      'PARTIALLY_ACCEPTED', 'PREPARING', 'READY', 'PAYMENT_PENDING',
+      'PARTIALLY_ACCEPTED', 'PREPARING', 'READY', 'PAYMENT_PENDING', 'PAYMENT_CONFIRMED', 'OUT_FOR_DELIVERY',
     ];
     for (const status of cancellable) {
       expect(isCancellable(status)).toBe(true);
@@ -187,7 +193,7 @@ describe('M7.3-B.2 — Cancellation Eligibility by Status', () => {
   it('blocks cancellation of terminal/post-fulfillment statuses', () => {
     const nonCancellable = [
       'SUBMITTED', 'DELIVERED', 'COMPLETED', 'CANCELLED', 'REJECTED', 'DISPUTED',
-      'OUT_FOR_DELIVERY', 'ASSIGNED', 'PICKED_UP', 'DRAFT',
+      'ASSIGNED', 'PICKED_UP', 'DRAFT',
     ];
     for (const status of nonCancellable) {
       expect(isCancellable(status)).toBe(false);

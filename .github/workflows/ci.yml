@@ -227,6 +227,14 @@ jobs:
           src/__tests__/hydration-admin-clock.test.tsx
           src/__tests__/hydration-admin-session.test.tsx
           src/__tests__/hydration-admin-perms.test.tsx
+          src/__tests__/admin-user-role-permissions.test.tsx
+          src/__tests__/admin-create-user-recovery.test.tsx
+          src/__tests__/admin-roles-recovery.test.tsx
+          src/__tests__/admin-mutation-permission-guard.test.tsx
+          src/__tests__/admin-write-permissions.test.tsx
+          src/__tests__/admin-nav-permissions.test.ts
+          src/__tests__/admin-role-permission-editor.test.tsx
+          src/__tests__/rbac-role-assignment.test.ts
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:

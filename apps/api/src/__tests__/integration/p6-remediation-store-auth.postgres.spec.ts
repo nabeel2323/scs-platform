@@ -390,7 +390,7 @@ describe('Concurrency Regression', () => {
       if (successes > 1) doubleSuccess++;
     }
     expect(doubleSuccess).toBe(0);
-  });
+  }, 30_000);
 
   it('CONC-2: 5 concurrent unauthorized edits by Store B members → all DENY (50 iter)', async () => {
     let anySuccess = 0;

@@ -1,11 +1,19 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { AdminOrg, AdminRecord, adminRequest, PaginatedResult, RoleInfo } from '../lib/api';
+import {
+  AdminOrg,
+  AdminRecord,
+  adminRequest,
+  PaginatedResult,
+  PermissionCatalog,
+  RoleInfo,
+} from '../lib/api';
 import { useRequirePerms } from '../hooks/useRequirePerms';
+import { getUser } from '../lib/auth';
+import { canAssignAdminRoleToOrg, canRemoveAdminRoleMembership } from '../lib/rbac';
 import { useAdminResource } from '../hooks/useAdminTable';
 import { ErrorNotice, RecordFields, textValue } from './RecordFields';
-import { getUser } from '../lib/auth';
 import styles from './management.module.css';
 
 export function useAdminMutation(onDone: () => void, canRun: () => boolean = () => true) {
@@ -87,6 +95,18 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
   const [roleId, setRoleId] = useState('');
   const roles = useAdminResource<RoleInfo[]>(editing ? 'admin/roles' : null, hasAccess);
   const orgs = useAdminResource<AdminOrg[]>(editing ? 'admin/organizations' : null, hasAccess);
+  const permissionCatalog = useAdminResource<PermissionCatalog>(
+    hasAccess ? 'admin/permissions' : null,
+    hasAccess,
+  );
+  const assignmentActor = permissionCatalog.data
+    ? {
+        perms: permissionCatalog.data.actorPermissions,
+        roles: permissionCatalog.data.actorRoleKeys,
+        isMerchant: permissionCatalog.data.actorIsMerchant,
+        orgIds: permissionCatalog.data.actorOrgIds,
+      }
+    : null;
   const action = useAdminMutation(
     () => {
       setEditing(false);
@@ -103,7 +123,10 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
       {memberships.map((membership) => (
         <div key={String(membership['orgId'])} className={styles['card']}>
           <RecordFields record={membership} />
-          {hasAccess && (
+          {hasAccess && assignmentActor && canRemoveAdminRoleMembership({
+            orgId: String(membership['orgId']),
+            roleKey: String(membership['roleKey'] ?? ''),
+          }, assignmentActor) && (
             <button
               type="button"
               disabled={action.busy}
@@ -129,12 +152,22 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
           className={styles['card']}
           onSubmit={(event) => {
             event.preventDefault();
-            if (hasAccess && !action.busy && orgId && roleId)
+            const selectedRole = roles.data?.find((role) => role.id === roleId);
+            if (
+              hasAccess &&
+              !action.busy &&
+              orgId &&
+              selectedRole &&
+              assignmentActor &&
+              canAssignAdminRoleToOrg(selectedRole, assignmentActor, orgId)
+            ) {
               action.run(`admin/users/${record.id}/assign-role`, 'POST', { orgId, roleId });
+            }
           }}
         >
           <ErrorNotice message={roles.error} retry={roles.reload} />
           <ErrorNotice message={orgs.error} retry={orgs.reload} />
+          <ErrorNotice message={permissionCatalog.error} retry={permissionCatalog.reload} />
           <div className={styles['toolbar']}>
             <label>
               Organization
@@ -162,15 +195,20 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
               <select
                 value={roleId}
                 required
-                disabled={!orgId || roles.loading || Boolean(roles.error)}
+                disabled={!orgId || roles.loading || Boolean(roles.error) || permissionCatalog.loading || Boolean(permissionCatalog.error) || !assignmentActor}
                 onChange={(e) => setRoleId(e.target.value)}
               >
                 <option value="">{roles.loading ? 'Loading roles…' : 'Select role'}</option>
-                {roles.data?.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.key} — {role.name}
-                  </option>
-                ))}
+                {roles.data?.map((role) => {
+                  const assignable = assignmentActor
+                    ? canAssignAdminRoleToOrg(role, assignmentActor, orgId)
+                    : false;
+                  return (
+                    <option key={role.id} value={role.id} disabled={!assignable}>
+                      {role.key} — {role.name}{assignable ? '' : ' (insufficient permissions)'}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           </div>

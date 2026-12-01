@@ -36,6 +36,9 @@ vi.mock('../lib/api', () => ({
 vi.mock('@scs/ui-kit', () => ({
   radii: { sm: 4, md: 8, lg: 12 },
   PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+  SkeletonLine: () => <div data-testid="skeleton-line" />,
+  SkeletonRect: () => <div data-testid="skeleton-rect" />,
+  SkeletonCircle: () => <div data-testid="skeleton-circle" />,
 }));
 
 import CalendarAdminPage from '../app/calendar/page';
@@ -127,7 +130,9 @@ describe('Escalated return resolution permissions', () => {
     mocks.perms = [READ];
     render(<ReturnDetailPage />);
 
-    expect(await screen.findByText(/requires the admin:returns:write permission/)).toBeTruthy();
+    const permissionNote = await screen.findByRole('note');
+    expect(permissionNote.textContent).toContain('admin:returns:write');
+    expect(permissionNote.textContent).toContain('permission');
     expect(screen.queryByRole('heading', { name: 'Resolve Escalated Return' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm APPROVE' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Resolve This Return' })).toBeNull();

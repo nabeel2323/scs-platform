@@ -1592,7 +1592,7 @@ export class OrdersService {
     const role = caller.role;
     if (['ADMIN', 'SUPER_ADMIN', 'MODERATOR'].includes(role)) return 'ADMIN';
     if (role === 'BUYER') return 'BUYER';
-    if (['MERCHANT_OWNER', 'MERCHANT_MANAGER'].includes(role)) return 'MERCHANT';
+    if (['MERCHANT_OWNER', 'MERCHANT_MANAGER', 'MERCHANT_STAFF'].includes(role)) return 'MERCHANT';
     if (role === 'DRIVER') return 'DRIVER';
     return 'SYSTEM';
   }

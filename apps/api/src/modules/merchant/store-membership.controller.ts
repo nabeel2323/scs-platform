@@ -17,6 +17,7 @@ import {
   CurrentUser,
   JwtPayload,
   RequirePermission,
+  RequireAnyPermission,
 } from '../../common/guards/current-user.decorator';
 import { DatabaseService } from '../../common/database/database.service';
 import { TenantDatabaseContextInterceptor } from '../../common/database/tenant-database-context.interceptor';
@@ -94,7 +95,7 @@ export class StoreMembershipController {
 
   @Get('eligible')
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:products:write')
+  @RequireAnyPermission('merchant:products:write', 'merchant:stores:write')
   async listEligibleUsers(@Param('storeId') storeId: string, @CurrentUser() user: JwtPayload) {
     const caller = this.buildCaller(user);
     const store = await this.resolveStore(storeId, caller);
@@ -107,7 +108,7 @@ export class StoreMembershipController {
 
   @Post()
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:products:write')
+  @RequireAnyPermission('merchant:products:write', 'merchant:stores:write')
   async addMember(
     @Param('storeId') storeId: string,
     @CurrentUser() user: JwtPayload,
@@ -132,7 +133,7 @@ export class StoreMembershipController {
 
   @Delete(':userId')
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:products:write')
+  @RequireAnyPermission('merchant:products:write', 'merchant:stores:write')
   async removeMember(
     @Param('storeId') storeId: string,
     @Param('userId') userId: string,
@@ -149,7 +150,7 @@ export class StoreMembershipController {
 
   @Patch(':userId/role')
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:products:write')
+  @RequireAnyPermission('merchant:products:write', 'merchant:stores:write')
   async changeRole(
     @Param('storeId') storeId: string,
     @Param('userId') userId: string,
@@ -177,7 +178,7 @@ export class StoreMembershipController {
 
   @Patch(':userId/activate')
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:products:write')
+  @RequireAnyPermission('merchant:products:write', 'merchant:stores:write')
   async activateMember(
     @Param('storeId') storeId: string,
     @Param('userId') userId: string,
@@ -194,7 +195,7 @@ export class StoreMembershipController {
 
   @Patch(':userId/deactivate')
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:products:write')
+  @RequireAnyPermission('merchant:products:write', 'merchant:stores:write')
   async deactivateMember(
     @Param('storeId') storeId: string,
     @Param('userId') userId: string,

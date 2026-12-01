@@ -4,7 +4,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { PERMISSIONS_KEY } from '../../../common/guards/current-user.decorator';
 import { AdminController } from '../../../modules/admin/admin.controller';
-import { PERMISSIONS, ROLES } from '../../../common/database/rbac-seed.data';
+import { PERMISSIONS, ROLES, PLATFORM_ROLE_KEYS, PLATFORM_ONLY_PERMISSION_KEYS, canRoleReceivePermission, isPlatformRoleKey } from '../../../common/database/rbac-seed.data';
 
 /**
  * API-B6 — Merchant/Catalog write RBAC.
@@ -79,6 +79,44 @@ function canActivate(handler: () => void, perms: string[] | null): boolean {
 // ═══════════════════════════════════════════════════════════════════
 // Guard mechanics
 // ═══════════════════════════════════════════════════════════════════
+
+describe('Canonical RBAC seed completeness', () => {
+  it('keeps permission keys unique and every role grant resolvable', () => {
+    expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
+    const roleKeys = new Set(ROLES.map((role) => role.key));
+    expect(roleKeys.size).toBe(ROLES.length);
+    for (const role of ROLES) {
+      for (const permission of role.permissions) {
+        expect(PERMISSIONS).toContain(permission);
+      }
+    }
+    for (const roleKey of PLATFORM_ROLE_KEYS) {
+      expect(roleKeys.has(roleKey)).toBe(true);
+    }
+  });
+
+  it('keeps every platform-only permission in the canonical catalogue', () => {
+    for (const permission of PLATFORM_ONLY_PERMISSION_KEYS) {
+      expect(PERMISSIONS).toContain(permission);
+    }
+  });
+});
+
+describe('Canonical role scope policy', () => {
+  it('classifies FINANCE as a platform role, not a merchant-assignable role', () => {
+    expect(PLATFORM_ROLE_KEYS).toContain('FINANCE');
+    expect(isPlatformRoleKey('FINANCE')).toBe(true);
+    expect(isPlatformRoleKey('MERCHANT_OWNER')).toBe(false);
+  });
+
+  it('prevents tenant roles from receiving platform user/role and finance permissions', () => {
+    expect(canRoleReceivePermission('MERCHANT_OWNER', 'admin:users:read')).toBe(false);
+    expect(canRoleReceivePermission('MERCHANT_STAFF', 'admin:roles:write')).toBe(false);
+    expect(canRoleReceivePermission('BUYER', 'finance:approvals:write')).toBe(false);
+    expect(canRoleReceivePermission('MERCHANT_OWNER', 'admin:settlements:read')).toBe(true);
+    expect(canRoleReceivePermission('MERCHANT_OWNER', 'merchant:orders:read')).toBe(true);
+  });
+});
 
 describe('PermissionsGuard — mechanics', () => {
   it('allows endpoints with no required permissions', () => {

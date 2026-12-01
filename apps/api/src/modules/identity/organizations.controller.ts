@@ -5,6 +5,8 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { CurrentUser, JwtPayload, RequirePermission } from '../../common/guards/current-user.decorator';
 import { OrgUpdateRequestDto } from './dto/org-update-request.dto';
 import { TenantDatabaseContextInterceptor } from '../../common/database/tenant-database-context.interceptor';
+import { DatabaseService } from '../../common/database/database.service';
+import { assertActiveOrgMembership } from '../../common/tenant-scope';
 
 /**
  * Organizations controller — CRUD for organizations and membership.
@@ -26,7 +28,19 @@ import { TenantDatabaseContextInterceptor } from '../../common/database/tenant-d
 @UseGuards(JwtAuthGuard)
 @UseInterceptors(TenantDatabaseContextInterceptor)
 export class OrganizationsController {
-  constructor(private readonly identityService: IdentityService) {}
+  constructor(
+    private readonly identityService: IdentityService,
+    private readonly db: DatabaseService,
+  ) {}
+
+  /** Bind every path-scoped organization request to the caller's active tenant. */
+  private async assertOrgAccess(user: JwtPayload, orgId: string): Promise<void> {
+    await assertActiveOrgMembership(
+      this.db,
+      { sub: user.sub, role: user.role, activeOrg: user.activeOrg },
+      orgId,
+    );
+  }
 
   @Post()
   @UseGuards(PermissionsGuard)
@@ -47,7 +61,8 @@ export class OrganizationsController {
   }
 
   @Get(':id')
-  async getOrg(@Param('id') id: string) {
+  async getOrg(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    await this.assertOrgAccess(user, id);
     return this.identityService.getOrg(id);
   }
 
@@ -57,7 +72,9 @@ export class OrganizationsController {
   async updateOrg(
     @Param('id') id: string,
     @Body() body: { name?: string; legalName?: string; taxId?: string },
+    @CurrentUser() user: JwtPayload,
   ) {
+    await this.assertOrgAccess(user, id);
     return this.identityService.updateOrg(id, body);
   }
 
@@ -69,6 +86,7 @@ export class OrganizationsController {
     @Param('id') orgId: string,
     @Body() body: { userId: string; roleId: string },
   ) {
+    await this.assertOrgAccess(user, orgId);
     // Forward the actor so the service can enforce role-scope + tenant checks
     // (prevents a MERCHANT_OWNER from assigning privileged platform roles).
     return this.identityService.addOrgMember(orgId, body.userId, body.roleId, {
@@ -78,7 +96,8 @@ export class OrganizationsController {
   }
 
   @Get(':id/members')
-  async listMembers(@Param('id') orgId: string) {
+  async listMembers(@Param('id') orgId: string, @CurrentUser() user: JwtPayload) {
+    await this.assertOrgAccess(user, orgId);
     return this.identityService.listOrgMembers(orgId);
   }
 
@@ -88,12 +107,21 @@ export class OrganizationsController {
   async removeMember(
     @Param('id') orgId: string,
     @Param('userId') userId: string,
+    @CurrentUser() user: JwtPayload,
   ) {
+    await this.assertOrgAccess(user, orgId);
     return this.identityService.removeOrgMember(orgId, userId);
   }
 
   @Get(':id/member-lookup')
-  async lookupMember(@Param('id') orgId: string, @Req() req: any) {
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('identity:organizations:write')
+  async lookupMember(
+    @Param('id') orgId: string,
+    @Req() req: any,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    await this.assertOrgAccess(user, orgId);
     const query = req.query.q || '';
     return this.identityService.lookupUser(query);
   }
@@ -106,6 +134,7 @@ export class OrganizationsController {
     @Param('id', ParseUUIDPipe) orgId: string,
     @Body() body: OrgUpdateRequestDto,
   ) {
+    await this.assertOrgAccess(user, orgId);
     return this.identityService.requestOrgUpdate(orgId, user.sub, body);
   }
 
@@ -114,6 +143,7 @@ export class OrganizationsController {
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) orgId: string,
   ) {
+    await this.assertOrgAccess(user, orgId);
     return this.identityService.listOrgUpdateRequests(orgId, user.sub);
   }
 }

@@ -559,6 +559,13 @@ export interface RoleInfo {
   permissions: string[];
 }
 
+export interface PermissionCatalogItem {
+  id: string;
+  key: string;
+  description: string;
+  scope: 'PLATFORM' | 'TENANT';
+}
+
 export interface AdminOrg {
   id: string;
   name: string;
@@ -820,12 +827,16 @@ export async function updateUserProfile(
 
 export interface PermissionDomain {
   domain: string;
-  permissions: Array<{ key: string; description: string }>;
+  permissions: PermissionCatalogItem[];
 }
 
 export interface PermissionCatalog {
   domains: PermissionDomain[];
   total: number;
+  actorPermissions: string[];
+  actorRoleKeys: string[];
+  actorOrgIds: string[];
+  actorIsMerchant: boolean;
 }
 
 export async function fetchPermissions(): Promise<PermissionCatalog> {
@@ -837,6 +848,7 @@ export async function fetchPermissions(): Promise<PermissionCatalog> {
 // ── Role Detail & Permission Management ────────────────────────
 
 export interface RoleDetail extends RoleInfo {
+  permissionIds: string[];
   memberCount: number;
 }
 
@@ -849,7 +861,7 @@ export async function fetchRoleDetail(id: string): Promise<RoleDetail> {
 export async function updateRolePermissions(
   roleId: string,
   permissionIds: string[],
-): Promise<{ id: string; key: string; name: string; permissions: string[] }> {
+): Promise<{ id: string; key: string; name: string; permissions: string[]; permissionIds: string[] }> {
   const res = await authFetch(
     `${API_URL}/v1/admin/roles/${encodeURIComponent(roleId)}/permissions`,
     {

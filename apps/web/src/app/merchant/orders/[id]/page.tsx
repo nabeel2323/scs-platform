@@ -8,6 +8,7 @@ import {
   fetchOrderHistory,
   acceptMerchantOrder,
   rejectMerchantOrder,
+  cancelOrder,
   transitionOrderStatus,
   fetchMerchantCustomersCached,
   OrderItem,
@@ -77,6 +78,9 @@ const MERCHANT_CANCELLABLE = [
   'PARTIALLY_ACCEPTED',
   'PREPARING',
   'READY',
+  'PAYMENT_PENDING',
+  'PAYMENT_CONFIRMED',
+  'OUT_FOR_DELIVERY',
 ];
 
 export default function MerchantOrderDetailPage() {
@@ -95,6 +99,7 @@ export default function MerchantOrderDetailPage() {
   const [rejectReason, setRejectReason] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [cancelNotes, setCancelNotes] = useState('');
   const [busy, setBusy] = useState(false);
   // Buyer identity resolved from the org customers directory (cached); the
   // order payload itself only carries buyerId.
@@ -249,13 +254,14 @@ export default function MerchantOrderDetailPage() {
 
   const handleCancel = async () => {
     if (!canWriteOrders) return;
-    if (!cancelReason.trim()) return;
+    if (!cancelReason || (cancelReason === 'OTHER' && !cancelNotes.trim())) return;
     setBusy(true);
     setActionError('');
     try {
-      await transitionOrderStatus(orderId, 'CANCELLED', cancelReason);
+      await cancelOrder(orderId, cancelReason, cancelNotes);
       setCancelOpen(false);
       setCancelReason('');
+      setCancelNotes('');
       await reload();
     } catch (err: any) {
       setActionError(err.message || 'Cancel failed');
@@ -454,6 +460,8 @@ export default function MerchantOrderDetailPage() {
                   <button
                     onClick={() => {
                       setCancelOpen(true);
+                      setCancelReason('');
+                      setCancelNotes('');
                       setRejectOpen(false);
                     }}
                     disabled={busy}
@@ -502,7 +510,7 @@ export default function MerchantOrderDetailPage() {
                     />
                     <button
                       onClick={handleReject}
-                      disabled={busy}
+                      disabled={busy || !cancelReason || (cancelReason === 'OTHER' && !cancelNotes.trim())}
                       style={{
                         padding: '8px 16px',
                         fontSize: 12,
@@ -546,23 +554,35 @@ export default function MerchantOrderDetailPage() {
                   <div style={{ fontSize: 13, fontWeight: 600, color: '#991b1b', marginBottom: 8 }}>
                     Cancellation reason
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <input
-                      type="text"
-                      placeholder="Why are you cancelling this order?"
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <select
+                      aria-label="Cancellation reason"
                       value={cancelReason}
                       onChange={(e) => setCancelReason(e.target.value)}
-                      style={{
-                        flex: 1,
-                        padding: '8px 10px',
-                        border: '1px solid #d9e2e6',
-                        borderRadius: 4,
-                        fontSize: 13,
-                      }}
-                    />
+                      style={{ padding: '8px 10px', border: '1px solid #d9e2e6', borderRadius: 4, fontSize: 13 }}
+                    >
+                      <option value="">Select a reason</option>
+                      <option value="MERCHANT_UNABLE_TO_FULFILL">Unable to fulfill</option>
+                      <option value="OUT_OF_STOCK">Out of stock</option>
+                      <option value="PRICE_ERROR">Price error</option>
+                      <option value="ADDRESS_PROBLEM">Address problem</option>
+                      <option value="CARRIER_PROBLEM">Carrier problem</option>
+                      <option value="ADMINISTRATIVE">Administrative</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                    {cancelReason === 'OTHER' && (
+                      <textarea
+                        aria-label="Cancellation notes"
+                        placeholder="Explain the cancellation reason"
+                        value={cancelNotes}
+                        onChange={(e) => setCancelNotes(e.target.value)}
+                        rows={2}
+                        style={{ padding: '8px 10px', border: '1px solid #d9e2e6', borderRadius: 4, fontSize: 13 }}
+                      />
+                    )}
                     <button
                       onClick={handleCancel}
-                      disabled={busy}
+                      disabled={busy || !cancelReason || (cancelReason === 'OTHER' && !cancelNotes.trim())}
                       style={{
                         padding: '8px 16px',
                         fontSize: 12,

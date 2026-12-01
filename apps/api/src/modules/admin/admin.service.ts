@@ -58,6 +58,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserProfileDto } from './dto/update-user-profile.dto';
 import { AssignRolePermissionsDto } from './dto/assign-role-permissions.dto';
 import { AuditService } from '../audit/audit.service';
+import { canRoleReceivePermission, isPlatformRoleKey, PLATFORM_ONLY_PERMISSION_KEYS } from '../../common/database/rbac-seed.data';
 
 /**
  * Admin service — platform-wide operations for admin users.
@@ -727,22 +728,18 @@ export class AdminService {
   // ── User Management ──────────────────────────────────────────
 
   async listUsers(filters: AdminListInput, actorId?: string) {
-    const result = await listAdminTable(this.db.db, 'users', filters);
-    if (actorId) {
-      const actor = await this.actorEffectivePermissions(actorId);
-      if (!actor.permissions.has('admin:users:read') && actor.orgIds.length > 0) {
-        const allowed = new Set(actor.orgIds);
-        result.data = result.data.filter((row: { organizations?: { orgId: string }[] }) => {
-          const orgs = row.organizations ?? [];
-          return orgs.some((o) => allowed.has(o.orgId));
-        });
-        result.total = result.data.length;
-      }
-    }
-    return result;
+    if (!actorId) return listAdminTable(this.db.db, 'users', filters);
+    const actor = await this.actorEffectivePermissions(actorId);
+    const isPlatformActor = [...actor.roleKeys].some(isPlatformRoleKey);
+    return listAdminTable(
+      this.db.db,
+      'users',
+      filters,
+      isPlatformActor ? undefined : actor.orgIds,
+    );
   }
 
-  async getUserDetail(userId: string) {
+  async getUserDetail(userId: string, actorId?: string) {
     const [user] = await this.db.db
       .select(safeUserFields)
       .from(users)
@@ -764,6 +761,16 @@ export class AdminService {
       .leftJoin(organizations, eq(organizationMembers.orgId, organizations.id))
       .leftJoin(roles, eq(organizationMembers.roleId, roles.id))
       .where(eq(organizationMembers.userId, userId));
+    if (actorId) {
+      const actor = await this.actorEffectivePermissions(actorId);
+      const isPlatformActor = [...actor.roleKeys].some(isPlatformRoleKey);
+      if (!isPlatformActor) {
+        const allowedOrgIds = new Set(actor.orgIds);
+        const visibleMemberships = orgDetails.filter((membership) => allowedOrgIds.has(membership.orgId));
+        if (visibleMemberships.length === 0) throw new NotFoundException('User not found');
+        return { ...user, organizations: visibleMemberships };
+      }
+    }
     return { ...user, organizations: orgDetails };
   }
 
@@ -855,6 +862,26 @@ export class AdminService {
         where: eq(roles.id, dto.roleId),
       });
       if (!role) throw new NotFoundException('Role not found');
+      const targetPermissions = await this.rolePermissionKeys(role.id);
+      for (const permissionKey of targetPermissions) {
+        if (!canRoleReceivePermission(role.key, permissionKey)) {
+          throw new ForbiddenException('Role ' + role.key + ' cannot receive platform-only permission ' + permissionKey);
+        }
+      }
+      const actor = await this.actorEffectivePermissions(actorId);
+      if (isPlatformRoleKey(role.key)) {
+        if (actor.isMerchant) throw new ForbiddenException('Merchants cannot be assigned platform roles');
+        if (!actor.permissions.has('admin:roles:write')) {
+          throw new ForbiddenException('admin:roles:write is required to assign platform roles');
+        }
+      }
+      // S-002 applies to every membership role, not only platform roles:
+      // an administrator may not grant a role containing permissions they do not hold.
+      for (const permissionKey of targetPermissions) {
+        if (!actor.permissions.has(permissionKey)) {
+          throw new ForbiddenException('Actor cannot assign role ' + role.key + ': missing permission ' + permissionKey);
+        }
+      }
       if (role.key === 'SUPER_ADMIN') {
         const actorMemberships = await this.db.db
           .select({ roleKey: roles.key })
@@ -998,15 +1025,18 @@ export class AdminService {
 
   // ── Permission Catalog ─────────────────────────────────────────
 
-  async getPermissionCatalog() {
+  async getPermissionCatalog(actorId: string) {
     const allPermissions = await this.db.db.select().from(permissions).orderBy(permissions.key);
+    const actor = await this.actorEffectivePermissions(actorId);
 
     // Group permissions by domain (module prefix before first colon)
-    const byDomain = new Map<string, Array<{ key: string; description: string }>>();
+    const byDomain = new Map<string, Array<{ id: string; key: string; description: string; scope: 'PLATFORM' | 'TENANT' }>>();
     for (const p of allPermissions) {
       const domain = p.key.split(':')[0] ?? 'general';
       const entry = {
+        id: p.id,
         key: p.key,
+        scope: PLATFORM_ONLY_PERMISSION_KEYS.has(p.key) ? 'PLATFORM' as const : 'TENANT' as const,
         description: p.key
           .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
           .replace(/_/g, ' ')
@@ -1022,7 +1052,14 @@ export class AdminService {
       permissions: perms,
     }));
 
-    return { domains, total: allPermissions.length };
+    return {
+      domains,
+      total: allPermissions.length,
+      actorPermissions: Array.from(actor.permissions),
+      actorRoleKeys: Array.from(actor.roleKeys),
+      actorOrgIds: Array.from(actor.orgIds),
+      actorIsMerchant: actor.isMerchant,
+    };
   }
 
   // ── Role Detail ────────────────────────────────────────────────
@@ -1056,6 +1093,7 @@ export class AdminService {
       key: role.key,
       name: role.name,
       permissions: permissionKeys,
+      permissionIds: perms.map((rp) => rp.permissionId),
       memberCount: Number(memberCount?.count ?? 0),
     };
   }
@@ -1096,6 +1134,9 @@ export class AdminService {
       const actorPerms = await this.actorEffectivePermissions(actorId);
       for (const pid of permissionIds) {
         const key = permKeyById.get(pid);
+        if (key && !canRoleReceivePermission(String(roleKey), key)) {
+          throw new ForbiddenException('Permission ' + key + ' is restricted to platform roles and cannot be granted to ' + String(roleKey));
+        }
         if (key && !actorPerms.permissions.has(key)) {
           throw new ForbiddenException(`Actor does not hold permission ${key} and cannot grant it`);
         }
@@ -1142,7 +1183,13 @@ export class AdminService {
         },
       });
 
-      return { id: roleId, key: roleKey, name: roleName, permissions: permissionIds };
+      return {
+        id: roleId,
+        key: roleKey,
+        name: roleName,
+        permissions: Array.from(afterKeys),
+        permissionIds,
+      };
     });
   }
 
@@ -1169,8 +1216,7 @@ export class AdminService {
     const actor = await this.actorEffectivePermissions(actorId);
     const { permissions: actorPerms, orgIds: actorOrgIds, isMerchant } = actor;
 
-    const PLATFORM_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MODERATOR'];
-    const isPlatformRole = PLATFORM_ROLES.includes(role.key);
+    const isPlatformRole = isPlatformRoleKey(role.key);
 
     // S-001 #4: merchants cannot be assigned platform roles
     if (isPlatformRole && isMerchant) {
@@ -1186,20 +1232,26 @@ export class AdminService {
       );
     }
 
-    // S-001 #3: platform role assignment requires admin:roles:write and the actor
-    // must hold every permission the target role grants (no privilege escalation)
-    if (isPlatformRole) {
-      if (!hasPlatformRolesWrite) {
-        throw new ForbiddenException('admin:roles:write is required to assign platform roles');
+    const assignedPerms = await this.rolePermissionKeys(role.id);
+    for (const permissionKey of assignedPerms) {
+      if (!canRoleReceivePermission(role.key, permissionKey)) {
+        throw new ForbiddenException('Role ' + role.key + ' cannot receive platform-only permission ' + permissionKey);
       }
-      const assignedPerms = await this.rolePermissionKeys(role.id);
-      for (const p of assignedPerms) {
-        if (!actorPerms.has(p)) {
-          throw new ForbiddenException(
-            'Actor cannot assign role ' + role.key + ': missing permission ' + p,
-          );
-        }
+    }
+
+    // S-002: role assignment must never grant permissions the actor does not hold.
+    // This applies to tenant roles as well as platform roles.
+    for (const permissionKey of assignedPerms) {
+      if (!actorPerms.has(permissionKey)) {
+        throw new ForbiddenException(
+          'Actor cannot assign role ' + role.key + ': missing permission ' + permissionKey,
+        );
       }
+    }
+
+    // Platform roles additionally require explicit platform role-management authority.
+    if (isPlatformRole && !hasPlatformRolesWrite) {
+      throw new ForbiddenException('admin:roles:write is required to assign platform roles');
     }
 
     // S-001 #5: prevent self-escalation - a user cannot assign themselves a role they do not already hold
@@ -1489,8 +1541,6 @@ export class AdminService {
       const actor = await this.actorEffectivePermissions(actorId);
       const { permissions: actorPerms, orgIds: actorOrgIds, isMerchant } = actor;
 
-      const PLATFORM_ROLES = ['SUPER_ADMIN', 'ADMIN', 'MODERATOR'];
-
       // Fetch and lock the target membership row using raw SQL FOR UPDATE
       const membershipResult = await tx.execute(sql`
         SELECT id, role_id
@@ -1514,7 +1564,8 @@ export class AdminService {
       const roleKey = roleRow[0].key;
 
       // Merchant users may never remove platform role memberships
-      if (isMerchant && PLATFORM_ROLES.includes(roleKey)) {
+      const isPlatformRole = isPlatformRoleKey(roleKey);
+      if (isMerchant && isPlatformRole) {
         throw new ForbiddenException('Merchants cannot remove platform role memberships');
       }
 
@@ -1529,9 +1580,9 @@ export class AdminService {
 
       // Prevent privilege escalation: removing a SUPER_ADMIN membership requires
       // admin:roles:write (platform-level authority)
-      if (roleKey === 'SUPER_ADMIN' && !hasPlatformRolesWrite) {
+      if (isPlatformRole && !hasPlatformRolesWrite) {
         throw new ForbiddenException(
-          'admin:roles:write is required to remove SUPER_ADMIN membership',
+          'admin:roles:write is required to remove platform role memberships',
         );
       }
 

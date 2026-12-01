@@ -1463,15 +1463,31 @@ export class IdentityService {
     const role = await this.db.db.query.roles.findFirst({ where: eq(roles.id, roleId) });
     if (!role) throw new BadRequestException('Invalid role');
 
-    // 2. Privilege-boundary enforcement — a non-platform actor may only assign
-    //    merchant-scoped roles, never SUPER_ADMIN/ADMIN/MODERATOR.
-    const isPlatformActor = !!actor?.perms?.includes('admin:users:write');
-    if (!isPlatformActor && !MERCHANT_ASSIGNABLE_ROLE_KEYS.includes(role.key)) {
+    // Organization membership is only for tenant roles. Platform roles are
+    // assigned through the dedicated admin user-management API, never here.
+    if (!MERCHANT_ASSIGNABLE_ROLE_KEYS.includes(role.key)) {
       throw new ForbiddenException('Role cannot be assigned through organization membership');
     }
 
-    // 3. Tenant scoping — non-platform actors must be an ACTIVE member of the org.
-    if (actor && !isPlatformActor) {
+    const isPlatformActor = !!actor?.perms?.includes('admin:users:write');
+    if (!actor) {
+      throw new ForbiddenException('Actor context is required to assign organization roles');
+    }
+
+    // The actor must hold every permission granted by the target role.
+    // This prevents a platform operator with limited grants from using the
+    // organization endpoint to mint a more privileged merchant membership.
+    const targetPermissions = await this.permissionsForRole(roleId);
+    for (const permissionKey of targetPermissions) {
+      if (!actor.perms?.includes(permissionKey)) {
+        throw new ForbiddenException(
+          'Actor cannot assign role ' + role.key + ': missing permission ' + permissionKey,
+        );
+      }
+    }
+
+    // Tenant scoping — non-platform actors must be an ACTIVE member of the org.
+    if (!isPlatformActor) {
       const actorMembership = await this.db.db.query.organizationMembers.findFirst({
         where: and(
           eq(organizationMembers.orgId, orgId),
@@ -1555,13 +1571,53 @@ export class IdentityService {
 
   /**
    * Remove a member from an organization.
+   *
+   * Serialize removals on the organization row and protect its final active
+   * MERCHANT_OWNER. Without the lock, two concurrent owner removals could each
+   * observe the other owner and leave the organization without an owner.
    */
   async removeOrgMember(orgId: string, userId: string) {
-    await this.db.db
-      .delete(organizationMembers)
-      .where(and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)));
+    return this.db.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM organizations WHERE id = ${orgId} FOR UPDATE`);
 
-    return { success: true };
+      const membership = await tx.query.organizationMembers.findFirst({
+        where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)),
+      });
+      if (!membership) return { success: true };
+
+      if (membership.status === 'ACTIVE') {
+        const targetRole = await tx.query.roles.findFirst({
+          where: eq(roles.id, membership.roleId),
+          columns: { key: true },
+        });
+
+        if (targetRole?.key === 'MERCHANT_OWNER') {
+          const activeMembers = await tx.query.organizationMembers.findMany({
+            where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.status, 'ACTIVE')),
+            columns: { roleId: true },
+          });
+          const roleIds = Array.from(new Set(activeMembers.map((member) => member.roleId)));
+          const memberRoles = roleIds.length
+            ? await tx.query.roles.findMany({
+                where: inArray(roles.id, roleIds),
+                columns: { id: true, key: true },
+              })
+            : [];
+          const ownerRoleIds = new Set(memberRoles.filter((role) => role.key === 'MERCHANT_OWNER').map((role) => role.id));
+          const activeOwnerCount = activeMembers.filter((member) => ownerRoleIds.has(member.roleId)).length;
+
+          if (activeOwnerCount <= 1) {
+            throw new ConflictException('Cannot remove the last active organization owner');
+          }
+        }
+      }
+
+      await tx
+        .delete(organizationMembers)
+        .where(and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)));
+
+      return { success: true };
+    });
   }
 
   /**
@@ -1609,17 +1665,35 @@ export class IdentityService {
    *
    * Security: this backs GET /v1/roles, consumed by the merchant web app's
    * add-member dropdown. Platform roles are filtered out so they are never
-   * surfaced to merchant clients. The Admin Console lists all roles via the
-   * separate GET /v1/admin/roles endpoint (admin.controller.ts).
+   * surfaced to merchant clients. Permission keys are included so the UI can
+   * disable roles whose grants exceed the caller's effective permissions.
+   * The Admin Console lists all roles via GET /v1/admin/roles.
    */
   async listRoles() {
     const roleRows = await this.db.db.query.roles.findMany({
       where: inArray(roles.key, MERCHANT_ASSIGNABLE_ROLE_KEYS),
     });
-    return roleRows.map((r) => ({
-      id: r.id,
-      key: r.key,
-      name: r.name,
+    if (roleRows.length === 0) return [];
+
+    const rolePermissionRows = await this.db.db.query.rolePermissions.findMany({
+      where: inArray(rolePermissions.roleId, roleRows.map((role) => role.id)),
+    });
+    const permissionIds = Array.from(new Set(rolePermissionRows.map((row) => row.permissionId)));
+    const permissionRows = permissionIds.length
+      ? await this.db.db.query.permissions.findMany({
+          where: inArray(permissions.id, permissionIds),
+        })
+      : [];
+    const permissionKeyById = new Map(permissionRows.map((permission) => [permission.id, permission.key]));
+
+    return roleRows.map((role) => ({
+      id: role.id,
+      key: role.key,
+      name: role.name,
+      permissions: rolePermissionRows
+        .filter((row) => row.roleId === role.id)
+        .map((row) => permissionKeyById.get(row.permissionId))
+        .filter((key): key is string => Boolean(key)),
     }));
   }
 
