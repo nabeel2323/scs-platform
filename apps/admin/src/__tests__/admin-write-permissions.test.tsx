@@ -36,6 +36,9 @@ vi.mock('../lib/api', () => ({
 vi.mock('@scs/ui-kit', () => ({
   radii: { sm: 4, md: 8, lg: 12 },
   PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+  SkeletonLine: () => <div data-testid="skeleton-line" />,
+  SkeletonRect: () => <div data-testid="skeleton-rect" />,
+  SkeletonCircle: () => <div data-testid="skeleton-circle" />,
 }));
 
 import CalendarAdminPage from '../app/calendar/page';
