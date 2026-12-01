@@ -1236,12 +1236,16 @@ export class IdentityService {
     });
 
     if (ownerRole) {
-      await this.db.db.insert(organizationMembers).values({
-        id: crypto.randomUUID(),
-        orgId,
-        userId: creatorId,
-        roleId: ownerRole.id,
-        status: 'ACTIVE',
+      await this.db.db.transaction(async (tx) => {
+        await tx.insert(organizationMembers).values({
+          id: crypto.randomUUID(),
+          orgId,
+          userId: creatorId,
+          roleId: ownerRole.id,
+          status: 'ACTIVE',
+        });
+        await tx.update(sessions).set({ revokedAt: new Date() })
+          .where(and(eq(sessions.userId, creatorId), isNull(sessions.revokedAt)));
       });
     }
 
@@ -1289,12 +1293,16 @@ export class IdentityService {
     });
     if (!memberRole) throw new NotFoundException('Default member role not found');
 
-    await this.db.db.insert(organizationMembers).values({
-      id: crypto.randomUUID(),
-      orgId: org.id,
-      userId,
-      roleId: memberRole.id,
-      status: 'ACTIVE',
+    await this.db.db.transaction(async (tx) => {
+      await tx.insert(organizationMembers).values({
+        id: crypto.randomUUID(),
+        orgId: org.id,
+        userId,
+        roleId: memberRole.id,
+        status: 'ACTIVE',
+      });
+      await tx.update(sessions).set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
     });
 
     return this.getOrg(org.id);
@@ -1515,12 +1523,16 @@ export class IdentityService {
       throw new ConflictException('User is already a member of this organization');
     }
 
-    await this.db.db.insert(organizationMembers).values({
-      id: crypto.randomUUID(),
-      orgId,
-      userId,
-      roleId,
-      status: 'ACTIVE',
+    await this.db.db.transaction(async (tx) => {
+      await tx.insert(organizationMembers).values({
+        id: crypto.randomUUID(),
+        orgId,
+        userId,
+        roleId,
+        status: 'ACTIVE',
+      });
+      await tx.update(sessions).set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
     });
 
     return { orgId, userId, roleId, status: 'ACTIVE' };
@@ -1615,6 +1627,8 @@ export class IdentityService {
       await tx
         .delete(organizationMembers)
         .where(and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)));
+      await tx.update(sessions).set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 
       return { success: true };
     });

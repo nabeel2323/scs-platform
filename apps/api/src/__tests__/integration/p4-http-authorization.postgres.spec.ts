@@ -272,7 +272,7 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
         WorkerLeaseService, OpsControlService, OpsAlertService, P13MonitorService,
         PilotControlService,
       ]],
-      [JwtAuthGuard, [JwtService, RedisService]],
+      [JwtAuthGuard, [JwtService, RedisService, DatabaseService]],
       [PermissionsGuard, [Reflector]],
     ];
     for (const [cls, types] of paramTypes) {
@@ -554,13 +554,20 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
     opts: { sub?: string; perms?: string[]; jti?: string; expiresIn?: string | number } = {},
   ): Promise<string> {
     const perms = opts.perms ?? (await permsOf(roleKey));
+    const sub = opts.sub ?? userOf(roleKey);
+    const sid = randomUUID();
+    const tokenHash = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
+    await pool.query(
+      'INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval \'30 days\')',
+      [sid, sub, tokenHash],
+    );
     return jwt.sign(
       {
-        sub: opts.sub ?? userOf(roleKey),
+        sub,
         role: roleKey,
         activeOrg,
         perms,
-        sid: 'p4-http-spec',
+        sid,
         jti: opts.jti ?? `p4-${randomUUID()}`,
       },
       { expiresIn: opts.expiresIn ?? '1h' },

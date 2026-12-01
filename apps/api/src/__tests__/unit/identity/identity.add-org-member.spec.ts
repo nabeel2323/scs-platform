@@ -47,6 +47,8 @@ function createMocks() {
     execute: vi.fn().mockResolvedValue(undefined),
     query: db.query,
     delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+    insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
+    update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) }),
   };
   (db as any).transaction = vi.fn(async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction));
 
@@ -61,7 +63,7 @@ function createMocks() {
   const mockRateLimit = { checkAndIncrement: vi.fn(), resetAttempts: vi.fn() } as any;
   const mockAudit = { record: vi.fn().mockResolvedValue(undefined) } as any;
 
-  return { db, mockDb, mockRedis, mockJwt, mockRateLimit, mockAudit };
+  return { db, transaction, mockDb, mockRedis, mockJwt, mockRateLimit, mockAudit };
 }
 
 function createService(mocks: ReturnType<typeof createMocks>) {
@@ -161,7 +163,7 @@ describe('IdentityService.addOrgMember — privilege-escalation guard', () => {
     const result = await service.addOrgMember(ORG_ID, 'u2', 'role-staff', MERCHANT_OWNER_ACTOR);
 
     expect(result).toEqual({ orgId: ORG_ID, userId: 'u2', roleId: 'role-staff', status: 'ACTIVE' });
-    expect(mocks.db.insert).toHaveBeenCalledTimes(1);
+    expect(mocks.transaction.insert).toHaveBeenCalledTimes(1);
   });
 
   it('rejects platform-role assignment through the organization membership endpoint', async () => {

@@ -54,15 +54,17 @@ describe('JwtAuthGuard — denylist enforcement (API-B9)', () => {
   let jwt: { verify: ReturnType<typeof vi.fn> };
   let redis: { client: { get: ReturnType<typeof vi.fn> } };
   let guard: JwtAuthGuard;
+  let database: { db: { query: { sessions: { findFirst: ReturnType<typeof vi.fn> } } } };
 
   beforeEach(() => {
     jwt = { verify: vi.fn() };
     redis = { client: { get: vi.fn() } };
-    guard = new JwtAuthGuard(jwt as any, redis as any);
+    database = { db: { query: { sessions: { findFirst: vi.fn().mockResolvedValue({ id: 'sess-1' }) } } } };
+    guard = new JwtAuthGuard(jwt as any, redis as any, database as any);
   });
 
   it('allows a valid token whose jti is not denylisted', async () => {
-    jwt.verify.mockReturnValue({ sub: 'u1', jti: 'j-1', perms: [] });
+    jwt.verify.mockReturnValue({ sub: 'u1', sid: 'sess-1', jti: 'j-1', perms: [] });
     redis.client.get.mockResolvedValue(null);
     const { ctx, request } = mockContext({ authorization: 'Bearer good.token' });
 
@@ -72,7 +74,7 @@ describe('JwtAuthGuard — denylist enforcement (API-B9)', () => {
   });
 
   it('rejects a valid-signature token whose jti has been revoked', async () => {
-    jwt.verify.mockReturnValue({ sub: 'u1', jti: 'j-revoked', perms: [] });
+    jwt.verify.mockReturnValue({ sub: 'u1', sid: 'sess-1', jti: 'j-revoked', perms: [] });
     redis.client.get.mockResolvedValue('1');
     const { ctx } = mockContext({ authorization: 'Bearer revoked.token' });
 
@@ -82,8 +84,8 @@ describe('JwtAuthGuard — denylist enforcement (API-B9)', () => {
     });
   });
 
-  it('skips the denylist for legacy tokens without a jti', async () => {
-    jwt.verify.mockReturnValue({ sub: 'u1', perms: [] });
+  it('skips the denylist for session-bound tokens without a jti', async () => {
+    jwt.verify.mockReturnValue({ sub: 'u1', sid: 'sess-1', perms: [] });
     const { ctx } = mockContext({ authorization: 'Bearer legacy.token' });
 
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
