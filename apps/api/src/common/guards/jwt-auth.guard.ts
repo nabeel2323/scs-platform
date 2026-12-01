@@ -1,4 +1,10 @@
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  UnauthorizedException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { RedisService } from '../redis/redis.service';
@@ -66,14 +72,24 @@ export class JwtAuthGuard implements CanActivate {
     // Every current access token must be anchored to a live server-side session.
     // Legacy tokens without sid cannot be revoked reliably and fail closed.
     if (!payload.sub || !payload.sid) {
-      throw new UnauthorizedException({ type: 'https://errors.scs.local/unauthorized', title: 'Unauthorized', status: 401, detail: 'Access token is missing its session context; please authenticate again' });
+      throw new UnauthorizedException({
+        type: 'https://errors.scs.local/unauthorized',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Access token is missing its session context; please authenticate again',
+      });
     }
     let liveSession: { id: string } | undefined;
     try {
       liveSession = await this.database.withActorContext(
         { actorKind: 'authentication', authOperation: 'refresh_token' },
         () => this.database.db.query.sessions.findFirst({
-          where: and(eq(sessions.id, payload.sid!), eq(sessions.userId, payload.sub!), isNull(sessions.revokedAt), gt(sessions.expiresAt, new Date())),
+          where: and(
+            eq(sessions.id, payload.sid!),
+            eq(sessions.userId, payload.sub!),
+            isNull(sessions.revokedAt),
+            gt(sessions.expiresAt, new Date()),
+          ),
           columns: { id: true },
         }),
       );
@@ -81,7 +97,12 @@ export class JwtAuthGuard implements CanActivate {
       throw new ServiceUnavailableException('Unable to verify access-token session');
     }
     if (!liveSession) {
-      throw new UnauthorizedException({ type: 'https://errors.scs.local/unauthorized', title: 'Unauthorized', status: 401, detail: 'Access token session has been revoked or expired' });
+      throw new UnauthorizedException({
+        type: 'https://errors.scs.local/unauthorized',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Access token session has been revoked or expired',
+      });
     }
 
     // Attach user context to request
