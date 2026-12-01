@@ -20,6 +20,8 @@ import {
   type RoleInfo,
 } from '../lib/api';
 import { useRequirePerms } from '../hooks/useRequirePerms';
+import { getUser } from '../lib/auth';
+import { canAssignAdminRole } from '../lib/rbac';
 import { ErrorNotice } from './RecordFields';
 import styles from './management.module.css';
 
@@ -228,11 +230,14 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
                     ? 'Retry role lookup above'
                     : 'Select a role'}
               </option>
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.key} — {role.name}
-                </option>
-              ))}
+              {roles.map((role) => {
+                const assignable = canAssignAdminRole(role, getUser());
+                return (
+                  <option key={role.id} value={role.id} disabled={!assignable}>
+                    {role.key} — {role.name}{assignable ? '' : ' (insufficient permissions)'}
+                  </option>
+                );
+              })}
             </select>
             {roleId && roles.find((r) => r.id === roleId) && (
               <p style={{ marginTop: 6, fontSize: 12, color: '#64748b' }}>

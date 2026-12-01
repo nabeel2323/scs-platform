@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react';
 import { AdminOrg, AdminRecord, adminRequest, PaginatedResult, RoleInfo } from '../lib/api';
 import { useRequirePerms } from '../hooks/useRequirePerms';
+import { getUser } from '../lib/auth';
+import { canAssignAdminRole } from '../lib/rbac';
 import { useAdminResource } from '../hooks/useAdminTable';
 import { ErrorNotice, RecordFields, textValue } from './RecordFields';
 import { getUser } from '../lib/auth';
@@ -166,11 +168,14 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
                 onChange={(e) => setRoleId(e.target.value)}
               >
                 <option value="">{roles.loading ? 'Loading roles…' : 'Select role'}</option>
-                {roles.data?.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.key} — {role.name}
-                  </option>
-                ))}
+                {roles.data?.map((role) => {
+                  const assignable = canAssignAdminRole(role, getUser());
+                  return (
+                    <option key={role.id} value={role.id} disabled={!assignable}>
+                      {role.key} — {role.name}{assignable ? '' : ' (insufficient permissions)'}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           </div>
