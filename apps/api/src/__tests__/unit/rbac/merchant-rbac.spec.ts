@@ -80,6 +80,29 @@ function canActivate(handler: () => void, perms: string[] | null): boolean {
 // Guard mechanics
 // ═══════════════════════════════════════════════════════════════════
 
+describe('Canonical RBAC seed completeness', () => {
+  it('keeps permission keys unique and every role grant resolvable', () => {
+    expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
+    const roleKeys = new Set(ROLES.map((role) => role.key));
+    expect(roleKeys.size).toBe(ROLES.length);
+    for (const role of ROLES) {
+      for (const permission of role.permissions) {
+        expect(PERMISSIONS).toContain(permission);
+      }
+    }
+    for (const roleKey of PLATFORM_ROLE_KEYS) {
+      expect(roleKeys.has(roleKey)).toBe(true);
+    }
+  });
+
+  it('keeps every platform-only permission in the canonical catalogue', () => {
+    const { PLATFORM_ONLY_PERMISSION_KEYS } = require('../../../common/database/rbac-seed.data');
+    for (const permission of PLATFORM_ONLY_PERMISSION_KEYS) {
+      expect(PERMISSIONS).toContain(permission);
+    }
+  });
+});
+
 describe('Canonical role scope policy', () => {
   it('classifies FINANCE as a platform role, not a merchant-assignable role', () => {
     expect(PLATFORM_ROLE_KEYS).toContain('FINANCE');
