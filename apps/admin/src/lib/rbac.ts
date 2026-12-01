@@ -43,3 +43,15 @@ export function canAssignAdminRoleToOrg(
   const permissions = new Set(actor?.perms ?? []);
   return permissions.has('admin:roles:write') || Boolean(actor?.orgIds?.includes(orgId));
 }
+
+export function canRemoveAdminRoleMembership(
+  membership: { orgId: string; roleKey?: string },
+  actor: RoleAssignmentActor | null | undefined,
+): boolean {
+  if (!actor) return false;
+  const permissions = new Set(actor.perms ?? []);
+  if (PLATFORM_ROLE_KEYS.has(membership.roleKey ?? '')) {
+    return !actor.isMerchant && permissions.has('admin:roles:write');
+  }
+  return permissions.has('admin:roles:write') || Boolean(actor.orgIds?.includes(membership.orgId));
+}

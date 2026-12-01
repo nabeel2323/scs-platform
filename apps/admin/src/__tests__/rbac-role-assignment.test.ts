@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { canAssignAdminRole, canAssignAdminRoleToOrg } from '../lib/rbac';
+import {
+  canAssignAdminRole,
+  canAssignAdminRoleToOrg,
+  canRemoveAdminRoleMembership,
+} from '../lib/rbac';
 
 describe('admin role assignment affordances', () => {
   it('allows tenant roles but prevents merchants from selecting platform roles', () => {
@@ -35,6 +39,22 @@ describe('admin role assignment affordances', () => {
       role,
       { ...actor, perms: [...actor.perms, 'admin:roles:write'] },
       'org-2',
+    )).toBe(true);
+  });
+
+  it('matches API authorization for removing tenant and platform memberships', () => {
+    const actor = {
+      roles: ['ADMIN'],
+      perms: ['admin:users:write'],
+      orgIds: ['org-1'],
+      isMerchant: false,
+    };
+    expect(canRemoveAdminRoleMembership({ orgId: 'org-1', roleKey: 'MERCHANT_STAFF' }, actor)).toBe(true);
+    expect(canRemoveAdminRoleMembership({ orgId: 'org-2', roleKey: 'MERCHANT_STAFF' }, actor)).toBe(false);
+    expect(canRemoveAdminRoleMembership({ orgId: 'org-2', roleKey: 'ADMIN' }, actor)).toBe(false);
+    expect(canRemoveAdminRoleMembership(
+      { orgId: 'org-2', roleKey: 'ADMIN' },
+      { ...actor, perms: ['admin:roles:write'] },
     )).toBe(true);
   });
 

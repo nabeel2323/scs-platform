@@ -11,7 +11,7 @@ import {
 } from '../lib/api';
 import { useRequirePerms } from '../hooks/useRequirePerms';
 import { getUser } from '../lib/auth';
-import { canAssignAdminRoleToOrg } from '../lib/rbac';
+import { canAssignAdminRoleToOrg, canRemoveAdminRoleMembership } from '../lib/rbac';
 import { useAdminResource } from '../hooks/useAdminTable';
 import { ErrorNotice, RecordFields, textValue } from './RecordFields';
 import styles from './management.module.css';
@@ -123,7 +123,10 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
       {memberships.map((membership) => (
         <div key={String(membership['orgId'])} className={styles['card']}>
           <RecordFields record={membership} />
-          {hasAccess && (
+          {hasAccess && assignmentActor && canRemoveAdminRoleMembership({
+            orgId: String(membership['orgId']),
+            roleKey: String(membership['roleKey'] ?? ''),
+          }, assignmentActor) && (
             <button
               type="button"
               disabled={action.busy}
