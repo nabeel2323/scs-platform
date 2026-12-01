@@ -42,6 +42,7 @@ describe('admin role permission editor', () => {
       total: 2,
       actorPermissions: ['admin:roles:write', 'catalog:products:read', 'catalog:products:write'],
       actorRoleKeys: ['ADMIN'],
+      actorOrgIds: ['org-1'],
       actorIsMerchant: false,
       domains: [{
         domain: 'catalog',

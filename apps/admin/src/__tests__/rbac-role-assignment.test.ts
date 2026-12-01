@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAssignAdminRole } from '../lib/rbac';
+import { canAssignAdminRole, canAssignAdminRoleToOrg } from '../lib/rbac';
 
 describe('admin role assignment affordances', () => {
   it('allows tenant roles but prevents merchants from selecting platform roles', () => {
@@ -19,6 +19,23 @@ describe('admin role assignment affordances', () => {
     expect(canAssignAdminRole({ key: 'ADMIN', permissions: ['admin:users:read'] }, admin)).toBe(true);
     expect(canAssignAdminRole({ key: 'FINANCE', permissions: ['finance:approvals:read'] }, admin)).toBe(false);
     expect(canAssignAdminRole({ key: 'SUPER_ADMIN', permissions: [] }, admin)).toBe(false);
+  });
+
+  it('requires target-organization membership or admin:roles:write for tenant role assignment', () => {
+    const actor = {
+      roles: ['ADMIN'],
+      perms: ['admin:users:write', 'catalog:products:write'],
+      orgIds: ['org-1'],
+      isMerchant: false,
+    };
+    const role = { key: 'MERCHANT_STAFF', permissions: ['catalog:products:write'] };
+    expect(canAssignAdminRoleToOrg(role, actor, 'org-1')).toBe(true);
+    expect(canAssignAdminRoleToOrg(role, actor, 'org-2')).toBe(false);
+    expect(canAssignAdminRoleToOrg(
+      role,
+      { ...actor, perms: [...actor.perms, 'admin:roles:write'] },
+      'org-2',
+    )).toBe(true);
   });
 
   it('uses the effective active-role set when checking platform-role assignment', () => {

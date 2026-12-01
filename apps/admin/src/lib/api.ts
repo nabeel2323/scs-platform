@@ -835,6 +835,7 @@ export interface PermissionCatalog {
   total: number;
   actorPermissions: string[];
   actorRoleKeys: string[];
+  actorOrgIds: string[];
   actorIsMerchant: boolean;
 }
 

@@ -7,6 +7,7 @@ export interface RoleAssignmentActor {
   role?: string;
   roles?: string[];
   perms?: string[];
+  orgIds?: string[];
   isMerchant?: boolean;
 }
 
@@ -29,4 +30,16 @@ export function canAssignAdminRole(
   if (isMerchant) return false;
   if (role.key === 'SUPER_ADMIN' && !actorRoles.has('SUPER_ADMIN')) return false;
   return actorPermissions.has('admin:roles:write');
+}
+
+/** Mirrors AdminService.assignRole's target-organization scope requirement. */
+export function canAssignAdminRoleToOrg(
+  role: AssignableRole,
+  actor: RoleAssignmentActor | null | undefined,
+  orgId: string,
+): boolean {
+  if (!canAssignAdminRole(role, actor)) return false;
+  if (PLATFORM_ROLE_KEYS.has(role.key)) return true;
+  const permissions = new Set(actor?.perms ?? []);
+  return permissions.has('admin:roles:write') || Boolean(actor?.orgIds?.includes(orgId));
 }

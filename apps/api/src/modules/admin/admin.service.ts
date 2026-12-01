@@ -1057,6 +1057,7 @@ export class AdminService {
       total: allPermissions.length,
       actorPermissions: Array.from(actor.permissions),
       actorRoleKeys: Array.from(actor.roleKeys),
+      actorOrgIds: Array.from(actor.orgIds),
       actorIsMerchant: actor.isMerchant,
     };
   }

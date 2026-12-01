@@ -11,7 +11,7 @@ import {
 } from '../lib/api';
 import { useRequirePerms } from '../hooks/useRequirePerms';
 import { getUser } from '../lib/auth';
-import { canAssignAdminRole } from '../lib/rbac';
+import { canAssignAdminRoleToOrg } from '../lib/rbac';
 import { useAdminResource } from '../hooks/useAdminTable';
 import { ErrorNotice, RecordFields, textValue } from './RecordFields';
 import styles from './management.module.css';
@@ -104,6 +104,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
         perms: permissionCatalog.data.actorPermissions,
         roles: permissionCatalog.data.actorRoleKeys,
         isMerchant: permissionCatalog.data.actorIsMerchant,
+        orgIds: permissionCatalog.data.actorOrgIds,
       }
     : null;
   const action = useAdminMutation(
@@ -155,7 +156,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
               orgId &&
               selectedRole &&
               assignmentActor &&
-              canAssignAdminRole(selectedRole, assignmentActor)
+              canAssignAdminRoleToOrg(selectedRole, assignmentActor, orgId)
             ) {
               action.run(`admin/users/${record.id}/assign-role`, 'POST', { orgId, roleId });
             }
@@ -197,7 +198,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
                 <option value="">{roles.loading ? 'Loading roles…' : 'Select role'}</option>
                 {roles.data?.map((role) => {
                   const assignable = assignmentActor
-                    ? canAssignAdminRole(role, assignmentActor)
+                    ? canAssignAdminRoleToOrg(role, assignmentActor, orgId)
                     : false;
                   return (
                     <option key={role.id} value={role.id} disabled={!assignable}>
