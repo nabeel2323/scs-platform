@@ -73,7 +73,11 @@ function RoleDetailContent({ id }: { id: string }) {
     setActionError('');
     try {
       await updateRolePermissions(id, selectedPerms);
-      setRole((prev) => (prev ? { ...prev, permissions: selectedPerms } : prev));
+      // Reload the server representation so the display keeps permission keys,
+      // while the editor continues to track database permission IDs.
+      const refreshed = await fetchRoleDetail(id);
+      setRole(refreshed);
+      setSelectedPerms(refreshed.permissionIds);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to update role permissions');
     } finally {
