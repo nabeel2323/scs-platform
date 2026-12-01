@@ -29,7 +29,9 @@ describe('store member management affordances', () => {
     expect(getChangeableStoreMemberRoles(actor, members, 'staff')).toEqual(['ADMIN']);
     expect(canModifyStoreMember(actor, members, 'staff', 'role_change', 'OWNER')).toBe(false);
     expect(canModifyStoreMember(actor, members, 'owner', 'remove')).toBe(false);
-    expect(canModifyStoreMember(actor, members, 'admin', 'deactivate')).toBe(false);
+    expect(canModifyStoreMember(actor, members, 'admin', 'deactivate')).toBe(true);
+    const withPeerAdmin = [...members, { userId: 'admin-2', role: 'ADMIN', status: 'ACTIVE' }];
+    expect(canModifyStoreMember(actor, withPeerAdmin, 'admin-2', 'deactivate')).toBe(false);
   });
 
   it('allows a store OWNER to assign and manage all store roles except self role changes', () => {
