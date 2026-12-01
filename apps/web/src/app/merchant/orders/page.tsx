@@ -6,6 +6,7 @@ import {
   fetchOrders,
   acceptMerchantOrder,
   rejectMerchantOrder,
+  cancelOrder,
   transitionOrderStatus,
   fetchMerchantCustomersCached,
   clearMerchantCustomersCache,
@@ -30,16 +31,17 @@ import {
 import { PageHeader } from '@scs/ui-kit';
 import './orders.css';
 
-// Merchant cancellation is a transition to CANCELLED via merchant:orders:write —
-// the backend FSM allows it from PENDING_CONFIRMATION through READY
-// (orders.service TRANSITIONS). Merchants do not hold orders:cancel, so the
-// dedicated /orders/:id/cancel endpoint is not available to them.
+// Merchant cancellation uses the dedicated endpoint; the API accepts
+// merchant:orders:write and enforces store ownership plus the B.5 status rules.
 const MERCHANT_CANCELLABLE = [
   'PENDING_CONFIRMATION',
   'ACCEPTED',
   'PARTIALLY_ACCEPTED',
   'PREPARING',
   'READY',
+  'PAYMENT_PENDING',
+  'PAYMENT_CONFIRMED',
+  'OUT_FOR_DELIVERY',
 ];
 const isCancellable = (status: string) => MERCHANT_CANCELLABLE.includes(status);
 
@@ -120,6 +122,7 @@ export default function MerchantOrdersPage() {
   const [rejectReason, setRejectReason] = useState('');
   const [cancelId, setCancelId] = useState('');
   const [cancelReason, setCancelReason] = useState('');
+  const [cancelNotes, setCancelNotes] = useState('');
   const [assignId, setAssignId] = useState('');
   const [driverInput, setDriverInput] = useState('');
   const [fulfillmentError, setFulfillmentError] = useState('');
@@ -341,12 +344,13 @@ export default function MerchantOrdersPage() {
 
   const handleCancel = async () => {
     if (!canWriteOrders) return;
-    if (!cancelReason.trim()) return;
+    if (!cancelReason || (cancelReason === 'OTHER' && !cancelNotes.trim())) return;
     setError('');
     try {
-      await transitionOrderStatus(cancelId, 'CANCELLED', cancelReason);
+      await cancelOrder(cancelId, cancelReason, cancelNotes);
       setCancelId('');
       setCancelReason('');
+      setCancelNotes('');
       await load(storeId);
     } catch (err: any) {
       setError(err.message || 'Cancel failed');
@@ -795,6 +799,7 @@ export default function MerchantOrdersPage() {
                         onClick={() => {
                           setCancelId(order.id);
                           setCancelReason('');
+                          setCancelNotes('');
                           setRejectId('');
                         }}
                         style={{
@@ -859,22 +864,35 @@ export default function MerchantOrdersPage() {
                   </div>
                 )}
                 {canWriteOrders && cancelId === order.id && (
-                  <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-                    <input
-                      type="text"
-                      placeholder="Cancellation reason..."
+                  <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <select
+                      aria-label="Cancellation reason"
                       value={cancelReason}
                       onChange={(e) => setCancelReason(e.target.value)}
-                      style={{
-                        flex: 1,
-                        padding: '6px 10px',
-                        border: '1px solid #d9e2e6',
-                        borderRadius: 4,
-                        fontSize: 13,
-                      }}
-                    />
+                      style={{ padding: '6px 10px', border: '1px solid #d9e2e6', borderRadius: 4, fontSize: 13 }}
+                    >
+                      <option value="">Select a reason</option>
+                      <option value="MERCHANT_UNABLE_TO_FULFILL">Unable to fulfill</option>
+                      <option value="OUT_OF_STOCK">Out of stock</option>
+                      <option value="PRICE_ERROR">Price error</option>
+                      <option value="ADDRESS_PROBLEM">Address problem</option>
+                      <option value="CARRIER_PROBLEM">Carrier problem</option>
+                      <option value="ADMINISTRATIVE">Administrative</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                    {cancelReason === 'OTHER' && (
+                      <textarea
+                        aria-label="Cancellation notes"
+                        placeholder="Explain the cancellation reason"
+                        value={cancelNotes}
+                        onChange={(e) => setCancelNotes(e.target.value)}
+                        rows={2}
+                        style={{ padding: '6px 10px', border: '1px solid #d9e2e6', borderRadius: 4, fontSize: 13 }}
+                      />
+                    )}
                     <button
                       onClick={handleCancel}
+                      disabled={!cancelReason || (cancelReason === 'OTHER' && !cancelNotes.trim())}
                       style={{
                         padding: '6px 12px',
                         fontSize: 12,
