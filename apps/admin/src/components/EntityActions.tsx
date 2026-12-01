@@ -10,6 +10,7 @@ import {
   RoleInfo,
 } from '../lib/api';
 import { useRequirePerms } from '../hooks/useRequirePerms';
+import { getUser } from '../lib/auth';
 import { canAssignAdminRole } from '../lib/rbac';
 import { useAdminResource } from '../hooks/useAdminTable';
 import { ErrorNotice, RecordFields, textValue } from './RecordFields';
