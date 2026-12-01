@@ -70,6 +70,10 @@ import * as schema from '../../drizzle/schema';
 const MIGRATIONS_DIR = path.resolve(__dirname, '../../../../../infra/drizzle/migrations');
 const EXCLUDED = new Set(['0013_analytics.sql', '0018_analytics_retention.sql']);
 const ORIGINAL_DATABASE_URL = process.env['DATABASE_URL'];
+const ORIGINAL_SCS_ENVIRONMENT = process.env['SCS_ENVIRONMENT'];
+const ORIGINAL_SCS_TEST_DATABASE_CONFIRM = process.env['SCS_TEST_DATABASE_CONFIRM'];
+const ORIGINAL_SCS_TEST_DATABASE = process.env['SCS_TEST_DATABASE'];
+const ORIGINAL_SCS_TEST_DATABASE_ROLE = process.env['SCS_TEST_DATABASE_ROLE'];
 
 /** Every protected operations route and the permission key it must require. */
 const OPS_ROUTES: ReadonlyArray<{
@@ -169,6 +173,11 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
     // injected Drizzle handle. Point that lifecycle pool at this same disposable
     // Testcontainers database, never the CI job's unrelated localhost DSN.
     process.env['DATABASE_URL'] = testDatabaseUrl;
+    const testDatabase = new URL(testDatabaseUrl);
+    process.env['SCS_ENVIRONMENT'] = 'test';
+    process.env['SCS_TEST_DATABASE_CONFIRM'] = 'true';
+    process.env['SCS_TEST_DATABASE'] = decodeURIComponent(testDatabase.pathname.replace(/^\/+/, ''));
+    process.env['SCS_TEST_DATABASE_ROLE'] = decodeURIComponent(testDatabase.username);
     pool = new Pool({ connectionString: testDatabaseUrl });
 
     const db = drizzle(pool, { schema }) as unknown as DatabaseService['db'];
@@ -323,6 +332,14 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
     await container?.stop();
     if (ORIGINAL_DATABASE_URL === undefined) delete process.env['DATABASE_URL'];
     else process.env['DATABASE_URL'] = ORIGINAL_DATABASE_URL;
+    if (ORIGINAL_SCS_ENVIRONMENT === undefined) delete process.env['SCS_ENVIRONMENT'];
+    else process.env['SCS_ENVIRONMENT'] = ORIGINAL_SCS_ENVIRONMENT;
+    if (ORIGINAL_SCS_TEST_DATABASE_CONFIRM === undefined) delete process.env['SCS_TEST_DATABASE_CONFIRM'];
+    else process.env['SCS_TEST_DATABASE_CONFIRM'] = ORIGINAL_SCS_TEST_DATABASE_CONFIRM;
+    if (ORIGINAL_SCS_TEST_DATABASE === undefined) delete process.env['SCS_TEST_DATABASE'];
+    else process.env['SCS_TEST_DATABASE'] = ORIGINAL_SCS_TEST_DATABASE;
+    if (ORIGINAL_SCS_TEST_DATABASE_ROLE === undefined) delete process.env['SCS_TEST_DATABASE_ROLE'];
+    else process.env['SCS_TEST_DATABASE_ROLE'] = ORIGINAL_SCS_TEST_DATABASE_ROLE;
   });
 
   /** Deterministic financial fixture + no leftover configuration per test. */
