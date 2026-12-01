@@ -1006,6 +1006,7 @@ export class AdminService {
     for (const p of allPermissions) {
       const domain = p.key.split(':')[0] ?? 'general';
       const entry = {
+        id: p.id,
         key: p.key,
         description: p.key
           .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -1056,6 +1057,7 @@ export class AdminService {
       key: role.key,
       name: role.name,
       permissions: permissionKeys,
+      permissionIds: perms.map((rp) => rp.permissionId),
       memberCount: Number(memberCount?.count ?? 0),
     };
   }
@@ -1142,7 +1144,13 @@ export class AdminService {
         },
       });
 
-      return { id: roleId, key: roleKey, name: roleName, permissions: permissionIds };
+      return {
+        id: roleId,
+        key: roleKey,
+        name: roleName,
+        permissions: Array.from(afterKeys),
+        permissionIds,
+      };
     });
   }
 
