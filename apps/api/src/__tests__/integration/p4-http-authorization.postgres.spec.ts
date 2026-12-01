@@ -272,7 +272,7 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
         WorkerLeaseService, OpsControlService, OpsAlertService, P13MonitorService,
         PilotControlService,
       ]],
-      [JwtAuthGuard, [JwtService, RedisService]],
+      [JwtAuthGuard, [JwtService, RedisService, DatabaseService]],
       [PermissionsGuard, [Reflector]],
     ];
     for (const [cls, types] of paramTypes) {

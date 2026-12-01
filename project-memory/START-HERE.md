@@ -1719,3 +1719,6 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Adjusted the guard to perform its narrowly scoped session lookup through the existing root database handle (the same direct sessions-query path already used by identity session listing), while still failing closed with 503 if the database cannot verify the session. This avoids opening a nested actor-context transaction inside the global request guard.
 - Updated the HTTP fixture to persist a distinct real session row for each minted test token, updated unit mocks for the transactional writes, and aligned the old token-denylist test with the new mandatory sid contract.
 - No staging database or deployment actions were performed; these are test-fixture changes only.
+
+
+- Follow-up CI diagnosis: the remaining HTTP authorization 503s were caused by this test harness's explicit Nest constructor metadata still declaring the old two-argument JwtAuthGuard constructor. Updated the metadata to include DatabaseService. The one remaining identity add-member unit assertion also needed to assert the now-transactional insert rather than the root DB insert. This is test harness alignment, not an application behavior change.
