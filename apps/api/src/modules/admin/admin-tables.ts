@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { eq, getTableColumns, inArray, sql, SQL } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, sql, SQL } from 'drizzle-orm';
 import { alias, AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { DatabaseService } from '../../common/database/database.service';
 import { isUuid, isUuidPrefix } from '../../common/utils/uuid';
@@ -238,7 +238,12 @@ export async function listAdminTable(db: DatabaseService['db'], name: AdminTable
         roleName: roles.name, status: organizationMembers.status, createdAt: organizationMembers.createdAt,
       }).from(organizationMembers).leftJoin(organizations, eq(organizationMembers.orgId, organizations.id))
         .leftJoin(roles, eq(organizationMembers.roleId, roles.id))
-        .where(inArray(organizationMembers.userId, data.map(row => String(row['id']))));
+        .where(scopeOrgIds === undefined
+          ? inArray(organizationMembers.userId, data.map(row => String(row['id'])))
+          : and(
+              inArray(organizationMembers.userId, data.map(row => String(row['id']))),
+              inArray(organizationMembers.orgId, scopeOrgIds),
+            ));
       const byUser = new Map<string, typeof memberships>();
       for (const membership of memberships) {
         const list = byUser.get(membership.userId) ?? [];
