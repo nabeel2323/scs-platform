@@ -833,6 +833,9 @@ export interface PermissionDomain {
 export interface PermissionCatalog {
   domains: PermissionDomain[];
   total: number;
+  actorPermissions: string[];
+  actorRoleKeys: string[];
+  actorIsMerchant: boolean;
 }
 
 export async function fetchPermissions(): Promise<PermissionCatalog> {

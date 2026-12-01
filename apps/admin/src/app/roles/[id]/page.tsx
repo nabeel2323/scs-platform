@@ -16,17 +16,16 @@ import {
   type RoleDetail,
 } from '@/lib/api';
 import { useRequirePerms } from '@/hooks/useRequirePerms';
-import { getUser } from '@/lib/auth';
 import { AdminLoadingSkeleton, AdminErrorState } from '@/components/detail';
 
 function RoleDetailContent({ id }: { id: string }) {
   const { hasAccess: canRead } = useRequirePerms(['admin:users:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:roles:write']);
-  const actorPermissions = getUser()?.perms ?? [];
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<RoleDetail | null>(null);
   const isPlatformRole = ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'FINANCE'].includes(role?.key ?? '');
   const [permissionCatalog, setPermissionCatalog] = useState<PermissionCatalog | null>(null);
+  const actorPermissions = permissionCatalog?.actorPermissions ?? [];
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');

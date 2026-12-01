@@ -273,8 +273,8 @@ export class AdminController {
   @Get('permissions')
   @RequirePermission('admin:users:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
-  async getPermissionCatalog() {
-    return this.adminService.getPermissionCatalog();
+  async getPermissionCatalog(@CurrentUser() user: JwtPayload) {
+    return this.adminService.getPermissionCatalog(user.sub);
   }
 
   @Get('roles/:id')

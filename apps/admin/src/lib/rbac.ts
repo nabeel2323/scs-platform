@@ -5,7 +5,9 @@ export interface AssignableRole {
 
 export interface RoleAssignmentActor {
   role?: string;
+  roles?: string[];
   perms?: string[];
+  isMerchant?: boolean;
 }
 
 export const PLATFORM_ROLE_KEYS = new Set(['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'FINANCE']);
@@ -21,7 +23,10 @@ export function canAssignAdminRole(
   if (!role.permissions.every((permission) => actorPermissions.has(permission))) return false;
 
   if (!PLATFORM_ROLE_KEYS.has(role.key)) return true;
-  if (actor.role === 'MERCHANT_OWNER' || actor.role === 'MERCHANT_STAFF') return false;
-  if (role.key === 'SUPER_ADMIN' && actor.role !== 'SUPER_ADMIN') return false;
+  const actorRoles = new Set([actor.role, ...(actor.roles ?? [])].filter(Boolean));
+  const isMerchant = actor.isMerchant ??
+    (actorRoles.has('MERCHANT_OWNER') || actorRoles.has('MERCHANT_STAFF'));
+  if (isMerchant) return false;
+  if (role.key === 'SUPER_ADMIN' && !actorRoles.has('SUPER_ADMIN')) return false;
   return actorPermissions.has('admin:roles:write');
 }

@@ -21,6 +21,18 @@ describe('admin role assignment affordances', () => {
     expect(canAssignAdminRole({ key: 'SUPER_ADMIN', permissions: [] }, admin)).toBe(false);
   });
 
+  it('uses the effective active-role set when checking platform-role assignment', () => {
+    const multiRoleMerchant = {
+      roles: ['ADMIN', 'MERCHANT_STAFF'],
+      isMerchant: true,
+      perms: ['admin:roles:write', 'finance:approvals:read'],
+    };
+    expect(canAssignAdminRole(
+      { key: 'FINANCE', permissions: ['finance:approvals:read'] },
+      multiRoleMerchant,
+    )).toBe(false);
+  });
+
   it('allows SUPER_ADMIN to assign a platform role when the permission set is held', () => {
     const superAdmin = { role: 'SUPER_ADMIN', perms: ['admin:roles:write', 'finance:approvals:read'] };
     expect(canAssignAdminRole({ key: 'FINANCE', permissions: ['finance:approvals:read'] }, superAdmin)).toBe(true);

@@ -1025,8 +1025,9 @@ export class AdminService {
 
   // ── Permission Catalog ─────────────────────────────────────────
 
-  async getPermissionCatalog() {
+  async getPermissionCatalog(actorId: string) {
     const allPermissions = await this.db.db.select().from(permissions).orderBy(permissions.key);
+    const actor = await this.actorEffectivePermissions(actorId);
 
     // Group permissions by domain (module prefix before first colon)
     const byDomain = new Map<string, Array<{ id: string; key: string; description: string; scope: 'PLATFORM' | 'TENANT' }>>();
@@ -1051,7 +1052,13 @@ export class AdminService {
       permissions: perms,
     }));
 
-    return { domains, total: allPermissions.length };
+    return {
+      domains,
+      total: allPermissions.length,
+      actorPermissions: Array.from(actor.permissions),
+      actorRoleKeys: Array.from(actor.roleKeys),
+      actorIsMerchant: actor.isMerchant,
+    };
   }
 
   // ── Role Detail ────────────────────────────────────────────────

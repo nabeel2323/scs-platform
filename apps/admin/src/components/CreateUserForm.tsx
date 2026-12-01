@@ -18,9 +18,10 @@ import {
   type AdminOrg,
   fetchRoles,
   type RoleInfo,
+  fetchPermissions,
+  type PermissionCatalog,
 } from '../lib/api';
 import { useRequirePerms } from '../hooks/useRequirePerms';
-import { getUser } from '../lib/auth';
 import { canAssignAdminRole } from '../lib/rbac';
 import { ErrorNotice } from './RecordFields';
 import styles from './management.module.css';
@@ -45,6 +46,9 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
 
   const [orgs, setOrgs] = useState<AdminOrg[]>([]);
   const [roles, setRoles] = useState<RoleInfo[]>([]);
+  const [permissionCatalog, setPermissionCatalog] = useState<PermissionCatalog | null>(null);
+  const [permissionCatalogLoading, setPermissionCatalogLoading] = useState(true);
+  const [permissionCatalogError, setPermissionCatalogError] = useState('');
   const [orgsLoading, setOrgsLoading] = useState(true);
   const [rolesLoading, setRolesLoading] = useState(true);
   const [orgsError, setOrgsError] = useState('');
@@ -84,14 +88,27 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
     }
   }, []);
 
+  const loadPermissionCatalog = useCallback(async () => {
+    setPermissionCatalogLoading(true);
+    setPermissionCatalogError('');
+    try {
+      setPermissionCatalog(await fetchPermissions());
+    } catch (err) {
+      setPermissionCatalogError(err instanceof Error ? err.message : 'Unable to load permission context');
+    } finally {
+      setPermissionCatalogLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadOrganizations();
     void loadRoles();
+    void loadPermissionCatalog();
     return () => {
       orgsRequestVersion.current += 1;
       rolesRequestVersion.current += 1;
     };
-  }, [loadOrganizations, loadRoles]);
+  }, [loadOrganizations, loadRoles, loadPermissionCatalog]);
 
   if (!hasAccess) return null;
 
@@ -101,6 +118,18 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
     if (Boolean(orgId) !== Boolean(roleId)) {
       setError('Select both an organization and a role, or leave both unselected.');
       return;
+    }
+    if (roleId) {
+      const selectedRole = roles.find((role) => role.id === roleId);
+      const actor = permissionCatalog && {
+        perms: permissionCatalog.actorPermissions,
+        roles: permissionCatalog.actorRoleKeys,
+        isMerchant: permissionCatalog.actorIsMerchant,
+      };
+      if (!selectedRole || !actor || !canAssignAdminRole(selectedRole, actor)) {
+        setError('You do not hold all permissions required to assign this role.');
+        return;
+      }
     }
     setBusy(true);
     try {
@@ -217,21 +246,30 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <label htmlFor="create-user-role">Role</label>
             <ErrorNotice message={rolesError} retry={() => void loadRoles()} />
+            <ErrorNotice message={permissionCatalogError} retry={() => void loadPermissionCatalog()} />
             <select
               id="create-user-role"
               value={roleId}
-              disabled={!orgId || rolesLoading || Boolean(rolesError)}
+              disabled={!orgId || rolesLoading || Boolean(rolesError) || permissionCatalogLoading || Boolean(permissionCatalogError) || !permissionCatalog}
               onChange={(e) => setRoleId(e.target.value)}
             >
               <option value="">
-                {rolesLoading
-                  ? 'Loading roles…'
+                {rolesLoading || permissionCatalogLoading
+                  ? 'Loading role permissions…'
                   : rolesError
                     ? 'Retry role lookup above'
-                    : 'Select a role'}
+                    : permissionCatalogError
+                      ? 'Retry permission lookup above'
+                      : 'Select a role'}
               </option>
               {roles.map((role) => {
-                const assignable = canAssignAdminRole(role, getUser());
+                const assignable = permissionCatalog
+                  ? canAssignAdminRole(role, {
+                      perms: permissionCatalog.actorPermissions,
+                      roles: permissionCatalog.actorRoleKeys,
+                      isMerchant: permissionCatalog.actorIsMerchant,
+                    })
+                  : false;
                 return (
                   <option key={role.id} value={role.id} disabled={!assignable}>
                     {role.key} — {role.name}{assignable ? '' : ' (insufficient permissions)'}

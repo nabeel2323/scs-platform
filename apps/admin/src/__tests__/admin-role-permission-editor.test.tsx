@@ -13,7 +13,6 @@ vi.mock('../lib/api', () => ({
   fetchPermissions: (...args: unknown[]) => fetchPermissions(...args),
   updateRolePermissions: (...args: unknown[]) => updateRolePermissions(...args),
 }));
-vi.mock('../lib/auth', () => ({ getUser: () => ({ perms: ['admin:roles:write', 'catalog:products:read', 'catalog:products:write'] }) }));
 vi.mock('../hooks/useRequirePerms', () => ({
   useRequirePerms: () => ({ hasAccess: true }),
 }));
@@ -41,6 +40,9 @@ describe('admin role permission editor', () => {
     });
     fetchPermissions.mockResolvedValue({
       total: 2,
+      actorPermissions: ['admin:roles:write', 'catalog:products:read', 'catalog:products:write'],
+      actorRoleKeys: ['ADMIN'],
+      actorIsMerchant: false,
       domains: [{
         domain: 'catalog',
         permissions: [
