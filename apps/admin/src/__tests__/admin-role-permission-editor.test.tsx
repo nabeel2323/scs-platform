@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const { fetchRoleDetail, fetchPermissionCatalog, updateRolePermissions } = vi.hoisted(() => ({
+  fetchRoleDetail: vi.fn(),
+  fetchPermissionCatalog: vi.fn(),
+  updateRolePermissions: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'role-1' }) }));
+vi.mock('../lib/api', () => ({
+  fetchRoleDetail: (...args: unknown[]) => fetchRoleDetail(...args),
+  fetchPermissionCatalog: (...args: unknown[]) => fetchPermissionCatalog(...args),
+  updateRolePermissions: (...args: unknown[]) => updateRolePermissions(...args),
+}));
+vi.mock('../hooks/useRequirePerms', () => ({
+  useRequirePerms: () => ({ hasAccess: true }),
+}));
+vi.mock('../components/detail', () => ({
+  AdminLoadingSkeleton: () => <div role="status">Loading</div>,
+  AdminErrorState: ({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) => (
+    <div role="alert">{title}: {message}<button onClick={onRetry}>Retry</button></div>
+  ),
+}));
+
+import RoleDetailPage from '../app/roles/[id]/page';
+
+describe('admin role permission editor', () => {
+  beforeEach(() => {
+    fetchRoleDetail.mockReset();
+    fetchPermissionCatalog.mockReset();
+    updateRolePermissions.mockReset();
+    fetchRoleDetail.mockResolvedValue({
+      id: 'role-1',
+      key: 'MERCHANT_STAFF',
+      name: 'Merchant Staff',
+      permissions: ['catalog:products:read'],
+      permissionIds: ['permission-1'],
+      memberCount: 2,
+    });
+    fetchPermissionCatalog.mockResolvedValue({
+      total: 2,
+      domains: [{
+        domain: 'catalog',
+        permissions: [
+          { id: 'permission-1', key: 'catalog:products:read', description: 'Read products' },
+          { id: 'permission-2', key: 'catalog:products:write', description: 'Write products' },
+        ],
+      }],
+    });
+    updateRolePermissions.mockResolvedValue({ id: 'role-1', key: 'MERCHANT_STAFF', name: 'Merchant Staff', permissions: [], permissionIds: [] });
+  });
+  afterEach(() => cleanup());
+
+  it('loads the full catalogue and submits database permission IDs, not permission keys', async () => {
+    render(<RoleDetailPage />);
+
+    const writePermission = await screen.findByRole('checkbox', { name: /catalog:products:write/ });
+    fireEvent.click(writePermission);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Permissions' }));
+
+    await waitFor(() => expect(updateRolePermissions).toHaveBeenCalledWith(
+      'role-1',
+      ['permission-1', 'permission-2'],
+    ));
+  });
+
+  it('allows clearing every permission from a role', async () => {
+    render(<RoleDetailPage />);
+
+    const readPermission = await screen.findByRole('checkbox', { name: /catalog:products:read/ });
+    fireEvent.click(readPermission);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Permissions' }));
+
+    await waitFor(() => expect(updateRolePermissions).toHaveBeenCalledWith('role-1', []));
+  });
+});
