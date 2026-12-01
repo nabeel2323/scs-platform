@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const { createUser, fetchAdminOrganizations, fetchRoles } = vi.hoisted(() => ({
+const { createUser, fetchAdminOrganizations, fetchRoles, fetchPermissions } = vi.hoisted(() => ({
   createUser: vi.fn(),
   fetchAdminOrganizations: vi.fn(),
   fetchRoles: vi.fn(),
+  fetchPermissions: vi.fn(),
 }));
 
 vi.mock('../lib/api', () => ({
   createUser: (...args: unknown[]) => createUser(...args),
   fetchAdminOrganizations: (...args: unknown[]) => fetchAdminOrganizations(...args),
   fetchRoles: (...args: unknown[]) => fetchRoles(...args),
+  fetchPermissions: (...args: unknown[]) => fetchPermissions(...args),
 }));
 vi.mock('../hooks/useRequirePerms', () => ({
   useRequirePerms: () => ({ hasAccess: true }),
@@ -46,6 +48,15 @@ describe('admin create user form', () => {
     createUser.mockReset();
     fetchAdminOrganizations.mockReset();
     fetchRoles.mockReset();
+    fetchPermissions.mockReset();
+    fetchPermissions.mockResolvedValue({
+      domains: [],
+      total: 0,
+      actorPermissions: ['merchant:orders:read'],
+      actorRoleKeys: ['ADMIN'],
+      actorOrgIds: ['org-1'],
+      actorIsMerchant: false,
+    });
     createUser.mockResolvedValue({ id: 'user-1', email: 'jane@example.com', status: 'ACTIVE' });
     fetchAdminOrganizations.mockResolvedValue(organizations);
     fetchRoles.mockResolvedValue(roles);
