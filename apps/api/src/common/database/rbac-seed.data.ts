@@ -8,6 +8,33 @@
  * Keep this in sync when adding new permissions or roles.
  */
 
+// Platform roles are assignable only by actors who hold the complete target permission set.
+export const PLATFORM_ROLE_KEYS = ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'FINANCE'] as const;
+
+export const PLATFORM_ONLY_PERMISSION_KEYS: ReadonlySet<string> = new Set([
+  'identity:users:read', 'identity:users:write', 'identity:users:delete',
+  'identity:roles:read', 'identity:roles:write',
+  'admin:orders:read', 'admin:merchants:read', 'admin:products:moderate',
+  'admin:kpis:read', 'admin:audit:read', 'admin:users:read', 'admin:users:write',
+  'admin:roles:write', 'admin:carrier:write', 'admin:shipping:recovery',
+  'admin:payments:verify', 'admin:payments:read', 'admin:refunds:approve',
+  'admin:settlements:write', 'admin:returns:read', 'admin:returns:write',
+  'admin:commission:read', 'admin:commission:write', 'admin:adjustments:approve',
+  'admin:adjustments:read', 'admin:adjustments:write', 'admin:reconciliation:read',
+  'admin:reconciliation:write', 'finance:approvals:read', 'finance:approvals:write',
+  'merchant:stores:verify', 'merchant:stores:reject', 'merchant:verification:review',
+  'catalog:offers:govern', 'catalog:requests:manage', 'catalog:imports:manage',
+  'support:disputes:resolve',
+]);
+
+export function isPlatformRoleKey(roleKey: string): boolean {
+  return (PLATFORM_ROLE_KEYS as readonly string[]).includes(roleKey);
+}
+
+export function canRoleReceivePermission(roleKey: string, permissionKey: string): boolean {
+  return isPlatformRoleKey(roleKey) || !PLATFORM_ONLY_PERMISSION_KEYS.has(permissionKey);
+}
+
 // ─── Platform permissions ────────────────────────────────────────────────────
 
 export const PERMISSIONS: string[] = [

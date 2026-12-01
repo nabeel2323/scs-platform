@@ -215,8 +215,8 @@ export class AdminController {
   @Get('users/:id')
   @RequirePermission('admin:users:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
-  async getUserDetail(@Param('id') id: string) {
-    return this.adminService.getUserDetail(id);
+  async getUserDetail(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.adminService.getUserDetail(id, user.sub);
   }
 
   @Patch('users/:id')
