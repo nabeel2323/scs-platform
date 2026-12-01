@@ -96,7 +96,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
   const roles = useAdminResource<RoleInfo[]>(editing ? 'admin/roles' : null, hasAccess);
   const orgs = useAdminResource<AdminOrg[]>(editing ? 'admin/organizations' : null, hasAccess);
   const permissionCatalog = useAdminResource<PermissionCatalog>(
-    editing ? 'admin/permissions' : null,
+    hasAccess ? 'admin/permissions' : null,
     hasAccess,
   );
   const assignmentActor = permissionCatalog.data
