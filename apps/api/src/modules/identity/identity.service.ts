@@ -1571,13 +1571,53 @@ export class IdentityService {
 
   /**
    * Remove a member from an organization.
+   *
+   * Serialize removals on the organization row and protect its final active
+   * MERCHANT_OWNER. Without the lock, two concurrent owner removals could each
+   * observe the other owner and leave the organization without an owner.
    */
   async removeOrgMember(orgId: string, userId: string) {
-    await this.db.db
-      .delete(organizationMembers)
-      .where(and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)));
+    return this.db.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM organizations WHERE id = ${orgId} FOR UPDATE`);
 
-    return { success: true };
+      const membership = await tx.query.organizationMembers.findFirst({
+        where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)),
+      });
+      if (!membership) return { success: true };
+
+      if (membership.status === 'ACTIVE') {
+        const targetRole = await tx.query.roles.findFirst({
+          where: eq(roles.id, membership.roleId),
+          columns: { key: true },
+        });
+
+        if (targetRole?.key === 'MERCHANT_OWNER') {
+          const activeMembers = await tx.query.organizationMembers.findMany({
+            where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.status, 'ACTIVE')),
+            columns: { roleId: true },
+          });
+          const roleIds = Array.from(new Set(activeMembers.map((member) => member.roleId)));
+          const memberRoles = roleIds.length
+            ? await tx.query.roles.findMany({
+                where: inArray(roles.id, roleIds),
+                columns: { id: true, key: true },
+              })
+            : [];
+          const ownerRoleIds = new Set(memberRoles.filter((role) => role.key === 'MERCHANT_OWNER').map((role) => role.id));
+          const activeOwnerCount = activeMembers.filter((member) => ownerRoleIds.has(member.roleId)).length;
+
+          if (activeOwnerCount <= 1) {
+            throw new ConflictException('Cannot remove the last active organization owner');
+          }
+        }
+      }
+
+      await tx
+        .delete(organizationMembers)
+        .where(and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)));
+
+      return { success: true };
+    });
   }
 
   /**
