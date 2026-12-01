@@ -128,6 +128,38 @@ describe('AdminService.createUser', () => {
     expect(mocks.audit.record).not.toHaveBeenCalled();
   });
 
+  it('requires platform-role assignment authority and every target permission', async () => {
+    mocks.findFirstRole.mockResolvedValue({ id: 'role-1', key: 'FINANCE', name: 'Finance' });
+    vi.spyOn(service, 'actorEffectivePermissions').mockResolvedValue({
+      permissions: new Set(['admin:roles:write']),
+      roleKeys: new Set(['ADMIN']),
+      orgIds: [],
+      isMerchant: false,
+    });
+    vi.spyOn(service as any, 'rolePermissionKeys').mockResolvedValue(['finance:approvals:read']);
+
+    await expect(service.createUser(baseDto, 'admin-1')).rejects.toThrow(
+      'missing permission finance:approvals:read',
+    );
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it('prevents merchant actors from creating a platform FINANCE membership', async () => {
+    mocks.findFirstRole.mockResolvedValue({ id: 'role-1', key: 'FINANCE', name: 'Finance' });
+    vi.spyOn(service, 'actorEffectivePermissions').mockResolvedValue({
+      permissions: new Set(['admin:roles:write', 'finance:approvals:read']),
+      roleKeys: new Set(['MERCHANT_OWNER']),
+      orgIds: ['org-1'],
+      isMerchant: true,
+    });
+    vi.spyOn(service as any, 'rolePermissionKeys').mockResolvedValue(['finance:approvals:read']);
+
+    await expect(service.createUser(baseDto, 'admin-1')).rejects.toThrow(
+      'Merchants cannot be assigned platform roles',
+    );
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
   it('creates user without membership when orgId/roleId omitted', async () => {
     mocks.findFirstUser.mockResolvedValue(undefined);
     const result = await service.createUser(

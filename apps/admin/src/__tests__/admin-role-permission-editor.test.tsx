@@ -44,8 +44,8 @@ describe('admin role permission editor', () => {
       domains: [{
         domain: 'catalog',
         permissions: [
-          { id: 'permission-1', key: 'catalog:products:read', description: 'Read products' },
-          { id: 'permission-2', key: 'catalog:products:write', description: 'Write products' },
+          { id: 'permission-1', key: 'catalog:products:read', description: 'Read products', scope: 'TENANT' },
+          { id: 'permission-2', key: 'catalog:products:write', description: 'Write products', scope: 'TENANT' },
         ],
       }],
     });

@@ -23,6 +23,7 @@ function RoleDetailContent({ id }: { id: string }) {
   const { hasAccess: canRead } = useRequirePerms(['admin:users:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:roles:write']);
   const actorPermissions = getUser()?.perms ?? [];
+  const isPlatformRole = ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'FINANCE'].includes(role?.key ?? '');
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<RoleDetail | null>(null);
   const [permissionCatalog, setPermissionCatalog] = useState<PermissionCatalog | null>(null);
@@ -188,7 +189,7 @@ function RoleDetailContent({ id }: { id: string }) {
           ) : (
             <>
               <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 16 }}>
-                Select the permissions this role should grant, then save. Changes are audited. You can only grant permissions you currently hold; permissions already assigned can still be removed.
+                Select the permissions this role should grant, then save. Changes are audited. You can only grant permissions you currently hold; platform-only permissions can be assigned only to platform roles. Existing permissions can still be removed.
               </p>
               <div
                 style={{
@@ -220,7 +221,7 @@ function RoleDetailContent({ id }: { id: string }) {
                             : selectedPerms.filter((p) => p !== permission.id);
                           setSelectedPerms(next);
                         }}
-                        disabled={!canWrite || role.key === 'SUPER_ADMIN' || (!checked && !actorPermissions.includes(permission.key))}
+                        disabled={!canWrite || role.key === 'SUPER_ADMIN' || (!checked && (!actorPermissions.includes(permission.key) || (permission.scope === 'PLATFORM' && !isPlatformRole)))}
                         style={{ accentColor: '#0f766e' }}
                       />
                       <span style={{ color: '#334155' }}>

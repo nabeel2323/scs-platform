@@ -563,6 +563,7 @@ export interface PermissionCatalogItem {
   id: string;
   key: string;
   description: string;
+  scope: 'PLATFORM' | 'TENANT';
 }
 
 export interface PermissionCatalog {
