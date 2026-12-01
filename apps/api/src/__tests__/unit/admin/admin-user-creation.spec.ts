@@ -131,7 +131,8 @@ describe('AdminService.createUser', () => {
 
   it('requires platform-role assignment authority and every target permission', async () => {
     mocks.findFirstRole.mockResolvedValue({ id: 'role-1', key: 'FINANCE', name: 'Finance' });
-    vi.spyOn(service, 'actorEffectivePermissions').mockResolvedValue({
+    const actorPermissions = vi.spyOn(service as any, 'actorEffectivePermissions') as any;
+    actorPermissions.mockResolvedValue({
       permissions: new Set(['admin:roles:write']),
       roleKeys: new Set(['ADMIN']),
       orgIds: [],
@@ -147,7 +148,8 @@ describe('AdminService.createUser', () => {
 
   it('prevents merchant actors from creating a platform FINANCE membership', async () => {
     mocks.findFirstRole.mockResolvedValue({ id: 'role-1', key: 'FINANCE', name: 'Finance' });
-    vi.spyOn(service, 'actorEffectivePermissions').mockResolvedValue({
+    const actorPermissions = vi.spyOn(service as any, 'actorEffectivePermissions') as any;
+    actorPermissions.mockResolvedValue({
       permissions: new Set(['admin:roles:write', 'finance:approvals:read']),
       roleKeys: new Set(['MERCHANT_OWNER']),
       orgIds: ['org-1'],
