@@ -100,3 +100,136 @@ This confirms that the scale contract is shared across active web, mobile, admin
 - PR #175 is closed as superseded; its 12-file feature was ported to a clean branch based on current develop.
 - No DB query, migration, seed, reset, staging release, deployment or worker activation was performed.
 - Do not merge PR #190 while global formatters and only selected write paths use ISO-specific scaling without legacy-data/scale-snapshot compatibility.
+
+## Follow-up source audit — frontend formatters and amount-entry paths (30 November 2026)
+
+This follow-up inspected the current `develop` source at `2162014c9dff34a9203364dc3aceb85b64ec56f2` and compared the exact 12-file behavior in draft PR #190. It remains source-only; no database was queried and no historical values were inspected.
+
+### Confirmed persisted arithmetic contract
+
+- Core API order pricing describes all money as integer minor units and performs arithmetic directly on those integers. Cart tier resolution copies `unitPriceMinor` from the price tier; checkout snapshots the same integer values into cart/order/payment/settlement records. No currency-specific scale conversion occurs in these API paths.
+- Payments validate and aggregate integer minor amounts, refunds, commissions, fees and settlement net amounts without currency-scale normalization.
+- Promotions accept fixed discount/minimum-order/maximum-discount values as integer minor amounts. The percentage calculation operates on the same integer total.
+- Shipping fee, minimum-order and free-shipping thresholds are stored/compared as integer minor values. The existing merchant UI labels these as halalas and passes the entered integer directly.
+- The API schemas and reviewed pricing/order/payment/return/settlement/shipping financial paths carry currency codes, but the reviewed amount snapshots do not carry a per-record minor-unit scale/version.
+
+### Formatter parity gap introduced by PR #190
+
+| Surface | Current develop behavior | PR #190 behavior |
+|---|---|---|
+| Shared web formatter (`apps/web/src/components/Shared.tsx`) | `minor / 100`, 2 decimals | Uses ISO currency precision |
+| Mobile shared formatter (`mobile/lib/models/models.dart`) | `minor / 100`, 2 decimals | Uses ISO currency precision |
+| Admin detail formatter (`apps/admin/src/components/detail/formatUtils.ts`) | `minor / 100`, 2 decimals | Unchanged |
+| Admin settlement adjustments and commission pages | `minor / 100`, 2 decimals | Unchanged |
+| Buyer and merchant return detail pages | Hard-coded SYP `minor / 100`, 2 decimals | Unchanged |
+
+Thus, even if the PR #190 ISO formatter changes were correct for newly created values, the same persisted amount would render differently in web/mobile versus admin and return surfaces. The PR does not migrate those remaining readers.
+
+### Offer and other amount-entry paths
+
+- Web merchant offers currently converts the major-unit price input to `basePriceMinor` using `* 100`; PR #190 changes only this path to `10 ** currencyMinorUnits(currency)`.
+- Mobile offer creation currently converts price and compare-at inputs using `* 100`; PR #190 changes these paths to `currencyMinorUnitScale(currency)`.
+- Web Product Studio's offer input is already a raw integer `basePriceMinor`; PR #190 changes its explanatory label and preview divisor to the ISO scale, without introducing a matching versioned scale field in the API/database.
+- Other existing web monetary forms still pass raw integer minor values: promotions minimum order and max discount, and shipping base fee/minimum/free-above thresholds. They do not convert the entered major-unit amount by ISO precision. Their labels/documentation continue to use SAR/halalas assumptions.
+- API catalog offer create/update persists the supplied `basePriceMinor` and `compareAtPriceMinor` unchanged. The price resolver/cart/order paths then copy and snapshot those integers; they do not infer scale from currency.
+
+### Compatibility conclusion
+
+The source evidence reinforces the original blocker: PR #190 changes only selected writers and two shared formatters to ISO precision while the rest of the platform continues to store, calculate and display the legacy fixed-two-decimal integer convention. That creates both historical-data reinterpretation risk and live cross-surface inconsistencies.
+
+**Recommended compatibility-first contract:** retain a platform-wide fixed-two-decimal persisted amount unit for existing `*_minor` fields until a deliberate, versioned ISO-scale migration is designed. Keep ISO 4217 minor-unit metadata for reference/validation only; do not use it to scale existing persisted amounts or the offer write paths. Under that policy, amount formatting remains `minor / 100`, and major-unit inputs continue to write `round(major * 100)` consistently. Currency selectors can still expose the expanded ISO currency list, but must not imply that persisted amounts already use each currency's ISO minor-unit scale.
+
+If the product instead requires true ISO minor-unit persistence, that is a separate platform-wide migration: define a versioned scale snapshot, cover every persisted amount boundary and every web/mobile/admin/API writer and reader, and design historical-data conversion only after an authorized read-only data audit. Do not mix the two contracts.
+
+### Scope still outstanding
+
+- Complete the full API/web/mobile/admin writer-reader matrix for less common financial domains and any imports/exports or external provider payloads.
+- Confirm API validation and documentation for raw `*_minor` inputs are explicit about the current fixed-two-decimal contract.
+- No decision or code change has been applied to PR #190; it remains OPEN / DRAFT / UNMERGED and must not merge while the current mixed-scale implementation remains.
+
+
+### Additional mobile price-edit paths confirmed
+
+A focused pass through the mobile cart/checkout/order/offer/price-list screens found additional fixed-two-decimal paths not changed by PR #190:
+
+- `mobile/lib/screens/merchant/offer_detail_screen.dart` renders the edit seed value using `basePriceMinor / 100` and writes edited prices using `round(major * 100)`.
+- `mobile/lib/screens/merchant/price_list_detail_screen.dart` seeds tier edit fields using `unitPriceMinor / 100` and creates/updates tiers using `round(major * 100)`.
+- `mobile/lib/screens/merchant/offer_create_screen.dart` is the only one of these offer entry paths changed by PR #190 to use ISO scale; the edit/detail and price-list paths remain fixed at 100.
+- Cart, checkout, order detail, product detail, merchant offer list/detail and order list display through the shared `formatMinor` helper. PR #190 changes that helper to ISO scaling, so all these screens change interpretation together, while the separate admin formatter and hard-coded return views remain fixed at 100.
+
+This further confirms that the scale is a shared persisted-data contract, not a local formatting preference. A partial conversion creates inconsistent entry/edit behavior even within mobile: new offers use ISO scale while editing existing offers and price-list tiers continue to use fixed `*100`.
+
+
+
+### External provider and schema evidence
+
+- The Aramex adapter explicitly converts carrier quote amounts from provider major units into SCS minor units using `Math.round(amountMajor * 100)` for amount, tax and total. It converts COD and customs values back using `minor / 100`. This is a live integration contract that would be wrong for 0- or 3-decimal ISO currencies if only selected frontends switched to ISO scaling.
+- Shipping provider interfaces label COD, declared value and quote amounts as minor units, but do not carry a scale/version field. The adapter assumes the same fixed factor of 100 at the external boundary.
+- Payment provider/manual-verification types carry `amountMinor` and `currency` independently; no per-record scale metadata is provided. Payment schema comments identify integer minor amounts for the SYP deployment, while order schemas snapshot currency separately and describe amount columns as minor units.
+- Pricing schema documentation calls the amount the smallest currency unit (with SAR halalas as its example), but no schema field snapshots the number of decimal places. That wording is not sufficient to make legacy persisted values ISO-scale-aware.
+
+These provider and schema paths make the compatibility-first fixed-two-decimal recommendation stronger: changing only web/mobile formatters and offer-entry multipliers would also disagree with carrier quote/COD/customs conversions and the API's existing raw-integer financial model.
+
+
+
+### API boundary and documentation gap
+
+- The reviewed Drizzle schemas store money as integer/bigint `*_minor` columns beside a three-character currency code, but do not persist a scale or scale version. The pricing schema comment uses "smallest currency unit" with SAR halalas as its example; the orders schema says "minor units of orders.currency"; payments describe integer minor units for the SYP deployment. These comments are not a consistent, explicit platform-wide contract for currencies with ISO precision 0 or 3.
+- Several controllers expose inline request-body types such as `amountMinor`, `verifiedAmountMinor`, and `amountCollectedMinor` without describing the expected major/minor conversion or ISO precision. Shipping provider types say "minor units" but similarly do not state a fixed scale.
+- Service validation is inconsistent by domain: payments require positive safe integer minor amounts; shipping fee inputs primarily check non-negative values and do not centralize a currency-scale contract. This is separate from the scale mismatch but makes future multi-currency conversion harder to validate safely.
+- The API currently treats these values as opaque integers after input. It does not derive or normalize them from the currency code. Any true ISO-scale transition must therefore change request validation/docs, all clients, persistence snapshots, provider adapters and financial calculations together.
+
+Recommended follow-up if the compatibility-first contract is adopted: add a shared API money-contract constant/helper and explicitly document all `*_minor` request/response fields as platform minor units at 100 units per major unit, independent of ISO 4217 display precision. Centralize safe-integer/non-negative validation where appropriate. This is a future implementation task, not part of PR #190's reference-data selector scope.
+
+### Catalog CSV import/export compatibility findings (30 November 2026)
+
+A focused source review of the merchant CSV catalog pipeline found another fixed-scale dependency:
+
+- `apps/web/src/app/merchant/import/page.tsx` labels the required field `priceMinor` as “Price (minor units)” and instructs merchants to enter halalas (for example, 10.50 SAR as 1050).
+- `apps/api/src/modules/catalog/catalog.service.ts` parses the mapped `priceMinor` field as an integer and rejects non-integer/negative values; the error explicitly describes the expected value as minor units (example 1050). It persists the integer directly as `price_tiers.unit_price_minor`; no currency-derived conversion occurs at import.
+- The same service's merchant product CSV export emits the stored `unitPriceMinor` directly as the `priceMinor` column. The CSV does not include a currency or scale/version column, so the file itself cannot distinguish platform fixed-2 values from ISO 0/3-decimal values.
+- The import path's `getOrCreateDefaultPriceList` currently creates a missing default price list with `currency: 'SAR'`. The import mapping does not accept a currency/scale field. If that path creates a price list for a store whose intended currency is not SAR, the imported integer is still persisted without currency normalization. This is a separate import-currency correctness issue that should be resolved explicitly before treating the CSV as a general multi-currency interchange format.
+- The separate full-catalog XLSX template/export pipeline (`TemplateGeneratorService`) exports product/catalog taxonomy sheets and does not currently define a monetary price column in its sheet headers; do not conflate that workbook with the merchant price-bearing CSV export.
+
+Implication: the fixed-two-decimal contract is present in merchant catalog data interchange, not only in UI and financial services. A future CSV format that supports true ISO scales must carry explicit currency and scale/version metadata and define conversion/validation rules. Until then, preserve the current integer semantics and document the expected platform scale. The hard-coded SAR default-price-list creation path should be tracked as a distinct compatibility/correctness issue; no data was inspected and no import was run.
+
+### Payment provider implementation scope clarification
+
+The payment abstraction and request/response types carry `amountMinor` and `currency` separately, without scale metadata. The current registry's default/only built-in implementation is `ManualVerificationProvider`; it logs and returns the amount/currency without converting to an external provider's major-unit representation, and it does not support webhooks. The interface is designed to accommodate future digital providers, but this source pass did not establish an active digital gateway integration. Therefore, the confirmed external fixed-`100` conversion in this audit is the Aramex shipping adapter; payment provider scale risk is presently an API contract/future-adapter concern, not evidence of an active payment gateway conversion.
+
+### Bounded scope update
+
+This pass covered the named merchant CSV import/export paths, catalog price filtering, the catalog workbook template headers, the payment provider registry/default implementation, and the already-reviewed Aramex boundary. It remains a bounded source review, not a complete scan of every import/export route, every dynamically registered provider, or every financial call site. No database was queried, no file was imported/exported against live data, and no provider was called.
+
+### Price-list currency defaults — additional source trace
+
+The pricing module confirms that currency is not inferred consistently from the store:
+
+- `apps/api/src/modules/pricing/pricing.service.ts:createPriceList` writes `input.currency || 'SAR'`.
+- `apps/api/src/modules/pricing/pricing.schema.ts` defines `price_lists.currency` with a database default of `SAR`.
+- The merchant CSV import helper `CatalogService.getOrCreateDefaultPriceList` also hard-codes `currency: 'SAR'`.
+- The generic price-list create input allows an optional currency, but the reviewed create path does not show a scale/version snapshot or an explicit validation tying the list currency to the store's configured currency.
+
+These defaults may be intentional for the current deployment, but they are unsafe assumptions for a generalized multi-currency catalog unless the product contract explicitly limits the supported store currencies or callers always supply/validate currency. Before changing the default, trace all price-list creation callers and the authoritative store currency source; do not silently substitute store currency because that may alter existing deployment behavior. Record this as a separate price-list currency-default audit item, not as proof that current production data is mislabelled.
+
+### Authoritative store-currency source and price-list default behavior
+
+The source trace now identifies the store currency field:
+
+- `apps/api/src/modules/merchant/merchant.schema.ts` defines `stores.currency` as a required three-character code with a database default of SAR.
+- `PricingService.createPriceList` accepts optional `input.currency`, but defaults it to SAR instead of resolving the owning store's configured currency.
+- `CatalogService.getOrCreateDefaultPriceList` also hard-codes SAR when creating a missing default price list during merchant CSV import.
+- The generic pricing controller checks caller access to `input.storeId` and delegates creation; the service create path itself writes the supplied/default currency and does not visibly compare it with the store's currency.
+
+Because stores themselves also default to SAR, this may be benign for a SAR-only deployment and may have been intentional. It is nevertheless an inconsistency for stores explicitly configured with another currency: a price list can be created with SAR by omission even when the owning store has a different currency. This is a confirmed source-level behavior, not a claim about the current database distribution. A safe implementation must decide whether price-list currency is intentionally independent of store currency (valid for multi-currency lists) or should default to the owning store currency, and then apply one consistent rule to API creation and CSV-import auto-creation. Do not silently force equality if multi-currency price lists are a supported product feature.
+
+### Store currency lifecycle and price-list coupling
+
+The merchant service adds two further facts to the default review:
+
+- Store creation accepts an optional currency and defaults it to SAR.
+- Store update permits changing `stores.currency` directly; the reviewed update path does not cascade a currency change to price lists or rewrite price tiers. That may be correct if price lists intentionally retain their own currency, but it means store currency is not a reliable substitute for each price list's currency after creation.
+- Pricing list creation independently accepts an optional currency and defaults to SAR; catalog CSV auto-creation independently defaults to SAR. The current source therefore has three separate currency-default points: store creation, price-list creation, and import-created price list.
+- The system returns store currency in store-facing responses, while pricing responses return each price list's currency. That separation supports the possibility that a store can own price lists denominated in currencies different from the store's default.
+
+Recommended product/API rule to resolve before implementation: define `stores.currency` as the store's default/display currency, while each price list's `currency` is authoritative for its tier amounts. When creating a price list, either require explicit currency or default it from the store's current currency; CSV import should use the same rule. A later store-currency update must not mutate existing price-list currencies or price-tier amounts. If the intended model is single-currency-only, enforce that explicitly and design a controlled transition rather than silently cascading updates. This is a contract recommendation, not an applied change.
