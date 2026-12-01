@@ -862,11 +862,16 @@ export class AdminService {
         where: eq(roles.id, dto.roleId),
       });
       if (!role) throw new NotFoundException('Role not found');
+      const targetPermissions = await this.rolePermissionKeys(role.id);
+      for (const permissionKey of targetPermissions) {
+        if (!canRoleReceivePermission(role.key, permissionKey)) {
+          throw new ForbiddenException('Role ' + role.key + ' cannot receive platform-only permission ' + permissionKey);
+        }
+      }
       if (isPlatformRoleKey(role.key)) {
         const actor = await this.actorEffectivePermissions(actorId);
         if (actor.isMerchant) throw new ForbiddenException('Merchants cannot be assigned platform roles');
         if (!actor.permissions.has('admin:roles:write')) throw new ForbiddenException('admin:roles:write is required to assign platform roles');
-        const targetPermissions = await this.rolePermissionKeys(role.id);
         for (const permissionKey of targetPermissions) {
           if (!actor.permissions.has(permissionKey)) {
             throw new ForbiddenException('Actor cannot assign role ' + role.key + ': missing permission ' + permissionKey);
@@ -1215,13 +1220,19 @@ export class AdminService {
       );
     }
 
+    const assignedPerms = await this.rolePermissionKeys(role.id);
+    for (const permissionKey of assignedPerms) {
+      if (!canRoleReceivePermission(role.key, permissionKey)) {
+        throw new ForbiddenException('Role ' + role.key + ' cannot receive platform-only permission ' + permissionKey);
+      }
+    }
+
     // S-001 #3: platform role assignment requires admin:roles:write and the actor
     // must hold every permission the target role grants (no privilege escalation)
     if (isPlatformRole) {
       if (!hasPlatformRolesWrite) {
         throw new ForbiddenException('admin:roles:write is required to assign platform roles');
       }
-      const assignedPerms = await this.rolePermissionKeys(role.id);
       for (const p of assignedPerms) {
         if (!actorPerms.has(p)) {
           throw new ForbiddenException(

@@ -23,9 +23,9 @@ function RoleDetailContent({ id }: { id: string }) {
   const { hasAccess: canRead } = useRequirePerms(['admin:users:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:roles:write']);
   const actorPermissions = getUser()?.perms ?? [];
-  const isPlatformRole = ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'FINANCE'].includes(role?.key ?? '');
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<RoleDetail | null>(null);
+  const isPlatformRole = ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'FINANCE'].includes(role?.key ?? '');
   const [permissionCatalog, setPermissionCatalog] = useState<PermissionCatalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
