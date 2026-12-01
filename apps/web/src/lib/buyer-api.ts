@@ -605,11 +605,11 @@ export async function fetchOrderHistory(orderId: string): Promise<StatusHistoryE
   return res.json();
 }
 
-export async function cancelOrder(orderId: string, reason: string): Promise<unknown> {
+export async function cancelOrder(orderId: string, reason: string, notes?: string): Promise<unknown> {
   const res = await authFetch(`${API_URL}/v1/orders/${orderId}/cancel`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify({ reason, ...(notes ? { notes } : {}) }),
   });
   if (!res.ok) throw await ApiError.from(res, `Cancel failed (${res.status})`);
   return res.json();
