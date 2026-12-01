@@ -48,6 +48,16 @@ describe('admin database-wide query validation', () => {
       expect(built.query).toMatchObject({ limit: 50, offset: 0 });
     },
   );
+  it('applies organization scope in SQL before pagination for scoped user lists', () => {
+    const scoped = dialect.sqlToQuery(buildAdminList('users', { limit: '10' }, ['org-1', 'org-2']).rows);
+    expect(scoped.sql).toContain('exists');
+    expect(scoped.params).toContain('org-1');
+    expect(scoped.params).toContain('org-2');
+
+    const emptyScope = dialect.sqlToQuery(buildAdminList('users', { limit: '10' }, []).rows);
+    expect(emptyScope.sql).toContain('false');
+  });
+
   it('validates entity filters and requires a currency for amounts', () => {
     for (const input of [
       { isAvailable: 'yes' },

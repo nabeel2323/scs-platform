@@ -728,20 +728,15 @@ export class AdminService {
   // ── User Management ──────────────────────────────────────────
 
   async listUsers(filters: AdminListInput, actorId?: string) {
-    const result = await listAdminTable(this.db.db, 'users', filters);
-    if (actorId) {
-      const actor = await this.actorEffectivePermissions(actorId);
-      const isPlatformActor = [...actor.roleKeys].some(isPlatformRoleKey);
-      if (!isPlatformActor) {
-        const allowed = new Set(actor.orgIds);
-        result.data = result.data.filter((row: { organizations?: { orgId: string }[] }) => {
-          const orgs = row.organizations ?? [];
-          return orgs.some((o) => allowed.has(o.orgId));
-        });
-        result.total = result.data.length;
-      }
-    }
-    return result;
+    if (!actorId) return listAdminTable(this.db.db, 'users', filters);
+    const actor = await this.actorEffectivePermissions(actorId);
+    const isPlatformActor = [...actor.roleKeys].some(isPlatformRoleKey);
+    return listAdminTable(
+      this.db.db,
+      'users',
+      filters,
+      isPlatformActor ? undefined : actor.orgIds,
+    );
   }
 
   async getUserDetail(userId: string, actorId?: string) {

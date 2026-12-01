@@ -145,11 +145,15 @@ export function literalContains(field: Field, value: string): SQL {
   return sql`${field}::text ilike ${term}`;
 }
 
-export function buildAdminList(name: AdminTable, input: AdminListInput) {
+export function buildAdminList(name: AdminTable, input: AdminListInput, scopeOrgIds?: string[]) {
   const config = adminTables[name];
   const query = parseAdminListQuery(input, Object.keys(config.filters), ['id', ...config.sorts, ...config.dates], config.dates,
     config.defaultSort, config.defaultDirection);
   const conditions: SQL[] = config.base ? [config.base] : [];
+  if (name === 'users' && scopeOrgIds !== undefined) {
+    if (scopeOrgIds.length === 0) conditions.push(sql`false`);
+    else conditions.push(sql`exists (select 1 from ${organizationMembers} where ${organizationMembers.userId} = ${users.id} and ${inArray(organizationMembers.orgId, scopeOrgIds)})`);
+  }
   const filters = query.filters;
   if (query.search) conditions.push(sql`(${sql.join(config.search.map(key => literalContains(config.fields[key]!, query.search!)), sql` or `)})`);
   for (const [key, value] of Object.entries(filters)) {
@@ -216,8 +220,8 @@ export function buildAdminList(name: AdminTable, input: AdminListInput) {
   };
 }
 
-export async function listAdminTable(db: DatabaseService['db'], name: AdminTable, input: AdminListInput) {
-  const built = buildAdminList(name, input);
+export async function listAdminTable(db: DatabaseService['db'], name: AdminTable, input: AdminListInput, scopeOrgIds?: string[]) {
+  const built = buildAdminList(name, input, scopeOrgIds);
   return db.transaction(async tx => {
     const rows = await tx.execute(built.rows);
     const count = await tx.execute<{ total: number }>(built.count);
