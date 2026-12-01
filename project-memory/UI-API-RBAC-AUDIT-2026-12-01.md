@@ -76,3 +76,26 @@ No production or staging database was modified as part of this audit. No schema 
 3. Reconcile `main`'s one promotion merge commit into `develop` using a normal merge (no force push).
 4. Promote the audited `develop` branch to `main`.
 5. Compare `preservation/pr138-remediation-2026-11-25` against the now-current `develop`, identify only unique remaining changes, and selectively extract those changes.
+
+
+## Follow-up verification — merchant cancellation parity correction (2026-12-01)
+
+A deeper route-to-screen review found a concrete merchant cancellation contract mismatch that the initial parity summary had not closed:
+
+- Both merchant order screens called the generic `POST /v1/orders/:id/status` transition with `CANCELLED`, but the API deliberately rejects cancellation through that endpoint.
+- The dedicated `POST /v1/orders/:id/cancel` endpoint originally required only `orders:cancel`, while merchant users are authorized through `merchant:orders:write`. This made the merchant cancellation UI unusable even though the service supports merchant-owned order cancellation.
+- The screens submitted free-form text although the service accepts only the locked cancellation reason codes and requires explanatory notes for `OTHER`.
+- Both merchant screens' cancellable status lists omitted `PAYMENT_PENDING`, `PAYMENT_CONFIRMED`, and the B.5 addition `OUT_FOR_DELIVERY`.
+- The actor resolver classified `MERCHANT_OWNER` and legacy `MERCHANT_MANAGER` as merchant actors but omitted the active `MERCHANT_STAFF` role, which would mislabel cancellation audit metadata.
+
+Corrections now committed to `develop`:
+- Dedicated cancellation endpoint accepts either `orders:cancel` or `merchant:orders:write` through the existing any-of permission guard; service-level order ownership/tenant checks remain authoritative.
+- Merchant order list and detail screens now call the dedicated `cancelOrder` client helper, submit only valid reason codes, collect notes for `OTHER`, and expose the exact backend-cancellable status set including B.5.
+- The client helper now supports optional cancellation notes.
+- `MERCHANT_STAFF` now resolves to the MERCHANT audit actor type.
+- Added controller metadata coverage for buyer/merchant permission alternatives and updated cancellation status/actor unit coverage.
+- Updated the parity CSV: merchant import endpoints are explicitly MISSING (merchant screens show unavailable; admin XLSX import is ADMIN/SUPER_ADMIN-only), and cancellation is ALIGNED after the fix.
+
+The source changes and updated parity documentation are on develop. A final exact-head CI run is pending; do not promote to main until it passes all mandatory gates. Main remains unchanged. PR #138 remains closed/unmerged and its preservation branch remains intact.
+
+Remaining documented partial/deferred areas include web buyer-org invite/member surfaces, canonical dedup workflow depth, merchant offer analytics, driver web console (deferred), admin shipping-zone oversight, carrier credential/config write actions (B.6 visibility scope), mobile promotions, admin order intervention (undefined policy), and realtime E2E verification. Immediate permission revocation remains a separate security-hardening item because already-issued access tokens can retain old permission claims until expiry. Merchant-scoped import API remains a separate backend feature; no merchant CSV import is claimed complete.
