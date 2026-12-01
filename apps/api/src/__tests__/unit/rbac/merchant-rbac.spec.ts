@@ -4,7 +4,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { PERMISSIONS_KEY } from '../../../common/guards/current-user.decorator';
 import { AdminController } from '../../../modules/admin/admin.controller';
-import { PERMISSIONS, ROLES, PLATFORM_ROLE_KEYS, canRoleReceivePermission, isPlatformRoleKey } from '../../../common/database/rbac-seed.data';
+import { PERMISSIONS, ROLES, PLATFORM_ROLE_KEYS, PLATFORM_ONLY_PERMISSION_KEYS, canRoleReceivePermission, isPlatformRoleKey } from '../../../common/database/rbac-seed.data';
 
 /**
  * API-B6 — Merchant/Catalog write RBAC.
@@ -96,7 +96,6 @@ describe('Canonical RBAC seed completeness', () => {
   });
 
   it('keeps every platform-only permission in the canonical catalogue', () => {
-    const { PLATFORM_ONLY_PERMISSION_KEYS } = require('../../../common/database/rbac-seed.data');
     for (const permission of PLATFORM_ONLY_PERMISSION_KEYS) {
       expect(PERMISSIONS).toContain(permission);
     }
