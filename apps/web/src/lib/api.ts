@@ -221,6 +221,7 @@ export interface RoleInfo {
   id: string;
   key: string;
   name: string;
+  permissions: string[];
 }
 
 export async function fetchRoles(): Promise<RoleInfo[]> {

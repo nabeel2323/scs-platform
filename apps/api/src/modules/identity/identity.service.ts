@@ -1463,15 +1463,31 @@ export class IdentityService {
     const role = await this.db.db.query.roles.findFirst({ where: eq(roles.id, roleId) });
     if (!role) throw new BadRequestException('Invalid role');
 
-    // 2. Privilege-boundary enforcement — a non-platform actor may only assign
-    //    merchant-scoped roles, never SUPER_ADMIN/ADMIN/MODERATOR.
-    const isPlatformActor = !!actor?.perms?.includes('admin:users:write');
-    if (!isPlatformActor && !MERCHANT_ASSIGNABLE_ROLE_KEYS.includes(role.key)) {
+    // Organization membership is only for tenant roles. Platform roles are
+    // assigned through the dedicated admin user-management API, never here.
+    if (!MERCHANT_ASSIGNABLE_ROLE_KEYS.includes(role.key)) {
       throw new ForbiddenException('Role cannot be assigned through organization membership');
     }
 
-    // 3. Tenant scoping — non-platform actors must be an ACTIVE member of the org.
-    if (actor && !isPlatformActor) {
+    const isPlatformActor = !!actor?.perms?.includes('admin:users:write');
+    if (!actor) {
+      throw new ForbiddenException('Actor context is required to assign organization roles');
+    }
+
+    // The actor must hold every permission granted by the target role.
+    // This prevents a platform operator with limited grants from using the
+    // organization endpoint to mint a more privileged merchant membership.
+    const targetPermissions = await this.permissionsForRole(roleId);
+    for (const permissionKey of targetPermissions) {
+      if (!actor.perms?.includes(permissionKey)) {
+        throw new ForbiddenException(
+          'Actor cannot assign role ' + role.key + ': missing permission ' + permissionKey,
+        );
+      }
+    }
+
+    // Tenant scoping — non-platform actors must be an ACTIVE member of the org.
+    if (!isPlatformActor) {
       const actorMembership = await this.db.db.query.organizationMembers.findFirst({
         where: and(
           eq(organizationMembers.orgId, orgId),
@@ -1616,10 +1632,27 @@ export class IdentityService {
     const roleRows = await this.db.db.query.roles.findMany({
       where: inArray(roles.key, MERCHANT_ASSIGNABLE_ROLE_KEYS),
     });
-    return roleRows.map((r) => ({
-      id: r.id,
-      key: r.key,
-      name: r.name,
+    if (roleRows.length === 0) return [];
+
+    const rolePermissionRows = await this.db.db.query.rolePermissions.findMany({
+      where: inArray(rolePermissions.roleId, roleRows.map((role) => role.id)),
+    });
+    const permissionIds = Array.from(new Set(rolePermissionRows.map((row) => row.permissionId)));
+    const permissionRows = permissionIds.length
+      ? await this.db.db.query.permissions.findMany({
+          where: inArray(permissions.id, permissionIds),
+        })
+      : [];
+    const permissionKeyById = new Map(permissionRows.map((permission) => [permission.id, permission.key]));
+
+    return roleRows.map((role) => ({
+      id: role.id,
+      key: role.key,
+      name: role.name,
+      permissions: rolePermissionRows
+        .filter((row) => row.roleId === role.id)
+        .map((row) => permissionKeyById.get(row.permissionId))
+        .filter((key): key is string => Boolean(key)),
     }));
   }
 

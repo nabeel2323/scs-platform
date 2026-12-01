@@ -30,8 +30,8 @@ function createMocks() {
       organizationMembers: { findMany: vi.fn(), findFirst: vi.fn() },
       organizations: { findMany: vi.fn(), findFirst: vi.fn() },
       roles: { findMany: vi.fn(), findFirst: vi.fn() },
-      rolePermissions: { findMany: vi.fn() },
-      permissions: { findMany: vi.fn(), findFirst: vi.fn() },
+      rolePermissions: { findMany: vi.fn().mockResolvedValue([]) },
+      permissions: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn() },
     },
     update: vi.fn().mockReturnValue({
       set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
@@ -71,7 +71,10 @@ function createService(mocks: ReturnType<typeof createMocks>) {
 }
 
 const ORG_ID = 'org-1';
-const MERCHANT_OWNER_ACTOR = { sub: 'owner-1', perms: ['identity:organizations:write'] };
+const MERCHANT_OWNER_ACTOR = {
+  sub: 'owner-1',
+  perms: ['identity:organizations:write', 'merchant:products:write', 'merchant:stores:write'],
+};
 const PLATFORM_ADMIN_ACTOR = { sub: 'admin-1', perms: ['admin:users:write'] };
 
 describe('IdentityService.addOrgMember — privilege-escalation guard', () => {
@@ -150,16 +153,28 @@ describe('IdentityService.addOrgMember — privilege-escalation guard', () => {
     expect(mocks.db.insert).toHaveBeenCalledTimes(1);
   });
 
-  it('allows a platform actor (admin:users:write) to assign a platform role', async () => {
+  it('rejects platform-role assignment through the organization membership endpoint', async () => {
     mocks.db.query.roles.findFirst.mockResolvedValue({ id: 'role-admin', key: 'ADMIN' });
-    // tenant check is skipped for platform actors → only the dedupe lookup runs
-    mocks.db.query.organizationMembers.findFirst.mockResolvedValueOnce(null);
-    mocks.db.query.users.findFirst.mockResolvedValue({ id: 'u3' });
 
-    const result = await service.addOrgMember(ORG_ID, 'u3', 'role-admin', PLATFORM_ADMIN_ACTOR);
+    await expect(
+      service.addOrgMember(ORG_ID, 'u3', 'role-admin', PLATFORM_ADMIN_ACTOR),
+    ).rejects.toThrow(ForbiddenException);
 
-    expect(result).toEqual({ orgId: ORG_ID, userId: 'u3', roleId: 'role-admin', status: 'ACTIVE' });
-    expect(mocks.db.insert).toHaveBeenCalledTimes(1);
+    expect(mocks.db.insert).not.toHaveBeenCalled();
+  });
+
+  it('prevents a platform actor from granting tenant permissions it does not hold', async () => {
+    mocks.db.query.roles.findFirst.mockResolvedValue({ id: 'role-staff', key: 'MERCHANT_STAFF' });
+    mocks.db.query.rolePermissions.findMany.mockResolvedValue([{ permissionId: 'perm-products-write' }]);
+    mocks.db.query.permissions.findMany.mockResolvedValue([
+      { id: 'perm-products-write', key: 'merchant:products:write' },
+    ]);
+
+    await expect(
+      service.addOrgMember(ORG_ID, 'u3', 'role-staff', PLATFORM_ADMIN_ACTOR),
+    ).rejects.toThrow('missing permission merchant:products:write');
+
+    expect(mocks.db.insert).not.toHaveBeenCalled();
   });
 
   it('still rejects duplicate membership (Conflict) for an allowed role', async () => {
@@ -186,20 +201,38 @@ describe('IdentityService.listRoles — merchant-scoped role exposure', () => {
     service = createService(mocks);
   });
 
-  it('queries only merchant-assignable roles (never surfaces platform roles)', async () => {
+  it('returns only merchant-assignable roles together with their permission keys', async () => {
     mocks.db.query.roles.findMany.mockResolvedValue([
       { id: 'role-owner', key: 'MERCHANT_OWNER', name: 'Merchant Owner' },
       { id: 'role-staff', key: 'MERCHANT_STAFF', name: 'Merchant Staff' },
     ]);
+    mocks.db.query.rolePermissions.findMany.mockResolvedValue([
+      { roleId: 'role-owner', permissionId: 'perm-store-write' },
+      { roleId: 'role-staff', permissionId: 'perm-product-write' },
+    ]);
+    mocks.db.query.permissions.findMany.mockResolvedValue([
+      { id: 'perm-store-write', key: 'merchant:stores:write' },
+      { id: 'perm-product-write', key: 'merchant:products:write' },
+    ]);
 
     const result = await service.listRoles();
 
-    expect(result).toHaveLength(2);
-    // The old code called findMany() with no filter (exposing every role).
-    // The fix must scope the query with a where-clause (the merchant allow-list).
+    expect(result).toEqual([
+      {
+        id: 'role-owner',
+        key: 'MERCHANT_OWNER',
+        name: 'Merchant Owner',
+        permissions: ['merchant:stores:write'],
+      },
+      {
+        id: 'role-staff',
+        key: 'MERCHANT_STAFF',
+        name: 'Merchant Staff',
+        permissions: ['merchant:products:write'],
+      },
+    ]);
+    // The role query must be scoped with the merchant allow-list.
     expect(mocks.db.query.roles.findMany).toHaveBeenCalledTimes(1);
-    const arg = mocks.db.query.roles.findMany.mock.calls[0]?.[0];
-    expect(arg).toBeDefined();
-    expect(arg).toHaveProperty('where');
+    expect(mocks.db.query.roles.findMany.mock.calls[0]?.[0]).toHaveProperty('where');
   });
 });

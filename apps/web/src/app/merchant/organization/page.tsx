@@ -1621,11 +1621,16 @@ export default function MerchantOrganizationPage() {
                     disabled={rolesLoading || !!rolesError}
                   >
                     <option value="">{rolesLoading ? 'Loading roles…' : 'Select a role…'}</option>
-                    {roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} ({r.key})
-                      </option>
-                    ))}
+                    {roles.map((r) => {
+                      const canAssign = r.permissions.every((permission) =>
+                        user?.perms?.includes(permission),
+                      );
+                      return (
+                        <option key={r.id} value={r.id} disabled={!canAssign}>
+                          {r.name} ({r.key}){canAssign ? '' : ' — insufficient permissions'}
+                        </option>
+                      );
+                    })}
                   </select>
                   {rolesError && (
                     <div style={{ marginTop: 8 }}>
