@@ -1,3 +1,11 @@
+## Latest continuation — 1 December 2026 (PR #193 exact-head CI trigger)
+
+- PR #193 current source head before this checkpoint: `2cac3579a2ffc03617f0b40b8bbd10da62d8a15e`. The current source delta after previously green code head `73b0561205246c6e0fa9242cdd748d7449922a5c` adds rejection of PostgreSQL URL `host` query overrides plus a regression test. The prior successful run #1925 (`46380102901`) validates the earlier code head only, not this host-override change.
+- A documentation-only project-memory checkpoint is being committed to this PR branch to cause the normal pull-request CI workflow to evaluate the current source head. This is a deliberate validation trigger for the security fix, not a source-code change. Do not treat CI as started or successful until a workflow run for the resulting exact commit is visible and all 10 mandatory jobs pass.
+- Keep PR #193 OPEN / DRAFT / UNMERGED; do not merge automatically. Keep it separate from PR #195. No database was contacted, no migration/seed/reset was run, and no deployment, staging action or worker activation occurred.
+
+---
+
 ## Latest continuation — 30 November 2026 19:35 (PR #195 exact-head CI green)
 
 - Current `develop` head before this checkpoint: `4e22946f724e0208ef7701dadc06bccd746fd950`. The latest visible develop Actions success remains run #1912 (`46361513111`) on older SHA `88b65859f0cb7e278df359a81432b9d0bc817097`; do not call current develop exact-head CI green.
