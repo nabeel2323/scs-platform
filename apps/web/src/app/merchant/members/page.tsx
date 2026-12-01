@@ -11,6 +11,7 @@ import { pickStore } from '../../../lib/merchant-store';
 import { LoadingSpinner, ErrorBanner, EmptyState } from '../../../components/Shared';
 import { PageHeader } from '@scs/ui-kit';
 import { useAuth } from '../../../components/AuthProvider';
+import { canManageStoreMembers } from '../../../lib/merchant-store-permissions';
 
 const ROLE_COLORS: Record<string, string> = {
   OWNER: '#0f3340',
@@ -20,13 +21,13 @@ const ROLE_COLORS: Record<string, string> = {
 
 export default function StoreMembersPage() {
   const { user } = useAuth();
-  const canManageMembers = user?.perms?.includes('merchant:products:write') ?? false;
   const [storeId, setStoreId] = useState('');
   const [storeName, setStoreName] = useState('');
   const [noStore, setNoStore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [members, setMembers] = useState<StoreMember[]>([]);
+  const canManageMembers = canManageStoreMembers(user, members);
 
   // Add member form
   const [addOpen, setAddOpen] = useState(false);
