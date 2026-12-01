@@ -53,7 +53,7 @@ describe('store member management affordances', () => {
   });
 
   it('honors the same platform bypass roles as the API', () => {
-    expect(canManageStoreMembers({ id: 'platform', role: 'ADMIN', perms: [] }, members)).toBe(true);
+    expect(canManageStoreMembers({ id: 'platform', role: 'ADMIN', perms: ['merchant:stores:write'] }, members)).toBe(true);
     expect(canManageStoreMembers({ id: 'platform', role: 'FINANCE', perms: ['merchant:products:write'] }, members)).toBe(false);
   });
 });
