@@ -35,6 +35,7 @@ function createMocks(
         users: { findFirst: findFirstUser },
         organizations: { findFirst: findFirstOrg },
         roles: { findFirst: findFirstRole },
+        rolePermissions: { findMany: vi.fn().mockResolvedValue([]) },
       },
       transaction,
     },
