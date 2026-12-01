@@ -8,7 +8,13 @@
 
 import { Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
-import { fetchRoleDetail, updateRolePermissions, type RoleDetail } from '@/lib/api';
+import {
+  fetchPermissionCatalog,
+  fetchRoleDetail,
+  updateRolePermissions,
+  type PermissionCatalog,
+  type RoleDetail,
+} from '@/lib/api';
 import { useRequirePerms } from '@/hooks/useRequirePerms';
 import { AdminLoadingSkeleton, AdminErrorState } from '@/components/detail';
 
@@ -17,6 +23,7 @@ function RoleDetailContent({ id }: { id: string }) {
   const { hasAccess: canWrite } = useRequirePerms(['admin:roles:write']);
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<RoleDetail | null>(null);
+  const [permissionCatalog, setPermissionCatalog] = useState<PermissionCatalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -32,10 +39,14 @@ function RoleDetailContent({ id }: { id: string }) {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchRoleDetail(id);
+      const [data, catalog] = await Promise.all([
+        fetchRoleDetail(id),
+        fetchPermissionCatalog(),
+      ]);
       if (requestId === requestVersion.current) {
         setRole(data);
-        setSelectedPerms(data.permissions);
+        setPermissionCatalog(catalog);
+        setSelectedPerms(data.permissionIds);
       }
     } catch (err) {
       if (requestId === requestVersion.current) {
@@ -76,7 +87,7 @@ function RoleDetailContent({ id }: { id: string }) {
   if (error) return <AdminErrorState title="Unable to load role" message={error} onRetry={load} />;
   if (!role) return null;
 
-  const allPermissions = role.permissions;
+  const allPermissions = permissionCatalog?.domains ?? [];
 
   return (
     <div style={{ padding: '32px 32px 48px' }}>
@@ -91,7 +102,7 @@ function RoleDetailContent({ id }: { id: string }) {
         <div>
           <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>{role.key}</h1>
           <p style={{ margin: 4, color: '#64748b' }}>
-            {role.name} • {allPermissions.length} permission{allPermissions.length !== 1 ? 's' : ''}
+            {role.name} • {role.permissions.length} assigned permission{role.permissions.length !== 1 ? 's' : ''}
           </p>
         </div>
         {canWrite && (
@@ -184,11 +195,12 @@ function RoleDetailContent({ id }: { id: string }) {
                   gap: 12,
                 }}
               >
-                {allPermissions.map((permKey) => {
-                  const checked = selectedPerms.includes(permKey);
-                  return (
+                {allPermissions.flatMap((domain) =>
+                  domain.permissions.map((permission) => {
+                    const checked = selectedPerms.includes(permission.id);
+                    return (
                     <label
-                      key={permKey}
+                      key={permission.id}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -202,17 +214,23 @@ function RoleDetailContent({ id }: { id: string }) {
                         checked={checked}
                         onChange={(e) => {
                           const next = e.target.checked
-                            ? [...selectedPerms, permKey]
-                            : selectedPerms.filter((p) => p !== permKey);
+                            ? [...selectedPerms, permission.id]
+                            : selectedPerms.filter((p) => p !== permission.id);
                           setSelectedPerms(next);
                         }}
                         disabled={!canWrite || role.key === 'SUPER_ADMIN'}
                         style={{ accentColor: '#0f766e' }}
                       />
-                      <span style={{ color: '#334155' }}>{permKey}</span>
+                      <span style={{ color: '#334155' }}>
+                        {permission.key}
+                        <small style={{ display: 'block', color: '#94a3b8' }}>
+                          {permission.description}
+                        </small>
+                      </span>
                     </label>
-                  );
-                })}
+                    );
+                  }),
+                )}
               </div>
             </>
           )}
