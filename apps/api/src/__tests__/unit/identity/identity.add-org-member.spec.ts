@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ForbiddenException, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  BadRequestException,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { IdentityService } from '../../../modules/identity/identity.service';
 
 process.env['OTP_HMAC_SECRET'] = 'test-hmac-secret-for-unit-tests-only-32chars-min!!';
@@ -43,7 +48,7 @@ function createMocks() {
     query: db.query,
     delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
   };
-  db.transaction = vi.fn(async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction));
+  (db as any).transaction = vi.fn(async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction));
 
   const mockDb = {
     withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
