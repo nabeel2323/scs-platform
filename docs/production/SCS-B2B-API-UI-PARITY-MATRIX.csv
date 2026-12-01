@@ -30,7 +30,7 @@ Catalog,/products/:id/media + reorder + presign,*,Media pipeline,product-studio 
 Catalog,/products/:productId/variants + bulk + matrix,*,Variant management,product-studio step3; PDP selector,VariantEditor,CRUD,"MERCHANT_OWNER,BUYER(read)",merchant perms,catalog,none,ALIGNED,,
 Catalog,/search + /search/facets + categories/brands,GET,Discovery search,/search; mobile search,SearchPageClient,search+filter,"BUYER,all",public,discovery,none,ALIGNED,,
 Catalog,/canonical/match|search|duplicates,GET,Canonical dedup,admin data-quality; product-studio,DedupTools,match,"MERCHANT_OWNER,ADMIN",merchant+admin perms,catalog hygiene,none,PARTIAL,dedup actions partially surfaced,complete admin dedup workflow UI
-Catalog,/stores/:storeId/imports + /imports/:id/*,*,Legacy CSV import,merchant import page,ImportWizard,import,"MERCHANT_OWNER",merchant perms,import,FSM,ALIGNED,,
+Catalog,merchant-scoped import jobs (store create/history/process/errors),*,NOT IMPLEMENTED,merchant /merchant/import + /merchant/imports (unavailable notice),MerchantImportUnavailablePage,none,"MERCHANT_OWNER",N/A,import,N/A,MISSING,"API endpoints absent; stale mobile service methods need removal or API implementation","Implement merchant-scoped import API as a separate feature; do not conflate admin XLSX import"
 Catalog,/admin/data-quality + /admin/corrupted-variants,GET,Data quality views,admin /data-quality,DQDashboard,view,ADMIN,catalog:product-types:manage,governance,none,ALIGNED,,
 Offers,/products/:productId/offers + /ranked,GET,Offer listing/comparison,PDP; admin offers/[id],OfferComparisonTable,view,"BUYER,all",public,commerce,none,ALIGNED,,
 Offers,/merchant/offers GET+POST + pricing PATCH,*,Offer management,/merchant/offers; mobile offer_create,OfferForm,create+price,"MERCHANT_OWNER",merchant perms,offers,FSM,ALIGNED,,
@@ -41,7 +41,7 @@ Taxonomy,/attributes + /admin/attributes CRUD,*,Attribute management,admin /attr
 Taxonomy,/attribute-groups,GET+POST,Attribute groups,admin /attribute-groups,GroupManager,manage,ADMIN,catalog:attributes:manage,taxonomy,active,ALIGNED,,
 Taxonomy,/product-types + /admin/product-types/*,*,Product type builder,admin /product-types/[id],TypeBuilder,build+publish,ADMIN,catalog:product-types:manage,taxonomy,versioned,ALIGNED,,
 Requests,/merchant/requests + /admin/requests approve/reject,*,Catalog requests,/merchant/requests; admin /requests,RequestQueue,submit+review,"MERCHANT_OWNER,ADMIN",merchant perms + admin,catalog requests,FSM,ALIGNED,,
-Import,/admin/catalog-imports upload|list|preview|execute|errors|report|template|export,*,XLSX import center,admin /catalog-import(+[id]); merchant /merchant/import,ImportCenter,run imports,"ADMIN,MERCHANT_OWNER",catalog:import:execute/imports:manage,import,FSM,ALIGNED,,
+Import,/admin/catalog-imports upload|list|preview|execute|errors|report|template|export,*,Platform-admin XLSX import center,admin /catalog-import(+[id]),ImportCenter,run imports,"ADMIN,SUPER_ADMIN",catalog:imports:manage + ADMIN/SUPER_ADMIN,import,FSM,ALIGNED,,
 Cart,/cart GET + items POST/PATCH/DELETE + validate + promo,*,Cart management,/cart; mobile cart,CartPage,manage,BUYER,authenticated (buyer),cart,none,ALIGNED,,
 Orders,/checkout,POST,Idempotent checkout,/checkout; mobile checkout,CheckoutPage,place order,BUYER,authenticated (buyer),ordering,FSM,ALIGNED,,
 Orders,/orders GET + /orders/:id + /orders/master/:id,GET,Order lists + details,/orders(+[id]); /merchant/orders(+[id]); admin /orders(+[id]); mobile,OrderPages,view,"BUYER,MERCHANT_OWNER,ADMIN",tenant-scoped + admin read,ordering,FSM,ALIGNED,,
