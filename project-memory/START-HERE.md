@@ -1572,3 +1572,76 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Corrected an operational nuance in the outbox ownership inventory: ShippingModule is imported by AppModule and registers ShippingCarrierWorker as a Nest provider; ShippingCarrierWorker.onModuleInit schedules startPolling after 8 seconds, then polls every 5 seconds. Therefore the carrier worker is wired for automatic polling whenever the API module is running; "no worker activation performed" means no manual activation/deployment was performed during this work, not that the source worker is disabled. Aramex provider registration itself performs no HTTP calls; external calls occur only when a supported carrier event is processed. Generic non-carrier outbox polling remains disabled in OutboxDispatcher.
 - The worker's current startup timer has no explicit environment/feature flag in the reviewed source. Treat that as a separate operational configuration review item before any release/worker policy change; do not change runtime activation as part of this source-only review.
 - Source-only review; no provider call, worker command, deployment, database connection, migration, seed, reset or CI dispatch occurred. No release authorization inferred. Continue G-002 by checking remaining alternate DB adapters and outbox direct inserts; keep the draft PR boundaries unchanged.
+
+---
+
+## Latest checkpoint — 30 November 2026 (currency-scale audit PR opened)
+
+- PR #194 — [expanded currency minor-unit compatibility audit](https://github.com/nabeel2323/scs-platform/pull/194) — OPEN / DRAFT / UNMERGED, documentation-only, based on current `develop`. It records the cross-surface fixed-two-decimal contract evidence, mobile offer/price-list editor gaps, Aramex provider `*100`/`/100` conversions and API scale-documentation gaps. No code or behavior changes, and no CI is expected for its `[skip ci]` documentation commits.
+- PR #190 remains OPEN / DRAFT / UNMERGED; it is 13 commits ahead and 33 behind current develop. Its mixed ISO-scale arithmetic is not safe to merge. PR #194 is the review record for the blocker; do not merge #190 until the scale contract and historical compatibility are resolved.
+- Compatibility-first recommendation: preserve fixed-two-decimal persisted `*_minor` values; treat ISO precision as reference metadata only until a versioned platform-wide migration and authorized historical-data audit are designed. No product decision or code change has been applied.
+- PR #192 remains draft with exact code-head CI #1915 green (10/10 mandatory). PR #193 remains draft with exact code-head CI #1925 green (10/10 mandatory, including container smoke). Neither was merged. No database or staging operation, migration, seed, provider call, worker activation, deployment or release was performed.
+- Continue the remaining source-only import/export/provider and money reader/writer inventory; do not run a historical data query or modify PR #190 arithmetic until the scale contract is decided. Keep PR #138 protected and do not merge it wholesale. Avoid redundant CI and routine per-step approval questions.
+
+---
+
+---
+
+## Latest checkpoint — 30 November 2026 (currency-scale audit expanded; compatibility decision pending)
+
+- PR #192 (outbox state/event atomicity) remains OPEN / DRAFT / UNMERGED at `f691ff79642ec07efa7054c776638a26749cdcb7`. Exact code-head CI #1915 (`46373516343`) passed all 10 mandatory jobs; only docs-only `[skip ci]` commits followed. Do not merge automatically.
+- PR #193 (dev/test runtime DB target safety plus P7/M7.2.4 manual verifier guards) remains OPEN / DRAFT / UNMERGED. Exact code head `73b0561205246c6e0fa9242cdd748d7449922a5c` passed all 10 mandatory jobs in CI #1925 (`46380102901`), including Container Build & Smoke. The latest commit `043379f6013bd1f7ba47b7d975d5e8fb9263bbca` is a project-memory-only `[skip ci]` update. No database or manual verifier was run. No merge or release was performed.
+- PR #190 (ISO reference selectors) remains OPEN / DRAFT / UNMERGED at `7f4d8a4b7018f9512cd78cdc58d1381af1054970`. It is 13 commits ahead and 33 behind current develop at `2162014c9dff34a9203364dc3aceb85b64ec56f2`; do not merge it directly or reimplement its selector feature.
+- Currency audit expanded on branch `audit/currency-minor-unit-source-review-20261130`, latest audit commit `069b6f850a7060d50e8b9225313ba8340c4c7434` (provider review `b640127bd2ad412259f071ee81caaf66687943d0`; mobile review `dd2fc2719d16f443d2dc174fb429150815a80bb4`; initial follow-up `e967792b26fecd7b01660f7f59aec2af28f5827a`), in `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md`. The follow-up traced API cart/order/pricing/payment/promotion/return/settlement/shipping integer arithmetic and frontend offer, promotion and shipping entry paths. It confirmed the platform currently treats persisted `*_minor` values as fixed two-decimal units, with no per-record scale snapshot. PR #190 changes selected offer writers and shared web/mobile formatters to ISO scale but leaves admin formatters, return pages and several raw integer-entry paths on the old fixed-two-decimal assumption. This creates cross-surface disagreement and historical reinterpretation risk.
+- Compatibility-first recommendation recorded in the audit: preserve fixed-two-decimal persisted amounts for existing `*_minor` fields; keep ISO precision metadata informational only until a separate versioned, platform-wide scale migration is designed. No product decision has been made and no PR #190 code has been altered. Keep #190 draft.
+- Branch `audit/currency-minor-unit-source-review-20261130` is based on current develop and contains documentation only; the update uses `[skip ci]`. Continue the remaining API/web/mobile/admin writer-reader and import/export/provider payload inventory before implementing a money-contract change.
+- Safety: no database was queried or modified; no migrations, seeds, manual verifiers, deployment, provider calls, worker activation or staging release occurred. Keep staging release disabled. PR #138 remains protected and must never be merged wholesale. Avoid routine approval questions, redundant CI runs, and reimplementation of already-merged work.
+
+---
+
+---
+
+## 30 November 2026 — catalog import/export currency boundary follow-up (source-only)
+
+- Continued the PR #190 compatibility audit against current `develop` at `2162014c9dff34a9203364dc3aceb85b64ec56f2`.
+- Merchant CSV import requires `priceMinor`, documents prices as halalas (10.50 SAR = 1050), parses the field as an integer and persists it directly as `price_tiers.unit_price_minor`. Merchant CSV export serializes stored `unitPriceMinor` directly to the same `priceMinor` field. The interchange file has no currency or scale/version column.
+- The import path's `getOrCreateDefaultPriceList` creates a missing default list with hard-coded `currency: 'SAR'`; the import mapping does not carry a currency or scale. If this path creates the default list for a non-SAR store, it can persist the supplied integer under SAR rather than the store's intended currency. Record this as a separate catalog-import currency correctness issue; do not patch it by guessing at store currency or data semantics.
+- The separate full-catalog XLSX template/export uses taxonomy/catalog sheets and currently has no price field in its declared sheet headers. Do not confuse it with the price-bearing merchant CSV.
+- Payment provider scope clarified: the registry's built-in/default provider is manual verification. It passes `amountMinor` and `currency` through without external major-unit conversion and has no webhook support. The provider interface is future-extensible, but this pass did not establish an active digital payment gateway. Aramex remains the confirmed active external integration with explicit `*100` and `/100` conversion.
+- Updated `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md` on PR #194 with these findings. This was source-only and documentation-only; no database was queried, no CSV/XLSX was imported/exported against live data, and no provider was called.
+- PR #190 remains OPEN / DRAFT / UNMERGED; preserve its reference-data selector work but do not merge its mixed ISO-scale arithmetic. PR #194 remains documentation-only. No database/staging operation, migration, seed, reset, deployment, worker activation, credential change, release or CI run was performed.
+- Next: trace the catalog-import default price-list currency source and remaining admin/web/mobile money writer/reader edges; prepare a compatibility-safe implementation slice only after the fixed-two-decimal contract is formally adopted. Keep the work source-only and avoid redundant CI.
+
+---
+
+## 30 November 2026 — price-list currency default trace (source-only)
+
+- Followed the merchant-import default SAR finding into the pricing module. `PricingService.createPriceList` stores `input.currency || 'SAR'`; the Drizzle `price_lists.currency` column also defaults to SAR; the catalog CSV import helper separately creates a missing default list with SAR.
+- The generic price-list create input accepts an optional currency, but the reviewed path does not snapshot a scale/version or visibly validate the list currency against the store's configured currency. These defaults may be intentional for the current deployment; they are not proof that existing data is wrong. Before changing them, trace every caller and the authoritative store-currency source, then define explicit multi-currency behavior. Do not silently substitute store currency.
+- Updated PR #194's audit document with this source trace. No code change, database query, import, provider call, or CI run was performed.
+
+---
+
+## 30 November 2026 — CI checkpoint refresh
+
+- Rechecked the latest completed develop workflow: CI run #1912 (`46361513111`) completed SUCCESS on exact merge commit `88b65859f0cb7e278df359a81432b9d0bc817097`. This closes the previously queued post-merge check for PR #191.
+- Reconfirmed PR #192 exact code-head run #1915 (`46373516343`) SUCCESS on `db5719fe3beb0e75c7219cd595e2a03e5876b6cf`, and PR #193 exact code-head run #1925 (`46380102901`) SUCCESS on `73b0561205246c6e0fa9242cdd748d7449922a5c`. Both have later documentation-only `[skip ci]` heads; these runs validate their code commits, not the later docs-only commits.
+- PR #190, #192, #193 and #194 are all still OPEN / DRAFT / UNMERGED. PR #190 remains blocked by mixed money-scale behavior; PR #192 and #193 remain separate remediation drafts; PR #194 remains documentation-only. No merge was performed.
+- The latest PR #194 docs/memory commits use `[skip ci]`; no redundant CI run was triggered. No database or staging operation, migration, seed, reset, deployment, provider call, worker activation or release occurred.
+
+---
+
+## 30 November 2026 — authoritative store currency and price-list defaults (source-only)
+
+- Confirmed `stores.currency` is a required 3-character field with SAR database default in `apps/api/src/modules/merchant/merchant.schema.ts`.
+- `PricingService.createPriceList` defaults omitted currency to SAR instead of resolving the owning store's currency; merchant CSV import's `getOrCreateDefaultPriceList` also creates missing lists with SAR. The generic controller checks store access but the reviewed create path does not compare the supplied/default list currency to the store currency.
+- This is a source-level inconsistency for explicitly non-SAR stores, not proof of any mislabelled current rows. Before fixing it, decide whether price lists may intentionally use a currency independent of store currency (multi-currency price lists) or must inherit the store currency by default. If both are supported, default from the store but allow explicit validated overrides; keep API and import creation behavior consistent. Do not silently force equality without confirming product semantics.
+- Updated PR #194's audit document. Documentation-only; no database read/write, import/export, CI, provider call or deployment.
+
+---
+
+## 30 November 2026 — store currency lifecycle trace (source-only)
+
+- Store creation accepts an optional currency and defaults to SAR; store update can change `stores.currency` directly without cascading to price lists or rewriting price-tier amounts.
+- Price-list creation separately accepts optional currency and defaults to SAR; catalog CSV import auto-creation also defaults to SAR. Pricing responses expose each price list's currency separately from the store's currency, supporting a model where a store's default currency and individual price-list currencies may differ.
+- Recommended contract to resolve before implementation: treat store currency as default/display currency and each price-list currency as authoritative for its own tier amounts; default new price lists/import-created lists from the store currency unless an explicit list currency is provided. A store currency update must not silently mutate existing price lists or tier amounts. If the product instead requires single-currency-only, enforce it explicitly and plan a controlled transition. No code change applied.
