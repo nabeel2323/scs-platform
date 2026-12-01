@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../core/theme.dart';
+import '../../core/reference_data.dart';
 import '../../providers/providers.dart';
 
 /// 5-step merchant registration wizard mirroring the web /merchant/register page.
@@ -30,50 +31,11 @@ class _MerchantRegistrationScreenState
     ('LOGISTICS', 'Logistics Provider'),
   ];
 
-  static const _countries = [
-    // GCC
-    ('SA', 'Saudi Arabia'),
-    ('AE', 'United Arab Emirates'),
-    ('KW', 'Kuwait'),
-    ('BH', 'Bahrain'),
-    ('OM', 'Oman'),
-    ('QA', 'Qatar'),
-    // Middle East
-    ('JO', 'Jordan'),
-    ('LB', 'Lebanon'),
-    ('IQ', 'Iraq'),
-    ('EG', 'Egypt'),
-    // International
-    ('US', 'United States'),
-    ('GB', 'United Kingdom'),
-    ('DE', 'Germany'),
-    ('FR', 'France'),
-    ('IN', 'India'),
-    ('PK', 'Pakistan'),
-    ('CN', 'China'),
-  ];
-
   static const _docTypes = [
     ('COMMERCIAL_REG', 'Commercial Registration'),
     ('TAX_CERT', 'Tax Certificate'),
     ('BANK_LETTER', 'Bank Letter'),
     ('NATIONAL_ID', 'National ID'),
-  ];
-
-  static const _currencies = [
-    'SAR',
-    'AED',
-    'KWD',
-    'BHD',
-    'OMR',
-    'QAR',
-    'JOD',
-    'EGP',
-    'USD',
-    'EUR',
-    'GBP',
-    'PKR',
-    'INR',
   ];
 
   final _pageCtrl = PageController();
@@ -186,9 +148,37 @@ class _MerchantRegistrationScreenState
     setState(() => _documents.removeAt(idx));
   }
 
+  Future<void> _activateOrganization(String orgId) async {
+    await ref.read(authStorageProvider).setActiveOrgId(orgId);
+    ref.read(activeOrgIdProvider.notifier).state = orgId;
+    ref.invalidate(profileProvider);
+    await ref.read(profileProvider.future);
+  }
+
   Future<void> _handleNext() async {
     setState(() => _error = null);
     final api = ref.read(apiServiceProvider);
+    final permissions = ref.read(profileProvider).valueOrNull?.perms ?? const <String>[];
+
+    if (_currentStep == 1 && _orgMode == 'create' && _createdOrgId != null) {
+      try {
+        await _activateOrganization(_createdOrgId!);
+        _goToStep(2);
+      } catch (e) {
+        setState(() => _error = 'Organization exists, but its active permissions could not be loaded: $e');
+      }
+      return;
+    }
+
+    if (_currentStep == 1 && _orgMode == 'create' &&
+        !permissions.contains('identity:organizations:create')) {
+      setState(() => _error = 'This account cannot create organizations. Join with an invitation code or ask an administrator.');
+      return;
+    }
+    if (_currentStep == 2 && !permissions.contains('merchant:stores:write')) {
+      setState(() => _error = 'Your active organization does not grant merchant:stores:write.');
+      return;
+    }
 
     if (_currentStep == 0) {
       // Validate & update profile
@@ -219,7 +209,7 @@ class _MerchantRegistrationScreenState
         setState(() => _submitting = true);
         try {
           final org = await api.joinOrganization(_inviteCodeCtrl.text.trim());
-          ref.invalidate(profileProvider);
+          await _activateOrganization(org.id);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -227,7 +217,9 @@ class _MerchantRegistrationScreenState
                 backgroundColor: TaifTokens.ok,
               ),
             );
-            context.go('/home');
+            ref.invalidate(activeStoreProvider);
+        ref.invalidate(myStoresProvider);
+        context.go('/home');
           }
         } catch (e) {
           setState(() => _error = 'Failed to join organization: $e');
@@ -253,6 +245,7 @@ class _MerchantRegistrationScreenState
           taxId: _taxIdCtrl.text.trim().isEmpty ? null : _taxIdCtrl.text.trim(),
         );
         setState(() => _createdOrgId = org.id);
+        await _activateOrganization(org.id);
         _goToStep(2);
       } catch (e) {
         setState(() => _error = 'Failed to create organization: $e');
@@ -284,6 +277,8 @@ class _MerchantRegistrationScreenState
               : null,
         );
         setState(() => _createdStoreId = store.id);
+        ref.invalidate(myStoresProvider);
+        ref.invalidate(activeStoreProvider);
 
         // Create warehouse if provided
         if (_warehouseNameCtrl.text.trim().isNotEmpty) {
@@ -297,6 +292,7 @@ class _MerchantRegistrationScreenState
                 ? null
                 : _managerNameCtrl.text.trim(),
           );
+          ref.invalidate(storeWarehousesProvider(store.id));
         }
         _goToStep(3);
       } catch (e) {
@@ -335,6 +331,10 @@ class _MerchantRegistrationScreenState
   }
 
   Future<void> _handleSubmit() async {
+    if (ref.read(profileProvider).valueOrNull?.hasPermission('merchant:stores:write') != true) {
+      setState(() => _error = 'Your active organization does not grant merchant:stores:write.');
+      return;
+    }
     if (_createdStoreId == null) return;
     setState(() => _submitting = true);
     setState(() => _error = null);
@@ -555,8 +555,8 @@ class _MerchantRegistrationScreenState
                 labelText: 'Country *',
                 border: OutlineInputBorder(),
               ),
-              items: _countries
-                  .map((c) => DropdownMenuItem(value: c.$1, child: Text(c.$2)))
+              items: countryOptions
+                  .map((c) => DropdownMenuItem(value: c.code, child: Text(c.name)))
                   .toList(),
               onChanged: (v) {
                 if (v != null) setState(() => _country = v);
@@ -610,8 +610,8 @@ class _MerchantRegistrationScreenState
                   labelText: 'Currency',
                   border: OutlineInputBorder(),
                 ),
-                items: _currencies
-                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                items: currencyOptions
+                    .map((c) => DropdownMenuItem(value: c.code, child: Text(c.label)))
                     .toList(),
                 onChanged: (v) {
                   if (v != null) setState(() => _currency = v);
@@ -743,7 +743,7 @@ class _MerchantRegistrationScreenState
 
   Widget _reviewStep() {
     String orgTypeLabel = _orgTypes.firstWhere((t) => t.$1 == _orgType).$2;
-    String countryLabel = _countries.firstWhere((c) => c.$1 == _country).$2;
+    String countryLabel = countryOptions.firstWhere((c) => c.code == _country).name;
 
     return ListView(
       padding: const EdgeInsets.all(16),

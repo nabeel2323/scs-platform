@@ -22,13 +22,15 @@
     "db:seed": "pnpm --filter @scs/api db:seed",
     "db:reset": "pnpm --filter @scs/api db:reset",
     "db:generate": "pnpm --filter @scs/api db:generate",
+    "db:audit-access": "pnpm --filter @scs/api db:audit-access",
     "contracts:build": "pnpm --filter @scs/contracts build",
     "contracts:generate": "pnpm --filter @scs/contracts generate",
     "infra:up": "docker compose -f infra/docker-compose.dev.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.dev.yml down",
     "infra:logs": "docker compose -f infra/docker-compose.dev.yml logs -f",
-    "boundary-lint": "ts-node infra/ci/boundary-lint.ts",
-    "clean": "turbo run clean"
+    "boundary-lint": "pnpm --filter @scs/api exec tsx ../../infra/ci/boundary-lint.ts",
+    "clean": "turbo run clean",
+    "format:check:changed": "node infra/ci/format-changed-files.mjs"
   },
   "devDependencies": {
     "@swc/cli": "0.5.2",

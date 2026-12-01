@@ -56,6 +56,9 @@ export const shipments = pgTable('shipments', {
   // M7.2 extensions (0041_shipping)
   deliveryAddress: jsonb('delivery_address'),
   carrierTrackingId: varchar('carrier_tracking_id', { length: 120 }),
+  // FK is migration-owned by 0042 (fk_shipments_shipping_method, ON DELETE SET NULL).
+  // Keep this as a plain UUID: shipping.schema.ts imports shipments, so a reverse
+  // runtime import of shippingMethods here would create a module dependency cycle.
   shippingMethodId: uuid('shipping_method_id'),
   shippingProviderKey: varchar('shipping_provider_key', { length: 40 }),
   // M7.2.3-A carrier state (0043)

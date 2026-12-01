@@ -17,12 +17,13 @@ jobs:
     timeout-minutes: 10
     environment: staging
     steps:
-      # Pin the reviewed audit implementation to an immutable develop commit.
-      # Update this SHA only alongside a reviewed audit-code/workflow change.
-      - name: Checkout reviewed audit implementation
+      # Audit the immutable revision selected in workflow_dispatch, not a hard-coded
+      # develop checkout. This ensures the reviewed script and workflow are the ones
+      # executed behind the protected staging-environment approval gate.
+      - name: Checkout selected audit revision
         uses: actions/checkout@v4
         with:
-          ref: 91165090639405e4d2aca4b0eb0f4906a2464a31
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

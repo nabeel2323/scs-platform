@@ -51,11 +51,13 @@ function createHarness() {
         findMany: vi.fn(async () => warehouseRows),
       },
       productVariants: {
+        findFirst: vi.fn(async () => ({ productId: 'prod-001' })),
         findMany: vi.fn(async () => [
           { id: VARIANT_ID, sku: 'SKU-001', title: 'Test Variant', productId: 'prod-001' },
         ]),
       },
       products: {
+        findFirst: vi.fn(async () => ({ storeId: STORE_ID })),
         findMany: vi.fn(async () => [
           { id: 'prod-001', title: 'Test Product' },
         ]),
@@ -192,6 +194,9 @@ describe('InventoryService — stock lifecycle', () => {
       'inventory.low_stock',
       'inv-001',
       expect.objectContaining({ variantId: VARIANT_ID, reorderPoint: 10 }),
+      {},
+      null,
+      harness.db,
     );
   });
 
@@ -250,6 +255,9 @@ describe('InventoryService — stock lifecycle', () => {
         toWarehouseId: WH_B,
         quantity: 20,
       }),
+      {},
+      null,
+      harness.db,
     );
   });
 

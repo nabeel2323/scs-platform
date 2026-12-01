@@ -22,30 +22,35 @@
  */
 
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
-import { eq, and, isNull, lte, or, sql, ne } from 'drizzle-orm';
+import { eq, and, or, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../common/database/database.service';
 import { ShippingProviderRegistry } from './shipping-registry';
 import { shipments } from '../orders/shipment.schema';
 import { CarrierObservabilityService } from './carrier-observability';
 import { CarrierCircuitBreaker } from './carrier-circuit-breaker';
 import { CarrierEmailResolver } from './carrier-email-resolver';
-import { generateIdempotencyKey, CreateShipmentRequest, CancelPickupRequest } from './shipping.types';
-import { classifyCarrierError } from './carrier-errors';
+import {
+  generateIdempotencyKey,
+  CreateShipmentRequest,
+  CancelPickupRequest,
+} from './shipping.types';
+import { MerchantService } from '../merchant/merchant.service';
+import { resolveCarrierShipmentTenantContext } from './carrier-shipment-tenant-context';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
 export type ReconciliationOutcome =
-  | 'already_complete'              // Case A / CA
-  | 'recovered'                     // Case B
-  | 'retry_safe'                    // Case C (retry triggered)
-  | 'not_found_deferred'            // Case C (not found, not safe to retry)
-  | 'routed_to_recovery'            // Case D
-  | 'cancel_succeeded'              // Case CD: tracking confirmed cancellation
-  | 'cancel_budget_exhausted'       // Case CC: reconciliation attempts exhausted
-  | 'cancel_boundary_exceeded'      // Case CB: 24h boundary exceeded
-  | 'cancel_deferred'               // Case CE/CF: within budget, scheduled next
-  | 'cancel_transport_error'        // Case CE: carrier query failed
-  | 'cancel_ambiguous'              // Case CF: carrier response inconclusive
+  | 'already_complete' // Case A / CA
+  | 'recovered' // Case B
+  | 'retry_safe' // Case C (retry triggered)
+  | 'not_found_deferred' // Case C (not found, not safe to retry)
+  | 'routed_to_recovery' // Case D
+  | 'cancel_succeeded' // Case CD: tracking confirmed cancellation
+  | 'cancel_budget_exhausted' // Case CC: reconciliation attempts exhausted
+  | 'cancel_boundary_exceeded' // Case CB: 24h boundary exceeded
+  | 'cancel_deferred' // Case CE/CF: within budget, scheduled next
+  | 'cancel_transport_error' // Case CE: carrier query failed
+  | 'cancel_ambiguous' // Case CF: carrier response inconclusive
   | 'error';
 
 export interface ReconciliationResult {
@@ -102,12 +107,20 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     private readonly observability: CarrierObservabilityService,
     private readonly circuitBreaker: CarrierCircuitBreaker,
     private readonly emailResolver: CarrierEmailResolver,
+    private readonly merchant: MerchantService,
   ) {
-    this.intervalMs = parseInt(
-      process.env['CARRIER_RECONCILIATION_INTERVAL_MS'] || '600000',
-      10,
-    );
+    this.intervalMs = parseInt(process.env['CARRIER_RECONCILIATION_INTERVAL_MS'] || '600000', 10);
     this.cancelIntervalMs = CarrierReconciliationService.CANCEL_RECONCILIATION_INTERVAL_MS;
+  }
+
+  /** Reconciliation is a global system worker; no tenant is inferred from payload data. */
+  private readonly workerId = `carrier-reconciliation-${process.pid}`;
+
+  private withWorkerContext<T>(operation: () => Promise<T>, activeOrgId?: string): Promise<T> {
+    return this.db.withActorContext(
+      { actorKind: 'worker', workerId: this.workerId, activeOrgId },
+      operation,
+    );
   }
 
   onModuleInit() {
@@ -170,14 +183,19 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
       // Other workers see recoveryStatus = 'RECONCILING' and skip those rows.
       const leaseExpiry = new Date(Date.now() + CarrierReconciliationService.CLAIM_LEASE_MS);
 
-      const claimed = await this.db.db.execute(sql`
+      const claimed = await this.withWorkerContext(() => this.db.db.execute(sql`
         UPDATE shipments
         SET recovery_status = 'RECONCILING',
             next_reconciliation_at = ${leaseExpiry},
             updated_at = NOW()
         WHERE id IN (
           SELECT id FROM shipments
-          WHERE (
+          WHERE EXISTS (
+              SELECT 1 FROM orders o
+              WHERE o.id = shipments.order_id
+                AND o.store_id = shipments.store_id
+            )
+            AND (
             carrier_create_status = 'RECOVERY_REQUIRED'
             OR (
               carrier_create_status IN ('PENDING', 'IN_PROGRESS')
@@ -191,7 +209,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
           FOR UPDATE SKIP LOCKED
         )
         RETURNING *
-      `);
+      `));
 
       const candidates = claimed.rows ?? [];
       this.logger.log(`Reconciliation cycle: ${candidates.length} candidates claimed.`);
@@ -202,9 +220,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
       }
 
       if (results.length > 0) {
-        this.logger.log(
-          `Reconciliation complete: ${results.map(r => r.outcome).join(', ')}`,
-        );
+        this.logger.log(`Reconciliation complete: ${results.map((r) => r.outcome).join(', ')}`);
       }
     } catch (err: any) {
       this.logger.error(`Reconciliation cycle error: ${err?.message}`);
@@ -216,11 +232,33 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
   }
 
   /**
+   * Verify the independent shipment.order_id and shipment.store_id references
+   * describe the same merchant-owned sub-order before any provider interaction.
+   * Accept both Drizzle camelCase rows and raw SQL snake_case claim rows.
+   */
+  private resolveShipmentTenantContext(shipment: any) {
+    return resolveCarrierShipmentTenantContext(shipment, {
+      withWorkerContext: (operation, activeOrgId) => this.withWorkerContext(operation, activeOrgId),
+      merchant: this.merchant,
+      db: this.db,
+    });
+  }
+
+  /**
    * Reconcile a single shipment.
    */
   async reconcileShipment(shipment: any): Promise<ReconciliationResult> {
     const shipmentId = shipment.id as string;
-    const providerKey = shipment.shippingProviderKey || 'aramex';
+    const tenantContext = await this.resolveShipmentTenantContext(shipment);
+    if (!tenantContext) {
+      return {
+        shipmentId,
+        outcome: 'error',
+        detail: 'Shipment store organization or order/store lineage is invalid; carrier reconciliation was blocked',
+      };
+    }
+    const { orgId, storeId } = tenantContext;
+    const providerKey = shipment.shippingProviderKey || shipment.shipping_provider_key || 'aramex';
     const provider = this.registry.findProvider(providerKey);
 
     if (!provider) {
@@ -228,13 +266,18 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     }
 
     // B.3.3.3: Route cancel reconciliation if shipment has pending cancel state
-    const cancelStatus = shipment.carrierCancelStatus as string | null;
+    const cancelStatus = (shipment.carrierCancelStatus ?? shipment.carrier_cancel_status ?? null) as string | null;
     if (cancelStatus && ['UNKNOWN', 'RECONCILIATION_REQUIRED'].includes(cancelStatus)) {
       return this.reconcileCancelShipment(shipment);
     }
 
     // Case A: Already complete
-    if (shipment.carrierCreateStatus === 'SUCCESS' && shipment.carrierShipmentId) {
+    const carrierCreateStatus = shipment.carrierCreateStatus ?? shipment.carrier_create_status;
+    const carrierShipmentId = shipment.carrierShipmentId ?? shipment.carrier_shipment_id;
+    const trackingId = shipment.carrierTrackingId ?? shipment.carrier_tracking_id ?? carrierShipmentId;
+    const idempotencyKey = shipment.idempotencyKey ?? shipment.idempotency_key;
+
+    if (carrierCreateStatus === 'SUCCESS' && carrierShipmentId) {
       return { shipmentId, outcome: 'already_complete' };
     }
 
@@ -245,16 +288,14 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     }
 
     // Try to look up the shipment via carrier tracking
-    const trackingId = shipment.carrierTrackingId || shipment.carrierShipmentId;
-
     if (trackingId) {
       try {
-        const trackingInfo = await provider.getTrackingInfo(trackingId);
+        const trackingInfo = await provider.getTrackingInfo(trackingId, storeId);
         this.circuitBreaker.recordSuccess(cbScope);
 
         if (trackingInfo) {
           // Case B: Carrier has the shipment — recover
-          await this.db.db
+          await this.withWorkerContext(() => this.db.db
             .update(shipments)
             .set({
               carrierCreateStatus: 'SUCCESS' as any,
@@ -266,11 +307,11 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
               lastCarrierSyncAt: new Date(),
               updatedAt: new Date(),
             })
-            .where(eq(shipments.id, shipmentId));
+            .where(and(eq(shipments.id, shipmentId), eq(shipments.storeId, storeId))), orgId);
 
           this.logger.log(
             `Reconciliation: shipment ${shipmentId} recovered via tracking ` +
-            `(status: ${trackingInfo.status})`,
+              `(status: ${trackingInfo.status})`,
           );
 
           return { shipmentId, outcome: 'recovered', detail: trackingInfo.status };
@@ -285,71 +326,74 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     }
 
     // Case C: Carrier doesn't have it — can we safely retry?
-    if (shipment.carrierCreateStatus === 'PENDING' || shipment.carrierCreateStatus === 'RECOVERY_REQUIRED') {
+    if (
+      carrierCreateStatus === 'PENDING' ||
+      carrierCreateStatus === 'RECOVERY_REQUIRED'
+    ) {
       // Check if it's safe to retry (idempotency key exists)
-      if (shipment.idempotencyKey) {
+      if (idempotencyKey) {
         // Schedule a retry via outbox
-        await this.scheduleRetry(shipment);
+        await this.scheduleRetry(shipment, orgId, storeId);
 
         return { shipmentId, outcome: 'retry_safe', detail: 'Retry scheduled via outbox' };
       }
 
       // Not safe to retry — defer
-      await this.deferReconciliation(shipment);
+      await this.deferReconciliation(shipment, orgId, storeId);
       return { shipmentId, outcome: 'not_found_deferred', detail: 'No idempotency key, deferred' };
     }
 
     // Case D: IN_PROGRESS or unknown — route through recovery
-    await this.deferReconciliation(shipment);
+    await this.deferReconciliation(shipment, orgId, storeId);
     return { shipmentId, outcome: 'routed_to_recovery', detail: 'Deferred for manual review' };
   }
 
   /**
    * Schedule a retry by creating an outbox event.
    */
-  private async scheduleRetry(shipment: any): Promise<void> {
+  private async scheduleRetry(shipment: any, orgId: string, storeId: string): Promise<void> {
     const { randomUUID } = await import('node:crypto');
     const { outboxEvents } = await import('../audit/audit.schema');
 
-    await this.db.db.insert(outboxEvents).values({
-      id: randomUUID(),
-      eventType: 'shipping.carrier.create',
-      aggregateId: shipment.id,
-      payload: { source: 'reconciliation', retryCount: (shipment.carrierCreateRetries || 0) + 1 },
-      status: 'PENDING',
-      organizationId: null, // resolved by worker from shipment
-    });
+    await this.withWorkerContext(async () => {
+      await this.db.db.insert(outboxEvents).values({
+        id: randomUUID(),
+        eventType: 'shipping.carrier.create',
+        aggregateId: shipment.id,
+        payload: { source: 'reconciliation', retryCount: (shipment.carrierCreateRetries ?? shipment.carrier_create_retries ?? 0) + 1 },
+        status: 'PENDING',
+        organizationId: orgId,
+        storeId,
+      });
 
-    // Update shipment to indicate retry is scheduled
-    await this.db.db
-      .update(shipments)
-      .set({
-        recoveryStatus: 'RETRY_SCHEDULED',
-        nextReconciliationAt: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(shipments.id, shipment.id));
+      // Outbox publication intent and shipment retry state commit atomically.
+      await this.db.db
+        .update(shipments)
+        .set({
+          recoveryStatus: 'RETRY_SCHEDULED',
+          nextReconciliationAt: null,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(shipments.id, shipment.id), eq(shipments.storeId, storeId)));
+    }, orgId);
   }
 
   /**
    * Defer reconciliation to a later time.
    */
-  private async deferReconciliation(shipment: any): Promise<void> {
+  private async deferReconciliation(shipment: any, orgId: string, storeId: string): Promise<void> {
     // Exponential backoff for reconciliation: 10min, 20min, 40min, 1h, 2h, 4h (max)
-    const currentRetries = shipment.carrierCreateRetries || 0;
-    const delayMs = Math.min(
-      10 * 60 * 1000 * Math.pow(2, currentRetries),
-      4 * 60 * 60 * 1000,
-    );
+    const currentRetries = shipment.carrierCreateRetries ?? shipment.carrier_create_retries ?? 0;
+    const delayMs = Math.min(10 * 60 * 1000 * Math.pow(2, currentRetries), 4 * 60 * 60 * 1000);
 
-    await this.db.db
+    await this.withWorkerContext(() => this.db.db
       .update(shipments)
       .set({
         recoveryStatus: 'DEFERRED',
         nextReconciliationAt: new Date(Date.now() + delayMs),
         updatedAt: new Date(),
       })
-      .where(eq(shipments.id, shipment.id));
+      .where(and(eq(shipments.id, shipment.id), eq(shipments.storeId, storeId))), orgId);
   }
 
   // ── B.3.3.3: Cancel Reconciliation ───────────────────────────────────────
@@ -369,14 +413,19 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     try {
       const leaseExpiry = new Date(Date.now() + CarrierReconciliationService.CLAIM_LEASE_MS);
 
-      const claimed = await this.db.db.execute(sql`
+      const claimed = await this.withWorkerContext(() => this.db.db.execute(sql`
         UPDATE shipments
         SET recovery_status = 'RECONCILING',
             next_reconciliation_at = ${leaseExpiry},
             updated_at = NOW()
         WHERE id IN (
           SELECT id FROM shipments
-          WHERE carrier_cancel_status IN ('UNKNOWN', 'RECONCILIATION_REQUIRED')
+          WHERE EXISTS (
+              SELECT 1 FROM orders o
+              WHERE o.id = shipments.order_id
+                AND o.store_id = shipments.store_id
+            )
+            AND carrier_cancel_status IN ('UNKNOWN', 'RECONCILIATION_REQUIRED')
             AND (next_reconciliation_at IS NULL OR next_reconciliation_at <= NOW())
             AND (recovery_status IS NULL
                  OR recovery_status NOT IN ('RECONCILING', 'RECOVERED', 'ADMIN_TRIGGERED'))
@@ -385,7 +434,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
           FOR UPDATE SKIP LOCKED
         )
         RETURNING *
-      `);
+      `));
 
       const candidates = claimed.rows ?? [];
       this.logger.log(`Cancel reconciliation cycle: ${candidates.length} candidates claimed.`);
@@ -397,7 +446,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
 
       if (results.length > 0) {
         this.logger.log(
-          `Cancel reconciliation complete: ${results.map(r => `${r.shipmentId}:${r.outcome}`).join(', ')}`,
+          `Cancel reconciliation complete: ${results.map((r) => `${r.shipmentId}:${r.outcome}`).join(', ')}`,
         );
       }
     } catch (err: any) {
@@ -422,6 +471,15 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
    */
   async reconcileCancelShipment(shipment: any): Promise<ReconciliationResult> {
     const shipmentId = shipment.id as string;
+    const tenantContext = await this.resolveShipmentTenantContext(shipment);
+    if (!tenantContext) {
+      return {
+        shipmentId,
+        outcome: 'error',
+        detail: 'Shipment store organization or order/store lineage is invalid; cancel reconciliation was blocked',
+      };
+    }
+    const { orgId, storeId } = tenantContext;
     const cancelStatus = shipment.carrier_cancel_status as string | null;
 
     // CA: Already terminal
@@ -435,7 +493,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
       : 0;
     const elapsed = Date.now() - attemptedAt;
     if (attemptedAt > 0 && elapsed > CarrierReconciliationService.CANCEL_UNKNOWN_MAX_DURATION_MS) {
-      await this.escalateCancelReconciliation(shipment, '24h boundary exceeded');
+      await this.escalateCancelReconciliation(shipment, '24h boundary exceeded', orgId, storeId);
       return { shipmentId, outcome: 'cancel_boundary_exceeded', detail: '24h boundary exceeded' };
     }
 
@@ -444,8 +502,12 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     // It now counts reconciliation attempts (not HTTP retries).
     const reconciliationAttempts = shipment.carrier_cancel_retries || 0;
     if (reconciliationAttempts >= CarrierReconciliationService.MAX_CANCEL_RECONCILIATION_ATTEMPTS) {
-      await this.escalateCancelReconciliation(shipment, 'budget exhausted');
-      return { shipmentId, outcome: 'cancel_budget_exhausted', detail: `${reconciliationAttempts} attempts` };
+      await this.escalateCancelReconciliation(shipment, 'budget exhausted', orgId, storeId);
+      return {
+        shipmentId,
+        outcome: 'cancel_budget_exhausted',
+        detail: `${reconciliationAttempts} attempts`,
+      };
     }
 
     const providerKey = shipment.shipping_provider_key || 'aramex';
@@ -457,7 +519,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     // Check circuit breaker
     const cbScope = CarrierCircuitBreaker.scopeKey(providerKey);
     if (!this.circuitBreaker.canRequest(cbScope)) {
-      await this.deferCancelReconciliation(shipment);
+      await this.deferCancelReconciliation(shipment, orgId, storeId);
       return { shipmentId, outcome: 'cancel_deferred', detail: 'Circuit breaker open' };
     }
 
@@ -465,7 +527,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     const trackingId = shipment.carrier_tracking_id;
     if (trackingId) {
       try {
-        const trackingInfo = await provider.getTrackingInfo(trackingId);
+        const trackingInfo = await provider.getTrackingInfo(trackingId, storeId);
         this.circuitBreaker.recordSuccess(cbScope);
 
         if (trackingInfo) {
@@ -479,7 +541,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
           // was unreachable via the tracking path. It is NOT replaced with an
           // invented carrier code — per the Aramex evidence rule.
           if (status === 'CANCELLED') {
-            await this.resolveCancelSucceeded(shipment);
+            await this.resolveCancelSucceeded(shipment, orgId, storeId);
             return { shipmentId, outcome: 'cancel_succeeded', detail: `Tracking: ${status}` };
           }
           // Tracking returned a non-cancellation status — not definitive.
@@ -489,11 +551,15 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
         this.circuitBreaker.recordFailure(cbScope);
         // Transport error during reconciliation (BD-08/H)
         if (this.isTransportError(err)) {
-          return this.handleCancelTransportError(shipment, reconciliationAttempts);
+          return this.handleCancelTransportError(shipment, reconciliationAttempts, orgId, storeId);
         }
         // Non-transport error (auth, validation, etc.) — defer
-        await this.deferCancelReconciliation(shipment);
-        return { shipmentId, outcome: 'cancel_transport_error', detail: err?.message?.slice(0, 200) };
+        await this.deferCancelReconciliation(shipment, orgId, storeId);
+        return {
+          shipmentId,
+          outcome: 'cancel_transport_error',
+          detail: err?.message?.slice(0, 200),
+        };
       }
     }
 
@@ -502,20 +568,24 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
     // Increment reconciliation attempt counter and defer or escalate.
     const newAttempts = reconciliationAttempts + 1;
     if (newAttempts >= CarrierReconciliationService.MAX_CANCEL_RECONCILIATION_ATTEMPTS) {
-      await this.escalateCancelReconciliation(shipment, 'budget exhausted after attempt');
+      await this.escalateCancelReconciliation(shipment, 'budget exhausted after attempt', orgId, storeId);
       return { shipmentId, outcome: 'cancel_budget_exhausted', detail: `${newAttempts} attempts` };
     }
 
-    await this.deferCancelReconciliation(shipment);
-    return { shipmentId, outcome: 'cancel_deferred', detail: `Attempt ${newAttempts}, scheduled next` };
+    await this.deferCancelReconciliation(shipment, orgId, storeId);
+    return {
+      shipmentId,
+      outcome: 'cancel_deferred',
+      detail: `Attempt ${newAttempts}, scheduled next`,
+    };
   }
 
   /**
    * Escalate to RECONCILIATION_REQUIRED (admin intervention needed).
    * BD-05/BD-12: After time or budget exhaustion.
    */
-  private async escalateCancelReconciliation(shipment: any, reason: string): Promise<void> {
-    await this.db.db
+  private async escalateCancelReconciliation(shipment: any, reason: string, orgId: string, storeId: string): Promise<void> {
+    await this.withWorkerContext(() => this.db.db
       .update(shipments)
       .set({
         carrierCancelStatus: 'RECONCILIATION_REQUIRED' as any,
@@ -523,19 +593,17 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
         nextReconciliationAt: null,
         updatedAt: new Date(),
       })
-      .where(eq(shipments.id, shipment.id));
+      .where(and(eq(shipments.id, shipment.id), eq(shipments.storeId, storeId))), orgId);
 
-    this.logger.warn(
-      `Cancel reconciliation escalated for shipment ${shipment.id}: ${reason}`,
-    );
+    this.logger.warn(`Cancel reconciliation escalated for shipment ${shipment.id}: ${reason}`);
   }
 
   /**
    * Resolve cancel as SUCCEEDED (definitive carrier evidence).
    * BD-06: Only on unambiguous proof of cancellation.
    */
-  private async resolveCancelSucceeded(shipment: any): Promise<void> {
-    await this.db.db
+  private async resolveCancelSucceeded(shipment: any, orgId: string, storeId: string): Promise<void> {
+    await this.withWorkerContext(() => this.db.db
       .update(shipments)
       .set({
         carrierCancelStatus: 'SUCCEEDED' as any,
@@ -545,7 +613,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
         nextReconciliationAt: null,
         updatedAt: new Date(),
       })
-      .where(eq(shipments.id, shipment.id));
+      .where(and(eq(shipments.id, shipment.id), eq(shipments.storeId, storeId))), orgId);
 
     this.logger.log(`Cancel reconciliation: shipment ${shipment.id} → SUCCEEDED`);
   }
@@ -557,11 +625,13 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
   private async handleCancelTransportError(
     shipment: any,
     currentAttempts: number,
+    orgId: string,
+    storeId: string,
   ): Promise<ReconciliationResult> {
     const newAttempts = currentAttempts + 1;
 
     if (newAttempts >= CarrierReconciliationService.MAX_CANCEL_RECONCILIATION_ATTEMPTS) {
-      await this.escalateCancelReconciliation(shipment, 'transport error + budget exhausted');
+      await this.escalateCancelReconciliation(shipment, 'transport error + budget exhausted', orgId, storeId);
       return {
         shipmentId: shipment.id,
         outcome: 'cancel_budget_exhausted',
@@ -569,7 +639,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
       };
     }
 
-    await this.deferCancelReconciliation(shipment);
+    await this.deferCancelReconciliation(shipment, orgId, storeId);
     return {
       shipmentId: shipment.id,
       outcome: 'cancel_transport_error',
@@ -581,11 +651,11 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
    * Schedule next cancel reconciliation attempt.
    * Increments carrier_cancel_retries (reconciliation attempt counter).
    */
-  private async deferCancelReconciliation(shipment: any): Promise<void> {
+  private async deferCancelReconciliation(shipment: any, orgId: string, storeId: string): Promise<void> {
     const currentAttempts = shipment.carrier_cancel_retries || 0;
     const intervalMs = CarrierReconciliationService.CANCEL_RECONCILIATION_INTERVAL_MS;
 
-    await this.db.db
+    await this.withWorkerContext(() => this.db.db
       .update(shipments)
       .set({
         recoveryStatus: null,
@@ -593,7 +663,7 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
         carrierCancelRetries: currentAttempts + 1,
         updatedAt: new Date(),
       })
-      .where(eq(shipments.id, shipment.id));
+      .where(and(eq(shipments.id, shipment.id), eq(shipments.storeId, storeId))), orgId);
   }
 
   /**

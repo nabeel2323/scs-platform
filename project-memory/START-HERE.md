@@ -1,0 +1,1662 @@
+## Latest continuation — 1 December 2026 (integration-first objective)
+
+- User's current priority is explicit: integrate the open PR work into `develop` first, then promote `develop` to `main`; continue the G-002/source audit only after the integration task. Do not spend the next work cycle on further auditing ahead of this integration sequence.
+- Successfully merged into `develop`:
+  - PR #193 runtime database target guard, merge commit `a2b18d5f566de6c5f09fd595d31a698fb6bff6fd`. Exact source head `2cac3579a2ffc03617f0b40b8bbd10da62d8a15e` passed CI #1950 (10/10 mandatory jobs); later project-memory-only sync commit did not alter source.
+  - PR #192 outbox transaction atomicity, merge commit `804747aac448e177c67e2702d335e93e6eb1da12`. Tested source head `db5719fe3beb0e75c7219cd595e2a03e5876b6cf` passed CI #1915 (10/10 mandatory jobs); later changes were documentation-only.
+  - PR #195 manual UAT database identity/safety checks, merge commit `17a8a2d39fa18dd1163496f6303729d39483f1ce`. Exact code head `90d9261de0a772050d092b47e44516f91f68e5be` passed CI #1949 (10/10 mandatory jobs); later changes were project-memory-only.
+  - PR #194 currency minor-unit source audit documentation, merge commit `074cb68a51ad4f2086f272cd2708d57e5df89004`. Documentation-only; its currency audit and unique memory findings were reconciled with current develop before merge.
+- PR #190 reference-data selectors is now marked READY FOR REVIEW. To remove the previously identified money-scale incompatibility, its current head `c68f0802bcdf1779f0a9747be49395a4bf48b03c` preserves ISO country/currency selectors and metadata but restores the existing fixed-two-decimal persisted amount contract across web/mobile shared formatters and offer-entry paths. Current exact-head CI run #1957 (`46614734924`) is IN PROGRESS; Lint & Typecheck, Mobile, Boundary Lint, Migration Full Apply, and Web/Admin Tests have succeeded; API Unit/Coverage and Integration Tests are still running. Do not merge until all mandatory gates and build/container checks are confirmed successful.
+- PR #138 remains OPEN / DRAFT / UNMERGED and is the sole remaining open PR besides #190. Do not merge it wholesale: current PR head `1eab3800d59c07f3c99605ea7c80601d4ffb4129`, 1,944 changed files, 108,249 additions, 414,514 deletions, including 1,277 `.m73b6-scratch/` paths and `test-token.txt`. GitHub reports mergeability false. The preservation ref `preservation/pr138-remediation-2026-11-25` points to the same current head. Its own description explicitly says not to merge wholesale and requires file-by-file extraction of genuinely unique behavior. Preserve this branch; do not close, merge or force-push it without a separate salvage decision.
+- Before PR #190 merge, `develop` was 648 commits ahead of `main` and 0 behind. Re-check after PR #190 integration. Do not promote develop to main until PR #190 has exact-head green CI and PR #138's disposition is resolved. Use a develop-to-main PR and run the complete mandatory CI on the consolidated head before merging.
+- No database was queried or changed; no migration/seed/reset, RLS/grant change, provider call, worker activation, staging release, production deployment, restart or release was performed during this integration sequence.
+
+---
+
+## Latest continuation — 1 December 2026 (PR #193 exact-head CI passed)
+
+- Correction to the previous checkpoint: PR #193 code head `2cac3579a2ffc03617f0b40b8bbd10da62d8a15e` **did pass exact-head GitHub Actions run #1950** (`46465491724`). All 10 mandatory jobs succeeded: Lint & Typecheck, Mobile, Web & Admin Tests, Unit Tests + Coverage Gates, Migration Full Apply, Boundary Lint (E6), Integration Tests, Contract Spec & Codegen, Build, and Container Build & Smoke Test. k6 and staging release were skipped. This run covers the PostgreSQL URL `host` query-override rejection and regression test.
+- The subsequent PR #193 memory-only commit `bf77b0a5b0489e0874f7dcf228064c1844ca8040` changes no source. PR #193 remains OPEN / DRAFT / UNMERGED. Its GitHub mergeability is currently `dirty` because its project-memory file diverged from current develop; synchronize that documentation file before any merge-readiness assessment. Do not merge automatically.
+- PR #193 branch is 20 commits ahead / 17 behind current develop. Its source changes remain the runtime DB target guard and host-query-override rejection; no database was accessed or changed.
+- Current develop Actions status is still not exact-head green: run #1912 succeeded on older runtime-code SHA `88b65859f0cb7e278df359a81432b9d0bc817097`; the changes after that run are documentation-only. Do not represent this as exact-head CI.
+- No database query, migration, seed, reset, staging/production action, deployment, provider call, worker activation or release was performed.
+
+---
+
+## Latest continuation — 1 December 2026 (outbox review and exact-head CI reconciliation)
+
+- Refreshed GitHub state: `develop` is at `61cc8f74dfb24c3f1fbe06ce8ede1914e7278dbb`. Compared with the prior memory checkpoint `4e22946f724e0208ef7701dadc06bccd746fd950`, the eight commits change only `project-memory/START-HERE.md` (+94 lines); no runtime source changed. Latest visible develop Actions success remains run #1912 (`46361513111`) on `88b65859f0cb7e278df359a81432b9d0bc817097`; do not call current develop exact-head CI green. The Web Vercel preview rate-limit failure is external to GitHub Actions and must not be reported as a code CI failure.
+- PR #192 (`fix/outbox-atomicity-audit-followup-20261130`) remains OPEN / DRAFT / UNMERGED, base develop, current head `f691ff79642ec07efa7054c776638a26749cdcb7`, GitHub mergeable=true. Its tested code head `db5719fe3beb0e75c7219cd595e2a03e5876b6cf` passed exact-head run #1915 (`46373516343`): all 10 mandatory jobs succeeded; k6 and staging release were skipped. Two later commits changed only the two outbox documentation files. Source review confirms the catalog product publication writes are inside the user actor-context transaction; inventory adjustment/transfer explicitly pass the transaction client; merchant verification submission, pricing changes/tiers and review creation use explicit transactions with outbox insertion; carrier webhook pending-state + retry insertion execute inside the credential actor-context transaction. The new catalog test checks same actor-scope identity; stock lifecycle tests check transaction client forwarding. No concrete defect was confirmed in this bounded PR review. PR branch is 6 commits ahead and 16 behind current develop; the 16 develop-only changes since its merge base are only the currency audit document and project memory, with no source overlap. Do not merge automatically.
+- Outbox operating boundary remains: `OutboxDispatcher` is writer-only; no generic poller/delivery adapter is active; non-carrier events remain PENDING. `ShippingCarrierWorker` remains sole owner of `shipping.carrier.*`. Ownership inventory explicitly remains a bounded source pass, not an exhaustive repository-wide producer/database-history proof.
+- PR #195 remains OPEN / DRAFT / UNMERGED, head `52d7d4e0151a4fcfc5d0e9eb995f1ac9d3a6e45f`. Since its exact code head `90d9261de0a772050d092b47e44516f91f68e5be`, which passed all 10 mandatory jobs in run #1949 (`46451381524`), its only change is a project-memory update. Thus its current code remains covered by that exact-head CI result.
+- PR #193 remains OPEN / DRAFT / UNMERGED, current head `2cac3579a2ffc03617f0b40b8bbd10da62d8a15e`. Important correction: its previously green code head `73b0561205246c6e0fa9242cdd748d7449922a5c` passed run #1925 (`46380102901`), but the current branch has seven later commits including actual source changes in `runtime-database-target.ts` (+6 lines) and its unit test (+15 lines). The new guard rejects a PostgreSQL URL `host` query override that could otherwise cause node-postgres to connect to a different host than the authority hostname validated by the guard. The latest commit is `fix(security): reject DATABASE_URL host query overrides`. No workflow run is associated with the latest code head; exact-head CI is pending. Do not describe PR #193's current head as CI-green. The branch is 19 commits ahead / 16 behind develop; its source delta includes the existing runtime guard plus the new host-override check. Keep it separate from PR #195.
+- PR #190 remains OPEN / DRAFT / UNMERGED because the ISO currency minor-unit scale change is not yet compatible with the existing fixed-100 writers/readers and lacks a legacy-data/scale snapshot plan. PR #138 remains OPEN / DRAFT / UNMERGED and non-mergeable; preserve its unique work and never merge it wholesale. Do not promote develop to main.
+- No database was contacted or queried; no migration, seed, reset, RLS/grant change, staging/production action, deployment, provider call, worker activation or release was performed. No Supabase backup was attempted.
+- **Next:** continue bounded source-only G-002/security review; obtain exact-head CI for PR #193's host-query-override change before considering review readiness. Keep PRs #192/#193/#195 draft and separate pending human review; avoid redundant CI and never treat stale code-head CI as validation of later source changes.
+
+---
+
+## Latest continuation — 30 November 2026 19:35 (PR #195 exact-head CI green)
+
+- Current `develop` head before this checkpoint: `4e22946f724e0208ef7701dadc06bccd746fd950`. The latest visible develop Actions success remains run #1912 (`46361513111`) on older SHA `88b65859f0cb7e278df359a81432b9d0bc817097`; do not call current develop exact-head CI green.
+- PR #195 (`hardening/local-uat-connected-db-identity`) code head `90d9261de0a772050d092b47e44516f91f68e5be` passed exact-head GitHub Actions run #46451381524. All 10 mandatory jobs passed: Mobile, Lint & Typecheck, Unit Tests + Coverage Gates, Boundary Lint (E6), Migration Full Apply, Web & Admin App Tests, Integration Tests, Container Build & Smoke Test, Contract Spec & Codegen, and Build. k6 Smoke Test and Trigger Staging Release were skipped as expected; no staging release occurred. This exact run validates the Docker demo-seed identity guard and the additional missing/malformed PostgreSQL server-address fail-closed regression.
+- PR #195 latest source change rejects a connected PostgreSQL identity result whose `server_address` is missing or malformed; only explicit `NULL` (Unix socket) or a string address proceeding through loopback/private-pin/public-address checks is accepted. Added tests for missing and malformed server-address results. Commit: `90d9261de0a772050d092b47e44516f91f68e5be`.
+- PR #195 remains OPEN / DRAFT / UNMERGED, GitHub mergeable=true (state unstable at last check). Keep draft until human review. Do not merge automatically.
+- PR #193 (`fix/runtime-db-local-target-guard-20261130`) remains OPEN / DRAFT / UNMERGED, GitHub mergeable=true (state unstable). Runtime DB guard code commit `73b0561205246c6e0fa9242cdd748d7449922a5c` passed all 10 mandatory jobs in run #1925 (`46380102901`); latest branch update is project-memory-only commit `d76009116bf2f04a644bded9582f9e6f1cb1a4da`. Do not duplicate its implementation or merge automatically. Its develop delta includes the separate currency audit document plus project memory; keep the currency audit change separate unless specifically integrating that work.
+- PR #195 has four develop-only commits since its prior base, all project-memory-only. PR #193 has eight develop-only commits since its prior base; the only non-memory develop-only file is `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md`. No source-code overlap was found in the reviewed compare results. Preserve the PR scopes and do not wholesale merge/rebase unrelated currency audit work.
+- Current `develop` head CI remains unverified. PR #195 exact-head CI is green; PR #193's latest code commit has its prior exact-code-head CI success. Both PRs remain separate and unmerged.
+- Safety boundaries unchanged: no database was contacted or queried; no UAT/demo script, migration, seed, reset, staging/production action, deployment, provider call, worker activation or release was performed. No Supabase backup was attempted (staging uses the free plan). Keep PR #138 unique work, PR #190 currency scale compatibility hold, and PR #192 outbox event ownership boundaries intact; do not promote develop to main.
+
+**Next:** continue source-only audit/review on the next bounded security or integration issue. Keep both PRs draft/unmerged pending human review; don't run unnecessary CI, and never represent old commit CI as current-head validation.
+
+---
+
+## Latest continuation — 30 November 2026 18:00 (PR #195 / #193 validation checkpoint)
+
+- Current `develop` head at this checkpoint: `3b050aba470ca342b03e30b3fcb4ba4759568ddf`. Latest observed develop CI run #1912 (`46361513111`) completed successfully on `88b65859f0cb7e278df359a81432b9d0bc817097`; that run predates the current develop head. No newer develop Actions run is visible in the latest run listing, so do not claim current-head CI is green.
+- PR #195 current head: `ab6d025d5f8da700af66de04d53cc2b782474268`, base develop, OPEN / DRAFT / UNMERGED, GitHub mergeable=true (state unstable). Its current 16-file scope includes the 11 direct PostgreSQL M5/M6 scripts, persistent-client database/session identity checks, and Docker-exec `db:demo` identity gate (fixed container, forced PostgreSQL Unix socket, DB/login/effective-role verification before first query/write), plus unit tests, M6 UAT guide and memory. Exact code head `79b6c57e9514aa179bdcf48ee8e400f75576a326` passed all 10 mandatory CI jobs in run #1948 (`46437099728`); this does NOT validate the later `db:demo` change. Current head has no associated GitHub Actions workflow run yet. Its four external check suites (Expo, Codemagic, Render, Vercel) remain queued in the latest API snapshot; Vercel commit statuses separately report free-plan deployment-rate-limit failures. Treat exact-head CI as pending.
+- PR #193 current head: `35ae95f8d04ee4193fc60152c46e6dc62baff2dd`, base develop, OPEN / DRAFT / UNMERGED, GitHub mergeable=true (state unstable). It contains the central runtime database pool guard: validate development/test target host, database and role; verify actual connected DB and roles on runtime and bootstrap connections. Exact code head `73b0561205246c6e0fa9242cdd748d7449922a5c` passed all 10 mandatory CI jobs in run #1925 (`46380102901`); latest head includes memory-only updates, but no current-head Actions run is visible. Keep separate from PR #195; no source overlap in their current changed-file lists.
+- PR #195's `db:demo` preflight is source-reviewed: it forces `psql -h /var/run/postgresql` inside the fixed local container and checks `current_database()`, `session_user`, `current_user`, and Unix-socket transport before any lookup/write. Unit tests cover expected identity, DB/role mismatches, TCP rejection and malformed output. No UAT/demo script has been executed.
+- Review submissions and inline review threads are empty on both PRs. Neither PR has been merged or marked ready. Do not merge automatically. Keep PR #190's currency minor-unit compatibility hold, PR #192 outbox event ownership boundaries, and PR #138 unique unmerged work intact. Do not promote develop to main.
+- Safety: no database was contacted or queried; no migration, seed, reset, staging/production action, deployment, provider call, worker activation or release was performed. No Supabase backup was attempted (staging uses the free plan).
+
+**Next:** obtain exact-head CI for PR #195's demo-seed identity gate and for the latest PR #193 head. Current connector has not exposed a GitHub Actions dispatch/rerun path for these new heads; do not substitute external preview statuses or older successful runs. Continue source-only review while preserving the draft/unmerged boundaries.
+
+---
+
+## Latest continuation — 30 November 2026 (PR #193 memory conflict resolved; PR #195 validation pending)
+
+- Project-memory checkpoint synchronized across `develop`, PR #193 and PR #195 so these branches no longer conflict on `project-memory/START-HERE.md`. Develop checkpoint commit: `1216f10cf5e8ed7521766053d7145040d987c65b`; branch-only sync commits are documentation-only and use `[skip ci]`.
+- PR #193 latest branch head `87fc86575092af2aa0e98ca2f6c672e5c13d54aa` contains the already-validated runtime DB guard code plus a memory-only sync. Exact code head `73b0561205246c6e0fa9242cdd748d7449922a5c` passed all 10 mandatory CI jobs in run #1925. Its prior mergeability conflict was solely the shared memory file; after syncing, GitHub reports mergeable=true (state unstable). Keep it draft and do not merge automatically.
+- PR #195 latest branch head `f186d0aa6dad7012542805eff242dfda07d4ec5f`; latest code commit `49f0cc88a0b159e4ab2f09b4fa2761728d00c6c2` adds the Docker-exec `db:demo` identity gate. Previous code head `79b6c57e9514aa179bdcf48ee8e400f75576a326` passed all 10 mandatory CI jobs in run #1948, but that run does not cover the later `db:demo` changes. No new Actions run has appeared for the latest code despite a PR reopen event; treat the added psql identity gate as awaiting exact-head CI. Vercel preview statuses currently report free-plan deployment-rate-limit failures; these are not GitHub Actions results.
+- PR #195 remains OPEN / DRAFT / UNMERGED and is mergeable against develop after memory synchronization. Keep it separate from PR #193. Do not mark the new code CI-green until an exact-head run passes.
+- The Docker demo seeder now forces `psql` through the Unix socket at `/var/run/postgresql` in the fixed `scs-postgres` container and verifies database, session role and effective role before any lookup/write. Unit tests cover expected identity, DB/role mismatches, TCP rejection and malformed output. No demo/UAT script was run.
+- No database was contacted or queried; no migration, seed, reset, staging/production action, deployment, provider call, worker activation or release occurred. PR #192/#193/#190/#138 remain separate draft review units; do not merge automatically or promote develop to main.
+
+**Next:** obtain exact-head CI validation for PR #195's new `db:demo` guard. If the connector still does not trigger Actions, keep validation explicitly pending rather than treating older CI or Vercel statuses as a substitute. Keep PR #193 separate and review-ready after its existing code CI result.
+
+---
+
+## Latest continuation — 30 November 2026 (Docker demo-seed identity gate added to PR #195)
+
+- PR #195 latest code commit `49f0cc88a0b159e4ab2f09b4fa2761728d00c6c2` extends the local-UAT safety change to the Docker-exec demo seeder `apps/api/src/scripts/demo-data.ts`. In addition to its local Docker context, `SCS_ENVIRONMENT`, `SCS_UAT_CONFIRM=true` and `SCS_DEMO_SEED_CONFIRM=true` gates, it forces `psql` through `/var/run/postgresql` inside the fixed `scs-postgres` container and checks `current_database()`, `session_user`, `current_user`, and Unix-socket transport before the first lookup or write. Unit tests cover matching/mismatched database and roles, TCP rejection and malformed identity output. The M6 UAT guide and PR description were updated.
+- The previous exact code head `79b6c57e9514aa179bdcf48ee8e400f75576a326` passed PR CI run #1948 (`46437099728`) with all 10 mandatory jobs green. That run does NOT validate the later `db:demo` changes. The connector has not surfaced a new GitHub Actions run for the latest code commits; do not claim those additions are CI-validated. Current commit statuses show Vercel preview deployment-rate-limit failures, which are external to GitHub Actions.
+- PR #195 remains OPEN / DRAFT / UNMERGED. No UAT/demo script was run and no database was contacted or changed.
+- PR #193's code change for the central runtime database pool remains separate: it rejects remote development/test `DATABASE_URL` targets and verifies the connected DB/role on both runtime and automatic migration/seed pools. Its exact code head passed all 10 mandatory CI jobs in run #1925; its latest head is memory-only. PR #193's only changed path overlapping the five develop commits since its base is `project-memory/START-HERE.md`; no source file overlap was found. Sync the memory checkpoint to current develop so the PR can be reviewed without a documentation conflict; do not merge automatically.
+- Bounded direct DB review: `migrate-pg.ts`, `seed-pg.ts`, and `reset-pg.ts` have their dedicated connected-target checks; `bootstrap-staging.ts` delegates to guarded CLIs; `pg-proxy.ts` validates the local Docker endpoint; `catalog-import-cli.ts` is offline-only; retired `src/scripts/seed.ts` fails closed. `db:demo` is now covered by the pending PR #195 extension. This is not a claim that every dynamic/indirect connection factory in all API source files has been exhaustively audited.
+- Outbox boundary remains unchanged: PR #192 contains the bounded atomicity fixes; `OutboxDispatcher` stays writer-only, `ShippingCarrierWorker` remains sole owner of `shipping.carrier.*`, and unsupported non-carrier events remain pending. No generic poller or worker was enabled.
+- No database query, staging/production access, migration, seed, reset, deployment, provider call, worker activation or release occurred. PR #192/#193/#190/#138 remain separate draft review units; do not merge automatically or promote develop to main.
+
+**Next:** obtain CI validation for PR #195's new `db:demo` identity gate, keep the PR draft until exact-head checks pass, and preserve the separate runtime guard in PR #193.
+
+---
+
+## Latest continuation — 30 November 2026 (PR #195 green; runtime DB and direct CLI follow-up)
+
+- PR #195, `hardening/local-uat-connected-db-identity`, remains OPEN / DRAFT / UNMERGED against `develop`. Code head `79b6c57e9514aa179bdcf48ee8e400f75576a326` passed exact-head PR CI run #1948 (`46437099728`) with all 10 mandatory jobs green: Mobile, Lint & Typecheck, Web/Admin Tests, Unit/Coverage, Migration Full Apply, Boundary Lint, Integration Tests, Contract Spec & Codegen, Build, and Container Build & Smoke. k6 and staging release were skipped by policy. The later branch commit `b15c80dca35269bd47f4dd103681f10b191f87da` only records project memory with `[skip ci]`; it does not change code. Vercel admin preview succeeded; Vercel web preview was rate-limited by the free-plan deployment quota, not a GitHub Actions failure.
+- PR #195's 11 direct PostgreSQL M5/M6 UAT scripts now use one persistent pg.Client and verify actual database, login/effective role and server address before any direct SQL. Private non-loopback server addresses require exact `SCS_UAT_EXPECTED_DB_SERVER_ADDRESS`; public, unpinned and mismatched addresses fail closed. The test suite now isolates the address-pin environment between suites, and the Docker IP export example is valid shell syntax.
+- Continued source-only review of the central runtime DB constructor. On the develop snapshot, `DatabaseService` uses `resolveDatabaseUrl` and creates the application Pool plus a development/test bootstrap Pool for automatic migrations/RBAC seed; the URL resolver alone does not reject remote development/test targets. This specific runtime path is already addressed by separate draft PR #193 through `runtime-database-target.ts`: explicit environment match, local host allowlist, exact database path/role, and connected identity checks on both runtime and bootstrap connections. PR #193 code head `73b0561205246c6e0fa9242cdd748d7449922a5c` passed all 10 mandatory CI jobs in run #1925 (`46380102901`); latest branch head `043379f6013bd1f7ba47b7d975d5e8fb9263bbca` is a memory-only `[skip ci]` update. PR #193 is currently reported non-mergeable/dirty and 4 commits behind current develop; resolve/rebase its branch before any merge consideration. Do not duplicate its implementation in another PR.
+- Bounded direct DB entrypoint follow-up: `migrate-pg.ts`, `seed-pg.ts`, and `reset-pg.ts` use the shared CLI target/connected identity guards; `bootstrap-staging.ts` only orchestrates the separately guarded CLIs; `pg-proxy.ts` requires the local Docker endpoint guard; `catalog-import-cli.ts` only validates/generates workbooks and does not connect to DB; legacy `src/scripts/seed.ts` is a fail-closed retired stub. `db:demo` is a distinct Docker-exec/psql write path, guarded by local Docker context, development/test environment, `SCS_UAT_CONFIRM=true`, `SCS_DEMO_SEED_CONFIRM=true`, and fixed container/database/role values. It does not yet perform a SQL identity assertion itself; assess whether to add one before treating all indirect DB writers as fully closed. This is a bounded pass, not an exhaustive audit of every source file/dynamic factory.
+- Rechecked the outbox boundary via the working ownership inventory and PR #192: atomicity follow-ups cover catalog publication, inventory adjustments/transfers, merchant verification, pricing, reviews and carrier webhook retry persistence. `OutboxDispatcher` remains writer-only; `ShippingCarrierWorker` remains sole owner of `shipping.carrier.*`; unsupported non-carrier events remain pending until an explicitly owned delivery adapter is implemented. No generic poller or worker was enabled.
+- No database was contacted or queried; no UAT/demo script, migration, seed, reset, staging/production action, deployment, provider call, worker activation or release was performed. PR #192/#193/#190/#138 remain separate draft review units; do not merge automatically or promote develop to main.
+
+**Next:** assess the `db:demo` psql identity assertion as a bounded safety improvement; reconcile PR #193's base drift/merge conflict; preserve PR #195 as a separately validated draft. Continue batching meaningful source changes and avoid redundant CI.
+
+---
+
+## Latest continuation — 30 November 2026 (currency callsite audit expanded; exact-head CI rechecked)
+
+- Refreshed GitHub state: `develop` is at `24582342c52ee922af7c2bdfa694fc783a05bf49`. The immediately preceding code head `88b65859f0cb7e278df359a81432b9d0bc817097` passed develop CI run #1912 / `46361513111` with all 10 mandatory jobs green: Lint & Typecheck, Mobile, Migration Full Apply, Boundary Lint, Unit/Coverage, Web/Admin Tests, Integration Tests, Build, Contract Spec & Codegen, and Container Build & Smoke. k6 and staging release were skipped by policy. The two commits after that validated code head are documentation-only checkpoint/audit updates marked `[skip ci]`; no code changed after the green run.
+- Rechecked exact PR code-head CI: PR #192 code head `db5719fe3beb0e75c7219cd595e2a03e5876b6cf` run #1915 / `46373516343` passed all 10 mandatory jobs; PR #193 code head `73b0561205246c6e0fa9242cdd748d7449922a5c` run #1925 / `46380102901` passed all 10 mandatory jobs. Their latest PR heads are docs follow-ups `f691ff79642ec07efa7054c776638a26749cdcb7` and `043379f6013bd1f7ba47b7d975d5e8fb9263bbca` respectively. Both PRs remain OPEN / DRAFT / UNMERGED and are separate review units; do not merge either automatically.
+- Extended `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md` with bounded web/API writer-reader evidence. New confirmed examples: web offer creation and price-list creation still use `*100`; product studio previews `/100`; shipping settings accept halala integers; cart/checkout rely on the shared fixed-`/100` formatter; API cart/order/pricing/payment/return/shipping services propagate integer minor amounts without currency-scale conversion; payment, order, pricing and financial schemas persist currency but no per-record scale; settlement adjustment contains a fixed 1000-minor threshold annotated as $10.00 in cents. The buyer and merchant return detail pages both divide refund amounts by 100 and hard-code SYP, a separate multi-currency UI correctness issue. Audit remains explicitly bounded, not an exhaustive code search or DB audit. No code or data was changed.
+- PR #190 remains OPEN / DRAFT / UNMERGED because the ISO 0/2/3 scale change is incompatible with these existing writers/readers and lacks a legacy-data/scale snapshot plan. PR #175 remains closed as superseded. PR #138 remains OPEN / DRAFT / UNMERGED and must never be merged wholesale.
+- Develop is 526 commits ahead and 0 behind main per the latest compare. This is not a release authorization. Do not promote develop to main; preserve the release boundary. Current commit combined status also shows Vercel web/admin preview failures caused by the free-plan deployment-rate limit; these are external preview-provider failures, not GitHub Actions CI failures.
+- No database query, staging access, migration, seed, reset, grant/ACL/RLS change, deployment, restart, provider call, worker activation or release was performed. No CI was dispatched for the docs-only updates.
+- Next: continue the remaining money writer/reader inventory (including admin/mobile, promotions/discounts, tax and DTO/client adapters); separately assess the local UAT connected-session identity hardening candidate; keep PR #192/#193 separate for review; do not unblock PR #190 without an explicit canonical money-unit and historical compatibility decision.
+- Additional audit pass completed after the prior checkpoint: active mobile `formatMinor` remains fixed `/100`; mobile offer create/edit uses `*100` and `/100`; mobile cart/checkout/order/refund surfaces use that formatter. Admin commission, settlements, settlement adjustments, payments/refunds and offer KPI/trend views also use fixed `/100`; admin payment/refund views default missing currency to SYP and return details divide by 100. These findings are recorded in the same currency compatibility audit. The active `mobile/` tree was inspected; archived `.m73b6-scratch/` content was excluded. The scan is still bounded and does not claim exhaustive coverage of every DTO, API adapter, promotion/discount/tax path.
+
+---
+
+## Latest checkpoint — 30 November 2026 (PR #190 CI green; money-scale merge hold)
+
+- Branch ancestry: main history is now integrated into develop via merge commit `9d15b4d9f8d45e7d36bedd297219d44e713ec090`; latest comparison is develop 517 commits ahead, 0 behind main. Develop's newer `ci.yml` and dispatch workflow were preserved; this is not a promotion to main.
+- PR #190 (`feat/reference-data: add ISO country and currency selectors`) is OPEN / DRAFT / UNMERGED, clean replacement for closed PR #175. Exact PR CI run #1882 (`46311692033`) completed SUCCESS with all 10 mandatory jobs passing; k6 skipped as expected. Its 249-country / 155-currency datasets match exactly between web and mobile. Do not merge: global ISO 0/2/3-decimal formatting and selected writes would reinterpret existing fixed-`/100` values and leave other web/mobile price writers on `*100`. The money-scale compatibility audit is `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md`; PR #190 contains a detailed review comment and remains draft until the platform-wide scale policy and legacy-data plan are resolved.
+- PR #175 is CLOSED as superseded, not merged. PR #138 remains OPEN / DRAFT / UNMERGED and must never be merged wholesale.
+- Main manual DB audit workflow is guarded with the dedicated read-only URL, exact database/role/approval, CA TLS and immutable reviewed audit source. Both main and develop workflows now invoke `pnpm --filter @scs/api exec tsx scripts/audit-db-access.ts` (the previous `pnpm db:audit-access` command did not exist). No manual workflow was dispatched.
+- K6 smoke is gated on `K6_SMOKE_BASE_URL`; script uses `/v1/healthz` and strips trailing slashes. The previous false localhost connection-refused run was superseded. No external/staging endpoint was configured.
+- Direct CLI target hardening in develop includes migration/RBAC/catalog, read-only audit/ledger, staging bootstrap, local/test-only reset-pg, local/test bootstrap-token exact target, and exact local admin-bootstrap target. Tests cover local/test target policies. No token/admin user/reset was executed.
+- CI: PR #190 #1882 green (10/10 mandatory). Develop #1897 (`46312827092`) has Lint/Typecheck, Mobile, Web/Admin, Migration Full Apply and Boundary Lint green; Unit/Coverage and Integration were still running at last check. Latest develop #1901 (`46313379360`) is queued for the project-memory checkpoint commit and should validate the current tree after #1897. Main #1898 (`46313037020`) has Lint/Typecheck, Mobile, Web/Admin, Migration Full Apply and Boundary Lint green; Unit/Coverage and Integration were still running. Verify the newest run before marking main CI complete.
+- No reviewers required. No staging DB query, migration, seed, reset, grant/ACL/RLS change, deployment, restart, provider call, worker activation or release. Staging release remains hard-disabled. Do not promote develop to main yet.
+
+---
+
+## Latest continuation — 30 November 2026 (branch ancestry reconciled; CLI and CI hardening)
+
+- Merged the reviewed `main` history into `develop` twice with no tree-content change, preserving the newer `develop` files and safeguards. Latest merge commit: `9d15b4d9f8d45e7d36bedd297219d44e713ec090`. GitHub compare now reports `develop` 517 commits ahead of `main`, 0 behind; main is an ancestor of develop. This is history reconciliation only, not promotion of develop into main. Do not merge/promote the 517-commit develop tree to main yet.
+- Main and develop manual read-only DB audit workflows now use the dedicated `STAGING_READ_ONLY_AUDIT_DATABASE_URL`, exact staging audit database/role/approval, and CA TLS. Main pins the reviewed audit source commit `91165090639405e4d2aca4b0eb0f4906a2464a31`; develop checks out the immutable dispatch commit. Corrected the invocation on both branches to `pnpm --filter @scs/api exec tsx scripts/audit-db-access.ts` (there is no `db:audit-access` package script). Neither workflow was dispatched.
+- K6 CI now runs only when `K6_SMOKE_BASE_URL` is configured. The previous main run's smoke failed because the runner had no API at localhost:3000; the script now calls `/v1/healthz` and trims trailing slashes. No external/staging endpoint configured or used.
+- G-002 direct CLI target controls now include: migration/RBAC/catalog CLIs; read-only audit and ledger verifier; staging bootstrap scripts; `reset-pg.ts` local/test-only exact DB/role guard; `bootstrap-issue-token.ts` local/test exact-target guard plus staging-specific guard; and `create-admin-user.ts` exact local DB/role guard. Local bootstrap token integration tests use their disposable Testcontainers DB/role. No token/admin user/reset/database action was executed.
+- Main workflow correction commits: `bb0d2d6c4a045bfb9298c73c16e39071f0e69b37` (read-only credential/vars) and `c483db6d598cda2c7d2d9471c40c00aa31c3b3ae` (immutable audit source pin); later main/develop commits fix the CLI invocation and k6 gate.
+- CI status at this checkpoint:
+  - PR #189 exact head CI #1866 passed all 10 mandatory jobs and was merged to develop.
+  - Develop run #1881 (`46311572681`) passed all 10 mandatory jobs for the earlier reset-target batch; k6 and staging release were skipped.
+  - Develop run #1897 (`46312827092`) has Lint/Typecheck, Mobile, Web/Admin, Migration Full Apply and Boundary Lint passed; Unit/Coverage and Integration were still in progress. It covers the bootstrap-token and local admin target hardening.
+  - Latest develop run #1900 (`46313115302`) is queued on merge commit `9d15b4d...`, including the manual audit CLI invocation correction; wait for it before treating the final develop state as green.
+  - Main run #1898 (`46313037020`) has Lint/Typecheck and Mobile passed; Unit/Coverage, Integration, Migration Full Apply, Web/Admin and Boundary Lint were in progress. It includes the main workflow and K6 fixes.
+  - Draft PR #190 run #1882 (`46311692033`) has all jobs passed except Container Build & Smoke still in progress; k6 was skipped. Regardless of CI, PR #190 remains blocked from merge by the money-scale compatibility finding.
+- PR #175 is CLOSED as superseded, not merged. Its 12-file ISO selector feature is preserved in clean draft PR #190 based on develop. Web/mobile reference datasets were cross-checked: 249 unique country codes and 155 unique currency codes with exact label/precision parity.
+- PR #190 remains OPEN/DRAFT/UNMERGED. The currency audit `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md` identifies fixed-`/100` legacy storage/write paths, global formatters, missing per-record scale snapshots and incomplete offer/price-list writers (including `apps/web/src/app/merchant/pricing/page.tsx`, mobile offer-detail and price-list editors). Do not merge ISO-specific scaling until the canonical fixed-2 vs ISO scale contract and historical compatibility plan are resolved. No database query was run.
+- PR #138 remains OPEN/DRAFT/UNMERGED and protected; never merge wholesale. No reviewers required. Staging remains untouched: no DB query, migration, seed, reset, grant/ACL/RLS change, deployment, restart, provider call, worker activation or release. The staging release trigger remains hard-disabled.
+- Next: finish CI #1897/#1900 and main #1898; keep PR #190 draft until the money-scale design is resolved; continue bounded G-002/outbox source audit. Do not promote develop to main yet. User requests autonomous progress without routine per-step confirmation.
+
+---
+
+## Latest continuation — 30 November 2026 (G-002 CLI target closure and currency precision hold)
+
+- Default-branch manual audit workflow corrected: `.github/workflows/db-access-audit.yml` on `main` now uses `STAGING_READ_ONLY_AUDIT_DATABASE_URL`, explicit `SCS_ENVIRONMENT=staging`, exact read-only database/role/approval variables, verified CA TLS, and pins the reviewed audit implementation to immutable commit `91165090639405e4d2aca4b0eb0f4906a2464a31`. Commits: `bb0d2d6c4a045bfb9298c73c16e39071f0e69b37` and `c483db6d598cda2c7d2d9471c40c00aa31c3b3ae`. No manual audit dispatched; no DB connection.
+- Legacy direct reset gap fixed: `apps/api/infra/drizzle/reset-pg.ts` is now development/test only, loopback/explicit local-container host only, exact URL DB path, exact role, exact destructive confirmation, and same-session database/session/effective-role validation. Policy extracted to `reset-target-safety.ts` with tests. No reset executed.
+- Bootstrap token CLI local/test gap fixed: `bootstrap-issue-token.ts` now reuses the exact local/test `resolveDatabaseCliTarget` and `assertConnectedDatabaseCliTarget` policy before issuing; integration tests configure their disposable Testcontainers DB/role explicitly. Staging retains its separate bootstrap approval/TLS guard; production retains its explicit confirmation and non-privileged identity checks.
+- Local UAT admin bootstrap tightened: `create-admin-user.ts` now requires exact local database/role/confirmation and verifies the connected identity using the shared target guard. It remains development/test only. No admin token/user was created.
+- K6 CI repair: the main-branch k6 job previously failed because the runner had no API listening at `localhost:3000` (600/600 checks failed with connection refused). It now runs only when repository variable `K6_SMOKE_BASE_URL` is configured; `infra/load/smoke.js` uses the actual versioned `/v1/healthz` endpoint and normalizes trailing slashes. This prevents false failures and keeps the load test opt-in until a real authorized endpoint is configured. No staging URL was supplied.
+- Currency selectors: stale PR #175 is CLOSED as superseded (not merged). Clean replacement PR #190 is OPEN/DRAFT and rebased onto current develop. Its 249 country and 155 currency datasets match between web/mobile, but the ISO-specific money scaling is blocked: the platform has historical fixed-`/100` and `*100` write/read paths, and schemas do not snapshot a per-record scale. See `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md`. Do not merge PR #190 until fixed-2 vs ISO scale policy, all monetary write/read paths and legacy rows are reconciled. No database query or historical data audit was performed.
+- PR #190 CI run #1882 (`46311692033`) has passed Lint/Typecheck, Mobile, Boundary Lint, Web/Admin Tests, Migration Full Apply and Unit/Coverage; Integration Tests were still in progress at last check. The PR remains draft regardless of CI result because of the money-scale blocker.
+- Develop CI run #1881 (`46311572681`) passed Mobile, Lint/Typecheck, Integration Tests, Migration Full Apply, Web/Admin Tests, Unit/Coverage and Boundary Lint; Build, Container Build/Smoke and Contract Spec/Codegen were still in progress at last check. Latest consolidated develop run #1895 (`46312663665`) is pending for head `1f4c04ec089884fcb5b2234daabb763f6518234c`, which includes the complete reset/bootstrap/admin/k6 source batch. Older intermediate runs were superseded/cancelled by the develop concurrency queue; do not count them as final validation.
+- Main CI run #1876 was superseded after the k6 failure and workflow correction. Latest main run #1894 (`46312659465`) is queued on `6c2bf5a469705009752cd88aa71849ac450e3230`; verify it before treating the default-branch workflow/K6 repair as validated. Vercel preview checks remain external free-plan rate-limit failures and are not GitHub Actions failures.
+- Branches remain diverged; latest compare before the newest workflow commits showed develop 510 commits ahead and main 6 commits ahead. Do not merge develop wholesale into main. Reconcile the small main-only workflow history deliberately and prepare a separate clean release diff only after all release prerequisites.
+- PR #138 remains OPEN/DRAFT/UNMERGED and protected; never merge wholesale. No reviewers required. No staging DB query, migration, seed, reset, grant/ACL/RLS change, deployment, restart, provider call, worker activation or release was performed. The staging release trigger remains hard-disabled.
+- Next: finish/inspect CI #1895 and #1894; continue the source-level money scale write/read inventory; keep PR #190 draft; continue bounded G-002 direct entrypoint and outbox caller audit. User requests autonomous progress without per-step approval; do not ask for routine intermediate confirmations.
+
+---
+
+## Latest continuation — 30 November 2026 (default-branch audit workflow and direct reset hardening)
+
+- Verified the latest develop commit before this checkpoint was `91165090639405e4d2aca4b0eb0f4906a2464a31`; GitHub Actions push run #1870 (`46302837245`) completed SUCCESS. The PR #189 merge commit's Vercel admin/web checks later changed from pending to SUCCESS. The PR #189 exact-head CI #1866 remained green (10/10 mandatory jobs).
+- Reviewed the manual `.github/workflows/db-access-audit.yml` on default branch `main`. It had a concrete credential/policy mismatch: it supplied `STAGING_DATABASE_URL` (migration credential), omitted `SCS_ENVIRONMENT` and the exact read-only audit database/role/approval variables, and therefore could not satisfy the guarded `db:audit-access` CLI. It also checked out mutable `develop`.
+- Corrected the main workflow in two commits: `bb0d2d6c4a045bfb9298c73c16e39071f0e69b37` switches to `STAGING_READ_ONLY_AUDIT_DATABASE_URL`, supplies the explicit staging/read-only database, role and approval variables, and validates them before invocation; `c483db6d598cda2c7d2d9471c40c00aa31c3b3ae` pins the reviewed audit implementation to immutable develop commit `91165090639405e4d2aca4b0eb0f4906a2464a31`. The staging environment gate and CA verification remain. No manual audit was dispatched and no DB connection was made. Main CI for the corrected workflow must be checked before calling it validated.
+- Expanded the direct PostgreSQL entrypoint review. `check-merchant-rbac.ts` already uses the exact staging read-only audit target helper, verified CA, same-session role/database/TLS checks, READ ONLY transaction and audit actor. `check-staging-users.ts` now returns only aggregate counts by status and organization role (no PII), and uses the same exact target helper/READ ONLY actor context. Earlier notes calling these unguarded or PII-printing are superseded.
+- Found a separate destructive legacy direct entrypoint, `apps/api/infra/drizzle/reset-pg.ts`, that still accepted `SCS_ENVIRONMENT=staging` plus a database-only approval and did not verify the exact connected role. It is not the package's `db:reset` command (that uses `reset.ts` and local Docker guard), but it remained manually invokable. Hardened it to development/test only, local PostgreSQL hosts only, exact URL database path, explicit expected role, exact destructive confirmation, and same-session database/session/effective-role verification. Extracted the pre-connect policy to `reset-target-safety.ts` and added unit tests for allowed local/test targets, staging/production denial, remote-host denial, database mismatch, missing role and incorrect confirmation. No reset was executed.
+- Latest grouped develop source/test changes: reset-pg hardening commit `858207aefaeebff8f0445a14267a35601b236ec8`; policy helper `4b9ba18c1c53fc75888b586fc195a2038fd909cb`; reset entrypoint refactor `f47ab0afae3e1cfcc99707972fd4bbee33cc0622`; tests `50154d20d2de4cdbbd48e5fac6c9fe15b49653b3`. Consolidated develop CI run #1875 (`46311207595`) was queued behind earlier run #1872 at checkpoint time; inspect the newest run after queue completion. Earlier per-push runs #1873/#1874 were cancelled as expected by concurrency. Do not treat any of them as final validation.
+- Branch comparison remains diverged: develop is 495 commits ahead and 4 behind main. The four main-only commits are associated with the default-branch audit workflow entrypoint; do not merge develop wholesale into main. The default-branch workflow was patched in place, preserving the separate release boundary. Do not promote the 495-commit develop tree until the four-commit history and release diff are intentionally reconciled.
+- PR #138 remains OPEN/DRAFT/UNMERGED and protected; never merge wholesale. PR #175 remains OPEN/DRAFT/UNMERGED and its feature branch is 157 commits behind develop; inspect its 12-file ISO reference-data change against current develop before deciding whether to cherry-pick, rebase, close as already implemented, or create a clean focused PR. Its existing CI run #1724 passed on its old head, not on current develop.
+- Staging remains untouched: no DB connections, SELECT audit, migration, seed, reset, grant/ACL/RLS change, provider call, worker activation, deployment, restart or release. Staging release remains hard-disabled. Do not configure credentials/roles or dispatch the audit without the user's separate explicit approval.
+- Next: validate the latest develop and main CI runs; finish the direct PostgreSQL source/indirect-factory inventory; reconcile PR #175's actual behavior with current develop; keep main promotion held until a clean release diff and authorization are established. User requests autonomous progress without per-step approval; avoid redundant CI and no reviewers are required.
+
+---
+
+## Latest continuation — 29 November 2026 (PR #189 merged to develop; main promotion held)
+
+- Refreshed GitHub state: PR #182 was already squash-merged to `develop` at `b6a575033f870259efd52e509449a0a0463bdf75` (2026-11-29 10:00:35Z). Its earlier OPEN/DRAFT checkpoint is superseded.
+- PR #189, `fix(db): enforce migration and seed CLI target policies`, was OPEN, non-draft and mergeable against current develop. Exact head `ceb2cbb774ba5056ef063b58d63465d25d86d5b1`; consolidated GitHub Actions run #1866 / `46297475363` passed all 10 mandatory jobs: Lint & Typecheck, Mobile, Boundary Lint, Web/Admin Tests, Unit/Coverage, Migration Full Apply, Integration Tests, Container Build & Smoke, Build, and Contract Spec & Codegen. k6 and Trigger Staging Release were skipped. Vercel web/admin checks on the PR head failed only because the free-plan build rate limit was reached; these are external preview checks, not GitHub Actions failures.
+- Merged PR #189 by squash to `develop` at `372343fffa13b91042bf86a4f24a7b4c142e1c8b` (2026-11-29 19:46:33Z). The merge included the purpose-specific migration/RBAC-seed/catalog-seed target guard, exact DATABASE_URL target checks, session/role/TLS and privilege checks, CI disposable DB policy, release pre-validation and migration 0078. CI #1866 validated the exact PR head before merge.
+- Release safety verified in the merged CI workflow: `trigger-staging-release` has an explicit `if: false && ...` hold. No staging release, database connection, migration, seed, reset, deployment, provider call or worker activation was executed. Do not configure missing staging credentials/roles or enable the release path without separate explicit authorization.
+- Post-merge combined status on `372343f...` currently exposes only Vercel web/admin checks as pending; the GitHub Actions PR run was green. The connector did not surface a push-triggered Actions run for the merge commit yet. Recheck develop CI before treating post-merge validation as complete.
+- Current `develop` compared with `main`: diverged, 492 commits ahead and 4 commits behind (compare result reports 492 total commits and 300 changed paths). Do NOT merge develop into main now. First reconcile the four main-only commits against develop, establish a clean/intentional release diff, validate exact develop CI and staging authorization/runtime evidence, then prepare a separate release PR/merge.
+- PR #138 remains OPEN / DRAFT / UNMERGED and non-mergeable (1,944 changed files); preserve it and never merge wholesale. Continue extracting only proven missing behavior; do not reimplement features already merged.
+- PR #175 remains OPEN / DRAFT / UNMERGED as a separate reference-data change; recheck its base/head and exact CI before considering it.
+- Next: recheck post-merge develop Actions, continue the next bounded G-002 evidence item from source without touching staging, and update this checkpoint. Keep CI consolidated; no reviewers are required. No main promotion, database/staging mutation, migration execution, deployment, restart, worker activation or release is authorized by this merge.
+
+---
+
+## Latest continuation — 29 November 2026 (G-002 complete at source level)
+
+- Static FK reconciliation is complete at source level: 186 SQL REFERENCES tokens - 3 comment mentions = 183 SQL DDL clauses; remove the redundant 0061 no-op = 182 effective migration-introduced FK edges; four migration-owned edges omitted from inline Drizzle because of module cycles (0025 product_type_id, 0059 refunds.return_request_id, 0059 refunds.dispute_id, 0042 shipments.shipping_method_id) = 178, matching 178 Drizzle .references() calls across 25 modules.
+- Added a comment-only clarification above `shipments.shipping_method_id` in `apps/api/src/modules/orders/shipment.schema.ts` documenting migration 0042 ownership and why the field remains a plain UUID. Commit `ed7a2aef8df94fa334df060a72b04f9aaa976b33`. No runtime/schema/DB behavior changed.
+- PR #182 remains OPEN / DRAFT / UNMERGED, mergeable=true, 4 changed files; base develop remains `fc5e077e8043926db65732f3f6f1bcf204a5997e`. No CI run was dispatched for the docs/comment-only work.
+- Live catalog parity remains unverified; the old 182-FK catalog snapshot is historical and has not been refreshed. Do not claim live DB equals migration source.
+- PR #138 remains OPEN / DRAFT / UNMERGED and preserved; never merge wholesale. Do not reimplement already merged features. No DB operations, migrations, staging changes, provider calls, worker activation, Render mutation, deployment, restart or release.
+- Next: move to the next bounded G-002 evidence item, keeping the read-only DB boundary. If a fresh live catalog check is needed, require explicit authorization for a SELECT-only audit. Avoid redundant CI; no reviewers required.
+
+---
+
+## Latest continuation — 29 November 2026 (G-002 FK count reconciled)
+
+- PR #182 remains OPEN / DRAFT / UNMERGED against `develop`; branch `audit/g002-migration-constraint-crosswalk-20261129`.
+- Full-tree static inventory at develop baseline `fc5e077e8043926db65732f3f6f1bcf204a5997e`: 77 migrations, 25 schema modules; 186 SQL REFERENCES tokens; 3 comment mentions; 183 SQL DDL clauses; one 0061 redundant no-op; 182 effective migration-introduced FK edges; 178 Drizzle inline references.
+- The exact difference is reconciled by four intentionally migration-owned FK edges omitted from inline Drizzle because of module dependency cycles: 0025 products.product_type_id; 0059 refunds.return_request_id; 0059 refunds.dispute_id; and 0042 shipments.shipping_method_id. The 0042 edge was previously misclassified as inline-matched; shipment schema keeps the field plain UUID and shipping schema imports shipments, so a reverse runtime import would create a cycle.
+- Static source count is reconciled exactly: 182 effective FK edges - 4 migration-owned omissions = 178 Drizzle .references() declarations. Live catalog parity remains unverified; historical catalog snapshot not refreshed.
+- PR #138 remains preserved and must never be merged wholesale. Do not reimplement develop features. No DB operations, migrations, staging changes, CI, deployments, worker activations or releases.
+- Next: consider a comment-only source clarification for shippingMethodId to document migration ownership; no reverse import or DDL change. Keep PR #182 draft and avoid unnecessary CI.
+
+---
+
+## Latest continuation — 29 November 2026 (G-002 count correction)
+
+- PR #182 remains OPEN / DRAFT / UNMERGED against `develop`. Its G-002 audit branch has been refreshed with a full-tree static recount.
+- Fresh exact-baseline inventory (`fc5e077e8043926db65732f3f6f1bcf204a5997e`): 77 SQL migrations, 25 Drizzle schema modules; 186 SQL REFERENCES tokens, three comment mentions, therefore 183 SQL DDL REFERENCES clauses; 178 Drizzle `.references()` calls; no `foreignKey()` calls. This supersedes the earlier 182/179 count in the audit document.
+- Migration 0061's redundant IF NOT EXISTS reference is a textual DDL clause but a no-op after 0059. Excluding it leaves 182 migration-introduced declarations. Three known migration-owned edges are intentionally omitted from inline Drizzle; one additional SQL-only edge remains to identify before reconciliation. Do not infer a defect or change schema from arithmetic.
+- Migration 0059 object mapping was corrected: all deferred FKs are now included; exact source lines are in the G-002 audit doc/checkpoint.
+- PR #138 remains OPEN / DRAFT / UNMERGED and preserved; never merge wholesale. Do not reimplement features already on develop. No database operations, staging changes, CI runs, deployments, worker activations or releases.
+- Next task: compare the exact table/column identity of every SQL FK against all 178 Drizzle declarations, find the one remaining SQL-only edge, and verify alter/drop history. Keep PR #182 draft; no CI until a meaningful code/test batch.
+
+---
+
+## Latest continuation — 29 November 2026 (PR #182 G-002)
+
+- PR #182 is OPEN / DRAFT / UNMERGED against `develop` at `fc5e077e8043926db65732f3f6f1bcf204a5997e`; audit branch `audit/g002-migration-constraint-crosswalk-20261129` head was `7266fa27acb4bde2375585f6a84e2ea42d374220` before this checkpoint update. No CI was dispatched for the documentation-only work.
+- The 77-migration / 25-module source inventory and mapping is complete at a bounded source level. The global 179 SQL DDL REFERENCES vs 178 Drizzle .references() count remains unresolved; do not treat arithmetic as a schema defect.
+- Corrected the migration 0059 object crosswalk: all deferred FKs are accounted for; `fk_return_items_inventory` and `fk_return_requests_refund` had been omitted from the earlier short table. Exact lines and Drizzle mappings are in `docs/remediation/G-002-MIGRATION-DRIZZLE-CONSTRAINT-RECONCILIATION-2026-11-29.md` and `project-memory/PR182-G002-CHECKPOINT-2026-11-29.md`.
+- PR #138 remains preserved and must never be merged wholesale. Do not reimplement work already merged to develop. No database connection/query, migration, seed/reset/bootstrap, staging mutation, grant/default ACL/RLS change, provider call, worker activation, Render mutation, deployment, restart or release.
+- Next: finish the exact per-object global FK count ledger, including Drizzle-only declarations and later alter/drop history. Keep PR #182 draft; no CI until a meaningful source/test batch is needed. User prefers autonomous progress and minimal CI runs; no reviewers required.
+
+---
+
+## Latest checkpoint — 28 November 2026, CI #1758 complete
+
+- PR #181 branch: `docs/g002-postgres-entrypoint-audit-20261128`; latest verified head `c305539efe47d2242a5b2b2c210c412a6d943268`; base `develop` remains `5356cd182cb41fc8f2266a0b75eb60056c43675d`. Exact compare: 49 commits ahead, 0 behind, nine changed paths. PR has 49 commits, is OPEN, non-draft, unmerged, and GitHub reports mergeable=true. Last source/test head remains `803ce6fe9f5a13c31e62429297b5b89a52e15a9c`; commits after it are documentation-only.
+- Consolidated GitHub Actions CI #1758 / run ID `46175778823` completed SUCCESS on source/test head `803ce6fe9f5a13c31e62429297b5b89a52e15a9c`. All 10 mandatory jobs passed: Mobile, Lint & Typecheck, Unit Tests + Coverage Gates, Web/Admin Tests, Integration Tests, Migration Full Apply on disposable CI PostgreSQL, Boundary Lint, Container Build & Smoke, Contract Spec & Codegen, and Build. k6 Smoke and Trigger Staging Release were skipped. This is CI evidence, not staging-release authorization.
+- New read-only staging-user diagnostic guard and tests passed in the unit/coverage, lint/typecheck, and build campaign. It requires explicit staging environment, exact database and matching approval; verifies session/effective role, privilege/ownership flags and TLS; uses an explicit read-only transaction and audit actor; and emits aggregate counts only. No live database or diagnostic execution was performed.
+- Follow-up source review sampled `AutoCompleteWorker`, `PaymentProofCleanupWorker` / `cleanupStaleProofUploads`, `ReturnExpirationWorker`, `WorkerLeaseService`, `ShippingCarrierWorker`, and `OutboxDispatcher`: worker DB writes in these paths use worker/system actor context and the expected fencing/tenant boundaries. No new confirmed gap was found in this bounded sample; the full outbox caller graph remains incomplete.
+- Vercel admin/web preview checks remain external free-plan build-rate-limit failures. Do not retry previews; they are not GitHub Actions failures.
+- PR #181 remains unmerged while the separately recorded staging-release authorization gate remains unresolved. Do not infer release permission from CI.
+- PR #138 remains OPEN/DRAFT/UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; its preservation branch is identical. Do not touch or wholesale merge it. PR #175 remains separate. `develop` remains `5356cd182cb41fc8f2266a0b75eb60056c43675d`.
+- Direct PostgreSQL entrypoint inventory and OutboxDispatcher publisher caller graph remain provisional, not exhaustive. Continue source-level review of non-HTTP worker/schedule/listener/detached callback callers and indirect connection factories. Do not claim exhaustive coverage.
+- No DB connection/script execution, staging/shared DB write, migration, seed/reset/bootstrap, grant/default ACL/RLS change, Render mutation, deployment, provider call, credential change, worker activation or release operation was performed.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, outbox caller-chain coverage
+
+- Extended source review of `OutboxDispatcher.publish` callers across CatalogService/ProductGovernance, InventoryService, MerchantService, StoreMembershipService, ReturnsService/commission reversal/settlement adjustments, ReviewsService and DisputesService. Reviewed controller boundaries provide tenant actor context (method-level or class-level); selected service paths also explicitly establish user actor context. No new confirmed unscoped publisher was found in this sample.
+- The buyer refund-request and admin refund-approval payment endpoints remain the only confirmed gap in the reviewed HTTP publisher paths; PR #181 adds the interceptor to both and CI #1753 passed all mandatory jobs on that code/test head.
+- OutboxDispatcher remains intentionally non-polling: publish creates PENDING intent; no generic consumer, ack/retry adapter or worker was added. The broad caller inventory remains incomplete until direct service calls, detached callbacks, workers/schedules and all source files are covered.
+- Current branch tree compare: PR #181 branch is 23 commits ahead and 0 behind develop, with six changed files. PR #181 is open, non-draft, GitHub mergeable=true / mergeable_state=unstable. Vercel admin/web checks still fail solely due free-plan preview rate limit. CI #1753 succeeded; k6 and staging release were skipped. Keep merge gated by the separate release authorization policy.
+- PR #138 remains open/draft/unmerged; its source head and `preservation/pr138-remediation-2026-11-25` remain identical at `81f30f5c30654b233ef373c15fd3f2cb867aba01`. Do not touch or wholesale merge PR #138.
+- Direct PostgreSQL inventory now includes targeted extra local UAT/check scripts; remains provisional because full source-blob and indirect factory scan is not complete. `check-staging-users.ts` remains a sensitive read-only diagnostic candidate due to missing exact-target preflight and PII console output; no script was executed.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, expanded PostgreSQL entrypoint inventory
+
+- Extended the direct PostgreSQL audit by enumerating the current API tree (648 source files) and inspecting additional database/UAT/check scripts. Newly recorded direct constructors include `b1-migration-test.js`, `p311-migration-verify.js`, `check-merchant-rbac.ts`, `check-staging-users.ts`, M5/M6 UAT scripts, and `verify-staging-bootstrap-target.ts`.
+- B1/P311 migration harnesses are fixed-localhost disposable DB tools gated to development/test plus explicit UAT confirmation. M5/M6 scripts use the local UAT guard for DB/API/Redis hosts. `verify-staging-bootstrap-target.ts` uses the shared fail-closed staging guard and CA TLS.
+- `check-merchant-rbac.ts` and `check-staging-users.ts` require a CA-verified connection but lack explicit environment/database/role preflight and actor context. Both are SELECT-only. The staging-users diagnostic prints phone/email/full name, so record it as a sensitive manual-diagnostic hardening candidate (read-only exact-staging target gate + output minimization) before any shared staging use. No script was executed.
+- The inventory is still provisional: API tree enumeration is complete (648 source files), but exhaustive content/blob scan and indirect/dynamic connection factory search remain outstanding. Do not claim completeness.
+- PR #181 exact-head CI #1753 passed all mandatory GitHub Actions jobs. Vercel previews remain free-plan rate limited. PR #181 stays open; no merge because project memory retains a separate staging-release authorization gate. PR #138 remains protected and untouched.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, CI and source-crosswalk reconciliation
+
+- Exact-head CI #1753 / run ID `46163157475` completed SUCCESS on the payment refund actor-context correction; all mandatory jobs passed, including lint/typecheck, mobile, unit/coverage, integration, full migration apply on disposable CI PostgreSQL, boundary lint, web/admin, build, contract/codegen and container smoke. k6 and staging release were skipped by workflow conditions. This is CI validation only, not authorization for a staging release or database mutation.
+- PR #181 remains open against `develop`, source/test and audit branch `docs/g002-postgres-entrypoint-audit-20261128`. The buyer refund-request and admin refund-approval endpoints now apply `TenantDatabaseContextInterceptor`; focused metadata regression tests are included. CI #1753 passed this source/test head.
+- Vercel admin/web preview statuses remain external free-plan build-rate-limit failures; do not retry preview builds or classify these as failing GitHub Actions tests.
+- Reconciled stale G-002 migration crosswalk notes against current `develop`: the staging bootstrap helper already enforces exact DB + staging approval, session/effective role equality, rejects superuser/BYPASSRLS/CREATEROLE/CREATEDB, rejects public table/schema ownership and verifies TLS through `pg_stat_ssl`. The five mutating scripts also require CA material and set bootstrap actor context. No extra helper change is justified.
+- Corrected preliminary carrier-worker findings: tracking poller and create/cancel reconciliation paths already resolve authoritative store org and verify order/store equality; per-shipment writes, events, delivery bridge and retry outbox writes use the exact org-bound worker context, with retry rows carrying org/store. Global SKIP LOCKED claims remain separate platform-worker lease operations. Do not duplicate this implementation or cherry-pick stale worker changes.
+- Direct PostgreSQL constructor inventory remains provisional: GitHub tree confirms 648 API source files; exhaustive content/blob and indirect factory scan remains unfinished. Keep the report explicit about this limit. Generic OutboxDispatcher publisher caller graph also remains incomplete beyond reviewed controller/service spot checks.
+- PR #138 remains OPEN/DRAFT/UNMERGED and untouched; PR #175 remains separate. No reviewers requested. Do not merge PR #181 while the recorded staging-release authorization gate remains unresolved; merging to develop may trigger release workflow. No DB, staging, migration, seed/reset/bootstrap execution, grants/default ACL/RLS, Render mutation, deployment, provider call, credential change, worker activation or release was performed.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, payment refund actor-context correction
+
+- Continued from the G-002 source audit on PR #181; the branch remains based on current `develop` at `5356cd182cb41fc8f2266a0b75eb60056c43675d`. PR #138 remains OPEN/DRAFT/UNMERGED and untouched; PR #175 remains separate.
+- A focused source review found two authenticated payment endpoints missing `TenantDatabaseContextInterceptor`: `POST /payments/:id/refund` and `POST /admin/refunds/:id/approve`. Their service methods write payment events and outbox rows but do not create an actor context themselves. Transaction-client propagation alone is not actor attribution.
+- Added the existing tenant actor interceptor to both routes. Existing nested internal paths remain compatible: merchant-rejection refund creation already runs inside `OrdersService.rejectOrder`'s caller actor scope, and return-driven refund creation runs under `ReturnsController`'s class-level interceptor; identical nested actors reuse the active transaction.
+- Added a focused controller metadata regression test for both endpoints. The same PR now carries the source/test correction plus the updated G-002 audit evidence; one exact-head mandatory CI campaign should validate the combined change.
+- Remaining audit is still bounded: complete the non-HTTP outbox caller graph and exhaustive direct PostgreSQL Client/Pool source inventory. `PaymentsService.expirePayment` has no verified caller in this pass; do not infer a scheduler or activate any worker.
+- PR #181's Vercel preview failures were external free-plan rate limits; the earlier documentation-only branch had no GitHub Actions runs. This new source/test head should be judged only by its own exact-head CI. Do not rerun previews or dispatch duplicate CI.
+- Safety remains unchanged: no database connection/script execution, DB writes, migrations, seed/reset/bootstrap, grants/default ACL/RLS changes, Render mutation, deployment, provider call, credential change, worker activation or release. PR #138 source and preservation refs remain protected.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, migration crosswalk reconciliation
+
+- PR #181 remains open against `develop`: https://github.com/nabeel2323/scs-platform/pull/181. Audit document latest source commit before this memory update: `9e15d22cb9a06b1d0063524abcbe7a1500ca2079`.
+- Verified the existing `docs/remediation/G-002-MIGRATION-OBJECT-CROSSWALK.md` against current migration files: both its recorded baseline `c37c4d94f728b2806e7efb59d0380adb24472597` and current develop `5356cd182cb41fc8f2266a0b75eb60056c43675d` contain exactly 77 numbered migrations (0001–0077), with no added/removed/changed migration blobs. Existing static crosswalk remains applicable; do not repeat the same 77-file review. This does not prove live catalog/ledger/owner/ACL state.
+- Outbox spot checks: inventory, merchant verification, reviews, returns and settlement adjustment handlers inherit verified tenant interceptor actor context; return commission reversal/refund event and settlement adjustment event preserve transaction-client propagation. These sampled callers are not confirmed gaps. Continue with remaining publishers invoked from non-HTTP jobs/listeners/callbacks/direct service paths.
+- Direct PostgreSQL entrypoint audit has been expanded to bootstrap-token, read-only staging verifier and migration-ledger verifier. Inventory remains provisional until the complete source/call-graph scan is finished.
+- PR #181 has no GitHub Actions checks surfaced; Vercel admin/web statuses fail due free-plan preview rate limiting only. No code changed; do not retry previews or launch redundant CI. Keep PR open until merge-check status is known.
+- Next: finish remaining outbox publisher caller chains and the complete direct Client/Pool call graph; reconcile existing FK/ownership crosswalk against current service predicates; then implement only proven gaps in one source/test batch.
+- No database connection/script execution, DB writes, migrations, seeds, reset/bootstrap, grants/default ACL/RLS, Render, deployment, provider, credential, worker activation or release actions. PR #138 remains protected and untouched.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, outbox caller spot check
+
+- PR #181 remains open: https://github.com/nabeel2323/scs-platform/pull/181. Latest audit source commit: `efeae7adea936755b4a2b81dae6ae62d6ae55d92`; memory update follows this commit.
+- Outbox caller-chain spot checks confirmed actor context for inventory stock adjust/transfer/low-stock through class-level `TenantDatabaseContextInterceptor`; merchant verification through method-level interceptor; review creation through class-level interceptor; and returns/settlement-adjustment through class-level interceptor with explicit tx propagation for commission reversal and refund outbox writes. These sampled candidates are not confirmed actor-context gaps.
+- The interceptor awaits the full HTTP handler inside `DatabaseService.withActorContext`; `DatabaseService.db` resolves to the transaction-bound handle in that scope. Same-actor nested calls reuse the active transaction; actor changes fail closed.
+- Remaining outbox audit must focus on non-HTTP entrypoints, scheduled jobs, listeners, detached callbacks and direct service invocation. Do not assume every publisher is safe based on these samples.
+- PR #181 has no GitHub Actions run/checks surfaced. Two Vercel preview statuses fail only with the external free-plan deployment rate limit ("retry in 24 hours"); no app code changed. Do not retry previews or launch redundant CI. Leave the documentation PR open until required merge checks are available/mergeability is known.
+- Direct PostgreSQL inventory remains provisional pending exhaustive search of all 648 API source files and helper/import graph. See `docs/remediation/G-002-DIRECT-POSTGRES-ENTRYPOINT-AUDIT-2026-11-28.md`.
+- Next: finish the all-source direct Client/Pool search, trace remaining outbox publishers, then complete migration 0001–0077 ownership crosswalk. Only then prepare one bounded source/test PR for proven gaps.
+- Safety unchanged: no database connection/script execution, DB writes, migrations, seed/reset/bootstrap, grants/default-ACL/RLS, Render mutation, deployments, provider calls, credential changes, worker activation or release. PR #138 remains protected and untouched.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, follow-up audit pass
+
+- The direct PostgreSQL audit PR #181 is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/181. Current head after the expanded entrypoint inventory: `11c3e34803c725a936a4ea01f39780bf5802bdc0`.
+- Follow-up verified `src/scripts/bootstrap-issue-token.ts`: explicit environment, production confirmation, verified TLS and production-like role/ownership identity checks, plus bootstrap actor context. Also verified `check-staging-merchant-bootstrap.ts` as guarded, read-only staging verification; `verify-migration-ledger.mjs` as a direct Pool read-only verifier with optional CA and no local target/actor preflight in the reviewed file.
+- Do not misclassify `bootstrap-issue-token.ts` with weak seeders or the read-only staging checker as a mutating bootstrap. Helper modules that accept a PoolClient are not independent connection constructors.
+- The direct connection inventory remains provisional: 648 API source files exist; known scripts were checked but exhaustive search of every source blob and indirect factory remains outstanding.
+- Next: finish direct Client/Pool repository-wide call graph, then outbox publisher caller chain and migration 0001–0077 crosswalk. Only implement proven gaps in one bounded source/test batch; one consolidated CI.
+- No database or script execution, DB writes, migrations, seed/reset/bootstrap execution, grants/default-ACL/RLS changes, Render mutation, deployment, provider call, credential change, worker activation or release occurred. PR #138 remains protected and untouched.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, after 18:05 UTC
+
+- Read the current `project-memory/START-HERE.md` and the G-002 continuation record before proceeding. The prior carrier worker and credential actor-context integrations are complete; do not repeat them.
+- New read-only direct PostgreSQL entrypoint audit committed on branch `docs/g002-postgres-entrypoint-audit-20261128`: `docs/remediation/G-002-DIRECT-POSTGRES-ENTRYPOINT-AUDIT-2026-11-28.md`, commit `b444eff8a7e3e21a6d777654e0f42548bdfd17dd`.
+- Confirmed source-level assurance differences: API runtime `DatabaseService` enforces verified TLS and fatal production-like identity checks; `migrate-pg.ts` treats identity diagnostics as non-fatal and configures CA verification only when `PGSSLROOTCERT` is supplied; standalone platform/catalog seed CLIs also make CA optional and lack the same exact staging target/role guard. This is not proof of an active insecure connection; URL/environment TLS behavior must be verified without exposing secrets.
+- All five `bootstrap-staging-*` scripts reviewed call the shared fail-closed `assertStagingBootstrapTarget` and establish bootstrap actor context. The reset utility has separate explicit destructive target approvals. The read-only audit CLI has optional CA posture. Local create-admin utility has a development/test boundary and is not a staging tool.
+- Outbox dispatcher is a transactional writer only; no generic poller/consumer is active. Carrier event family remains exclusively owned by `ShippingCarrierWorker`. Caller-chain actor/transaction audit is still incomplete; publisher presence alone is not proof of context.
+- Current audit branch has a documentation commit only so far. Next: complete repository-wide direct `pg.Client`/`pg.Pool` and helper/import scan (including `src/scripts/bootstrap-issue-token.ts`), trace every production outbox publisher through controller/service boundaries, and finish migration 0001–0077 DDL/object ownership crosswalk. Then make one bounded source/test PR for proven gaps and one consolidated exact-head CI.
+- PR #138 remains OPEN/DRAFT/UNMERGED and protected. PR #175 remains separate. Do not merge/cherry-pick stale worker branch wholesale.
+- Safety unchanged: no DB connection or script execution during this audit; no shared/staging DB writes, migrations, seed/reset/bootstrap execution, grants/default-ACL/RLS changes, Render mutation, deployments/restarts, provider calls, credential changes, worker activation or release. CI success is not staging/release authorization.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, 18:05 UTC
+
+- PR #180 remains merged into `develop` by squash at `a56b77ba09a8e185c9ecdf8649d6602cb3a94143`.
+- Exact merge-commit push CI run #1750 (`46151002279`) is now complete: all 10 mandatory jobs passed — Lint & Typecheck, Mobile, Migration Full Apply, Unit/Coverage, Boundary Lint E6, Web/Admin, Integration, Contract Spec & Codegen, Container Build & Smoke, and Build. k6 Smoke and Trigger Staging Release were skipped. No staging release occurred.
+- `develop` has advanced two documentation-only commits beyond the #180 merge commit; no application-code delta was reported in that comparison.
+- Refreshed source review supersedes the older G-002 carrier-worker notes below: `carrier-shipment-tenant-context.ts` is present on current `develop`. Both `CarrierTrackingPoller` and `CarrierReconciliationService` now resolve authoritative `shipment.store_id → stores.org_id`, then verify `shipment.order_id → orders.store_id` inside an exact-org worker context. Their per-shipment updates, event inserts, retry outbox writes and delivery bridge use that resolved org. Global atomic claim/lease scans intentionally remain platform-worker operations. Provider calls remain outside DB actor transactions.
+- Webhook review: credential discovery uses a dedicated platform worker scope; token routes resolve one exact credential; legacy provider-only routes reject ambiguous credentials. Secret decryption, webhook-event writes, shipment routing, retry state and retry outbox writes use the credential's exact-org worker context. Outbox dispatcher consumer/nesting review is still outstanding.
+- Direct PostgreSQL source entrypoints already inventoried in the crosswalk: API `DatabaseService`; standalone `migrate-pg.ts`; `seed-pg.ts`; `seed-catalog.ts`; destructive `reset-pg.ts`; five staging bootstrap scripts; read-only `audit-db-access.ts`; local-only `create-admin-user.ts`; and `bootstrap-issue-token.ts`. `src/scripts/seed.ts` delegates to Drizzle and is not another direct pool. The remaining task is to verify exact paths/helpers and classify every script's target guard, TLS, identity, actor context and read/write scope; no script should be run.
+- An existing branch `fix/g002-carrier-worker-tenant-scope-20261128` contains an eight-commit carrier worker implementation/test series and is diverged from current `develop` (7 commits behind). It is not an open PR (#181 lookup returned 404). Do not merge/cherry-pick it wholesale; compare its eight commits against current source and retain only changes not already present.
+- PR #138 remains OPEN / DRAFT / UNMERGED at unchanged head `81f30f5c30654b233ef373c15fd3f2cb867aba01`; its preservation ref remains protected. The three-way extraction is final; do not bulk-merge or reimplement completed work. PR #175 remains a separate draft and is not part of G-002.
+- Next: finish outbox-dispatcher/consumer actor-context and direct-pg script/helper audit, reconcile the existing worker-scope branch against current `develop`, then prepare one bounded source/test PR only for a proven gap and run one consolidated exact-head CI. Do not trigger redundant CI or Vercel builds.
+- Safety: no shared/staging DB writes, migrations, grants/default-ACL/RLS changes, Render mutation, deployment/restart, provider call, credential rotation, worker activation or release. CI success is not staging/release authorization.
+
+---
+
+## Latest continuation checkpoint — 28 November 2026, 13:43 UTC
+
+- PR #180, `fix(security): bind carrier credential access to tenant workers`, is now **MERGED** into `develop` by squash.
+- Merge commit / new `develop` head: `a56b77ba09a8e185c9ecdf8649d6602cb3a94143`; exact source head: `d0c3639f0c3820fa44bbadbb9c8b62264cd62413`.
+- Exact-head PR CI run #1748 (`46147121948`) passed all 10 mandatory jobs: Lint & Typecheck, Mobile, Boundary Lint E6, Web/Admin, Integration Tests, Migration Full Apply, Unit/Coverage, Build, Container Build & Smoke, Contract Spec & Codegen. k6 Smoke and Trigger Staging Release were skipped.
+- PR #180 integrates six source/test files (184 additions, 57 deletions), carried forward from superseded PR #177 with the test-double type correction; no reimplementation. It enforces exact-org worker actor reuse for credential/configuration resolution and preserves the distinct null-org store-owner/webhook discovery scope before exact-org credential decryption.
+- PR #138 remains **OPEN / DRAFT / UNMERGED**, head `81f30f5c30654b233ef373c15fd3f2cb867aba01`, 1,943 changed files. Its source and preservation refs remain protected and untouched; never wholesale-merge, reset, force-push, delete or destructively rebase it. PR #175 remains separate and draft.
+- Push CI for the new develop merge commit is queued as run #1750 (`46151002279`); verify this exact commit's result before the next integration batch. Do not launch redundant CI.
+- Next read-only/source task after run #1750: complete the webhook/outbox actor-context caller inventory and full direct PostgreSQL Client/Pool entrypoint search; finish migration 0001–0077 DDL/FK/function/trigger/partition/object-owner/default-ACL crosswalk. Reconcile findings against merged PRs #170–#180; do not repeat completed carrier worker lineage or credential actor-context work.
+- Safety remains unchanged: no shared/staging database writes, migrations, grants/default-ACL/RLS changes, Render mutation, deployment/restart, provider call, credential rotation, worker activation or release. Do not treat CI success as staging/release authorization.
+
+---
+
+## G-002 worker-lineage review — tracking poller and reconciliation — 28 November 2026
+
+- Reviewed current `develop` source for `carrier-tracking-poller.ts`, `carrier-reconciliation.service.ts`, `shipping-carrier.worker.ts`, `DatabaseService.withActorContext`, the merchant `stores` schema and `OrdersService.processCarrierDelivery`.
+- Authoritative lineage is `shipment.store_id → stores.id → stores.org_id`, with an independent `shipment.order_id → orders.id` relationship that must also satisfy `orders.store_id = shipment.store_id`. Both FKs exist independently; they do not enforce this cross-row equality or establish org scope.
+- `ShippingCarrierWorker` already provides the stronger reference pattern: it resolves the store's authoritative org through `MerchantService.getStoreTenantContextForSystem`, checks optional outbox store/org metadata against that org, checks the order belongs to the shipment store, then binds subsequent order/shipment operations to a worker context with that exact `activeOrgId`. Global event claim/lease maintenance remains a platform-worker operation.
+- `CarrierTrackingPoller` currently claims globally under an unscoped worker context. It verifies order/store equality, but does not resolve/bind `stores.org_id`; its tracking-event inserts, delivered-after-cancel event/recovery writes, shipment status writes and delivery bridge all execute under an unscoped worker context. The delivery bridge calls `OrdersService.processCarrierDelivery`, which performs order, shipment, stock, event and outbox writes; it inherits the caller's actor transaction context where present.
+- `CarrierReconciliationService` likewise performs global create/cancel claim scans under an unscoped worker context, verifies only order/store equality, and executes recovered/deferred/escalated/cancel status writes under unscoped worker context. Retry scheduling inserts `shipping.carrier.create` outbox rows with `organization_id: null` and updates the shipment by ID; the downstream `ShippingCarrierWorker` resolves the authoritative org and validates the shipment/order/store lineage before provider side effects.
+- This is a distinct global-worker principal and tenant-write attribution gap, not a confirmed cross-tenant exploit: current SQL predicates include shipment/order/store IDs and RLS is not enabled. Do not infer that global queue claims must be tenant-scoped; separate platform-wide claim/lease operations from per-shipment business mutations.
+- Next bounded implementation: retain an explicitly named platform/system scope for global atomic claims; resolve each claimed shipment's authoritative store org and verify order/store lineage; perform all per-shipment updates, event inserts, retry/outbox attribution and delivery-bridge operations inside worker context bound to that exact org. Add unit/integration tests for missing store, order/store mismatch, wrong expected org, exact-org actor reuse and absence of unscoped tenant writes. Preserve atomic claim semantics, SKIP LOCKED, lease/backoff/idempotency and provider-call-outside-transaction behavior.
+- No code, DB, staging, Render, provider, worker activation, credential, grant, default-ACL, RLS, deployment or release changes were made in this read-only pass. PR #138 remains preserved; PR #175 remains separate. Group the implementation/tests and run one consolidated exact-head CI.
+
+## PR #178 merged — carrier tenant actor-context guard — 28 November 2026
+
+- PR #178 is MERGED into `develop`: https://github.com/nabeel2323/scs-platform/pull/178
+- Squash merge commit: `9a885762f3040b2761b352e999d1ccc21b396931`; reviewed head: `bc300e93572e9671680dec2d8ea911508e85b5fd`.
+- Exact-head CI run #1737 / GitHub run `46135480156` completed successfully: all 10 mandatory jobs passed (Lint & Typecheck, Mobile, Integration, Unit/Coverage, Boundary Lint E6, Web/Admin, Migration Full Apply, Container Build & Smoke, Contract Spec & Codegen, Build). k6 Smoke and Trigger Staging Release were skipped.
+- Source review covered all six changed files. Shared `assertCarrierTenantActorContext` permits active user/worker/system actors only when bound to the exact requested org; rejects null-org, mismatched-org and anonymous/authentication/bootstrap/audit contexts. Aramex retains separate store-owner discovery and org-bound credential/configuration scopes; no actor switching inside an active transaction.
+- This is actor/tenant contract hardening; no confirmed exploit was established. No staging DB, Render, provider, worker activation, credentials, grants, default ACLs, RLS, deployment or release operation occurred.
+- PR #176 remains merged at `f3e9105a075b9a5b37f6acd3469ec91eaa09d9f7`. PR #138 remains OPEN/DRAFT/UNMERGED and its preservation source/ref must remain untouched. PR #175 remains separate and OPEN/DRAFT/UNMERGED.
+- Next G-002 work is separate: complete carrier tracking-poller and reconciliation worker operation-to-table / shipment → order → store → organization lineage; define explicit scoped system-worker policy; review webhook/outbox actor nesting and direct PostgreSQL Client/Pool entrypoints. Group source/tests and run one consolidated exact-head CI. Do not broaden the merged PR #178.
+- Continue respecting the staging-release hold and do not perform DB/Render/deployment/provider/worker/RLS/grant/credential actions without their separate authorization.
+
+## G-002 carrier actor-context guard — PR #178 — 28 November 2026
+
+- PR #176 is merged to develop at `f3e9105a075b9a5b37f6acd3469ec91eaa09d9f7`; exact-head CI #1727 passed all mandatory jobs, including container smoke.
+- PR #178: https://github.com/nabeel2323/scs-platform/pull/178. Draft/open/unmerged, target develop. Branch `fix/g002-carrier-actor-context-guard-20261128`; current head `bc300e93572e9671680dec2d8ea911508e85b5fd`. One initial test fixture typing failure was fixed in a follow-up commit; exact-head CI run #1737 / GitHub run `46135480156` is now testing the corrected head.
+- On exact head `bc300e9`, lint, typecheck, format, Flutter analyze/tests, Web/Admin tests, Boundary Lint E6, and Migration Full Apply have passed. API unit/coverage and PostgreSQL integration remain in progress. Do not merge until those pass, and inspect Container Build & Smoke Test / contract-codegen / build once they start. Staging release and k6 are not expected.
+- PR #178 adds shared `assertCarrierTenantActorContext`: active user/worker/system contexts must be bound to the exact requested organization; null-org, mismatched-org, anonymous, authentication, bootstrap and audit contexts are rejected. Fresh calls open a dedicated org-bound worker transaction.
+- Aramex now constrains store-owner lookup to the current org when already in a tenant context. Unscoped store-owner discovery is permitted only on a fresh short worker transaction; the scope closes before org-bound configuration/credential lookup. Actor switching inside an active transaction remains forbidden.
+- This is contract hardening; no exploit was established. SQL predicates already include organization IDs. No staging DB, Render, provider, worker activation, credential, grants, default ACL, RLS or deployment operation was performed.
+- Further worker lineage review: `ShippingCarrierWorker.assertOutboxTenantMatchesShipment` verifies event store/org against authoritative store and verifies order.storeId equals shipment.storeId before provider side effects; subsequent shipment updates use the resolved org-bound worker context. The tracking poller and reconciliation service still perform global unscoped worker claims/order-store checks and several shipment updates by ID without a per-tenant actor context. Treat these as a separate G-002 worker/system-principal design and regression-test workstream; do not silently broaden PR #178.
+- PR #138 remains OPEN / DRAFT / UNMERGED and its preservation branch/source remain untouched. PR #175 remains OPEN / DRAFT / UNMERGED and separate.
+- Next: finish #178 exact-head CI; if green, source-review and merge to develop. Then continue G-002 tracking/reconciliation worker operation-to-table lineage, webhook/outbox nesting, direct PostgreSQL Pool/Client inventory and migration object/ownership crosswalk. Keep implementation grouped and avoid unnecessary CI campaigns.
+
+## PR #177 — carrier credential actor-context hardening — 28 November 2026
+
+- Draft PR: https://github.com/nabeel2323/scs-platform/pull/177
+- Branch: `fix/g002-carrier-actor-context-20261128`; exact head `1e79ebac50fb50109d254bca71b94bf7a805242f`; base `develop` at `246f1235bcaa89a7b40614cb65d39ac3ce5ff529`.
+- Source changes: carrier credential decryption, carrier configuration resolution and Aramex credential lookup now require an existing actor to be a `worker` with `activeOrgId` exactly equal to the requested org (including exact null-org equality for store-owner discovery). With no active actor, each helper establishes its own worker scope as before.
+- Tests added/extended for exact worker context, null-org user, mismatched worker, system/anonymous/authentication actors, null-org Aramex store-owner discovery, and tenant-bound Aramex credential lookup.
+- Callsite review: Aramex provider calls are made after short DB actor scopes have completed in ShippingCarrierWorker, CarrierTrackingPoller, CarrierReconciliationService and the shipment tracking route. Provider lookup establishes its own worker contexts. CarrierWebhookController performs global credential discovery in a separate null-org worker scope and secret decryption in a credential-org-bound worker scope. The two-stage lookup is preserved.
+- `findCredentialId` has no production callsite in the reviewed shipping module; a complete wider API source scan remains outstanding. The helper behavior is a tenant/actor contract-hardening issue; no exploitability claim is made.
+- Exact-head CI run #1733 / `46131141943` is IN PROGRESS. Initial jobs observed: Lint & Typecheck and Mobile Flutter. Vercel Web/Admin checks report external free-plan build-rate-limit failures; do not trigger redundant Vercel builds. Wait for mandatory GitHub Actions results before considering merge.
+- Source/tests only. No staging DB access or writes, provider calls, worker activation, Render mutation, deployment, credentials/grants/default-ACL/RLS changes or release occurred.
+
+## G-002 carrier actor-context callsite pass — 28 November 2026
+
+- Reviewed the current `DatabaseService.withActorContext` contract: an existing async actor scope is reused only for an identical normalized actor; attempting to switch actor inside the active transaction throws. This confirms any two-stage store-owner → tenant credential resolution must use separate completed scopes, not nested actor switching.
+- Production callsites confirmed in the shipping source tree:
+  - `AramexProvider.resolveCredentials` first reads the store's owning `orgId` under a null-org worker context; then resolves configuration and credential data using the resolved exact organization. `resolveCredentialsById` rechecks credential ID + org + provider + active status before decrypting.
+  - `CarrierWebhookController` performs webhook-token/provider credential discovery in a separate null-org worker scope, then decrypts the secret inside a worker scope bound to the selected credential's `orgId`.
+  - No production callsite for `findCredentialId` was found in the reviewed shipping module files; verify across the complete API source tree before deciding whether to deprecate it.
+- Both carrier service helpers currently reuse any existing actor context. For existing user/worker contexts they reject only a non-null mismatched org; null-org user/worker contexts are not rejected. Anonymous/authentication/system/bootstrap/audit actor kinds are also reused without an explicit allowlist. Aramex's helper has the same pattern. This is a contract-hardening target, not yet a proven exploitable vulnerability; SQL predicates currently include explicit organization IDs.
+- Existing unit coverage is incomplete for this contract: carrier configuration tests cover the no-active-context worker creation path, but not matching/mismatched/null-org user/worker or actor-kind allowlisting. Add the actor matrix in one grouped source/test change and include the deliberate webhook/platform-system flows.
+- Preserve the intentional unscoped credential discovery only where it is explicitly required for webhook-token routing or store-owner discovery; keep all secret decryption and tenant-specific configuration/credential reads org-bound.
+
+## Latest continuation — PR #176 merged, G-002 next — 28 November 2026
+
+- PR #176 (staging bootstrap DB identity guard) passed exact-head CI run #1727 / GitHub run `46125790492` on `dc7572e53b09a38cd9979cd76d0b22717c0f35cb`. All ten mandatory jobs passed, including Container Build & Smoke Test; k6 Smoke and Trigger Staging Release were skipped as expected.
+- PR #176 was marked ready (no reviewers requested) and squash-merged into `develop`. Merge commit: `f3e9105a075b9a5b37f6acd3469ec91eaa09d9f7`. The merge used expected-head protection. No staging DB, Render, deployment, provider, worker, grant, RLS or credential operation was performed.
+- PR #138 remains OPEN / DRAFT / UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; preserve its source and synchronized preservation ref unchanged. PR #175 remains OPEN / DRAFT / UNMERGED and separate from G-002; do not merge it as part of this remediation.
+- G-002 next: continue callsite and actor-context nesting review for carrier credential/configuration services and Aramex. The current `withInternalContext` helpers allow reuse of an existing actor when a user/worker has `activeOrgId === null`, and also reuse other actor kinds; Aramex's helper has the analogous null-org/other-actor behavior. This is a potential contract/tenant-boundary gap, not yet a proven exploitable vulnerability. Trace all callers and distinguish deliberate platform-system cross-org operations before changing behavior.
+- Aramex store-owner discovery intentionally uses a null-org context, followed by organization-bound configuration/credential lookup. Preserve this two-stage lookup and do not attempt actor switching inside an active transaction; design any hardening around separate transaction scopes.
+- Add grouped tests for exact matching org, mismatched org, null-org user/worker, and explicitly permitted platform-system paths; reject unapproved actor kinds. Complete the worker operation-to-table and shipment → order → store → organization lineage matrix. Then complete the direct PostgreSQL Client/Pool entrypoint and migration DDL/FK/function/trigger/partition/object-owner/default-ACL crosswalk.
+- Keep changes source-only until the grouped implementation/tests are ready, then run one consolidated exact-head CI campaign. Do not trigger staging-release/k6 or redundant Vercel builds. Do not mutate staging/Render, activate workers, call carrier providers, alter credentials/grants/default ACLs/RLS, or deploy without separate authorization.
+
+## Latest continuation directive — 28 November 2026
+
+- User explicitly reiterates that all implemented features from PR #138 must be integrated into `develop` and no already-implemented feature should be reimplemented. Follow the completed three-way reconciliation below: 533 identical paths; 95 merged through #170; 12 covered by focused merged PRs; two deliberate exclusions; 20 source-only legacy scripts/conflicting migration/historical docs with no missing application source. Preserve PR #138 and its preservation branch unchanged; only create a bounded PR for a newly proven gap.
+- Read-only Render log inspection now directly confirms the live API pool identity from 26 Nov: `postgres`, BYPASSRLS/CREATEROLE/CREATEDB true, TLS false. The standalone migration runner remains a separate principal with non-fatal identity diagnostics and optional TLS. No Render values were changed and no deployment/restart occurred.
+- Next G-002 task: complete the 0001–0077 migration DDL/FK/function/trigger/partition/object-owner/default-ACL crosswalk and direct PostgreSQL entrypoint map. Keep runtime/migration role, TLS, grants/default ACLs and RLS changes behind a separate reviewed rollout and authorization. Do not reimplement #170/#157–#174 work.
+
+## G-002 runtime identity and actor-context audit — 28 November 2026
+
+- The application runtime identity guard in `DatabaseService.onModuleInit` rejects production-like runtime sessions that are superuser, BYPASSRLS, CREATEROLE, CREATEDB, own public tables/schema, or lack verified TLS. The source includes a dedicated non-secret identity diagnostic query.
+- `DatabaseService.withActorContext` is transaction-bound and uses transaction-local `set_config(..., true)`, but it is explicitly opt-in. `TenantDatabaseContextInterceptor` is also explicitly opt-in, not global; it requires JWT-authenticated request context and revalidates active organization membership inside the same transaction. `AppModule` currently registers AuditLogMiddleware, not this interceptor globally.
+- Therefore, do not assume all API routes have database actor context. Continue a route/service callsite inventory and test coverage audit before RLS or runtime-role changes. Include raw SQL, worker, auth, bootstrap, migration, audit and realtime paths.
+- Supabase PostgreSQL logs over the inspected last 24 hours showed only the MCP management connection as `postgres` (`application_name=mgmt-api`) plus a `supabase_admin` connection; no `scs-api-staging`/Render application connection was visible. This does not prove the API runtime identity. The live Render service configuration must be inspected to verify the deployed API and migration credentials and TLS.
+- The only listed Render workspace is `My Workspace`; a workspace selection is required before reading the staging service's Render configuration. Do not guess the workspace or mutate the service.
+- Supabase currently reports PostgreSQL `17.6.1.166`. The current Supabase changelog notes the 17.11 minor release includes security fixes; schedule an upgrade review and downtime/reindex assessment rather than initiating an upgrade blindly.
+- Staging DB migration authorization does not authorize RLS activation, runtime credential rotation, Render env changes, service restarts, or deployment. Those require the complete access matrix and a separate controlled rollout plan.
+
+## Staging database authorization and latest state — 28 November 2026
+
+- The user confirms **no production database exists or is provisioned**. Do not describe any environment as production or claim production readiness/verification.
+- The user explicitly authorizes source-reviewed changes and forward migrations on the SCS staging database to improve migration cleanliness, schema quality, security and readiness for the future production database. Preserve useful staging data; do not reset/truncate or seed demo data. Destructive changes still require careful preflight and a reversible plan.
+- Confirmed staging DB: Supabase project `SCS-PlatForm`, ref `wplsxxevoevzqbgtpctw`, region `eu-west-1`, PostgreSQL `17.6.1.166`. Render hosts the `scs-api-staging` service; this is not a Render PostgreSQL database.
+- Applied repository migrations 0072–0077 to staging on 28 Nov 2026 in one transaction, protected by the repository advisory-lock key. The application's `public._migration_log` now contains 77 entries through `0077_carrier_webhook_legacy_manual_review.sql`. Full preflight and post-apply evidence: [Staging database migration reconciliation](../docs/remediation/STAGING-DATABASE-MIGRATION-2026-11-28.md).
+- Post-apply checks confirmed credential-scoped webhook FK/indexes, updated ops-alert index, organization-scoped reconciliation version uniqueness, payment-proof upload-intent table and API-role privilege revocation. No webhook/reconciliation history rows were rewritten; existing ops alert was RESOLVED.
+- The SQL session used for the staging migration reported `current_user=postgres`, `rolbypassrls=true`, `rolsuper=false`. This is the MCP session identity, not proof of the Render API runtime identity. Verify the actual deployed API and migration-runner roles and TLS independently.
+- `anon` and `authenticated` now have no table privileges on public tables; RLS remains disabled on all 115 public tables pending least-privilege runtime role and per-table actor/tenant policy design. Do not enable RLS wholesale.
+- Remaining advisor findings: `pg_trgm` is in `public` and owned by `supabase_admin`; 55 unindexed FKs, one pg_partman template table without a primary key, and 275 unused-index observations. Do not mass-move extensions or create/drop indexes without ownership and workload evidence.
+- Staging DB changes are authorized. Production DB creation/changes, application deployments/restarts, provider calls, worker activation and staging/production release remain separate actions and are not authorized by this database instruction.
+- Do not dispatch the protected staging audit or release workflows automatically. Keep changes grouped and run one consolidated exact-head CI after source implementation is complete.
+
+## Current continuation — 28 November 2026
+
+**Live repository state (verified 28 Nov 2026):**
+- Repository: `nabeel2323/scs-platform`; integration baseline: `develop`, source baseline before the documentation-only handoff updates was `2f6bb106e7147b83cdcc98ad93b4ef688e163e84`; the current `develop` tip includes only the subsequent project-memory documentation commits.
+- PR #170 and #171 are MERGED. PR #173 (carrier configuration/provider credential binding) and PR #174 (bootstrap CLI database identity and actor context) are also MERGED.
+- PR #138 remains OPEN / DRAFT / UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`. Preserve the source and synchronized preservation ref; never merge it wholesale, reset, force-push, delete or destructively rebase it.
+- Latest develop CI run #1723 / `46085878528` targets prior develop head `4c5c755571385b346902c74c9f4f0578f48d9433`. All ten mandatory jobs passed, including Build and Container Build & Smoke. k6 Smoke and Trigger Staging Release were skipped. Run conclusion SUCCESS; see the [CI run](https://github.com/nabeel2323/scs-platform/actions/runs/46085878528).
+- PR #173 exact-head run `46077477944` and PR #174 exact-head run `46080913174` completed SUCCESS. The prior develop run `46080692700` also completed SUCCESS.
+- Vercel Web/Admin contexts currently show external free-plan build-rate-limit failures. Do not trigger redundant Vercel builds.
+- Open PRs currently include #138 (protected remediation source) and #175 (unrelated draft country/currency reference-data work). Keep #175 separate from G-002 and do not merge it as part of this remediation. No GitHub reviewers are required or should be requested.
+
+**Next implementation priority — G-002 (continue from merged develop):**
+1. Complete the source inventory for raw SQL and database functions/triggers/partitions; verify each sensitive operation's exact ownership predicate.
+2. Finish the FK-to-tenant ownership crosswalk and actor-context nesting audit across worker, migration, bootstrap/CLI, carrier credential lifecycle/retry/recovery, audit middleware and realtime paths.
+3. Reconcile the new PR #173/#174 implementations against the G-002 evidence matrix; do not repeat already merged work.
+4. Keep protected read-only catalog/runtime identity verification separate and use only the authorized staging process. Do not dispatch protected audit workflows automatically.
+5. Once the grouped source/test batch is complete, run one consolidated exact-head mandatory CI campaign. No per-file CI, no unnecessary Vercel builds.
+
+**Hard safety boundaries remain unchanged:** no staging/production DB writes or migrations; no RLS/grant/default-ACL changes; no provider calls or worker activation; no Render mutations, deployments, restarts or releases; no staging-release workflow dispatch. Do not prepare/apply the dedicated least-privilege API/migration role or TLS rollout until role ownership, actual migration identity, rollback and TLS evidence are verified and separately authorized. Preserve the staging-release safety hold. Never weaken tenant/actor guards or relax state-machine rules to satisfy stale tests.
+
+
+# SCS Platform — Start Here
+
+**Last updated:** 27 November 2026  
+**Repository:** `nabeel2323/scs-platform`  
+**Merged integration:** [PR #170](https://github.com/nabeel2323/scs-platform/pull/170) + [PR #171](https://github.com/nabeel2323/scs-platform/pull/171) — bounded PR #138 remediation extraction  
+**Protected remediation source:** [#138 — Phase 0–1 tenant/security remediation](https://github.com/nabeel2323/scs-platform/pull/138)
+
+## Read these documents first
+
+1. [PR #138 integration checkpoint](../docs/remediation/PR138-INTEGRATION-CHECKPOINT.md) — branch, reconciliation decisions, validation status and safety gates.
+2. [Implementation progress tracker](../docs/remediation/IMPLEMENTATION-PROGRESS.md) — authoritative task-level remediation and evidence log.
+3. [Implementation plan](../docs/remediation/IMPLEMENTATION-PLAN.md) — phase order, acceptance criteria and release gates.
+4. [Staging database migration reconciliation](../docs/remediation/STAGING-DATABASE-MIGRATION-2026-11-28.md) — live staging migration 0072–0077 preflight, apply and verification evidence.\n5. [README](../README.md) — repository structure and commands.
+
+The newest dated entries in the checkpoint and progress tracker override older historical entries.
+
+## Integration state — 27 November 2026 (PR #170 merged)
+
+- PR #170 was merged into `develop` using a merge commit: `d078fe0124ac04fb0da3fc26f3ff02306c45a33f`.
+- The merged integration head was `a249d7368aefa715d32e8480452e8aff61535af6`; tested implementation head `5ba67eb00810d4419b0dfb901596a1eb948b8595` passed exact-head CI #1707 (run `46048745793`): all 10 mandatory jobs passed, including API unit/coverage, integration, migration full apply in disposable CI PostgreSQL, E6, Web/Admin, build and container smoke/health checks. The only later head change before merge was documentation-only.
+- k6 Smoke and Trigger Staging Release were skipped. No staging/production database write, migration, deployment, worker activation, provider call or release occurred as part of this merge.
+- PR #138 remains **OPEN / DRAFT / UNMERGED** with 1,943 changed files. Source branch `remediation/phase-0-1-tenant-security` and preservation branch `preservation/pr138-remediation-2026-11-25` remain identical at `81f30f5c30654b233ef373c15fd3f2cb867aba01`. Never merge PR #138 wholesale.
+- Use the merged `develop` as the only integration baseline. Continue bounded, source-reviewed extraction of remaining work from PR #138, comparing each candidate against current `develop`; preserve PR #138 and its preservation ref unchanged.
+
+## Immediate remaining work
+
+- G-002 remains IN PROGRESS / NOT VERIFIED. Continue the source callsite/nesting and ownership-predicate audit across carrier credential lifecycle/retry/recovery, audit middleware, migration/bootstrap/CLI paths and raw SQL database objects (functions, triggers, partitions); complete exact operation predicates, FK-to-ownership evidence and protected read-only API/migration identity/catalog verification.
+- G-001 remains PARTIAL pending independent security review; G-007 full buyer journey/order-detail UAT remains pending.
+- Other tracked decisions remain explicit: G-012 (automatic gateway/payout) is a product-scope decision, G-013 has no workload evidence justifying index DDL, G-014 requires repository-admin branch protection, G-021 is absent procurement scope, and G-022 remains a database extension/schema decision. Do not silently implement deferred product or DB changes.
+- After implementation/integration is complete, run one consolidated exact-head verification campaign. Do not dispatch per-file CI or unnecessary Vercel builds; no reviewers are required.
+- Staging/production migrations, RLS/grant/default-ACL changes, worker activation, provider calls, Render changes, deployments, restarts and releases remain separately controlled actions; this merge did not authorize them.
+
+## Operating decisions and safety boundaries
+
+- Preserve PR #138 and its synchronized preservation branch. Never close, delete, reset, force-push, destructively rebase, or merge PR #138 wholesale.
+- Extract only reviewed, bounded, non-conflicting changes into PR #170; preserve newer `develop` behavior and reconcile migrations deliberately.
+- Batch related implementation and test changes. Use focused checks where available, then one consolidated exact-head CI campaign.
+- Do not request GitHub reviewers.
+- Keep PR #170 draft/unmerged until mandatory exact-head CI passes and the user separately authorizes the staging-release/migration step.
+- Keep the staging-release safety hold disabled.
+- No staging/production DB writes, migrations, RLS/grant/default-ACL changes, provider calls, worker activation, Render changes, deployments, restarts or releases without separate authorization.
+- Keep this file, the integration checkpoint, progress tracker and PR description synchronized after meaningful grouped work.
+
+
+## Latest continuation update — 27 November 2026 (buyer confirmation atomicity + API fixture batch)
+
+- Production fix `3aa3358e5d213876988bcfe4f20930237873b2b5`: buyer confirmation timestamp now commits in the same transaction as order completion, with a `buyerConfirmedAt IS NULL` compare-and-set and idempotent concurrent-loser handling.
+- Grouped test fixture corrections:
+  - `3151fc2f460a72fc0b1ef720360618c6093f4e2c` — privileged RTS admin fixture retains valid shipment/store lineage while testing cross-org bypass.
+  - `574f3a4626c7a2ebd6cfc19a509d1790ad988320` — ReturnsService worker escalation mock follows `db.db.transaction` and provides result projection queries.
+  - `0b1ec543232310f6c333b17bd03ae5a895135446` — DisputesService authorization tests provide transaction/locking mocks.
+  - `358ac213c1f632340336c542e9b6361040e60621` — Catalog saved-favorites fixture supports `where().limit(1)`.
+- Tracker/checkpoint updated in commits `103d7140f0594e6fc50546923647045103eff98f` and `e4f1124472ef9e70fae072def2e08af620e6a560`.
+- All changes are UNVERIFIED: no local runner or exact-head CI has executed them. Historical CI #1659 still identifies carrier reconciliation mutex tests B34-PG-10/11, shipping/carrier tenant-context mocks, catalog publication visibility assertions, orders checkout fixtures, P4.1.8 signing-exception mock, and other payment/returns/admin assertions. Re-check each against current source before changing; some may have been superseded.
+- Next task: source-review B34-PG-10/11 carrier reconciliation mutex separation and the remaining current unit fixture failures. Group related fixes, do not weaken tenant/actor guards, and run only one consolidated exact-head CI after the batch is complete.
+
+
+## Further grouped API follow-ups — 27 November 2026
+
+- `4bd5521f44eb411251162b8c8336649027c2e611`: corrected B34-PG-10/11 barrier to intercept the transaction-scoped Drizzle handle inside DatabaseService.withActorContext; the old root-handle patch could not hold the real worker claim query.
+- `ea2e17f011f0503e96a24d2b2094ee244218673c`: P4.1.8 signing exception mock now inspects compiled Drizzle SQL to detect INSERT and return its ID.
+- `d65e8ad42a4c5d6518eb8167f0850cb65981a12b` and `b88a68dbd5b4ae6435bd8e52a4f2b08cc2bd88e6`: Catalog visibility assertions now match the actor-aware product detail contract and verify active membership predicate.
+- Tracker/checkpoint updates: `b5e1d6d9a85972b5437b120671508aed11b3b930`, `cb048757d1ab50e16c0375130ac219b57e070307`.
+- These remain unverified; no local tests or exact-head CI run. Continue source review of remaining API fixture and behavior failures, batch related changes, and use one consolidated exact-head CI campaign only when the batch is complete. Keep PR #170 draft/unmerged and preserve PR #138 unchanged.
+
+
+## Latest continuation update — 27 November 2026 (shipping tenant validation)
+
+- Commit `035bd65269c07c6c3a3e447c190932607870b439` now rejects mismatched event/expected organization immediately after resolving the authoritative shipment store tenant and before the order-lineage lookup. The mandatory order/store lineage check still runs before provider side effects.
+- Tracker/checkpoint updates: `c330fcd8839912b2cc5ca35323fc7cd1eef5b181` and `06a3762b1467176ee8d23c556ba6aaa39c532097`.
+- No tests have run locally and there is no exact-head Actions run. The latest known Vercel contexts are free-plan build-rate-limit failures, not application test evidence. Do not trigger extra Vercel builds.
+- Keep working through remaining API tests with source review; never weaken authorization or tenant boundaries. Consolidate before one exact-head CI run. Do not merge PR #170 or alter PR #138; no staging or production operations.
+
+
+### Current continuation — 27 November 2026
+
+- PR #170 exact-head CI #1685 (`45918515070`) failed at API typecheck only after lint and Flutter passed. The failure was a strict typing issue in the saved-suppliers unit test query mocks; no downstream suites ran. Test-only correction committed as `baef54ec07160733c3c18e119e63a0182ea02adb`; not yet verified.
+- Continue grouped source-level audit before a single consolidated exact-head CI run. Do not run per-fix CI or additional Vercel previews. PR #138 and its preservation branch remain identical at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; never merge PR #138 wholesale.
+- PR #170 remains OPEN / DRAFT / UNMERGED. Do not merge until exact-head mandatory CI passes and separate staging-release/migration authorization is received. No reviewers are needed.
+
+
+## Exact-head CI #1689 follow-up — 27 November 2026
+
+- Live PR metadata confirms PR #170 is OPEN / DRAFT / UNMERGED against `develop`; current head is `1925acc8750292e29eb09d18eb8b3ccd731d2d85`, base SHA is `118174a644a197d72a033c22f0ee5af430617f44`, 149 commits ahead, 0 behind, and 633 changed files. GitHub currently reports mergeable=true; this is not test evidence or merge authorization.
+- Exact-head CI #1689 (run ID `45966568112`) completed FAILURE. Lint/typecheck, Flutter, migration full apply, E6 boundary lint and Web/Admin tests passed. API Unit/Coverage and API Integration failed. Container/build/k6/contract and staging-release jobs were skipped. Vercel previews were successful on the prior inspection; do not trigger additional preview builds.
+- Confirmed fixture cascade: both `m73b4-delivery-exceptions.postgres.spec.ts` and `m73b5-rts-reconciliation.postgres.spec.ts` inject a ShippingService test double with `assertDriverEligibleForStore` only. Their shared order-setup helper calls checkout; current `OrdersService.checkout` invokes `validateCheckoutSelection` whenever a shipping collaborator is supplied, so the tests throw before exercising their intended delivery-exception/RTS assertions.
+- Grouped test-only correction prepared: add a resolved `validateCheckoutSelection` stub to both fixtures, retaining the explicit driver eligibility stub. These suites do not test shipping checkout policy; production validation and fail-closed behavior remain unchanged. This correction is not yet validated by tests or CI.
+- CI #1689 also exposes independent API unit/integration failures, including Product Studio PostgreSQL membership fixtures (active organization membership denied), legacy Phase 1 marketplace lifecycle tests still calling transitions that bypass the current FSM, catalog/search assertion mismatches, and other API unit failures. These must be source-reviewed individually; do not weaken tenant/actor boundaries or relax FSM rules to satisfy stale tests.
+- No local test runner is available through the connected GitHub tools. Do not dispatch per-fix CI. Continue the grouped source audit, then run one consolidated exact-head mandatory CI campaign.
+- PR #138 remains OPEN / DRAFT / UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; its preservation branch remains synchronized. Never merge PR #138 wholesale. Keep PR #170 draft/unmerged; staging-release/migration authorization remains separate. No reviewers, staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, Render mutations, deployments, restarts or releases.
+
+
+## API integration fixture follow-up — 27 November 2026
+
+- After the shipping collaborator correction, source review of the same CI #1689 run identified two additional tenant-fixture issues:
+  - `p6-product-studio-edit.postgres.spec.ts` seeded an ACTIVE store-owner row but omitted the distinct ACTIVE `organization_members` row required by `assertProductEditableByMerchant`. The fixture now seeds both memberships and ensures the MERCHANT_OWNER role exists. Production authorization remains unchanged.
+  - `phase1-marketplace.e2e.spec.ts` inserted organization memberships without explicitly setting `status: ACTIVE`; the fixture now seeds explicit ACTIVE status for both merchant and buyer memberships. All generic FSM transition calls in the lifecycle section now pass the real caller context, preserving tenant checks rather than using the optional unscoped path.
+- These are test-fixture corrections only. They have not been executed locally or in CI; remain UNVERIFIED until consolidated exact-head CI.
+- Current integration head before this follow-up: `b53b99abc4a00cfa7773a9b5a5be61558fc384f6`. The shipping fixture + handover synchronization commit is `b53b99abc4a00cfa7773a9b5a5be61558fc384f6`.
+- Keep PR #170 OPEN / DRAFT / UNMERGED. PR #138 and its preservation branch remain identical at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; never merge wholesale. No reviewers, staging/production changes, migrations, releases or deployments.
+
+
+## Shipping/Payments actor-fixture follow-up — 27 November 2026
+
+- Additional CI #1689 stack traces identified two bounded fixture issues:
+  - `m73c-inventory-return.postgres.spec.ts` instantiated OrdersService without the optional ShippingService collaborator, then exercised `assignDriver`; production correctly fails closed when driver eligibility cannot be validated. The test harness now supplies an explicit `assertDriverEligibleForStore` stub because the suite tests inventory-return behavior, not carrier eligibility policy.
+  - `p12-independent-runtime-verification.postgres.spec.ts` supplied `role: null` for buyer callers even though `PaymentsService.submitProof` requires an authenticated role before opening user actor context. The fixtures now use the actual `BUYER` role. Production role enforcement is unchanged.
+- These are test-only changes and remain UNVERIFIED; no local test runner is available here. Keep the consolidated CI hold until the remaining source-reviewed failure clusters are corrected.
+- Current integration head before this batch: `02c7133d78cf9e63334ab945f90ecc3459978ea3`. Earlier grouped fixture commits: `b53b99abc4a00cfa7773a9b5a5be61558fc384f6` (shipping checkout + docs) and `02c7133d78cf9e63334ab945f90ecc3459978ea3` (tenant membership + lifecycle fixtures).
+- PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 source/preservation refs remain identical at `81f30f5c30654b233ef373c15fd3f2cb867aba01`. No reviewer requests or staging/production operations.
+
+
+## P13 return/payment state-machine corrections — 27 November 2026
+
+- Source review of CI #1689 identified that `PaymentsService.submitProof` explicitly accepts a previously REJECTED bank-transfer payment for replacement proof, but the payment transition map rejected the resulting `REJECTED → AWAITING_VERIFICATION` transition. Added that direct replacement-proof transition and its `PAYMENT_PROOF_SUBMITTED` event mapping; the existing `REJECTED → AWAITING_PAYMENT` method-selection path remains valid. This is a production state-machine correction, not a test bypass.
+- The P13 financial integration helper attempted the protected `REFUND_PENDING` system transition using a merchant caller. It now receives the seeded platform-admin caller for that system-only step; buyer and merchant steps retain their own callers. Test return reasons were changed from unsupported `DAMAGED` to the supported `PRODUCT_NOT_AS_DESCRIBED` category; damage remains represented by the descriptive details/inspection condition. The reconciliation-versioning test now inserts its second organization before creating tenant-scoped reconciliation runs. A refund-limit assertion now matches the actual error contract.
+- These source/test changes have not been run locally or in CI. They remain UNVERIFIED until one consolidated exact-head campaign. No financial invariants, authorization checks or tenant guards were relaxed.
+- Prior grouped commits: `b53b99abc4a00cfa7773a9b5a5be61558fc384f6`, `02c7133d78cf9e63334ab945f90ecc3459978ea3`, `98a3337737c9a9f88750b2c15e945bc00c255ebd`.
+- PR #170 remains OPEN / DRAFT / UNMERGED. PR #138 and its preservation branch remain identical at `81f30f5c30654b233ef373c15fd3f2cb867aba01`. No reviewers or staging/production operations.
+
+
+## P4 HTTP authorization harness wiring — 27 November 2026
+
+- The P4 HTTP integration log recorded two deterministic Nest harness exceptions: `PilotControlService` attempted `identity.getOrg` and `merchant.getStore`, but its manually supplied `design:paramtypes` listed only the original three constructor dependencies. The production constructor now requires both `IdentityService` and `MerchantService`. Updated the test metadata and registered real read-only service instances backed by the same disposable PostgreSQL DatabaseService; only their unrelated collaborators are inert because `getOrg`/`getStore` do not use them.
+- This explains the missing `getOrg`/ `getStore` errors in P4. Other `withActorContext` failures in the same harness still require verification; the P4 suite remains a known unresolved CI cluster until a rerun.
+- No production HTTP authorization or permission behavior was changed. No mocks were added for the service methods under test.
+- Current head before this batch: `41ae36d1b3a96768d0c86baf807052bb740beb97`; latest grouped payment-state-machine commit: `41ae36d1b3a96768d0c86baf807052bb740beb97`.
+- PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 remains preserved and unmerged. No reviewers or deployment/staging actions.
+
+
+## CI #1694 failure analysis — grouped integration follow-up — 27 November 2026
+
+- Exact tested code head `88e6b4943491192920e2e17b7dea566a76a3635b`; run #1694 / `45982465536` completed FAILURE. Passed: Lint & Typecheck, Mobile Flutter, Migration Full Apply, Web/Admin Tests, Boundary Lint E6, and both Vercel previews. Failed: API Unit/Coverage and API Integration. Container/build/contract/k6/staging-release jobs were skipped. No merge or deployment occurred.
+- Integration failure clusters and grouped corrections in this batch:
+  - M73-C fixture now implements checkout's required `validateCheckoutSelection` collaborator in addition to driver eligibility.
+  - P12 same-key refund retries are intentionally idempotent for all callers; assert five successful responses and one DB row. The settlement service retry is also idempotent, so the unique-index test now attempts a direct duplicate SQL insert.
+  - P13 orphan-refund recovery now uses the actual payment currency. System-only `REFUND_PENDING` transitions use the seeded admin caller; the expiry-race test updates the returned order ID rather than its payment ID; bigint assertions normalize to numbers.
+  - P13-returns idempotent escalation expectation now matches the service's null return. Phase 1 FSM setup clears the prior active cart and selects the sub-order for storeA, preserving tenant authorization. P311 TC-03 now seeds the required primary settlement row.
+  - P3 and P4 test harnesses now print exception stacks so remaining TypeErrors/HTTP 500s can be fixed at the actual dependency boundary.
+- These are fixture/assertion/debugging changes; no financial invariants, tenant authorization, or FSM rules were weakened. They remain UNVERIFIED until consolidated exact-head CI.
+- PR #170 remains OPEN / DRAFT / UNMERGED. PR #138 remains protected and unmerged. No reviewers required. No staging/production writes, migrations, grants/RLS changes, provider calls, worker activation, Render mutations, deployments, restarts or releases.
+
+
+## CI #1694 unit-test follow-up — 27 November 2026
+
+- The exact-head run #1694 (`45982465536`) failed API Unit/Coverage. Grouped test-only corrections in this batch:
+  - P418 signing test now returns the row for the alert-claim UPDATE, allowing the test to reach the HMAC failure path and verify FAILED rather than prematurely observing UNKNOWN.
+  - Shipping tenant-context tests now provide the worker's actor-context database collaborator before asserting a tenant mismatch.
+  - Catalog P2 transaction mock now exposes relational query methods used by the service. SKU search mock now honors the ACTIVE-only predicate instead of returning a PUBLISHED-only row regardless of the DB filter.
+  - Catalog ownership/read and inventory tests now reflect the actual scoped call sequence; the offer compare-and-set test compares the serialized timestamp value rather than Date object identity. Controller/publication tests assert membership checks occur without pinning a brittle internal call count.
+- The preceding integration batch corrected M73-C checkout collaborator, P12 idempotency/unique-index expectations, P13 financial caller/currency/race fixtures, P13 returns null contract, Phase 1 cart isolation, P311 primary settlement prerequisite, and added P3/P4 stack diagnostics.
+- These are test harness/expectation corrections only; production tenant authorization, inventory safeguards, financial transitions and publication rules remain unchanged. All remain UNVERIFIED until consolidated exact-head CI.
+- Current branch before this batch: `bfe51c442902bcacfbe3ad3e760c8b225729b5f5`. Keep PR #170 OPEN / DRAFT / UNMERGED and PR #138 protected/unmerged. No reviewers, staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, deployments, restarts or releases.
+
+
+## Phase 1 FSM cart-isolation ordering correction — 27 November 2026
+
+- Follow-up review caught an ordering mistake in the Phase 1 test fixture: the active cart was being cleared after the new storeA item was added. Moved cleanup/conversion before `cartService.addItem`, then the FSM checkout selects the storeA sub-order. This is test-only isolation and does not change production authorization.
+- Previous exact-head validation: run #1694 (`45982465536`) failed API Unit/Coverage and API Integration; passed Lint & Typecheck, Flutter, Migration Full Apply, Web/Admin, Boundary Lint E6, and both Vercel previews. The follow-up grouped commits address the observed test harness and financial fixture failures. The next consolidated run will be the validation gate for current head.
+- Current code head before this correction: `feaa9a1dee2c902b2c62c52f915b599fce527e88`. PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 remains protected and unmerged. No reviewers or staging/production operations.
+
+
+## CI #1697 typecheck correction — 27 November 2026
+
+- Run #1697 (`45985542987`) on head `5d3fdcf9e0d91ca59f5996c283e9d7f90f04ce64` stopped at API typecheck before Unit/Coverage or Integration ran. Mobile Flutter passed; downstream gates were skipped. Typecheck reported only two errors from the newest test-harness batch: an index-signature property access in the SKU-search mock and a test-scoped alert ID referenced from a shared P418 mock.
+- Corrected the search mock to use bracket access and made the P418 mock derive the returned row ID from the insert/update query parameters. No production code changed. Next push-triggered CI is required; run #1697 does not validate the integration/unit changes.
+- PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 remains preserved and unmerged. No reviewers or staging/production actions.
+
+
+## CI #1698 focused failure follow-up — 27 November 2026
+
+- Run #1698 (`45985851063`) on head `8410dfb91e2a9f663d4735e6e74cc7de2a048583` passed Lint & Typecheck, Flutter, Migration Full Apply, Web/Admin, and Boundary Lint E6; API Unit/Coverage and API Integration failed. Downstream build/contract/staging/k6 jobs were skipped.
+- Exact remaining failures and grouped corrections:
+  - P4 HTTP 500s traced to `TenantDatabaseContextInterceptor` being attached to `ReturnsController` but omitted from the Vitest module's explicit constructor metadata/providers. Register the real interceptor with the real DatabaseService; do not bypass tenant context.
+  - P3 moderation race TypeError traced to the test Drizzle schema omitting `storeMembers`, although the test seeded that table and production tenant-scope queries it. Include the table in the test schema.
+  - P311 concurrent post is idempotent: both callers receive the same posted adjustment. Assert two successful retries and one primary settlement row, rather than expecting one caller to fail.
+  - M73-B create/cancel mutex tests seeded `next_reconciliation_at` at the application wall-clock instant, which can still be ahead of PostgreSQL `NOW()`. Seed a safely-past timestamp to make both independent claim queries deterministic.
+  - P13 FIN-DSH-28 now asserts the independent order update affected exactly one row, making any remaining RLS/identifier issue explicit rather than silently ignored.
+  - Inventory scope assertion reflects two org membership checks and two store membership checks in the nested guard path.
+- No production authorization, financial, reconciliation or tenant invariants are weakened. All changes remain UNVERIFIED until the next consolidated exact-head CI.
+- PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 remains protected and unmerged. No reviewers, staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, deployments, restarts or releases.
+
+
+## CI #1699 investigation refinement — 27 November 2026
+
+- Run #1699 (`45987890950`) passed Lint & Typecheck, Flutter, Migration Full Apply, Web/Admin and E6. Unit/Coverage failed five assertions; Integration failed two assertions. No build/contract/k6/staging-release downstream job ran.
+- M73-B.3.4 mutex tests failed at the 5-second test timeout, not an assertion. Replaced the brittle SQL-execution barrier (which held a claim transaction open) with a deterministic barrier at the worker actor-context boundary: first cycle holds after setting its process-local running flag but before claiming; the opposite cycle must complete. Both tests get a 30-second allowance and the barrier releases in `finally` to prevent leaked transactions.
+- P311 TC-03: service explicitly supports idempotent replay after POSTED, so both callers must fulfill. The previous failure was the assertion counting both primary settlement and adjustment ledger row as if only one row should exist. Now assert exactly one adjustment ledger row keyed to the adjustment and exactly one non-adjustment primary row.
+- Inventory active warehouse access calls the store-membership spy once; restore the correct one-call assertion. Organization membership is separately asserted.
+- P13 FIN-DSH-28 remains the sole unresolved integration assertion. The independent update reported rowCount=1 but the final row remained PAYMENT_PENDING. The next fixture revision verifies the returned order ID equals the intended sub-order and that a fresh pool query sees ACCEPTED immediately after the independent update, before expiry continues. If that check passes but the final row changes back, investigate service transaction/trigger behavior; do not weaken the conditional update.
+- Current PR #170 stays OPEN / DRAFT / UNMERGED; PR #138 stays protected/unmerged. No reviewers, no staging/production operations, migrations, RLS/grant changes, provider calls, worker activation, deployments, restarts or releases. Current corrections are unverified until a consolidated exact-head run.
+
+
+## CI #1700 result and P13 expiry correction — 27 November 2026
+
+- Run #1700 (`46033444622`) on head `82b5d29c099241324fb7a30044060f93d80f74aa`: Lint & Typecheck, Flutter, Boundary Lint E6, Web/Admin, and Migration Full Apply passed. Unit/Coverage and Integration each failed only FIN-DSH-28 in `p13-financial-dispute.postgres.spec.ts`. All other previously failing unit/integration areas passed, including M73-B mutex separation, P311 idempotent adjustment posting, inventory tenant scope, P4, P3 and financial fixtures. Downstream build/contract/k6/staging-release jobs skipped.
+- Root cause refinement: `expirePayment` performed a status read before a conditional UPDATE. The read was redundant and introduced a stale-read window. Production now attempts the single atomic `UPDATE orders ... WHERE status='PAYMENT_PENDING' RETURNING id` directly and appends cancellation history only when that UPDATE returns a row. This preserves the payment-expiry invariant and closes the read/write gap.
+- FIN-DSH-28 test is now deterministic: it commits an order transition to ACCEPTED before expiry attempts its conditional update, then verifies payment expiry does not overwrite the order or append cancellation history. The test title reflects this exact ordering; no false claim of a controlled mid-transaction race.
+- Current head before this correction: `82b5d29c099241324fb7a30044060f93d80f74aa`. New code/test changes are not yet CI-verified. PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 remains protected and unmerged. No reviewers, no staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, deployments, restarts or releases.
+
+
+## CI #1701 FIN-DSH-28 fixture correction — 27 November 2026
+
+- Run #1701 (`46035005436`) on head `70b67f6158b1355b01986e472d66483452ce6992`: lint/typecheck, Flutter, E6, Web/Admin, and Migration Full Apply passed. Unit/Coverage failed one FIN-DSH-28 assertion; integration result was still running at the time of this note.
+- The remaining unit failure showed the test's payment retained `CASH_ON_DELIVERY` from `createDeliveredOrder`. Production correctly returns early for COD payments, so the test never exercised expiration and payment stayed AWAITING_PAYMENT. Correct the fixture to `BANK_TRANSFER` when resetting payment status to AWAITING_PAYMENT. This is a test setup correction; production COD protection remains intact.
+- Production expiry now uses the atomic conditional order UPDATE and writes cancellation history only if a PAYMENT_PENDING row was actually transitioned. Current test fixture and implementation require a new exact-head validation run.
+- PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 remains protected and unmerged. No reviewers, no staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, deployments, restarts or releases.
+
+
+## CI #1702 runtime smoke finding — notification/realtime import cycle — 27 November 2026
+
+- Run #1702 (`46036124557`) passed Lint & Typecheck, Flutter, Unit/Coverage, Integration, Web/Admin, Migration Full Apply, E6, Contract/Codegen, and Build. Container Build & Smoke failed at API startup with `ReferenceError: Cannot access 'NotificationsService' before initialization` from compiled `notifications.controller.js`.
+- Root cause is the static import cycle: NotificationsService imports RealtimeGateway; RealtimeGateway imports OrdersModule; OrdersModule imports NotificationsModule and OrdersService imports NotificationsService. This makes the controller's service reference execute while NotificationsService is still initializing.
+- Break the runtime cycle with a narrow notification realtime port/token. NotificationsService now injects the interface via `NOTIFICATION_REALTIME_EMITTER` without importing RealtimeGateway; RealtimeModule binds that token to its existing RealtimeGateway using `useExisting` and exports it. IN_APP persistence and live emit behavior remain intact.
+- This grouped code change is UNVERIFIED until exact-head CI, especially container startup and health checks, pass. No merge/deploy/staging operation.
+- PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 remains protected/unmerged. No reviewers; no staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, deployments, restarts or releases.
+
+
+## CI #1703 container smoke follow-up — second circular barrel import — 27 November 2026
+
+- Run #1703 (`46038700205`) passed Lint/Typecheck, Flutter, Unit/Coverage, Integration, Web/Admin, Migration Full Apply, E6, Contract/Codegen and Build. Container startup progressed past the NotificationsService cycle but failed on a second runtime cycle: `ReferenceError: Cannot access '_ordersservice' before initialization` at `modules/orders/index.js`, imported by `shipping/carrier-webhook-routing.js`.
+- Root cause: `carrier-webhook-routing.ts` imports `OrdersService` through the `../orders/index` barrel. That barrel eagerly re-exports OrdersModule, which imports ShippingModule, which imports CarrierWebhookRoutingService, creating the class initialization cycle. Change only this type/provider import to the direct `../orders/orders.service` module path, bypassing the OrdersModule barrel. Existing `forwardRef(() => OrdersService)` injection remains in place.
+- The previous NotificationsService → RealtimeGateway cycle has been removed using the notification realtime port. The current direct-import correction is not yet verified; rerun exact-head CI and require the container health endpoints to pass.
+- PR #170 remains OPEN / DRAFT / UNMERGED; PR #138 remains protected/unmerged. No reviewers, staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, deployments, restarts or releases.
+
+
+## CI #1704 runtime smoke follow-up — realtime gateway barrel import — 27 November 2026
+
+- Exact PR head `2a98fdd33b1645848df674466af4b64f5388c878`; CI run #1704 (`46041178822`). Lint & Typecheck, Flutter, API Unit/Coverage, API Integration, Web/Admin, Migration Full Apply, E6 Boundary Lint, Contract/Codegen and Build all PASSED. Both Vercel preview checks are SUCCESS. Only Container Build & Smoke failed during API module initialization; k6 and staging-release were skipped.
+- Container log: `ReferenceError: Cannot access '_orderrealtimeaccessservice' before initialization` from `modules/orders/index.js`, reached via `modules/realtime/realtime.gateway.js`. This is the same barrel-export cycle pattern already fixed for CarrierWebhookRoutingService. RealtimeGateway imported OrderRealtimeAccessService through `../orders/index`; the barrel eagerly re-exports OrdersModule, which imports ShippingModule and brings the gateway path back into initialization.
+- Corrected the gateway to import `OrderRealtimeAccessService` directly from `../orders/order-realtime-access.service`. Constructor injection and the existing authorization checks remain unchanged; this only bypasses the eager barrel re-export. No production business logic or tenant policy changed.
+- Current correction is not yet verified. Run one consolidated exact-head CI after source-level cycle review; require Container Build & Smoke health checks to pass. Do not rerun Vercel previews unnecessarily.
+- PR #170 remains OPEN / DRAFT / UNMERGED against `develop` at `118174a644a197d72a033c22f0ee5af430617f44`. PR #138 remains OPEN / DRAFT / UNMERGED and preserved at source/preservation SHA `81f30f5c30654b233ef373c15fd3f2cb867aba01`; never merge it wholesale. No reviewers. No staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, Render changes, deployments, restarts or releases.
+
+
+## CI #1705 runtime smoke follow-up — IdentityModule barrel cycle — 27 November 2026
+
+- Exact-head run #1705 (`46043968375`) on `85b3099df844e83a1c5a1a941fbf913817fcc3cd`: Lint/Typecheck, Flutter, API Unit/Coverage (312 passed, 6 skipped), API Integration, Web/Admin, Migration Full Apply, E6 Boundary Lint, Contract/Codegen and Build all PASSED. Container Build & Smoke failed at module initialization with `ReferenceError: Cannot access 'IdentityModule' before initialization` from `identity/index.js`, imported by `shipping.module.js`. k6/staging release were skipped.
+- Root cause is the eager barrel-export pattern: ShippingModule imports IdentityModule through `../identity/index`, which also re-exports IdentityService and evaluates the barrel while the Nest module graph is loading. The correction uses direct module/service file imports across the affected startup graph: ShippingModule → IdentityModule/MerchantModule, RealtimeModule → OrdersModule/MerchantModule, RealtimeGateway → MerchantService, and CarrierWebhookRoutingService → MerchantService. Existing direct imports for OrdersService and OrderRealtimeAccessService remain. This removes barrel side effects without changing providers, constructor injection, route authorization, or tenant policy.
+- This grouped import-graph correction is UNVERIFIED until exact-head CI confirms container startup and liveness/readiness. All non-container checks passed on #1705; do not repeat CI per file.
+- PR #170 remains OPEN / DRAFT / UNMERGED against `develop` at `118174a644a197d72a033c22f0ee5af430617f44`. PR #138 remains OPEN / DRAFT / UNMERGED and protected at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; never merge wholesale. No reviewers, staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, Render changes, deployments, restarts or releases.
+
+
+## CI #1706 runtime smoke follow-up — deferred IdentityModule reference — 27 November 2026
+
+- Exact-head run #1706 (`46046356695`) on `92faf963dff173e9f9a85a32bedbe14ab2f4b918`: Lint/Typecheck, Flutter, Unit/Coverage (312 passed, 6 skipped), Integration, Web/Admin, Migration Full Apply, E6, Contract/Codegen and Build all PASSED. Container Build & Smoke failed during startup with `ReferenceError: Cannot access 'IdentityModule' before initialization` while OrdersModule loaded ShippingModule.
+- The direct-import cleanup removed barrel re-exports but confirmed a module initialization cycle remains between the Orders → Shipping startup path and Identity's module graph. ShippingModule retains the real IdentityModule dependency and now wraps it in Nest's `forwardRef(() => IdentityModule)`, deferring resolution until the module graph is assembled. No provider was removed, mocked, or bypassed; IdentityService remains the production dependency for organization lookups.
+- This module-reference correction is UNVERIFIED until exact-head CI passes Container Build & Smoke and both liveness/readiness checks. All other gates passed on #1706. Avoid per-file CI retries.
+- PR #170 remains OPEN / DRAFT / UNMERGED against `develop` at `118174a644a197d72a033c22f0ee5af430617f44`. PR #138 remains OPEN / DRAFT / UNMERGED and protected at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; never merge wholesale. No reviewers, staging/production writes, migrations, RLS/grant changes, provider calls, worker activation, Render changes, deployments, restarts or releases.
+
+
+## CI #1707 — full validation passed — 27 November 2026
+
+- Tested implementation head: `5ba67eb00810d4419b0dfb901596a1eb948b8595`; workflow run #1707 / `46048745793` completed with all mandatory jobs SUCCESS: Lint & Typecheck, Flutter, Migration Full Apply, E6 Boundary Lint, API Unit/Coverage, API Integration, Web/Admin, Build, Contract/Codegen, and Container Build & Smoke.
+- API Unit/Coverage passed 312 test files; 6 tests were skipped. API Integration passed. No remaining API test failures.
+- Container Build & Smoke passed. API container remained running; `/v1/healthz` returned `{"status":"ok"}`; `/v1/readyz` returned `{"status":"ok"}` with PostgreSQL and Redis both `up`. The IdentityModule deferred reference resolved the final observed startup cycle.
+- Vercel Web and Admin status checks are SUCCESS. k6 Smoke Test and Trigger Staging Release were SKIPPED by workflow conditions; no staging deployment or release was performed.
+- PR #170 metadata at validation: OPEN / DRAFT / UNMERGED, 638 changed files, 167 commits, base `develop` at `118174a644a197d72a033c22f0ee5af430617f44`, mergeable=true, no requested reviewers. The current PR branch may receive this documentation-only checkpoint; the tested code SHA remains `5ba67eb00810d4419b0dfb901596a1eb948b8595`.
+- PR #138 remains OPEN / DRAFT / UNMERGED. Source branch `remediation/phase-0-1-tenant-security` and preservation branch `preservation/pr138-remediation-2026-11-25` were rechecked and are identical at `81f30f5c30654b233ef373c15fd3f2cb867aba01`. Keep this source protected; never merge PR #138 wholesale.
+- No staging/production DB writes, migrations, RLS/grant changes, provider calls, worker activation, Render changes, deployment, restart or release occurred. Keep PR #170 draft/unmerged until the user separately authorizes the staging-release/migration step; passing CI and GitHub mergeability do not provide that authorization.
+- This checkpoint is documentation-only and uses `[skip ci]`; no redundant code CI should be launched for this note.
+
+
+## Latest continuation — PR #171 merged; PR #172 implementation prepared (27 November 2026)
+
+- PR #171 was merged into `develop` at `f37ebaf97e2ce6330e69ded9b41d58c7229f4c40`. Exact head `9202bfac403e0bb8480b6b1fe90f06d4055d8845` passed all 10 mandatory jobs in CI #1710 (run `46056460442`), including API unit/coverage, PostgreSQL integration, migration full apply, E6, build and container smoke. k6 and staging release were skipped.
+- PR #138 remains OPEN / DRAFT / UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; source and preservation refs remain identical. Never merge PR #138 wholesale or rewrite its refs.
+- [PR #172](https://github.com/nabeel2323/scs-platform/pull/172) is MERGED into `develop` at `825f19b9214af97d34b4abdea1ff104325104361`. Its implementation head was `a3a0d1199a08e62f6382c710006aa3e794d862ca`.
+- PR #172 implementation batch now includes: (1) carrier webhook retries fail closed whenever credential_id is absent, even if shipment_id is already linked; (2) migration 0077 detaches legacy uncredentialed shipment links for manual review without changing processed/processed_at, with a PostgreSQL integration test; (3) migration 0074 preflights dangling, cross-scope, non-monotonic, branching and duplicate-version history before rewriting pointers, with PostgreSQL tests proving valid three-version chain conversion and rollback on invalid history; (4) PaymentProofCleanupWorker is registered but only schedules when PAYMENT_PROOF_CLEANUP_WORKER_ENABLED=true, with bounded interval, overlap protection and unit tests. The cleanup service continues checking all payment references before object deletion and uses existing leases/backoff.
+- Exact-head CI #1713 (run `46062206421`, attempt 2) passed all 10 mandatory jobs for PR #172, including unit/coverage, PostgreSQL integration, migration full apply, E6, build and container smoke. The initial container-smoke attempt encountered a transient PostgreSQL shutdown during disposable-service setup; only that failed job was rerun, and it passed. k6 and staging-release jobs were skipped. No staging/production migrations, database writes, worker activation, provider calls, Render changes, deployments, restarts or releases occurred.
+- G-002 remains IN PROGRESS / NOT VERIFIED overall. Previously confirmed protected read-only migration identity was postgres with BYPASSRLS, CREATEROLE and CREATEDB; latest historical API runtime evidence was also postgres with BYPASSRLS and TLS disabled. Migration TLS has not been confirmed. Do not enable RLS or deploy fail-closed guards until least-privilege role ownership/ACL and TLS transition are separately prepared and authorized.
+- G-001 independent security review remains PARTIAL; G-007 buyer journey/order-detail UAT remains pending. No reviewers are required. Keep PR #138 protected and batch related changes to avoid redundant CI.
+
+
+## Latest continuation — PR #173 carrier provider binding and CI correction (28 November 2026)
+
+- PR #173 targets `develop` and contains the G-002 carrier-configuration provider-binding fix. The source requires provider-scoped configuration lookup, checks that the linked credential is active and matches both organization and provider, rejects mismatched credential/provider pairs on creation, and makes the Aramex adapter request only the Aramex configuration.
+- Exact PR head `5acd0d5822f947a08524527e48eb531c1b778378` ran CI #1716 (`46069073203`). Lint/typecheck, mobile, PostgreSQL integration, E6, Web/Admin and full migration apply passed. API Unit/Coverage failed one stale assertion in `shipping-tenant-context.spec.ts`: the Aramex provider now correctly calls `resolveForStore(orgId, storeId, 'aramex')`, while the test expected only two arguments.
+- Corrected all three legacy call/expectation sites in that unit spec. Fix commit: `bb2b7edc4d045d25daf3c8de1e7b07f818c74303`. This is test-only; provider/tenant validation remains unchanged. The correction is **NOT YET VERIFIED** by a new exact-head CI run.
+- PR #173 branch compares 3 commits ahead / 0 behind `develop` at base `bb39cb6488acd958a6079b60c2da4a2cfdbcab28`. PR remains OPEN / DRAFT / UNMERGED. Do not merge until a consolidated exact-head CI passes.
+- PR #138 remains OPEN / DRAFT / UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; its preservation branch is identical. Never merge or rewrite either ref.
+- No reviewers, no per-fix CI, and no Vercel retry for the admin build-rate-limit status. No staging/production DB writes or migrations, RLS/grant/default-ACL changes, provider calls, worker activation, Render mutations, deployments, restarts or releases.
+
+
+## 28 November 2026 — PR #173 integration CI triage
+
+- CI #1717 (46074130374) on code/test head bb2b7edc4d045d25daf3c8de1e7b07f818c74303 passed lint/typecheck, Mobile, Web/Admin, E6, API Unit/Coverage and Migration Full Apply. API Integration had one failure in cross-instance-throttling.spec.ts: the test asserted that the last Promise.all input had the threshold-crossing count, which is invalid because Promise.all preserves input order, not Redis execution order.
+- Reviewed the atomic Redis Lua script and corrected the test to assert the maximum observed count is exactly limit + 1, with at least one blocked result. This checks the intended atomic behavior without depending on scheduling.
+- Test-only correction commit: 442d993e569eb77c435256ac0300c322600bb9d8. It is NOT YET VERIFIED. Continue grouped source review and run one consolidated exact-head CI only after the batch is complete.
+- PR #173 remains OPEN / DRAFT / UNMERGED. PR #138 and its preservation branch remain identical at 81f30f5c30654b233ef373c15fd3f2cb867aba01; never merge PR #138 wholesale. No reviewers, extra Vercel builds, or staging/production operations.
+
+
+## PR #173 merged — 28 November 2026
+
+- PR #173 (G-002 carrier provider-binding integrity) was merged into `develop` at merge commit `6ba7e575648bdffeacf12050bc5e040d72c73853`. Exact PR head `545f0015f1b5b0a44ad583bbeb0df2e27ae138f4` passed all 10 mandatory CI jobs in CI #1720 (run `46077477944`): Lint & Typecheck, Mobile, API Unit/Coverage, API Integration, Web/Admin, Migration Full Apply, E6 Boundary Lint, Contract/Codegen, Build, and Container Build & Smoke. k6 Smoke Test and Trigger Staging Release were skipped; no staging release was performed.
+- Implementation constrains carrier configuration lookup by requested provider, requires the credential to be active and match both organization and provider, rejects mismatched credential-provider assignments, and makes the Aramex adapter request only Aramex configuration. No migration was introduced.
+- The CI correction replaced an invalid Promise.all completion-order assumption in the Redis throttling test with assertions on maximum observed atomic counter and at least one blocked request. This test-only correction was included in the exact validated head.
+- PR #138 remains OPEN / DRAFT / UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; its preservation branch remains identical. Never merge PR #138 wholesale or rewrite either ref.
+- Next work: continue G-002 source-level raw SQL/function/trigger/partition inventory, ownership-predicate/FK crosswalk, and worker/bootstrap/CLI/audit/realtime actor-context audit. Continue preparing the least-privilege API/migration role and verified TLS transition. Historical API runtime evidence reports `postgres` with BYPASSRLS and TLS disabled; do not enable RLS or deploy the fail-closed runtime guard until role ownership/ACL and TLS are reconciled and separately authorized.
+- No staging/production DB writes or migrations, RLS/grant/default-ACL changes, provider calls, worker activation, Render changes, deployments, restarts or releases occurred. No reviewers were requested. Documentation checkpoint only; use `[skip ci]`.
+
+
+## 28 November 2026 — G-002 bootstrap CLI database boundary follow-up
+
+- Source review found the break-glass `bootstrap-issue-token.ts` CLI used a standalone PostgreSQL client without verified TLS enforcement, runtime role/ownership validation, or transaction-local operator actor context. This bypassed the safeguards already present in the API and migration runner.
+- New bounded branch `remediation/bootstrap-cli-db-identity-context-2026-11-28` adds verified TLS (system trust store or explicit `PGSSLROOTCERT`) for staging/production, checks the exact issuing session for session/effective-role equality, superuser/BYPASSRLS/CREATEROLE/CREATEDB and public ownership, and sets a transaction-local `bootstrap` operator context before reading or writing bootstrap state. Failed connection attempts are closed safely.
+- Added disposable-PostgreSQL regression coverage for production-like TLS fail-closed behavior and a trigger-based assertion that the audit insert sees the bootstrap operator context. The test-only trigger/function is created and removed inside the disposable test database; no production migration or database object is added.
+- A targeted scan of migrations 0064–0077 found no CREATE FUNCTION/PROCEDURE/TRIGGER/RULE or PARTITION BY declarations. Explicit FK references in this range include device-trust user/session links, carrier credential linkage, and payment-proof upload-intent linkage. This supplements (but does not replace) the earlier 75-migration inventory.
+- Superseded: PR #174 was subsequently verified on exact head and merged; see the merged checkpoint below.
+- No staging/production DB writes or migrations, RLS/grant/default-ACL changes, provider calls, worker activation, Render changes, deployments, restarts or releases occurred. PR #138 remains protected and unmerged.
+
+
+Superseded: PR #174 is merged into develop; see the exact-head CI and merge checkpoint below.
+
+
+## PR #174 merged — 28 November 2026
+
+- PR #174 (G-002 bootstrap CLI database identity and actor context) merged into `develop` at `4c5c755571385b346902c74c9f4f0578f48d9433`. Exact PR head `96c0276a7cd68a2125197d85d16b8e739d9cd5ef`; base was `57130a37a27a4d960f396b985c599274b91caa9e`.
+- Exact-head GitHub Actions CI #1722 (run `46080913174`) completed successfully. All 10 mandatory jobs passed: Lint & Typecheck, Mobile, Migration Full Apply, E6 Boundary Lint, Web/Admin Tests, Integration Tests, Unit/Coverage, Container Build & Smoke, Build, and Contract/Codegen. k6 Smoke Test and Trigger Staging Release were skipped.
+- Two external Vercel preview status contexts reported build-rate-limit failures; these are provider preview-build failures, not failures in the mandatory GitHub Actions test/build campaign. No preview deployment was triggered by this merge.
+- The CLI now enforces verified TLS for staging/production, checks the exact database session/effective identity and unsafe privileges/ownership, and sets transaction-local bootstrap actor context before bootstrap-state reads/writes. Disposable PostgreSQL regression tests cover TLS fail-closed behavior and audit-trigger actor attribution.
+- PR #138 remains OPEN / DRAFT / UNMERGED. Preserve its implementation and preservation branch; never merge it wholesale or rewrite either ref.
+- G-002 is still IN PROGRESS overall: this bounded CLI fix does not authorize changes to runtime/migration roles, grants/default ACLs, RLS, or TLS environment. Continue the source inventory, ownership/FK crosswalk, worker/realtime/audit actor-context review, and prepare the least-privilege role/TLS transition as a separately reviewed and authorized step.
+- No staging/production DB writes or migrations, grants/default-ACL changes, RLS enablement, provider calls, worker activation, Render changes, deployments, restarts or releases occurred. No reviewers were requested.
+
+
+## G-002 source-audit continuation — 28 November 2026
+
+- Reviewed the deployed API startup gate in `DatabaseService.onModuleInit`: production-like API startup already requires verified TLS and rejects missing identity, session/effective role mismatch, superuser, BYPASSRLS, CREATEROLE, CREATEDB, and ownership of public tables/schema. This is an API-pool check, not proof that the separate migration runner uses the same identity.
+- Re-reviewed `apps/api/infra/drizzle/migrate-pg.ts` and `migration-identity.ts`: the migration runner still treats identity capture as diagnostic/non-fatal; it only configures verified TLS when `PGSSLROOTCERT` is explicitly supplied, otherwise node-postgres TLS is not forced. It also applies migrations through a direct PoolClient without transaction-local actor context. This remains a gated migration-role/TLS/ownership design item; do not make it fail-closed or change its privileges/TLS configuration until the migration principal and target DB ownership/ACL have been reconciled and the transition is separately authorized.
+- Realtime review: WebSocket store/order room authorization wraps its DB work in `withSocketActor` using the authenticated JWT subject/role/org; room joins fail closed. Worker lease operations use `actorKind: worker` and stable process holder ID. The manual `forceExpire` recovery path uses an explicit `system` actor context, consistent with its operator-only runbook scope. No source change was made from this review.
+- Next bounded audit: finish repository-wide raw PostgreSQL client/Pool callsite inventory, map migration-created ownership and FK references to runtime principals, and test the remaining realtime/worker actor-context boundaries. Keep runtime/migration role transition, grants/default ACLs, RLS and staging audit behind their existing authorization gates.
+
+
+## G-002 raw database access and worker-context inventory — 28 November 2026
+
+Scope reviewed: production API database startup, migration/seed/reset CLIs, manual staging bootstrap scripts, local Docker database utilities, worker entrypoints, audit writes and realtime room authorization. This is a source review only; no database connection, migration, seed, reset, provider call, worker activation or deployment was performed.
+
+### Direct PostgreSQL entrypoints
+
+- `apps/api/infra/drizzle/migrate-pg.ts`: standalone `PoolClient` migration runner. Identity metadata is diagnostic/non-fatal; verified TLS is configured only when `PGSSLROOTCERT` is present; no transaction-local operator actor context is established. This remains the highest-priority migration-boundary gap. Do not change runtime role, migration role, grants/default ACLs or TLS rollout until the actual migration principal, object ownership and target-environment TLS requirements have been reconciled.
+- `apps/api/infra/drizzle/seed-pg.ts` and `seed-catalog.ts`: standalone pools; both establish a transaction-local `system` actor context for their seed transactions, but both treat `PGSSLROOTCERT` as optional and neither performs the production API's full session/effective role and ownership check nor an explicit environment/database target allowlist. Catalog seed defaults to the `production` profile. Treat as potentially mutating entrypoints; never invoke during audit. Design explicit environment/target/identity gates as a separate compatibility-reviewed change.
+- `apps/api/infra/drizzle/reset-pg.ts`: standalone `Client`; requires a CA and verified TLS, restricts environment to development/test/staging, restricts dev/test to local hosts, checks exact target database, requires `DROP:<environment>:<database>`, and requires an additional exact staging approval. It does not establish operator actor context or validate session/effective role capabilities. The reset was not run.
+- Manual staging bootstrap scripts (`bootstrap-staging-merchant.ts`, `-platform.ts`, `-rbac.ts`, `-staff.ts`, `-store.ts`) require `PGSSLROOTCERT` and verified TLS, use the shared explicit staging + exact database + confirmation + separate approval guard, and establish transaction-local `bootstrap` actor context before writes. The guard currently validates `current_database()` and `current_user`, but not `session_user`, role flags, ownership or `pg_stat_ssl` independently. This is a narrower manual-staging control, not a substitute for the API/migration identity gate.
+- `verify-staging-bootstrap-target.ts` is read-only preflight and uses the same staging guard with verified TLS.
+- `apps/api/src/scripts/bootstrap-issue-token.ts` was addressed by merged PR #174: verified TLS, exact connection identity/privilege/ownership checks and transaction-local bootstrap actor context.
+- `apps/api/src/scripts/seed.ts`, `infra/drizzle/migrate.ts` and `infra/drizzle/reset.ts` use fixed local Docker container/user/database via `docker exec psql`, not arbitrary `DATABASE_URL`. They are local utilities; keep their use limited to disposable/local DBs.
+- `infra/catalog-import-cli.ts` only reads/writes XLSX files and does not connect to PostgreSQL. `infra/pg-proxy.ts` is a local development proxy.
+
+### Runtime actor-context coverage
+
+- Worker DB work reviewed in `auto-complete.worker.ts`, `return-expiration.worker.ts`, `shipping-carrier.worker.ts`, and payment proof cleanup (`PaymentProofCleanupWorker` / `PaymentsService.cleanupStaleProofUploads`) uses `actorKind: worker` with a worker-specific ID around DB operations. Auto-complete claim/process/release calls are scoped by `withActorContext`; payment cleanup wraps claim, reference checks, and state transitions in worker context.
+- `WorkerLeaseService` uses `actorKind: worker` for lease operations; the manual force-expire operation uses explicit `system` context. `worker-count-monitor.ts` has no direct SQL client.
+- Audit service writes use `actorKind: audit`; the deferred response-finish middleware wraps its deferred write explicitly. Realtime store/order room authorization uses `withSocketActor` derived from authenticated socket identity and fails closed on authorization errors.
+- No worker/realtime/audit code change was required by this bounded review.
+
+### Migration observations
+
+- Repository currently contains 77 numbered SQL migrations (0001–0077).
+- Migration 0076 explicitly revokes table/sequence privileges from Supabase `anon` and `authenticated` roles and alters default privileges for the migration's `current_user`. Its comments state that server-only `service_role` and the configured API database role are untouched; it does not enable RLS. Treat its default-ACL scope as migration-principal-dependent and include it in the ownership/default-privilege crosswalk; do not replay or modify it as part of this audit.
+- Migration 0077 is a bounded DML quarantine of carrier webhook rows missing credential binding; it detaches the shipment link and preserves processed state.
+- Previously completed targeted review of migrations 0064–0077 found no CREATE FUNCTION/PROCEDURE/TRIGGER/RULE or PARTITION BY declarations in that range. This does not establish that the full 0001–0077 set has no such objects; the full migration DDL/FK/ownership crosswalk remains open.
+
+### CI and protected remediation work
+
+- PR #174 merge commit `4c5c755571385b346902c74c9f4f0578f48d9433` has CI run #1723 (`46085878528`) in progress at this checkpoint. Mobile, Lint/Typecheck, Web/Admin, Migration Full Apply and Boundary Lint had succeeded; Integration Tests and Unit/Coverage were still running. This push CI is on the merge commit; the following documentation-only `[skip ci]` commits are not part of that run.
+- PR #138 remains OPEN / DRAFT / UNMERGED at exact head `81f30f5c30654b233ef373c15fd3f2cb867aba01`. Its preservation branch remains present. Never merge it wholesale or rewrite either ref.
+- Next: complete the full 0001–0077 migration DDL/FK/ownership/default-ACL crosswalk; finish direct PostgreSQL import/client inventory beyond the reviewed API CLI entrypoints; prepare a least-privilege migration principal and verified TLS rollout plan without applying it; then batch the necessary source changes into one reviewable PR and one exact-head CI campaign.
+
+
+## PR #138 preservation and mergeability reassessment — 28 November 2026
+
+A fresh GitHub compare against current `develop` confirms PR #138 is not a safe merge candidate:
+
+- PR #138 remains OPEN / DRAFT / UNMERGED. Its exact head is still `81f30f5c30654b233ef373c15fd3f2cb867aba01`; its PR base SHA is `f74eb588cc58fc99b105e749d39dbfbacb4f9775`, while current `develop` has advanced to `e0244b49303c1f76b0812ebf5765e4fd5718cf9d`.
+- `develop...81f30f5c30654b233ef373c15fd3f2cb867aba01` reports DIVERGED: 3,044 commits ahead and 315 behind. The PR metadata reports 1,943 changed files, 108,107 additions and 414,514 deletions. The compare endpoint returns a capped file list, so these counts are repository metadata, not a full manual diff review.
+- The original source branch `remediation/phase-0-1-tenant-security` and preservation branch `preservation/pr138-remediation-2026-11-25` are both at the unchanged SHA `81f30f5c30654b233ef373c15fd3f2cb867aba01`.
+- The older `integration/pr138-bulk-remediation-2026-11-26` branch is at `a249d7368aefa715d32e8480452e8aff61535af6`; compare against current develop reports 0 ahead / 46 behind. It contains no unique commits to bring forward and is not a current integration candidate.
+- Do not merge PR #138 or move either source/preservation ref. Treat the PR branch as read-only recovery source. The next safe PR #138 work is a deliberate logical-area salvage: enumerate changed production source/test/docs files, exclude scratch/archive deletions and unrelated history, compare each selected implementation against current develop, then cherry-pick or reimplement only verified deltas onto a fresh branch from current develop with focused tests. Group by cohesive remediation area and run one exact-head CI campaign per grouped PR.
+
+
+## PR #138 three-way extraction reconciliation — 28 November 2026
+
+A three-way Git tree comparison was run using merge base `f74eb588cc58fc99b105e749d39dbfbacb4f9775`, preserved source head `81f30f5c30654b233ef373c15fd3f2cb867aba01`, and current `develop` head `91795390cff5115dee475e07fd87d0c870a6e821`. The comparison excludes `.m73b6-scratch/`, `__tests__/scratch/`, and token-like artifacts; all three trees were complete (not truncated).
+
+- 533 paths are byte-identical between PR #138 and current develop.
+- 109 paths changed on both sides since the merge base and differ: 81 tests, 22 source files, 3 docs, 2 migrations and 1 workflow.
+- 95 of those 109 paths were already part of the merged PR #170 file set. Of the remaining 14, twelve are covered by focused merged follow-ups: PR #157 (database actor context/runtime identity/tenant scope), #159 (orders schema), #169 (cancel/reject actor context tests), #171 (migration runner/lock test), and #174 (bootstrap CLI). The focused PR file list also confirms the relevant paths for #158/#172/#173 as appropriate.
+- The two remaining differences are intentionally not copied: current develop's `outbox-dispatcher.service.ts` is safer than PR #138's old polling implementation (the source version logs events and marks them DISPATCHED without a real delivery adapter; current develop leaves events PENDING and disables polling). The source version of `catalog-governance-roundtrip.spec.ts` uses a random fixture UUID, while current develop uses its fixed isolated fixture.
+- 60 paths are develop-only and must remain untouched.
+- The 20 paths changed only on PR #138 are ten legacy migration verification/apply scripts, the old migration `0070_public_access_and_function_search_path_hardening.sql`, and ten historical project-memory files. None is a missing application source file. The old 0070 collides with current develop's `0070_normalize_arabic_search_path.sql` and overlaps security/default-ACL hardening now represented by develop migration 0076; do not import or apply it. Keep historical project-memory and shell evidence on the preserved source branch unless a specific document is deliberately promoted after review.
+
+### PR #138 integration decision
+
+- PR #170 (the 574-path non-conflicting extraction) merged at `d078fe0124ac04fb0da3fc26f3ff02306c45a33f` on 27 November. Current develop contains this merge commit (compare reports 0 ahead / 47 behind from the merge commit).
+- Focused follow-ups #157, #158, #159, #169, #171, #172, #173 and #174 are also merged. Their exact changes replace/reconcile the overlapping actor-context, identity, order, worker, carrier, migration-audit and bootstrap paths.
+- No further bulk extraction from PR #138 is justified by the current tree comparison. Its substantive application changes have been extracted or superseded by safer current-develop implementations. The residual PR-only files are historical project-memory/legacy verification artifacts and the colliding 0070 migration.
+- PR #138 remains OPEN / DRAFT / UNMERGED at unchanged head `81f30f5c30654b233ef373c15fd3f2cb867aba01`; preservation ref is verified identical. Do not merge, rebase, reset, delete or force-push either source or preservation ref. Keep PR #138 as the preserved evidence/source archive. Any genuinely missing behavior must be raised as a new bounded PR from current develop with exact file provenance and focused tests.
+
+
+## PR backlog reconciliation and new ISO reference-data PR — 28 November 2026
+
+- Closed as already integrated/superseded without merging stale branches: PR #139 (merchant-offer tenant authorization / identity diagnostic), #143 (historical docs sync), #144 (merchant-offer tenant authorization), #148 (digital payment rejection), #149 (per-currency checkout totals), #150 (truthful notification status), #151 (country/currency selector source branch), #160 (outbox dispatch safety refresh), and #162 (HTTP credential redaction/audit evidence). The source branches were not rewritten or deleted.
+- Evidence for closures: current develop has stronger merchant offer org/store membership and governance checks; OTP/HTTP log redaction; explicit payment method whitelist plus regression test rejecting DIGITAL before provider calls/inserts; `computeCheckoutTotalsByCurrency` and mixed-currency tests; notification external-channel `NOT_CONFIGURED` status rather than false SENT; and outbox polling disabled until a real delivery adapter exists, with unknown carrier events dead-lettered. PR #162's four files were byte-identical to develop. PR #160's outbox files/docs were identical and its worker/test were superseded by newer actor-context-aware versions.
+- PR #151's useful 12-file ISO reference-data feature was ported to current develop as draft PR #175: https://github.com/nabeel2323/scs-platform/pull/175. Branch `feat/iso-country-currency-selectors-2026-11-28`, one grouped commit `b48e2a463c28eb7bcb1c880634c4f4f388ad5b5b`, base `6a89b471329a22dce239b17873063f8eabf15b9f`. Adds 249 country options and 155 currency options for web/mobile, currency-specific 0–4 minor-unit formatting and offer price conversion, and web/Flutter tests. No DB/schema/FX/provider/deployment changes. PR #175 remains DRAFT pending exact-head CI #1724; Lint/Typecheck and Mobile were in progress at last poll. No reviewers requested.
+- PR #151 is closed as superseded by #175; its original source branch remains unchanged. PR #138 remains the only other open PR and remains protected OPEN/DRAFT/UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`.
+- PR #174 merge commit CI #1723 (`46085878528`) has all jobs passed except Container Build & Smoke Test still in progress; k6 was skipped. No staging release was triggered. Exact-head PR #174 run #1722 passed all ten mandatory jobs.
+- Current open PR backlog is intentionally reduced to #138 (preserved source archive) and #175 (current-base country/currency feature). Continue with the G-002 migration-principal/TLS evidence gate; do not change staging/production DB roles, grants/default ACLs, RLS, Render settings, deploy or activate workers before protected read-only catalog evidence and explicit approval.
+
+
+## CI completion update — 28 November 2026
+
+- Post-merge CI run #1723 (`46085878528`) on PR #174 merge commit `4c5c755571385b346902c74c9f4f0578f48d9433` has now COMPLETED SUCCESSFULLY. All ten mandatory jobs passed, including Container Build & Smoke Test, Build, Mobile, Web/Admin, Integration, Unit/Coverage, Migration Full Apply, Contract/Codegen and E6 Boundary Lint. k6 was skipped on develop; the staging release gate remained disabled. No staging deployment occurred.
+- PR #175 CI run #1724 (`46087426872`) is still running on exact head `b48e2a463c28eb7bcb1c880634c4f4f388ad5b5b`. Lint & Typecheck and Mobile analyze/test have passed; Web/Admin tests, API Unit/Coverage, Integration Tests, Migration Full Apply and Boundary Lint were still in progress at last poll. Keep PR #175 draft until every mandatory job passes.
+
+
+## PR #175 CI progress — 28 November 2026
+
+- Exact-head run #1724 (`46087426872`) on `b48e2a463c28eb7bcb1c880634c4f4f388ad5b5b`: Lint & Typecheck, Mobile analyze/test, Web & Admin App Tests, Migration Full Apply and E6 Boundary Lint have passed. API Unit Tests/Coverage and Integration Tests remain in progress. Build/container/contract gates have not yet reported at this poll. PR #175 stays draft; do not merge until all mandatory checks complete successfully.
+
+
+## G-002 migration object crosswalk — 28 November 2026
+
+- Added [G-002 Migration Object and Tenant-Ownership Crosswalk](../docs/remediation/G-002-MIGRATION-OBJECT-CROSSWALK.md), source-reviewed against all 77 numbered migrations on develop. The scan found the single application-defined function `public.normalize_arabic(TEXT)` in 0007 (IMMUTABLE, not SECURITY DEFINER); migration 0070 pins its function-local search_path to pg_catalog and verifies the catalog config. Analytics partitioning is introduced in 0002 and re-established/configured with pg_partman in 0013, with retention in 0018.
+- No CREATE TRIGGER, CREATE PROCEDURE, CREATE RULE, explicit OWNER TO, or migration-authored SECURITY DEFINER declaration was found in the numbered migrations. This is source evidence only; it does not prove the live catalog contains no externally-created objects or ownership overrides.
+- Migration 0076 is the only numbered migration changing table/sequence grants and default ACLs; it revokes anon/authenticated privileges and applies future-object revocations for object-creating roles. Actual object creators/owners and the migration principal still require protected read-only catalog verification.
+- The migration FK scan shows predominantly single-column references; these provide referential integrity but do not by themselves enforce same-tenant ownership. Complete the sensitive operation→authoritative tenant predicate matrix before any RLS/role transition.
+- Reconfirmed source-level entrypoint distinctions: API runtime pool has a fail-closed production-like identity/TLS gate; standalone migrate-pg remains diagnostic/non-fatal with optional CA TLS and no transaction-local migration actor; seed/catalog, reset, and five manual bootstrap scripts have distinct guard/actor-context behavior. Do not execute seed/reset/bootstrap scripts during this audit.
+- PR #175 exact-head CI #1724 (run 46087426872) is now SUCCESS: all 10 mandatory jobs passed (lint/typecheck, mobile, Web/Admin, unit/coverage, integration, migration full apply, E6, build, container smoke, contract/codegen); k6 and staging release skipped. It remains a separate draft PR; no merge or staging action was taken.
+- Current develop documentation update starts from the previously verified develop baseline. No application code, staging DB, Render configuration, role, credential, grant, RLS, worker, provider or deployment state was changed.
+
+
+## G-002 live staging catalog and access-predicate review — 28 November 2026
+
+- Added live read-only catalog evidence to `docs/remediation/G-002-MIGRATION-OBJECT-CROSSWALK.md`. Supabase SQL-tool session was `postgres` over TLS, with BYPASSRLS/CREATEROLE/CREATEDB; this is the SQL tool's identity and must not be confused with Render API or migration-runner identity.
+- Staging catalog: 114 ordinary public tables, one partitioned parent and one sequence owned by postgres; 115 public tables/partitioned relations have RLS disabled and none forced; 182 public FKs; no non-internal public triggers; application function `normalize_arabic(TEXT)` owned by postgres, not SECURITY DEFINER, search_path pinned to pg_catalog; pg_partman 5.3.1 is owned by postgres and analytics_events uses monthly partitions/12-month retention.
+- Privileges: anon/authenticated have zero table CRUD/TRUNCATE access across 115 relations; postgres owns all app relations. service_role has zero CRUD but has TRUNCATE/REFERENCES/TRIGGER (and MAINTAIN where supported) across all 115 relations, granted by postgres; treat as highly privileged/server-only. Postgres-owned-object default ACLs exclude anon/authenticated, but retain service_role Dxtm. Supabase_admin public default ACL still grants broad table/sequence privileges to anon/authenticated/service_role; no current app relations are owned by supabase_admin, but this is a future-object risk if that role creates public app objects. No ACL changes made.
+- Source callsite review confirmed direct pools/clients in DatabaseService, standalone migrate-pg, seed-pg, seed-catalog, reset-pg, five staging bootstrap scripts, read-only audit-db-access, local-only create-admin-user and bootstrap-issue-token. The five staging bootstrap scripts require CA TLS and exact target confirmation but their shared helper only checks database/current_user and does not enforce role flags/ownership/TLS itself. No seed/reset/bootstrap script was run.
+- `audit-db-access.ts` is read-only by design but has optional CA TLS and reports unsafe identity rather than rejecting; it was not executed through Render's actual DATABASE_URL. The Supabase catalog SELECTs were separate and use the SQL tool's own connection.
+- Spot-checked domain predicates: merchant offers assert store/org and store membership; inventory verifies store/org, warehouse/variant same-store; shipping validates org membership and driver/store assignment; carrier credentials are org-scoped with explicit context; payment and cart paths validate order/store/buyer and resolve store from persisted product/offer. This is a positive spot-check, not complete route-level proof.
+- TenantDatabaseContextInterceptor remains opt-in/not globally registered. AppModule globally registers audit middleware only. Explicit withActorContext exists in a subset of catalog/orders/payments/merchant/carrier flows; several services rely on caller arguments and service-level predicates without transaction-bound actor context. Do not enable RLS until every route/service/worker/raw SQL path is inventoried and tested.
+- No database mutation, grants/default ACL change, role/credential change, RLS, Render env change, deploy/restart, worker activation, seed/reset/bootstrap or provider call was performed. PR #138 refs remain protected; PR #175 remains separate and draft despite its successful exact-head mandatory CI.
+
+
+## Latest continuation update — 28 November 2026 (G-002 source audit)
+
+- PR #138 remains OPEN/DRAFT/UNMERGED at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; its source and preservation refs remain protected. The completed three-way reconciliation is final for bulk extraction; do not reimplement already integrated work.
+- PR #170 and #174 are merged. PR #175 exact-head CI #1724 (run `46087426872`) passed all ten mandatory jobs; k6 and staging release were skipped. Keep #175 separate and draft: it is 1 commit ahead / 26 behind the current develop comparison baseline and is not part of G-002. Do not merge it as part of this remediation.
+- The latest develop mandatory CI run #1723 (`46085878528`) passed all ten mandatory jobs on merge commit `4c5c755571385b346902c74c9f4f0578f48d9433`; later handoff/documentation-only commits were not covered by that run. Current Vercel Web free-plan rate-limit failure is external; do not trigger redundant builds.
+- Read-only source review details and exact file hashes are recorded in `docs/remediation/IMPLEMENTATION-PROGRESS.md`. Key follow-ups: complete direct PostgreSQL client/pool inventory; trace carrier credential/configuration internal helper callers where activeOrgId may be null; complete per-shipment worker organization attribution and operation-to-table ownership predicates; reconcile audit/worker actor-context nesting.
+- Keep migration runner identity/TLS hardening behind the separate migration-principal, object-ownership and rollback plan. Preserve advisory-lock and per-migration transaction semantics. No database/RLS/grant/credential/Render/deployment/worker/provider changes and no CI were performed for the source audit.
+- Next: finish the grouped G-002 source and focused-test batch, then run one consolidated exact-head mandatory CI campaign. Do not dispatch protected staging audits or release workflows automatically; no reviewers are required.
+ 
+
+## PR #176 continuation — 28 November 2026, 08:26 UTC
+
+- PR #176 remains OPEN/DRAFT, targets `develop`, and contains four commits on `fix/g002-bootstrap-identity-guard-20261128`. It changes the shared staging bootstrap guard, its unit tests, and the CI container-smoke PostgreSQL readiness sequence. Do not merge until the latest exact-head mandatory CI run passes.
+- First CI run #1725 (`46109661958`) passed Lint & Typecheck, Mobile Flutter analyze/tests, Migration Full Apply, Unit Tests + Coverage Gates, Web & Admin App Tests, Boundary Lint (E6), Integration Tests, Contract Spec & Codegen, and Build. Only Container Build & Smoke Test failed; k6 and staging release were skipped.
+- Failure evidence: smoke job #140873148300 showed `pg_isready` caught the temporary PostgreSQL server started by the official Docker entrypoint during first-time initialization. That temporary server then shut down before the role-creation command (`FATAL: the database system is shutting down`). The failure occurred before the API container was started; do not classify it as an application startup defect.
+- Workflow correction committed in PR #176: wait for `PostgreSQL init process complete; ready for start up.`, fail with container logs if PostgreSQL exits, then require three consecutive successful `pg_isready` probes before creating the least-privileged API smoke role. This avoids accepting the transient init server.
+- New PR #176 head is `dc7572e53b09a38cd9979cd76d0b22717c0f35cb`; follow-up CI status must be checked on this exact SHA. Vercel pending/success checks are external preview deploys and are not substitutes for GitHub Actions mandatory CI.
+- No database/staging access, migration execution, role/grant/RLS change, Render/deployment operation, or reviewer request was made. PR #138 preservation remains unchanged; PR #175 remains separate.
+- Next: inspect exact-head CI #176 follow-up; if the workflow fix validates and all mandatory jobs pass, perform a final source/diff check and merge PR #176 into develop. If smoke still fails, inspect the PostgreSQL container logs before any further retry. Then continue G-002: inventory all raw pg clients/pools and bootstrap scripts; test carrier internal-helper org binding and worker lineage/actor attribution; complete operation-to-table ownership matrix. Batch related changes and run CI once.
+
+
+### Additional G-002 finding — carrier actor context
+
+The 28 November source review also identified null-org actor-context reuse in the internal credential/configuration helpers and Aramex provider helper. See the detailed callsite analysis and required test/refactor sequence in `docs/remediation/IMPLEMENTATION-PROGRESS.md` under “G-002 follow-up: carrier helper actor-context edge cases”. Treat this as a high-priority tenant-boundary correctness gap pending focused regression tests; do not claim exploitability without proof. The refactor must separate unscoped store-owner discovery from org-bound credential access because nested actor switching is intentionally forbidden by DatabaseService.
+
+- Follow-up audit completed after the checkpoint above: `OutboxDispatcher` is intentionally non-polling and never marks rows DISPATCHED; `publish` only writes PENDING rows, using a supplied transaction client or the shared DatabaseService handle. Carrier retry outbox writes are credential-/org-scoped; reconciliation retry rows are written in the resolved org context with explicit organization/store attribution. Generic publish caller/transaction-context inventory remains open. Detailed evidence and corrected worker-lineage findings are in `docs/remediation/G-002-MIGRATION-OBJECT-CROSSWALK.md` (commit `aaa0bc697694bebb6dab525cfd14ff3205c748ee`).
+
+
+## Latest source continuation — staging diagnostic hardening
+
+- Added a separate exact-target read-only staging audit guard, focused regression tests and a safer `check-staging-users.ts` diagnostic on the G-002 branch. It now requires explicit staging environment/database approval, verifies restricted session/effective role and TLS identity, uses a read-only transaction with audit actor context, and emits aggregate counts without personal data.
+- The guard/test/script changes are source code; tests have not yet been run. No DB connection or diagnostic execution occurred. Do not treat this as live staging verification.
+- The bootstrap helper remains unchanged and retains its separate mutating-bootstrap approval contract. PR #181 remains unmerged pending exact-head validation and the separate release authorization gate. PR #138 remains protected and untouched.
+
+
+## Exact-head source checkpoint — 28 November 2026, 21:22 UTC
+
+- PR #181 current head after the staging diagnostic hardening batch: `803ce6fe9f5a13c31e62429297b5b89a52e15a9c`; base `develop` remains `5356cd182cb41fc8f2266a0b75eb60056c43675d`. Exact compare: 38 commits ahead, 0 behind, nine changed paths. PR #181 remains open, non-draft, and GitHub reports mergeable=true; it is not merged.
+- New source files: `apps/api/scripts/staging-read-only-audit-safety.ts` and `.spec.ts`. Updated `apps/api/check-staging-users.ts` to use the purpose-specific exact-target guard, verified CA TLS, restricted role identity, explicit `BEGIN READ ONLY`, transaction-local audit actor context and aggregate-only output. Connection cleanup and rollback are guarded if pool connection acquisition fails.
+- The guard tests cover non-staging environment, exact database/approval, wrong target, role switching, privileged roles, ownership, TLS, successful restricted identity and audit actor setup. These tests have **not** been executed. No exact-head GitHub Actions run is associated with `803ce6f`; do not treat CI #1753 as validation of these later additions.
+- CI #1753 / run `46163157475` remains successful for all 10 mandatory jobs on earlier source/test head `f6be9ca18157c391842b55168616975c10f3b67e`; k6 and staging-release jobs were skipped. The latest source head reports only the two external Vercel free-plan preview rate-limit failures. Do not retry previews or start duplicate CI runs.
+- PR description now records the new scope and explicitly marks exact-head validation pending. Keep PR #181 unmerged until the new source/test batch has one consolidated exact-head CI and the separate staging-release authorization gate is resolved. No reviewers requested.
+- PR #138 remains open/draft/unmerged and untouched at `81f30f5c30654b233ef373c15fd3f2cb867aba01`; its preservation branch remains protected. PR #175 remains separate.
+- No database connection or script execution, staging/shared DB write, migration, seed/reset/bootstrap, grants/default ACL/RLS change, Render mutation, deployment, provider call, credential change, worker activation or release occurred.
+
+
+## CI continuation checkpoint — 28 November 2026, 21:22 UTC
+
+- The consolidated GitHub Actions CI #1758 / run ID `46175778823` is associated with the new staging-diagnostic source/test head `803ce6fe9f5a13c31e62429297b5b89a52e15a9c`. At the latest poll, `Lint & Typecheck` and `Mobile (flutter analyze · test)` were both `in_progress`; no completion result is claimed. Recheck this same run rather than dispatching another CI campaign.
+- The run was discovered from the source/test commit. Later `[skip ci]` documentation commits do not change the code being tested. Current PR #181 head at this memory checkpoint is `8b978b061a8f550034e46fe7d464d365d106f0bd`, with code/test head `803ce6f`; compare to `develop` is 41 commits ahead / 0 behind with nine changed paths.
+- PR #181 description now records the diagnostic hardening and CI #1758 in-progress status. PR remains open, non-draft and unmerged; GitHub last reported mergeable=true. Do not merge until the consolidated run completes and the separate staging-release authorization gate is resolved.
+- No database connection/script execution, staging mutation, migration, seed/reset/bootstrap, grants/default ACL/RLS, Render mutation, deployment, provider call, credential change, worker activation or release operation occurred. PR #138 remains protected and untouched.
+
+
+## Non-HTTP worker caller-chain follow-up — 28 November 2026
+
+- Reviewed `OutboxDispatcher` implementation and its delivery-boundary unit tests: `publish()` is a writer only, persists `PENDING`, accepts optional transaction client, and does not poll, ack, retry or dispatch generic events. The carrier worker remains the separately owned consumer for `shipping.carrier.*` only.
+- Reviewed `AutoCompleteWorker`: order claim and completion are both run inside `DatabaseService.withActorContext({ actorKind: 'worker', workerId })`; the claim-release call is nested in the same awaited completion scope. No unscoped write gap was confirmed in this path.
+- Reviewed `PaymentProofCleanupWorker` → `PaymentsService.cleanupStaleProofUploads`: worker activation is explicitly opt-in; DB claim and each state transition use the dedicated `runWithProofCleanupActor` scope. Provider object head/delete calls occur outside DB actor transactions; no DB actor context is required for those external calls.
+- Reviewed `ReturnExpirationWorker`: lease operations, pause checks, claim, per-item processing and escalation are enclosed in worker actor context and fenced by the P13 lease epoch. No new actor-context gap confirmed in this sample.
+- Reviewed `WorkerLeaseService`: lease writes and reads use worker actor context; `forceExpire` uses explicit system actor context. These are platform worker/lease operations, not tenant business writes.
+- This is a bounded worker sample, not a complete all-source caller graph. Continue tracing every outbox publisher and indirect DB connection factory before calling the audit exhaustive. No worker was enabled or run; no database/provider call occurred.
+
+
+## PR #138 extraction reconciliation — 28 November 2026
+
+- Verified PR #170 merged on 27 November 2026 (merge commit `d078fe0124ac04fb0da3fc26f3ff02306c45a33f`) and is an ancestor of current `develop` `5356cd182cb41fc8f2266a0b75eb60056c43675d`. PR #170's exact code head passed CI #1707: all 10 mandatory jobs passed; k6 and staging release were skipped. PRs #157, #158 and #169 are also merged. Do not reimplement their actor-context, identity or worker foundations.
+- Current PR #138 remains OPEN/DRAFT/UNMERGED, source head `81f30f5c30654b233ef373c15fd3f2cb867aba01`, and GitHub reports mergeable=false. Preserve the source and preservation refs; never merge this broad PR wholesale.
+- Reconciled the current 1,943 changed paths against PRs #170/#157/#158/#169: 622 paths overlap those already merged. The residual 1,321 paths include 1,280 scratch paths; 41 non-scratch paths remain in the bounded path-set review. Those 41 consist of 19 API/workflow paths, 11 migration/verifier paths, nine historical project-memory files and one token-named artifact.
+- Within the 19 API/workflow paths, the workflow file and 14 API/test files are blob-identical to current `develop`. The remaining four differences are not candidates for blind extraction: the PR #138 OutboxDispatcher reintroduces generic polling/false DISPATCHED acknowledgement (keep develop's safe writer-only implementation); its bootstrap-token issuer is weaker than develop's current runtime identity/TLS/role guard (keep develop); its orders schema differs only by a one-character normalized formatting/token delta with no additional schema field identified; and its catalog-governance integration test differs only in fixture construction (review as a test-only reconciliation, not a new feature).
+- The two remaining SQL migrations are superseded: PR #138's 0070 combines G-020 function search-path hardening with broad client-role revocations, while current develop has the canonical narrow `0070_normalize_arabic_search_path.sql` plus `0076_public_api_role_privilege_hardening.sql`; PR #138's 0071 lease DDL is duplicated by canonical develop `0071_auto_complete_claim_leases.sql`. Current develop also contains migrations 0072–0076. Do not import duplicate/colliding 0070/0071 files.
+- Extracted the remaining nine verification-script safety/runner paths into this G-002 branch: `assert-verification-target.sh`, `_p12_verify_runner.sh`, `a2_apply_migrations.sh`, `a2_verify_all.sh`, `a2_verify_part2.sh`, `run_all.sh`, `verify_aggregation.sh`, `verify_m73a.sh`, and `verify_m73a_v2.sh`. They now require `SCS_ENVIRONMENT=test`, exact `SCS_MIGRATION_VERIFY_CONFIRM`, local host/server address and exact connected database/user. The legacy `run_all.sh` delegates to the guarded atomic runner; the P12 runner wraps each migration transactionally and removes its temporary file on failure.
+- Added a fake-psql regression suite that proves wrong environment, missing/wrong confirmation, remote routing, wrong database/user/server are rejected before real DB access and a confirmed local disposable target is accepted. It never opens a real DB. CI #1769 is the consolidated exact-head run for these changes; wait for its result.
+- Historical project-memory files on PR #138 are not copied because their snapshots are stale and conflict with the current `project-memory/START-HERE.md` handoff. The token-named artifact and all scratch paths remain excluded. No database/script execution or staging operation occurred.
+
+
+## Latest continuation — 29 November 2026 (G-002 unique/index/CHECK first pass)
+
+- After completing FK source reconciliation, began the next G-002 constraint family: unique constraints, partial indexes and CHECK constraints.
+- Exact SQL reviewed so far: migrations 0001, 0004, 0005, 0009, 0017, 0038 and 0074; corresponding inspected Drizzle files include identity, catalog, cart, inventory and returns financial schemas.
+- Findings include migration-owned composite uniques for org membership, category/store slug, product/store slug, variant/product SKU, inventory variant/warehouse, saved supplier user/store and product-source identity; identity single-column uniques and brand slug have inline Drizzle `.unique()` mappings.
+- Confirmed partial query indexes in migrations 0001/0004/0005/0009. Migration 0009's original cart-item unique constraint is superseded by migration 0039's two offer-aware partial unique indexes, as documented in cart.schema.ts; exact 0039 SQL/drop history is still pending direct reinspection.
+- Confirmed 0001 CHECK predicates for user status, organization type/verification state and membership status. Prior crosswalk identifies further CHECK constraints in 0020, 0051 and 0055; exact predicate/line and application evidence remains pending.
+- Migration 0074 creates a unique reconciliation version index with `NULLS NOT DISTINCT`; preserve uniqueness in the NULL legacy/global org scope. Product variant `combination_key` partial uniqueness is documented in catalog.schema.ts; exact migration predicate remains pending.
+- This is a bounded first pass, not a complete 77-migration/25-schema inventory. No runtime/DDL changes, DB operations, CI, staging changes or deployment. PR #182 remains draft; PR #138 remains protected and must never be merged wholesale.
+- Next: re-open exact migrations 0016, 0020, 0025, 0039, 0051 and 0055; enumerate all unique/index/check and subsequent drop/alter statements; then inspect every schema module for matching Drizzle declarations. Keep CI batched until a meaningful source/test change exists.
+
+
+## Latest continuation — 29 November 2026 (G-002 unique/index/CHECK history expanded)
+
+- Re-opened exact migrations 0016, 0020, 0025, 0037, 0039, 0051, 0055, 0057, 0061, 0062, 0063, 0064, 0066 and 0074 on develop, plus 0001/0004/0005/0009/0017/0038.
+- Confirmed 0039 drops the initial 0009 cart-item unique constraint and replaces it with offer-aware partial unique indexes. Confirmed 0025 partial unique GTIN/EAN/variant-combination indexes; 0037 favorites unique; 0055 import chunk composite unique; 0061 commission reversal idempotency and adjustment-approval pair uniques; 0063 ops alert dedup and split org/store allowlist partial uniques; 0064 normalized email partial unique; and 0074 final reconciliation version unique.
+- Reconciliation index history is important: 0062's four-column unique index is dropped by 0074 and replaced by the org-scoped five-column unique index with NULLS NOT DISTINCT. Do not assess only the intermediate 0062 definition.
+- Confirmed CHECK constraints in 0020, 0051, 0055, 0061, 0062, 0064 and 0066. 0055 deliberately omits qty_reserved <= qty_on_hand because the migration documents a concurrency/locking concern; do not add it without proving the race is fixed.
+- 0064 makes phone nullable, adds a dual-identifier CHECK, and enforces normalized email uniqueness with LOWER(BTRIM(email)) and a non-null/nonblank partial predicate. The simple Drizzle .unique() on email does not represent this normalized index. 0066's credential hash unique is represented by Drizzle .unique(); its CHECK constraints are migration-owned.
+- Updated detailed G-002 audit document and PR #182 checkpoint with exact SQL findings. Still a bounded pass, not exhaustive across every migration/schema module. No DB, staging, DDL, runtime-code or deployment action.
+- CI run #1799 passed every mandatory job; k6 and staging release were skipped. PR #182 remains draft; PR #138 remains protected and must never be merged wholesale.
+- Next: enumerate all migration unique/index/CHECK DDL and later drops/replacements, then inspect all 25 schema modules for ORM builders and finish final source/ORM/test ledger.
+
+
+## Latest continuation — 29 November 2026 (all Drizzle schema-builder scan)
+
+- Scanned all 25 schema modules re-exported by apps/api/src/drizzle/schema.ts on develop for .unique(), uniqueIndex(), index() and check(): 15 column unique() calls, two uniqueIndex() declarations, two ordinary index() declarations, and zero check() declarations.
+- The uniqueIndex declarations on store_members(store_id,user_id) and carrier_webhook_events(credential_id,external_delivery_id) with credential_id IS NOT NULL match migrations 0054 and 0072. The two ordinary store-member lookup indexes also match 0054. Corrected earlier notes to remove store_members from the migration-only composite-unique list.
+- Additional mapped matches include 0010 order idempotency and one-to-one financial breakdown; 0023 attribute-definition code and attribute-group name; 0067 bootstrap token digest; 0075 payment-proof storage key. Migration 0072's global dedup index is dropped and replaced by credential-scoped partial uniqueness.
+- The remaining unique/index and CHECK mapping is documented in the G-002 audit. No Drizzle check() declaration exists in any of the 25 modules; DB CHECK rules remain migration-owned.
+- Builder presence is now scanned across all 25 modules, but exhaustive per-object mapping of all unique/index/CHECK DDL across 77 migrations and later replacement/drop history remains open. No DB access, DDL, migrations, staging changes, runtime code changes, deployments or releases.
+
+
+## Latest continuation — 29 November 2026 (77-migration constraint candidate scan complete)
+
+- Completed a source candidate scan of all 77 numbered SQL migrations for CREATE INDEX/CREATE UNIQUE INDEX, UNIQUE, CHECK, ADD CONSTRAINT and DROP INDEX/DROP CONSTRAINT patterns, and scanned all 25 Drizzle schema-barrel modules for .unique(), uniqueIndex(), index() and check().
+- Exact Drizzle builder count: 15 column .unique(), two uniqueIndex(), two ordinary index(), zero check(). Full object and lifecycle mapping is in the G-002 audit document.
+- Major unique-index lifecycle replacements recorded: 0009 cart unique replaced by 0039 offer-aware partial unique indexes; 0041 shipment-label unique dropped by 0043; 0041 carrier-webhook global unique replaced by 0072 credential-scoped partial unique; 0043/0045 shipment-event non-unique indexes replaced by 0046 partial unique event dedup; 0062 reconciliation unique replaced by 0074 org-scoped NULLS NOT DISTINCT unique; 0063 open-alert index predicate revised by 0073.
+- CHECK constraints appear across identity/platform/reviews, stock movement, variant weight, store membership, import/inventory, payments/refunds/settlements, returns/business calendar, financial workflows, email identity, device trust and payment proof. No Drizzle check() builder exists in the 25 modules; DB CHECKs remain migration-owned.
+- No live catalog parity is asserted; the 182-FK catalog snapshot remains historical. No database query/mutation, migration, DDL/schema change, staging mutation, deployment, worker activation or release.
+- Next: focused consistency review of highest-risk unique/CHECK predicates against exact service behavior and tests; only evidence-backed source/test fixes, batched into one campaign. Avoid redundant CI and preserve PR #138.
+
+
+## Latest continuation — 29 November 2026 (automatic cart-offer uniqueness fix)
+
+- Focused consistency review found a concrete mismatch: CartService.addItem/addItems looked up NULL-offer cart rows before resolveOfferPrices automatically selected an offer with a price list. The inserted row then carried that offer ID, so repeated adds could collide with migration 0039's offer-aware partial unique index instead of increasing the existing line.
+- Fixed both paths by resolving the same automatic offer identity (variant-level precedence, then product-level) before looking up the cart line. Added a safe retry/skip if offer identity changes during pricing.
+- Added regression tests for repeated automatic-offer single and batch adds; they assert existing rows are updated and no duplicate insert is attempted.
+- Code commit 000c418f5c4d85c60c245e62a27ffabbeef0dad3; test commit b2c1d4503cd8ee7e5b8e6cdbb2939f11c4633ba5.
+- CI #1807 / run 46239276502 is running on the combined code/test head; no manual dispatch. Wait for exact-head results.
+- No DB access/mutation, migration, DDL, staging change, deployment, worker activation or release. PR #138 remains preserved and must never be merged wholesale.
+
+
+## Latest continuation — 29 November 2026 (high-risk constraint/service/test crosswalk)
+
+- Completed a bounded service/test review of cart offer uniqueness, merchant offer uniqueness, variant combination keys, inventory quantity locks, normalized email, refund idempotency, active returns, carrier webhook dedup and reconciliation version scope.
+- Found and fixed the automatic-offer cart lookup mismatch in addItem/addItems; new tests assert repeat additions update the existing offer-backed line and do not insert a duplicate.
+- Existing evidence reviewed: catalog-offer.spec.ts duplicate offer rejection; catalog-taxonomy.spec.ts order-independent combination key; stock-lifecycle.spec.ts reserve/release; migration-0064-email-identity.postgres.spec.ts normalized email CHECK/index; p13-returns.postgres.spec.ts active return and ESCALATED behavior; m723c-carrier-operations.postgres.spec.ts C-07/C-08 webhook/tracking dedup; migration-0074-reconciliation-integrity.postgres.spec.ts fail-closed version history.
+- Service predicates align in the bounded paths: inventory uses row locks/available quantity; PaymentsService checks refund idempotency under payment lock; ReturnsService rechecks idempotency/active-return/cumulative limits under payment lock; webhook uses atomic credential-scoped insert and 23505 duplicate recovery; reconciliation uses scope-specific advisory locks.
+- No further confirmed gap found in this sample. 0055 deliberately omits qty_reserved <= qty_on_hand pending proven concurrency hardening. No DB/catalog access, migration, staging change, DDL or deployment.
+- CI #1809 / 46239344433 is the final exact-head run; at last check Mobile, Lint/Typecheck, Web/Admin, Migration Full Apply and Boundary Lint passed, while Integration Tests and Unit/Coverage were still running. No manual rerun. Earlier automatic runs #1806/#1807 were superseded/cancelled.
+## Latest continuation — 29 November 2026 (Aramex platform-only discovery scope)
+
+- CI #1809 / run `46239344433` passed all 10 mandatory jobs on the cart offer-identity source/test head and documentation-only descendants. k6 and staging release were skipped; they are not passes. Superseded #1806–#1808 runs were cancelled.
+- Confirmed carrier credential/configuration internal helpers already require a worker actor context bound to the exact organization and have focused rejection tests for null-org users, mismatched workers and non-worker actors.
+- Found and fixed a remaining Aramex exception: generic null-org worker contexts could be reused for cross-tenant store-owner discovery. That lookup now requires the exact named platform-system actor `aramex-store-owner-resolution` with null org; all tenant credential reads still require exact org-bound worker context. Added tests for creation/reuse and rejected null-org worker, user, anonymous/authentication, unrelated system and mismatched tenant scopes.
+- Source commit `a6f3c2bc58cffdb1d97ea85f46868efe0a4bfe16`; test commit / exact combined head `3617b1354bdd48de7a0c09d73daaf4cc5e1317d2`.
+- CI #1810 / run `46243674066` completed SUCCESS on exact source/test head `3617b1354bdd48de7a0c09d73daaf4cc5e1317d2`; all 10 mandatory jobs passed, while k6 and staging release were skipped.
+- PR #182 remains draft; PR #138 remains protected and must not be merged wholesale. PR #153 and #154 are closed unmerged, but their outbox pending-only and durable auto-completion lease/fencing behavior is present in current develop.
+- No database, migration, staging, deployment, worker activation or release operation was performed.
+- Next: complete the G-002 caller inventory for every `OutboxDispatcher.publish` call, recording whether a transaction client is passed and whether the caller already has the correct user/worker actor context. Then finish the operation-to-table ownership matrix before any RLS/role design.
+
+## Outbox producer caller/transaction-context audit — 29 November 2026 (first pass)
+
+- Rechecked current-develop producer paths and controller/worker entrypoints rather than treating the 25 November inventory as complete.
+- Confirmed explicit transaction-client propagation in the reviewed paths: PaymentsService checkout/refund/settlement operations; ReturnsService lifecycle transitions; CommissionReversalService; SettlementAdjustmentService; DisputesService; StoreMembershipService; order cancellation/rejection/completion paths; MerchantService store creation and verification review. Carrier worker remains a consumer, not a producer.
+- Confirmed caller actor-context coverage for the reviewed API entrypoints: InventoryController class-level interceptor; StoreMembershipController and DisputesController class-level interceptors; ReturnsController and ReviewsController interceptors; MerchantController route-level interceptors; CatalogController route-level interceptors plus CatalogService user actor wrappers; payment and order service actor wrappers. Worker operations must retain their explicit worker contexts.
+- DatabaseService.db resolves to the active AsyncLocalStorage transaction handle while an actor context is active. OutboxDispatcher.publish therefore inherits that handle when no txClient is passed; however, relying on ambient context is weaker than explicit tx propagation and is only safe when the entire business operation is inside the same actor transaction.
+- Found a follow-up atomicity candidate in CatalogService product publication: several update paths commit the product update in one withUserActorContext call, then publish catalog.product.published in a separate withUserActorContext call. That is not one atomic state+outbox transaction. Review exact branches and add focused tests before changing.
+- Inventory stock-adjust/transfer events are emitted after their local transaction callback, but the reviewed HTTP entrypoints are wrapped by InventoryController's actor-context interceptor. Verify any internal callers before classifying these as gaps.
+- ReviewsService emits review.created without explicit txClient; its API controller has the tenant interceptor. Confirm there are no non-controller callers before changing.
+- Commission/settlement/dispute paths were inspected: they pass the transaction client to publish; their HTTP routes are actor-context wrapped. No generic consumer is enabled, and non-carrier events remain PENDING.
+- CI #1810 / run `46243674066` completed SUCCESS on exact source/test head `3617b1354bdd48de7a0c09d73daaf4cc5e1317d2`; all 10 mandatory jobs passed, while k6 and staging release were skipped.
+- No database, migration, staging, Render, worker activation, deployment or release action.
+
+**Next:** complete caller tracing for catalog publication and all internal Inventory/Reviews/Payments/Orders callers, then implement only confirmed state/outbox atomicity fixes in one grouped source/test change. Do not enable generic outbox polling.
+
+## Latest continuation — 29 November 2026 (CI #1810 green; outbox caller audit)
+
+- CI #1810 / run 46243674066 completed SUCCESS on exact source/test head 3617b1354bdd48de7a0c09d73daaf4cc5e1317d2. All 10 mandatory jobs passed: Mobile, Lint/Typecheck, Unit/Coverage, Boundary Lint, Web/Admin, Migration Full Apply, Integration Tests, Contract/Codegen, Build, and Container Build/Smoke. k6 and Trigger Staging Release were skipped.
+- PR #182 remains OPEN / DRAFT against develop. Its eight changed files include the cart automatic-offer identity fix and regression tests, Aramex named-system-scope hardening and tests, shipment schema ownership comment, G-002 migration/Drizzle crosswalk, and project-memory checkpoints. Branch head is 1c1dae955c20a06a81c88ac9c962ef88c76ac5d3 after documentation-only audit updates; no new CI is required for those docs.
+- Completed a bounded outbox producer-context review across ProductGovernance, Orders, Payments, Returns, SettlementAdjustment, Disputes, StoreMembership, Merchant, Inventory, Catalog, Pricing, Reviews and CommissionReversal. Reviewed writes are either passed an explicit transaction client or run inside a verified actor/request transaction. No confirmed atomicity gap was found in this sample.
+- TenantDatabaseContextInterceptor awaits the full HTTP handler inside DatabaseService.withActorContext, so DatabaseService.db resolves to the same transaction-bound handle. This explains safe ambient outbox writes in the reviewed Inventory/Pricing/Reviews/Merchant/Catalog request paths. Do not mechanically rewrite them or enable generic outbox polling.
+- Updated G-002 crosswalk with producer-context findings and corrected CI status. No runtime source change, DB access, migration, staging mutation, worker activation, deployment or release.
+- PR #138 remains OPEN / DRAFT / UNMERGED and protected. Do not merge it wholesale. Next priority remains finish G-002 evidence, then continue file-by-file extraction of only unique still-needed PR #138 behavior into develop without duplicating merged work.
+
+## PR #138 current-tree extraction reconciliation — 29 November 2026
+
+- Verified PR #138 source branch `remediation/phase-0-1-tenant-security` and preservation ref `preservation/pr138-remediation-2026-11-25` are synchronized at exact SHA `1eab3800d59c07f3c99605ea7c80601d4ffb4129`. PR #138 remains OPEN / DRAFT / UNMERGED; GitHub reports mergeable=false / dirty. Do not merge it wholesale or rebase/force-push it.
+- Recomputed recursive Git tree comparison against current develop head `fc5e077e8043926db65732f3f6f1bcf204a5997e`: 209 blob-different paths excluding `.m73b6-scratch/` (includes three `apps/api/src/__tests__/scratch/` suites and token-named artifacts, which remain excluded from extraction). This replaces the stale 165-path count for the current source head; counts are path/blob differences, not unique implementation count.
+- Branch-only path inventory has 13 entries: 11 project-memory documents, one legacy `apps/api/infra/drizzle/migration-lock.ts` helper, and one migration `0070_public_access_and_function_search_path_hardening.sql`. No branch-only test file was found. All reviewed API/Web/Admin source and test paths exist on develop, though some blob contents differ.
+- The branch-only migration 0070 is not safe to extract: it combines public-role privilege revokes/default ACL changes with normalize_arabic search_path hardening. Current develop separates these as `0070_normalize_arabic_search_path.sql` and `0076_public_api_role_privilege_hardening.sql`; copying the branch file would collide with the current migration sequence and duplicate/alter the intended rollout. No migration action taken.
+- PR #138 migration 0074 is materially weaker than develop: its older file rewrites reconciliation predecessor links without preflight checks. Current develop 0074 includes fail-closed checks for dangling, cross-scope, non-monotonic, branching, cyclic and duplicate-version history before any rewrite. Keep develop's safer migration; do not copy PR #138's older file.
+- PR #138 migration 0071 differs only in comments in the inspected SQL; both schemas already expose auto_complete_claimed_at/by. Current develop worker and schema implementations are newer and retained.
+- The PR-only migration-lock helper is superseded by `apps/api/src/common/database/migration-lock.ts` in develop; PR #138's `migrate-pg.ts` imports the old infra helper while develop uses the compiled `src/common/database` boundary. Keep develop's package boundary.
+- Additional targeted source comparison confirms PR #138's NotificationsService direct RealtimeGateway dependency is superseded by develop's NotificationRealtimeEmitter port; CarrierTrackingPoller on develop adds org-bound worker context absent from the PR branch; Orders schema has the same auto-completion lease columns; realtime gateway behavior is equivalent in the inspected actor-context paths.
+- Result: no safe, unique PR #138 application source/test slice was identified in this pass. Preserve the branch as evidence; do not manufacture a cherry-pick. Continue only if a specific still-needed behavior is proven absent from develop and can be extracted without replacing newer implementations.
+- No DB access, migration, staging mutation, DDL, grant/default-ACL/RLS change, provider call, worker activation, deployment, restart or release.
+
+## Latest continuation — 29 November 2026 (PR #182 merged; PR #138 reconciliation)
+
+- PR #182 was marked ready and squash-merged to develop with expected head `5b024774d130c93e20d5ec6f660a9df2f53e3e8b`. Merge commit/current develop head: `b6a575033f870259efd52e509449a0a0463bdf75`.
+- The exact runtime source/test head `3617b1354bdd48de7a0c09d73daaf4cc5e1317d2` passed CI #1810 / run `46243674066` with all 10 mandatory jobs green. The commits after that tested source/test head were documentation-only `[skip ci]`; no runtime source changed. No Actions run was associated with the squash merge commit at verification, so do not claim merge-commit CI.
+- Merged PR #182 delivers: CartService automatic offer identity correction and single/batch regression tests; Aramex named platform-system actor scope for cross-tenant store-owner discovery and rejection tests; shipment schema migration-owned FK comment; G-002 migration/Drizzle crosswalk and bounded outbox transaction-context evidence.
+- PR #138 remains OPEN / DRAFT / UNMERGED and its source/preservation refs remain synchronized at `1eab3800d59c07f3c99605ea7c80601d4ffb4129`. GitHub reports mergeable=false / dirty. Do not merge wholesale or rewrite the source branch.
+- Current tree comparison from PR #138 head to previous develop `fc5e077e8043926db65732f3f6f1bcf204a5997e` found 209 blob-different paths excluding `.m73b6-scratch/`, but only 13 branch-only paths: 11 memory files, one legacy migration-lock helper and one conflicting combined migration 0070. No branch-only tests exist. The rest of the source/test paths are already on develop, with current develop versions in many cases newer/safer.
+- PR #138 migration 0070 combines public-role privilege revokes with normalize_arabic search-path hardening; develop already splits those responsibilities into 0070_normalize_arabic_search_path and 0076_public_api_role_privilege_hardening. PR #138 migration 0074 lacks develop's fail-closed reconciliation-history preflight. PR #138 carrier tracking poller lacks develop's org-bound worker context. Do not copy these older versions.
+- No DB access, migration, staging mutation, DDL, grant/default-ACL/RLS change, provider call, worker activation, deployment, restart or release.
+
+**Next:** continue G-002 operation-to-table ownership evidence using current develop; keep PR #138 preserved. Only extract additional PR #138 behavior if a concrete missing feature is demonstrated, not from raw blob-difference counts.
+
+## Latest continuation — 29 November 2026 (direct PostgreSQL CLI boundary refresh)
+
+- Refreshed `docs/remediation/G-002-DIRECT-POSTGRES-ENTRYPOINT-AUDIT-2026-11-28.md` against current develop. `seed-pg.ts` and `seed-catalog.ts` still accept only DATABASE_URL at the CLI boundary and make CA TLS optional; the staging package wrapper preflights `seed-pg`, but direct `db:seed` can bypass that wrapper. `seed-catalog` defaults to production profile. `migrate-pg.ts` still treats identity diagnostics as advisory and makes CA TLS optional. `audit-db-access.ts` is read-only and actor-attributed but optional-CA. `reset-pg.ts` has stronger explicit target/approval and required CA checks.
+- These are source-level assurance gaps, not proof of an unsafe live connection. Do not add a generic CLI guard until the intended dev/test/staging/production target policy and required migration/seed principal capabilities are defined. No CLI, database or script was executed.
+- Bounded outbox producer audit found reviewed writes covered by explicit transaction client or verified active actor/request context. No confirmed atomicity gap; generic dispatcher remains writer-only and disabled for polling.
+- PR #182 is squash-merged at `b6a575033f870259efd52e509449a0a0463bdf75`; exact code/test head passed CI #1810. Later commits are documentation-only. No CI run was associated with the squash merge commit.
+- PR #138 source and preservation refs remain synchronized at `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; no branch-only tests or safe unique application source slice found in current tree review. Keep protected and unmerged.
+- Next: complete all-source direct pg.Client/pg.Pool constructor scan and operation-to-table tenant predicate matrix. Prepare one bounded source/test PR only for proven target/identity gaps after explicit CLI policy is defined. No DB/staging/migration/role/grant/RLS/deployment/worker action.
+
+
+## Latest continuation — 29 November 2026 (direct PostgreSQL scan reconciliation)
+
+- Confirmed current `develop` head `bbe3dcf092a3a0c1ae2bcc723897f7b0a67b8f39`; PR #182 is merged at `b6a575033f870259efd52e509449a0a0463bdf75`. PR #138 remains OPEN/DRAFT/UNMERGED and preserved at source SHA `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; never merge wholesale.
+- Revalidated the direct PostgreSQL constructor findings and added a targeted entrypoint matrix to `docs/remediation/G-002-DIRECT-POSTGRES-ENTRYPOINT-AUDIT-2026-11-28.md`. Additional paths explicitly accounted for include DatabaseService runtime/dev bootstrap pools, bootstrap issue-token Client, local create-admin Pool, M5/M6 guarded UAT/cleanup pools, demo-data Docker/psql subprocess, and read-only migration-ledger/RBAC diagnostics.
+- Important distinction: DatabaseService production-like runtime already requires verified TLS and fails closed on unavailable/unsafe runtime identity; the bootstrap-token issuer has explicit environment/production confirmation and production-like identity/TLS checks; reset-pg has strict target/approval/TLS checks; local admin and M5/M6 scripts are restricted to local development/test. Do not duplicate or weaken these purpose-specific guards.
+- Confirmed remaining CLI assurance gaps: standalone migrate-pg and seed-pg/seed-catalog require DATABASE_URL but have optional CA and no exact target/role gate; migration identity is diagnostic-only. audit-db-access and verify-migration-ledger are read-only but do not authenticate an exact target and permit optional CA; check-merchant-rbac is read-only with CA but lacks exact target/role preflight. These are source-level assurance gaps, not evidence of an unsafe live connection.
+- Do not add a generic guard. First define supported invocation policy for development/test, disposable CI, staging and production, including exact target approval, migration/seed principal capabilities and TLS. Standalone commands must be evaluated separately from the staging wrapper script.
+- Inventory remains targeted, not exhaustive: 3,144 repository blobs and 308 non-scratch API JS/TS non-test files were enumerated; not every source blob or indirect/dynamic factory was inspected. Continue constructor/import alias, subprocess and indirect factory search.
+- The operation-to-table tenant ownership/predicate matrix remains a separate unfinished source task. Do not claim every query predicate or nested transaction boundary is reconciled.
+- No DB connection/script execution, staging/production DB write, migration, seed/reset/bootstrap, grant/default-ACL/RLS change, deployment, provider call or worker activation. Minimize CI; docs-only updates use [skip ci]. No reviewers required.
+
+**Next:** finish the non-test source/indirect connection-factory scan, then continue the operation-to-table matrix. Only implement a bounded source/test change after the CLI invocation policy is explicit and a concrete target/identity defect is proven. Keep PR #138 preserved.
+
+
+## 29 November 2026 — tenant-context audit continuation and concrete remediation
+
+- Branch `fix/shipment-rts-actor-scope` created from develop head `24bda7f0bc4c539ed3d864a5ad19ce8261651f7f`.
+- Found a real actor-scope gap in `ShipmentOperationsController.requestRTS`: the admin LOST special-case branch queried `shipments` through `DatabaseService.db` without caller actor context and without first checking the shipment → store → order same-store relationship. The route has no class-wide tenant interceptor. Patched the lookup to execute inside `withCallerDatabaseContext(user, ...)` and call `assertShipmentAccessible` before selecting the LOST transition.
+- Added unit regression tests verifying actorKind=user, caller id/role/activeOrg, successful LOST dispatch only after ownership validation, and fail-closed behavior when ownership validation rejects. Files: `apps/api/src/modules/shipping/shipment-operations.controller.ts` and `apps/api/src/__tests__/unit/shipping/shipment-operations-context.spec.ts`.
+- Expanded `docs/remediation/G-002-DIRECT-POSTGRES-ENTRYPOINT-AUDIT-2026-11-28.md` with a bounded controller/service actor-scope map and operation-to-table ownership/transaction matrix. It explicitly distinguishes reviewed paths from exhaustive all-SQL proof.
+- Other inspected surfaces use method/class tenant interceptors or explicit service actor scopes: admin exception paths, catalog/import, inventory, merchant/store-membership, orders, payments, operations controls, carrier admin/webhook, shipping, returns, reviews/disputes, pricing/promotions and identity routes. Continue the remaining indirect constructor/query caller scan; do not claim full repository-wide closure yet.
+- CI workflow currently triggers for pull requests targeting `develop`; create one PR and let that single run validate the grouped code/test change. Do not dispatch the read-only staging DB audit workflow; it uses protected staging secrets and is outside the authorized task.
+- No database connection, staging or production mutation, migrations, seeds, reset, grants/default ACL/RLS changes, deployment, provider call or worker activation. No reviewers required. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** open PR to develop, wait for its single CI run, fix any failures in one grouped pass, then merge only if all required checks pass and no release/database side effects are triggered. After merge, continue the remaining full query/constructor inventory without reimplementing existing PR #138 functionality.
+
+
+## 29 November 2026 — expanded shipment operations actor-scope remediation
+
+- Deeper call-chain review found the issue extended beyond the LOST discriminator query: eight routes in `ShipmentOperationsController` delegated DB-backed OrdersService operations without a caller actor transaction because the controller has no class-level tenant interceptor.
+- Fixed all eight: report exception, authorize retry, request RTS (including LOST special flow), approve RTS, reject RTS, complete RTS, get return eligibility, and record return. Each now wraps the full DB-only service operation in `withCallerDatabaseContext(user, ...)`; the LOST lookup and transition share one scope.
+- Hardened `OrdersService.assertShipmentAccessibleForException`: merchant callers must still have an active organization membership after store/org ownership is established. The assigned-driver check remains separate; privileged platform roles retain the intended bypass. This prevents stale activeOrg JWT claims from being treated as proof of current membership.
+- Tests now cover actor context for all delegated route paths, missing caller rejection, LOST cross-tenant fail-closed behavior, and inactive/missing merchant membership denial.
+- One PR CI run is expected for the final grouped PR head. Do not dispatch staging DB audit, release, migration, or seed workflows.
+
+
+## 29 November 2026 — expanded shipment operations actor-scope remediation
+
+- Deeper call-chain review found the issue extended beyond the LOST discriminator query: eight routes in `ShipmentOperationsController` delegated DB-backed OrdersService operations without a caller actor transaction because the controller has no class-level tenant interceptor.
+- Fixed all eight: report exception, authorize retry, request RTS (including LOST special flow), approve RTS, reject RTS, complete RTS, get return eligibility, and record return. Each now wraps the full DB-only service operation in `withCallerDatabaseContext(user, ...)`; the LOST lookup and transition share one scope.
+- Hardened `OrdersService.assertShipmentAccessibleForException`: merchant callers must still have an active organization membership after store ownership is established. The assigned-driver check remains separate; privileged platform roles retain the intended bypass. This prevents stale activeOrg JWT claims from being treated as proof of current membership.
+- Tests cover actor context for all delegated route paths, missing caller rejection, LOST cross-tenant fail-closed behavior, and inactive/missing merchant membership denial.
+- One final consolidated PR CI run is expected for the current grouped head. Do not dispatch staging DB audit, release, migration, or seed workflows.
+
+
+- Additional constructor/subprocess pass found legacy `apps/api/src/scripts/seed.ts` using direct `docker exec psql` with no environment/confirmation guard. It was not the package's supported `db:seed` mapping; that maps to `infra/drizzle/seed-pg.ts`. Disabled the legacy script as a fail-closed compatibility stub pointing to the supported command. No Docker or database command was executed.
+
+
+- Additional CLI scan found an unguarded root `b1-migration-test.js` duplicate that drops local test databases. Retired it as a fail-closed stub. Maintained API migration harnesses require development/test plus `SCS_UAT_CONFIRM=true`; `pg-proxy.ts` is loopback-only.
+- Confirmed release workflow staging DB contract: passes `NODE_ENV=staging`, staging DATABASE_URL and PGSSLROOTCERT, then runs migrate/seed/ledger verification; it does not currently pass exact target/approval variables used by purpose-specific staging guards. Staging release remains explicitly disabled. Do not add a generic CLI guard until release contract and migration principal capability policy are designed together.
+
+
+## 29 November 2026 — PR #183 merged and exact-head CI verified
+
+- PR #183: https://github.com/nabeel2323/scs-platform/pull/183 — `fix(security): scope shipment routes and retire legacy seeder`; merged 2026-11-29 10:54:29Z into develop. Merge commit `7a72353d54ecde8affd9edb1d68c8db64e749357`; 8 files changed (+352/-439).
+- Final scope is broader than the initial LOST RTS finding: all eight shipment exception/retry/RTS/return routes now execute their full DB-backed OrdersService path inside `withCallerDatabaseContext(user, ...)`. LOST lookup and transition share the same actor transaction. Merchant shipment access also revalidates active organization membership after checking shipment/order/store lineage; stale activeOrg JWT claims alone do not authorize membership.
+- Regression tests cover all eight route actor contexts, LOST cross-tenant fail-closed behavior and inactive/missing merchant membership. Inventory-return fixture includes the new membership query dependencies.
+- Retired legacy `apps/api/src/scripts/seed.ts` direct Docker/psql seed and root `b1-migration-test.js` unguarded drop-database harness as fail-closed stubs. Supported seed command remains `pnpm --filter @scs/api db:seed` -> `infra/drizzle/seed-pg.ts`. No Docker/psql/database/migration command was run.
+- CI PR-head run 46253300000 succeeded on `29725d3963fad45da4119f49672c0470d6c76c20`, all 10 mandatory jobs passed. Post-merge develop run 46254596601 succeeded on exact merge commit `7a72353d54ecde8affd9edb1d68c8db64e749357`, all 10 mandatory jobs passed. k6 Smoke Test and Trigger Staging Release were skipped in both runs.
+- PR #138 remains OPEN/DRAFT/UNMERGED. Preservation ref `preservation/pr138-remediation-2026-11-25` still points to `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; keep preserved, do not merge wholesale or duplicate work already in develop.
+- The G-002 operation-to-table matrix is bounded, not exhaustive per-query proof. Direct PostgreSQL/indirect factory and tenant predicate/caller inventory remain active follow-up tasks. Staging release remains disabled because the release workflow does not yet provide the exact target/approval policy expected by purpose-specific CLI guards.
+- No DB connection or state mutation, migration, seed, reset, grants/default ACL/RLS change, deployment, provider call or worker activation. Minimize CI; docs-only checkpoint commits use [skip ci]. No reviewers required.
+
+**Next:** continue the repository-wide direct PostgreSQL constructor, alias, subprocess and raw-query/caller inventory from merged develop; resolve only concrete source gaps in one grouped PR. Keep database/release actions on hold.
+
+
+## 29 November 2026 — demo-data remote Docker context hardening in progress
+
+- New branch `fix/demo-data-docker-target-guard` created from develop `6de3609d9a6110e2183d4e6dd2743632472b8295` after PR #183 merge and exact-head CI success.
+- Found `apps/api/src/scripts/demo-data.ts` / package `db:demo` performs bulk psql writes via `docker exec scs-postgres`. Its previous environment/confirmation check did not constrain Docker context; it did not use DATABASE_URL for the actual target. A remote Docker context could bypass the apparent local-only intent.
+- Added local Docker endpoint validation to shared `assertLocalUatExecution`: accept local Unix socket, Windows named pipe, or loopback TCP only; reject remote SSH/TCP, unsupported protocol and malformed endpoints. Resolve explicit DOCKER_CONTEXT first (takes precedence over DOCKER_HOST); otherwise respect DOCKER_HOST or inspect the active context. `db:demo` now requires SCS_ENVIRONMENT=development|test, SCS_UAT_CONFIRM=true and existing SCS_DEMO_SEED_CONFIRM=true.
+- Unit tests cover accepted local endpoints and rejected remote/unsupported endpoints. No Docker daemon, psql or database command executed.
+- Remaining CLI gaps deliberately not patched: migrate-pg identity is advisory and CA optional; platform/catalog seed CLIs lack purpose-specific exact-target gate and CA is optional; read-only audit and migration-ledger verifier lack exact-target guard and CA is optional. Define the local/CI/staging/production invocation and migration-principal policy first; do not add generic guards or run these scripts.
+- One grouped PR/CI run after final source/test/doc update; no staging-release workflow. PR #138 remains preserved and unmerged.
+
+
+## 29 November 2026 — local Docker database tools hardening (PR pending)
+
+- Further source/package audit confirmed `apps/api/package.json` maps `db:reset` to legacy `infra/drizzle/reset.ts`, not the separately guarded `reset-pg.ts`. The actual package reset runner previously dropped all public tables/types with no environment, Docker target or destructive confirmation.
+- On `fix/demo-data-docker-target-guard`, `db:reset` now requires development/test, `SCS_UAT_CONFIRM=true`, a validated local Docker endpoint and exact `SCS_DB_RESET_CONFIRM=DROP:<environment>:scs_platform` before any Docker operation.
+- Guarded the older `infra/drizzle/migrate.ts` manual runner with development/test + UAT confirmation + local Docker endpoint + exact `SCS_LOCAL_MIGRATION_CONFIRM=APPLY:<environment>:scs_platform`. Current package `db:migrate` remains mapped to `migrate-pg.ts`.
+- Guarded `infra/pg-proxy.ts` / `dev:proxy` so it cannot tunnel through a remote Docker context and requires explicit local UAT confirmation before listening.
+- Shared `getActiveDockerEndpoint()` reads Docker context metadata only (no daemon connection), respects DOCKER_CONTEXT-over-DOCKER_HOST precedence, and is validated by the local endpoint guard. Demo-data, reset, legacy migration and proxy use the same endpoint resolver.
+- Source/tests/docs are grouped for one PR CI run; no Docker, psql, database connection, migration, seed, reset or proxy was executed.
+
+
+## 29 November 2026 — manual CLI and legacy probe follow-up on PR #184
+
+- Additional package/entrypoint scan confirmed db:reset maps to legacy infra/drizzle/reset.ts; guarded it with exact local destructive token. Also guarded legacy infra/drizzle/migrate.ts and infra/pg-proxy.ts against remote Docker contexts.
+- check-merchant-rbac.ts was direct pg read-only but lacked target approval and read-only transaction. It now uses assertStagingReadOnlyAuditTarget, audit actor context, and a READ ONLY transaction with rollback/release cleanup.
+- Retired _p12_d01_leak_check.js and _p12_d01_verify.js as fail-closed stubs; they used hard-coded localhost DB endpoints and inserted/deleted test rows without a disposable-target confirmation. Maintained P12 integration specs remain the supported regression path.
+- Remaining unresolved source policy gaps are deliberately documented: migrate-pg identity diagnostic nonfatal/optional CA; seed-pg and seed-catalog no exact target/role preflight and optional CA; audit-db-access and verify-migration-ledger are read-only but lack exact target gate and optional CA. Release workflow staging DB invocation does not currently provide the dedicated guard variables, so policy/contract must be designed together before hardening these commands.
+- PR #184 has been expanded to include these changes; wait for final head CI and merge only if required checks pass. No DB, Docker, psql, migration, seed, reset, staging or deployment action executed.
+
+
+## 29 November 2026 — PR #184 merged
+
+- PR #184 `fix(db): guard local Docker database tools` merged to develop at 11:44:21Z. Squash merge SHA: `18ea04dfee43d69f33a86db7004c04676b70ce6e`.
+- Final PR CI run 46257142187 succeeded on exact PR head `becef48b63db94403a8fcb24c93f1550b46956e4`; all 10 mandatory jobs passed. k6 Smoke Test and Trigger Staging Release were skipped. Post-merge develop run 46258717324 was queued on exact merge SHA at checkpoint; confirm before claiming merge-commit CI success.
+- Merged: local Docker endpoint validation for db:demo, db:reset, legacy local migrate runner and dev:proxy; explicit UAT/destructive confirmation; staging read-only target guard for check-merchant-rbac; retired unsafe P12 direct DB scripts.
+- Vercel PR preview attempts for web/admin failed because free daily API deployment quota exceeded (>100/day). These were preview failures, not staging/production releases.
+- PR #138 remains open/draft/unmerged at SHA `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; preservation branch points to the same SHA.
+- Remaining source policy gaps: migrate-pg identity diagnostics remain advisory and CA optional; seed-pg/seed-catalog lack exact target/role preflight and CA optional; audit-db-access and verify-migration-ledger are read-only but lack exact target approval and optional CA. Design purpose-specific policy alongside release workflow before changing these.
+- No database connection/state mutation, Docker, psql, migrations, seeds, reset, role grants/default ACL/RLS, deployment, provider calls or worker activation. Docs-only updates use [skip ci].
+
+
+## 29 November 2026 — G-002 CLI policy design handoff
+
+- Added `docs/remediation/G-002-CLI-TARGET-POLICY-2026-11-29.md` defining separate environment/target/approval/TLS/role policies for migrations, RBAC seed, catalog seed, read-only audits, migration-ledger verification and bootstrap token issuance.
+- Key design decision: do not use one generic permissive guard. Migration needs a controlled DDL migration-owner role; bootstrap and audit roles must remain non-privileged and purpose-limited. Catalog seed must require an explicit profile; standalone production seeding is denied by default.
+- Staging release must remain disabled until exact DB target, purpose-specific approval, TLS CA and least-privilege principal contracts are supplied to the release workflow. Do not infer secret names/values or execute against Supabase.
+- PR #183 and PR #184 are merged; PR #138 remains open/draft/unmerged and preserved. Final PR #184 CI run 46257142187 passed all 10 mandatory jobs; post-merge develop run 46258717324 is queued on merge SHA 18ea04dfee43d69f33a86db7004c04676b70ce6e as of this checkpoint.
+- Remaining CLI assurance gaps are explicitly open in the policy document. G-002 CLI target assurance is not yet fully closed until those policy-specific source/test changes are implemented.
+
+
+## 29 November 2026 — full API PostgreSQL source-pattern scan and legacy probe retirement
+
+- Scanned all 305 non-scratch/non-test JS/TS source files under `apps/api` at develop base `d2c447ea23c5a9d515190b7a5b23b4ad8d7a4f5d` for direct pg imports/requires, Pool/Client construction, psql subprocesses and child-process execution. All 305 blob fetches succeeded. This is a source-pattern scan, not an AST proof or whole-repository scan.
+- Confirmed direct constructor families and purpose guards: DatabaseService runtime/bootstrap pools; migration/seed/catalog CLIs (policy gaps remain); local Docker migrate/reset (local endpoint + explicit confirmations); staging bootstrap scripts (exact target/approval/TLS); read-only staging diagnostics; M5/M6 UAT scripts (local UAT guard); disposable migration harnesses (development/test + explicit confirmation); local admin and bootstrap-token CLIs; read-only audit/ledger verifier.
+- Found two overlooked, unguarded historical P12 scripts `apps/api/_p12_d01_rv.js` and `apps/api/_p12_rc_http.js`. Both hard-coded a local DB URL and seeded test orgs/users/orders/payments/refunds without the current local-UAT target guard; neither is a package script. Branch `fix/retire-legacy-p12-db-probes` replaces both with fail-closed compatibility stubs. Do not run them or restore their old code.
+- PR #183 shipment actor-scope remediation and PR #184 local Docker guard/legacy retirement are merged. PR #183 CI run `46253300000` passed all 10 mandatory jobs; k6 and staging-release jobs skipped. Latest post-merge develop run `46258717324` was separately checked successful on its commit. Current develop head at start of this scan: `d2c447ea23c5a9d515190b7a5b23b4ad8d7a4f5d`.
+- Remaining CLI policy gaps stay open: `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`, `audit-db-access.ts`, `verify-migration-ledger.mjs`, plus exact staging DB confirmation for bootstrap-token issuance. See `docs/remediation/G-002-CLI-TARGET-POLICY-2026-11-29.md`. Do not invent secret names, role names, grants, or enable staging release. A policy guard must be coordinated with release workflow and purpose-specific least-privilege principals.
+- No database/Docker/psql connection or command, migrations, seeds, resets, staging/production operations, grants/default ACL/RLS, deployment, provider call or worker activation occurred. No reviewers required. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** open one grouped PR for the two retired P12 probes and audit/memory update; let one CI run validate it. Then continue policy implementation only when role/grant and release-workflow contracts are explicit; do not claim G-002 CLI target assurance fully closed yet.
+
+
+## 29 November 2026 — service-level tenant context inventory
+
+- Enumerated and fetched all 53 `apps/api/src/modules/**.service.ts` files. Recorded structural markers for query operations, transactions, explicit actor contexts, ownership helpers and external I/O, then compared the principal service families with controller scopes.
+- Confirmed `TenantDatabaseContextInterceptor` is opt-in, not globally registered. It must be attached to reviewed controllers/methods; it binds the verified JWT user and revalidates non-null active-org membership before the full handler. Services without their own actor helper rely on the upstream interceptor or an already active actor context. Do not call them from new jobs/workers without an explicit worker/system scope.
+- Explicit actor-context families include Catalog, Catalog Import/Executor, Identity, Merchant, Audit, Orders, Payments, Operations controls/monitor/worker lease, Carrier Configurations/Credentials/Reconciliation, Catalog Search and Bootstrap. Request-scoped families include Analytics, Inventory, Cart, Returns, Reviews/Disputes, Pricing, Promotions, Store Membership, Notifications and reviewed Admin/Catalog/Shipping routes.
+- Confirmed Analytics controller derives userId/orgId from the JWT rather than request body; Promotions public active/nearby projections are distinct from ownership-checked merchant mutation paths.
+- PR #183 LOST RTS remediation on develop wraps both discriminator lookup and complete OrdersService state transition in one caller actor context; the shipment→store→order lineage check is enforced before privileged dispatch. Do not invoke `requestAndApproveLostRTS` from an unscoped caller.
+- Audit docs updated with scope-preservation rules and remaining CLI policy dependencies. Structural inventory does not prove every SQL predicate or all non-HTTP callers.
+- PR #185 merged at `aa160cacbc4f83067e1f369e655e55d88f3869f3`; its PR CI `46269989874` passed all 10 mandatory jobs, k6 and staging-release skipped. Post-merge develop CI `46273379814` was still running at the time of this note; verify final result.
+- PR #138 remains open/draft/unmerged. No DB connection, migration, seed, reset, role/grant/default ACL/RLS change, staging release, deployment, provider call or worker activation. Do not infer Supabase database name/role/grants or create new secrets/vars without a verified repository/environment contract.
+
+**Next:** verify run `46273379814`; continue CLI target-policy work only where existing contracts and actual role grants are evidenced. Keep staging release and all database execution disabled pending the required target/role configuration.
+
+
+## 29 November 2026 — read-only audit CLI target guard (PR pending)
+
+- Branch `fix/g002-readonly-audit-target-guard` created from develop head `f4cd98ee1b4c45e3e7e9d296106efa96ad9db5b1`.
+- Hardened `apps/api/scripts/audit-db-access.ts` with pre-connect checks for explicit staging environment, exact expected database, exact approval token, DATABASE_URL and mandatory CA. After connect it verifies actual target, session/effective role, no superuser/BYPASSRLS/CREATEROLE/CREATEDB, no ownership of public schema/tables, and verified TLS via the already-tested read-only audit helper. The inspection remains inside BEGIN READ ONLY and uses the dedicated audit actor.
+- Updated manual `.github/workflows/db-access-audit.yml` to pass `SCS_STAGING_READ_ONLY_AUDIT_DATABASE` and `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL` from staging environment variables and shell-check them before running the CLI. Missing config fails before a database connection. Required values must be set to the actual database name and `I_APPROVE_STAGING_READ_ONLY_AUDIT:<actual-db-name>`; they were not inferred or configured.
+- Existing `staging-read-only-audit-safety.spec.ts` tests the helper's missing/wrong env/target/approval, wrong DB, unsafe roles, TLS and actor context. No DB connection or staging workflow was executed.
+- This closes only the read-only audit entrypoint gap when its staging environment variables are configured. Migration, RBAC seed, catalog seed and release ledger-verifier policies remain open because exact migration/seed roles, grants and workflow contract are not evidenced.
+
+**Next:** run one consolidated PR CI; merge only if all required jobs pass. Do not dispatch the read-only staging workflow. Continue purpose-specific migration/seed policy only after actual role grants and staging environment configuration are established.
+
+
+## 29 November 2026 — read-only staging audit guard merged
+
+- PR #186 `fix(db): enforce exact staging target for read-only audit` was squash-merged to develop at `bbb41230d5c1722f727cb67214f3a295a7b4da56`.
+- PR CI run `46274133882` completed SUCCESS on exact PR head `7584649a8830bfdf00764b9161027e73de13f8b2`: all 10 mandatory jobs passed (Mobile, Lint/Typecheck, Unit/Coverage, Boundary Lint, Web/Admin, Migration Full Apply, Integration, Contract/Codegen, Build, Container Build/Smoke); k6 and staging release were skipped. No post-merge run was returned for the merge commit at the time checked.
+- `audit-db-access.ts` now requires explicit staging environment, exact target database, exact approval token, DATABASE_URL and verified CA before connecting; after connection it validates the actual database/session/effective role/role flags/schema ownership/TLS, then begins READ ONLY and sets the audit actor. The manual read-only audit workflow validates both protected staging environment variables before invoking the CLI.
+- Required staging environment variables are `SCS_STAGING_READ_ONLY_AUDIT_DATABASE` and `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL=I_APPROVE_STAGING_READ_ONLY_AUDIT:<actual-database-name>`. They were not inferred or configured. The workflow was not dispatched; no staging database connection was made.
+- This closes only the standalone read-only audit entrypoint policy gap once the actual environment variables are configured. Migration, RBAC seed, catalog seed, migration-ledger verifier/release contract and bootstrap-token exact staging target remain open. Do not invent database/role/grant values or enable staging release.
+- PR #183 shipment actor-scope remediation remains merged; PR #138 remains OPEN/DRAFT/UNMERGED and preserved. No database, deployment, worker, provider or staging mutation occurred.
+
+**Next:** define purpose-specific migration and seed principal grants from actual repository migration/seed operations and verified environment contracts. Implement fail-closed checks only where role/target values are evidence-backed; otherwise retain the blocked release path and document the exact missing configuration. Keep the migration-ledger verifier coupled to the release workflow's separate read-only principal.
+
+
+## 29 November 2026 — bootstrap-token staging target guard (PR pending)
+
+- Branch `fix/bootstrap-token-staging-target-guard` from develop head `8362a39d7971b264fecd35ca7817a09895a273fa`.
+- Hardened `apps/api/src/scripts/bootstrap-issue-token.ts` so staging token issuance calls the existing `assertStagingBootstrapTarget` on the same connected Client before BEGIN/lock/token/audit writes. This requires `SCS_STAGING_BOOTSTRAP_CONFIRM=true`, exact `SCS_STAGING_BOOTSTRAP_DATABASE`, exact `SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>`, verified TLS, matching session/effective identity, non-superuser/non-BYPASSRLS/non-CREATEROLE/non-CREATEDB and no public schema/table ownership.
+- Extracted the check as exported `assertBootstrapTokenTarget` and added `apps/api/src/__tests__/unit/scripts/bootstrap-issue-token.spec.ts` for successful approval, missing approval, wrong connected database, and unsafe role/TLS. Updated CLI help/docs with the staging variables.
+- No new secret or variable was created and no actual database name was inferred. No DB connection, token issuance, migration, seed, staging workflow, deployment or production operation occurred.
+- PR #186 read-only audit guard is merged at `bbb41230d5c1722f727cb67214f3a295a7b4da56`; its PR CI run `46274133882` passed all 10 mandatory jobs; no staging workflow dispatched. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** validate this grouped code/test/doc change with one PR CI run. Then continue purpose-specific migration and seed target/identity gates; actual migration/seed role names, grants, and protected staging environment configuration must remain external prerequisites, not guessed values.
+
+
+## 29 November 2026 — PR #187 merged; ledger verifier target guard in progress
+
+- PR #187 `fix(bootstrap): require exact staging target for token issuance` merged to develop at `57be24ebb34733cc5be5c9fe8ee243435e43d651`. Its exact PR head `16b2ebb6504481b8694e86ebfc08428409e978ed` CI run `46279426136` passed all 10 mandatory jobs; k6 and staging release were skipped. Post-merge develop push CI run `46281792071` was in progress at the time of this checkpoint. The staging release trigger in `ci.yml` remains explicitly hard-disabled by `false &&`.
+- Bootstrap token staging now reuses the exact same-session staging bootstrap target check: explicit target name and approval, verified TLS, matching session/effective role, and restricted role/ownership. No database or token operation was executed.
+- Current branch `fix/g002-readonly-ledger-target-guard` adds target-bound, transaction-bound read-only checks to `verify-migration-ledger.mjs`: staging requires existing read-only audit target/approval variables and mandatory CA before connection; test mode requires explicit confirmation, exact database and loopback host. The verifier begins READ ONLY, validates the same session's database/role/TLS, sets audit actor, and uses one checked client for every ledger query.
+- Updated `.github/workflows/release.yml` so the read-only validate job checks the existing staging audit database/approval variables before database-release and passes them to the verifier. Missing/mismatched values fail closed before a database connection. No new secret or variable value was invented or configured.
+- Updated integration tests to pass explicit disposable test target data and cover missing staging approval without a connection. Need inspect script/test details, then run one PR CI, fix all failures in one grouped pass, and merge only if all mandatory jobs pass.
+- Remaining G-002 closure items: purpose-specific migration runner DDL capability/identity contract; standalone platform RBAC seed target/role/table privileges; catalog seed target/profile/role policy. Migration 0013 pg_partman and migration 0076 anon/authenticated role creation mean the migration policy cannot assume ordinary non-owner/no-CREATEROLE privileges. Need reconcile migration preconditions and supported Supabase role contract from source/config evidence; do not guess DB names, role identities, grants or protected variables.
+- No staging/production DB connection, migration, seed, reset, token issuance, deployment, provider call, worker activation, role/grant/default ACL/RLS change or staging release. No reviewers required; PR #138 remains open/draft/unmerged and preserved.
+
+
+## PR #188 review correction — separate read-only audit credential
+
+- Final cross-check found the release workflow was still passing `STAGING_DATABASE_URL` (migration credential) to the ledger verifier, which correctly rejects owner/privileged roles. Fixed the current PR branch to require a separate protected staging secret `STAGING_READ_ONLY_AUDIT_DATABASE_URL` and explicitly use it for both `verify-migration-ledger.mjs` in `release.yml` and the manual `db-access-audit.yml` workflow.
+- The secret is not configured/inferred. Release validation checks presence before DB operations; the read-only script then validates exact DB/approval, role flags, ownership and TLS. This avoids falsely describing the migration credential as a dedicated audit principal.
+- No staging workflow, database connection or mutation occurred.
+
+
+## PR #188 final safety correction — explicit audit role
+
+- Strengthened the dedicated read-only audit contract: staging now requires `SCS_STAGING_READ_ONLY_AUDIT_ROLE`; connected `session_user` and `current_user` must both equal it. The helper unit tests cover missing and mismatched role values.
+- Passed the exact role variable through both `db-access-audit.yml` and the release validate/database jobs. The separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` secret is used for ledger verification and the manual audit; it is never substituted with the migration credential.
+- No role name or secret value was inferred/configured. Missing values fail before DB connection. No staging audit/release was dispatched.
+
+
+## 29 November 2026 — integration plan reaffirmed; PR #188 merged; PR #189 validation checkpoint
+
+The owner reaffirmed the ordered integration plan and authorized continuation without step-by-step approval requests. Standing sequence:
+
+1. Complete the current G-002 work, starting with PR #188 and its dependent migration/seed protections.
+2. Finish the remaining G-002 target/identity/privilege policy gaps with source-evidenced role contracts.
+3. Preserve PR #138; extract only genuinely unique and safe implementation in bounded slices. Never merge PR #138 wholesale or reimplement changes already merged to develop.
+4. Consolidate completed, validated work on develop and run one grouped mandatory CI campaign rather than many CI runs for tiny changes.
+5. Stabilize develop and review main-only commits/migrations/production readiness.
+6. Only then create a dedicated develop-to-main release PR. Do not merge develop into main before the release candidate is validated and the four main-only commits are reconciled.
+
+PR #188 status correction:
+- PR #188 `fix(db): bind migration ledger verifier to approved target` is CLOSED/MERGED into develop.
+- Exact PR head: `5f22ae6159f652854a3fd233a17dcbb293deedbd`; merge commit: `fde82cc95f6b217a9ad7e58556569761eac4016c`.
+- Post-merge develop CI run `46282881756` completed SUCCESS; all 10 mandatory jobs passed (Lint/Typecheck, Mobile, Integration, Boundary Lint, Web/Admin, Migration Full Apply, Unit/Coverage, Build, Contract/Codegen, Container Build/Smoke). k6 and staging release were skipped as expected.
+- Dedicated read-only audit URL is `STAGING_READ_ONLY_AUDIT_DATABASE_URL`; exact role variable is `SCS_STAGING_READ_ONLY_AUDIT_ROLE`; these are separate from the migration credential. Do not invent or configure the actual protected secret/variable values.
+- Vercel web/admin commit statuses reported deployment-rate-limit failures; these are external preview-provider failures and do not negate the passing mandatory GitHub Actions jobs.
+
+PR #189 current status:
+- PR #189 `fix(db): enforce migration and seed CLI target policies` is OPEN, non-draft, base `develop`, head branch `fix/g002-migration-rbac-catalog-target-guards`.
+- Exact head: `234868e19d640aa0d07b15253c225ca262d599c3`; base is the PR #188 merge commit `fde82cc95f6b217a9ad7e58556569761eac4016c`.
+- Branch comparison against develop: 31 commits ahead, 0 behind; 15 changed paths.
+- Exact-head CI run `46287745589` (run #1860) completed SUCCESS. All 10 mandatory jobs passed; k6 and staging release skipped. No staging/production DB connection, migration, seed, deployment, provider call or worker activation was performed.
+- Scope includes a shared purpose-specific target guard for migration/RBAC seed/catalog seed, explicit staging/test/development target and role configuration, exact approvals, verified staging TLS, same-session database/role checks, migration prerequisites (anon/authenticated/pg_partman), RBAC/catalog table privilege allowlists, explicit catalog profile, and coordinated CI/release workflow configuration.
+- Do not merge PR #189 solely because CI is green. Continue code review against actual migration/seed SQL and migration capability requirements. In particular, verify the catalog seed's actual table/privilege needs, migration DDL ownership/capability assumptions and any role membership/inherited privileges; ensure release workflow's per-purpose credentials and target variables fail closed. No protected values or database grants should be guessed.
+- The staging release remains hard-disabled in `.github/workflows/ci.yml` (`false &&` safety hold). Keep it disabled. PR #189's workflow configuration is a guard contract, not permission to activate staging.
+
+PR #138 preservation:
+- PR #138 remains OPEN / DRAFT / UNMERGED. Never merge it wholesale. Keep its source and preservation refs intact; review only genuinely unique, non-scratch changes against current develop.
+- Latest PR metadata still shows draft/open. Do not recreate work already present in develop or the focused merged PRs.
+
+Branch promotion checkpoint:
+- Current comparison `main...develop` is DIVERGED: develop is 489 commits ahead of main, while main is 4 commits ahead of develop (300 file entries in compare response). These four main-only commits must be identified and reconciled before any release PR.
+- No develop-to-main merge or release PR is authorized at this stage. Complete G-002, preserve PR #138, stabilize develop, then reconcile the four main-only commits and validate release/rollback readiness before proposing promotion.
+- Keep the no-reviewer-request instruction. Batch source/test/workflow changes and avoid unnecessary CI runs for documentation-only or tiny edits.
+## 29 November 2026 — PR #189 hardening review and project-memory update
+
+- Project owner reaffirmed that the assistant should continue the ordered SCS integration plan without requesting approval for each routine step. Keep PR #138 preserved; complete G-002; consolidate validated work on develop; stabilize and reconcile main-only commits; only then prepare a develop-to-main release PR. No direct develop-to-main merge now.
+- PR #188 was confirmed merged at fde82cc95f6b217a9ad7e58556569761eac4016c; post-merge develop CI run 46282881756 passed all 10 mandatory jobs. k6 and staging release were skipped. Vercel preview statuses showed external build-rate-limit failures.
+- PR #189 fix(db): enforce migration and seed CLI target policies remains open, non-draft, base develop. Initial exact head 234868e19d640aa0d07b15253c225ca262d599c3 passed all 10 mandatory CI jobs in run 46287745589; this is not the latest head after subsequent security review edits.
+- Review identified that target verification should also compare the database name in the PostgreSQL URL before opening a connection. Added assertDatabaseUrlTarget to apps/api/infra/drizzle/cli-target-guard.ts and a regression test that rejects a mismatched URL database path. This is pre-connect validation; connected-session database/role checks remain mandatory.
+- Further least-privilege review found table-level allowlist checks alone do not explicitly detect column-level INSERT/UPDATE grants, public-schema CREATE capability, or public sequence privileges. The current PR #189 head additionally checks has_any_column_privilege, rejects public schema CREATE and public sequence privileges for RBAC/catalog seed principals, and adds unit regression coverage. The role must still be checked on the connected session; these checks do not create or grant any privileges.
+- Current latest PR #189 head after these grouped edits: 401a527708d7c7ecae9558337f7117dd783687b6. Exact-head CI has not yet been returned for this newest commit. Do not merge PR #189 until exact-head mandatory CI passes and review of migration DDL ownership/capability, RBAC/catalog table and column privileges, sequence/schema rights, workflow secret/variable contracts and source SQL is complete.
+- PR #189 remains ahead of develop by 31 commits as of its last compare before the two security follow-up edits; refresh comparison after CI. No protected staging values, credentials, role grants or DB target names were invented/configured.
+- No staging/production DB connection, migration, seed, reset, deployment, provider call, worker activation, role/grant/RLS/default-ACL change or staging release was performed. The CI staging-release trigger remains hard-disabled.
+- PR #138 remains OPEN/DRAFT/UNMERGED and protected. Current branch promotion compare remains diverged: develop 489 commits ahead of main, main 4 commits ahead of develop. Review those four main-only commits before any release PR.
+
+
+## PR #189 branch memory synchronization
+
+Latest develop project-memory content is incorporated below, followed by the PR-specific implementation history so that the PR branch does not overwrite newer develop handoff instructions during merge.
+
+## 29 November 2026 — migration/RBAC/catalog CLI guard implementation in progress
+
+- PR #188 `fix(db): bind migration ledger verifier to approved target` merged to develop at `fde82cc95f6b217a9ad7e58556569761eac4016c`; exact PR head CI run `46282881756` passed all 10 mandatory jobs. k6 and staging release were skipped. It uses a separate `STAGING_READ_ONLY_AUDIT_DATABASE_URL` and exact read-only role/database/approval; never substitute the migration credential.
+- Branch `fix/g002-migration-rbac-catalog-target-guards` created from that develop head. Added shared purpose-specific target guard and applied to `migrate-pg.ts`, `seed-pg.ts`, `seed-catalog.ts`; added unit tests and CI/release workflow contracts.
+- Staging migration target contract: `SCS_STAGING_MIGRATION_DATABASE`, `SCS_STAGING_MIGRATION_ROLE`, exact `I_APPROVE_STAGING_MIGRATION:<db>:<role>`; mandatory CA and same-session database/session/effective-role checks. Missing `anon`/ `authenticated`/ `pg_partman` prerequisites require connected role capability and a second exact elevated migration approval. This intentionally does not apply read-only role restrictions to a migration owner.
+- Staging RBAC seed has separate `STAGING_RBAC_SEED_DATABASE_URL`, exact DB/role/approval vars, and helper checks non-privileged/non-owning role with SELECT/INSERT on only permissions, roles and role_permissions. Release validate job fails before database-release if any required value is missing/mismatched.
+- Catalog seed requires explicit `CATALOG_SEED_PROFILE`; demo profile is denied on staging. Staging catalog role is exact-target checked and constrained to categories ownership plus catalog allowlist SELECT/INSERT/UPDATE grants; demo-only tables are added only for local/test demo runs.
+- CI migration gate now supplies explicit test environment, exact disposable database `scs_test`, role `scs`, and confirmation.
+- All staging names/role identities/approval variables and new RBAC seed URL are source contracts only, not configured. No DB connection or staging workflow; CI release trigger remains `false &&`. No migration, seed, deploy, provider or worker action.
+- New unit suite `database-cli-target-guard.spec.ts` covers target/role/approval, loopback, elevated migration prerequisites, RBAC and catalog grants. One consolidated PR CI run is expected.
+- PR #138 remains OPEN/DRAFT/UNMERGED and preserved. No reviewers required. G-002 remains open until protected staging environment config and actual migration/seed role capabilities are verified through approved paths.
+
+**Next:** open one grouped PR, run its single CI, repair all failures together, merge only if all 10 mandatory jobs pass. Continue the all-query AST/caller matrix without touching DB or staging. Keep release hard-disabled.
+
+
+## 29 November 2026 — PR #189 final grant and compatibility corrections
+
+- Continued `fix/g002-migration-rbac-catalog-target-guards` after the initial CI run started. Added a full public-table grant inventory for RBAC and catalog seeding, rather than merely checking required grants: RBAC writes are restricted to permissions/roles/role_permissions; catalog DML is restricted to the explicit catalog table allowlist. Both roles are non-privileged and non-owning.
+- Moved platform category partial unique index DDL from `seed-catalog.ts` to new migration `0078_platform_category_slug_uniqueness.sql`, with a duplicate-slug preflight. Catalog seed role no longer owns categories or performs DDL.
+- Added local container hostname support only via explicit `SCS_LOCAL_DATABASE_HOSTS`; updated `.env.example` and local prod-like Compose migration service to identify local database/role/confirmation explicitly. Test targets remain loopback-only.
+- Replaced the `db:bootstrap:staging` command chain with `scripts/bootstrap-staging.ts`: preflight uses bootstrap DATABASE_URL; RBAC seed uses separate `STAGING_RBAC_SEED_DATABASE_URL`; four existing bootstrap writers use original bootstrap URL. No database connection was made by the orchestrator.
+- Added explicit `db:seed:catalog:production` script and staging target equality check for migration/RBAC/read-only audit. Release validate now requires same DB, three distinct role names and three distinct credential URLs.
+- The first PR #189 CI run `46286259163` on earlier head `78d19f7048aa0ed1db4ca03d1319b01b67647c5f` had Lint/Typecheck, Mobile, Web/Admin, Migration Full Apply and Boundary Lint passing; Integration and Unit/Coverage were still in progress when this note was added. It does not validate the later compatibility/grant/migration changes; wait for the new head's consolidated CI.
+- No staging variables/secrets/role grants were configured, no DB connection/migration/seed/reset/deployment/provider/worker action occurred. Release trigger remains hard-disabled. PR #138 remains open/draft/unmerged and preserved.
+
+**Next:** inspect the latest PR #189 head and all CI runs, allow one consolidated CI for the final grouped diff, fix failures in one pass, then merge only if all 10 mandatory jobs pass. Verify post-merge develop CI. Continue only evidence-backed CLI closure; do not enable staging release.
+
+
+## 29 November 2026 — PR #189 migration 0078 CI correction
+
+- Corrected the TypeScript typecheck issue in `cli-target-guard.ts` by narrowing the privilege-key map to the SELECT/INSERT/UPDATE key union. The corrected head is `4d19f48c799df63b528fdb604ea2e7df438865b9` before this follow-up.
+- CI run `46287352831`: Lint & Typecheck and Mobile passed; Boundary Lint passed. Migration Full Apply failed only at new migration 0078 because the current migration runner split the PL/pgSQL dollar-quoted DO block as an unterminated string. Its dry-run validated order but did not execute SQL. Changed 0078 to a single plain CREATE UNIQUE INDEX statement; duplicate global slugs will now raise PostgreSQL's native unique-index error and rollback.
+- Reconciled stale CLI audit note: `audit-db-access.ts` and `check-merchant-rbac.ts` already use the exact staging read-only audit target/role/TLS helper and READ ONLY actor-scoped transactions. Do not report those as unguarded.
+- No staging DB or external DB was connected to; failure was in disposable CI PostgreSQL only. No release/deploy/provider/worker action.
+
+**Next:** allow one final consolidated CI run for the corrected migration 0078 and then merge PR #189 only if all 10 mandatory jobs pass. Keep release disabled and PR #138 preserved.
+
+## 29 November 2026 — follow-up hardening
+
+- Added pre-connect comparison of the database name embedded in DATABASE_URL against the exact approved database name; mismatched paths fail before opening a PostgreSQL connection.
+- Extended RBAC/catalog seed privilege inventory to detect column-level INSERT/UPDATE grants, public schema CREATE privilege, and public sequence privileges. Added unit regression coverage for the newly checked boundaries.
+- Latest exact-head CI must be obtained for the current PR head; the earlier green run 46287745589 was on the prior head and is not proof for these follow-up changes.
+- PR #138 remains open/draft/unmerged. No staging release or database operation is authorized.
+
+---
+
+## Latest continuation checkpoint — 30 November 2026 (reset-target hardening CI green; worker branch deduplicated)
+
+- Verified final GitHub Actions after the direct reset-target hardening:
+  - Develop run #1902 (`46313448137`), exact head `4d3323c37eaab9a8f7c45ea01571b4da8ba8406e`, completed SUCCESS. All 10 mandatory jobs passed: Lint & Typecheck, Mobile, Web/Admin, Integration Tests, Unit/Coverage, Boundary Lint, Migration Full Apply, Contract/Codegen, Build, and Container Build & Smoke. k6 and staging release were skipped as expected.
+  - Main run #1898 (`46313037020`), exact head `e0cd486ec5198d1a7b509a1d3d30142a4d2741db`, completed SUCCESS. All 10 mandatory jobs passed; k6 and staging release were skipped.
+- The legacy direct PostgreSQL reset hardening is present on develop: `reset-pg.ts` now imports the isolated `reset-target-safety.ts` policy; staging/production and remote hosts are denied; exact local/test DB path, role and destructive confirmation are required; connected database and session/effective role are checked before any destructive transaction. Unit coverage is in `reset-target-safety.spec.ts`. No reset or database connection was executed.
+- Reconciled the historical branch `fix/g002-carrier-worker-tenant-scope-20261128` against current develop. It is 8 commits ahead / 145 behind, but all eight changed source/test files are byte-for-byte content-equivalent to current develop (carrier reconciliation, tracking poller, tenant-context helper and related unit/integration tests). There is no unique implementation to cherry-pick or reimplement. Preserve the branch as historical evidence; do not merge it or create a redundant PR.
+- Confirmed `seed-pg.ts` and `seed-catalog.ts` now call `resolveDatabaseCliTarget`, use purpose-specific pool options, and run `assertConnectedDatabaseCliTarget` before seeding. The previous notes about missing seed CLI target preflight are superseded. Staging role/grant policy is purpose-specific in `cli-target-guard.ts`; no seed was executed.
+- Current read-only diagnostic entrypoints `check-staging-users.ts` and `check-merchant-rbac.ts` now use the shared exact staging read-only audit target guard, verified CA TLS, READ ONLY transaction and audit actor. The user diagnostic reports aggregate counts only; it no longer prints phone/email/name. No diagnostic was run against staging.
+- Main manual audit workflow is now verified at `e0cd486ec5198d1a7b509a1d3d30142a4d2741db`: it pins the reviewed audit source to immutable commit `91165090639405e4d2aca4b0eb0f4906a2464a31`, uses the dedicated read-only audit URL and exact database/role/approval variables, requires CA TLS and invokes `pnpm --filter @scs/api exec tsx scripts/audit-db-access.ts`. Develop's workflow checks out the selected immutable dispatch revision and invokes the same guarded CLI. Neither workflow was dispatched; no database connection occurred.
+- Branch ancestry is reconciled: main is an ancestor of develop; current compare is develop 519 commits ahead / 0 behind main. This is not release promotion. Do not merge develop wholesale into main.
+- PR #190 remains OPEN / DRAFT / UNMERGED at head `7f4d8a4b7018f9512cd78cdc58d1381af1054970`; do not merge until the platform-wide money-scale policy and legacy-data compatibility plan are resolved. PR #175 remains CLOSED as superseded. PR #138 remains OPEN / DRAFT / UNMERGED at head `1eab3800d59c07f3c99605ea7c80601d4ffb4129`; never merge it wholesale.
+- Next: continue the bounded G-002 review of worker/scheduled/listener actor context, remaining outbox publisher call chains and the direct PostgreSQL constructor/import inventory. Keep source-only/read-only boundaries. Do not activate workers, dispatch staging audit, query or mutate shared databases, run migrations/seeds/resets, change grants/default ACL/RLS, deploy/restart, call providers, rotate credentials or release. User requests autonomous progress without routine per-step confirmation; avoid redundant CI and no reviewers are required.
+
+
+## 30 November 2026 — G-002 worker and outbox scheduled-caller review (source-only)
+
+- Inspected all 12 worker/lease/outbox-named TypeScript source files in the current API tree: OutboxDispatcher/module, worker lease service/count monitor, auto-complete worker, payment-proof cleanup worker, return-expiration worker, carrier reconciliation service, carrier tracking poller and ShippingCarrierWorker, plus the worker lease constants.
+- No new unscoped scheduled database write or outbox publisher was confirmed in this bounded worker pass:
+  - AutoCompleteWorker wraps claim, completion processing and the claim-release finally path in DatabaseService.withActorContext; nested releaseClaim() runs before the enclosing worker actor scope exits.
+  - WorkerLeaseService wraps lease create/acquire/renew/fence/read/release and metrics reads in worker actor context; its explicit operator forceExpire path uses a system actor context.
+  - ReturnExpirationWorker wraps claim, heartbeat, alert, pause/control, processing and lease release in worker context. The nested return-row read occurs during processExpiration, which is invoked inside that worker scope.
+  - CarrierReconciliationService and CarrierTrackingPoller use worker context for claim and per-shipment work. Shipment tenant resolution derives the authoritative org from the store and verifies order/store lineage before tenant-scoped processing.
+  - ShippingCarrierWorker wraps outbox claim/recovery/ack/failure and shipment/credential/webhook operations in worker context; its carrier-only event ownership remains explicit.
+  - PaymentProofCleanupWorker is disabled unless PAYMENT_PROOF_CLEANUP_WORKER_ENABLED=true; its PaymentsService cleanup method applies a dedicated proof-cleanup worker actor context to claim/commit/clean/retry database operations. No worker was enabled or activated.
+  - PaymentProofCleanupWorker storage head/delete calls are external object-storage operations; the worker itself has no direct database client constructor.
+  - WorkerCountMonitor is a pure evaluator; lease data is supplied by WorkerLeaseService. OutboxDispatcher remains a transactional writer and deliberately has no generic polling/dispatch consumer.
+- seed-pg.ts and seed-catalog.ts source review confirms purpose-specific pre-connect target resolution, pool options and post-connect identity/privilege/grant validation. Their historical missing-guard note is superseded. No seed was run.
+- Historical carrier-worker branch comparison was also verified: all 8 branch-only commits' changed files are content-identical to current develop; no cherry-pick is needed. The branch remains 8 ahead / 145 behind by commit graph only.
+- This is a bounded named-worker review, not proof that every detached callback, direct service invocation, module lifecycle hook or dynamic import across all 648 API source files has been audited. Continue with remaining outbox publisher call chains and repository-wide direct connection factory inventory; do not claim exhaustive coverage.
+- Safety: source inspection only. No staging/shared DB connection or query, seed/migration/reset, worker activation, external storage operation, provider call, deployment, restart, grant/ACL/RLS change or release occurred.
+
+
+## 30 November 2026 — additional direct PostgreSQL CLI scan (M6 local UAT)
+
+- Continued the direct pg.Pool/pg.Client constructor review across remaining M6 operational scripts. Confirmed m6-clean.ts, m6-diag.ts, m6-fix-cart-constraint.ts, m6-get-otp.ts, m6-restore-admin.ts, m6.1-inventory-concurrency.ts and m6.1-security-regression.ts all call assertLocalUatExecution before constructing their database pools. The guard requires explicit development/test environment and UAT confirmation and rejects remote DB/API/Redis/Docker targets as applicable.
+- m6-env-check.ts and scripts/bootstrap-staging.ts contain no direct pg.Pool/pg.Client constructor in the inspected source; bootstrap-staging delegates to the separately guarded staging bootstrap path.
+- Reconfirmed audit-db-access.ts invokes the exact staging read-only target helper before opening its read-only transaction, while verify-migration-ledger.mjs validates staging or disposable test target configuration before pool creation and verifies connected identity inside a READ ONLY transaction.
+- This closes the listed M6 local-UAT constructor candidates only. The repository-wide direct connection factory/import inventory remains provisional; do not describe it as exhaustive until every source blob and dynamic/indirect factory is checked.
+- No M6/UAT script, migration, seed, audit, reset or bootstrap was executed. No database connection, shared environment operation, worker activation, deployment or release occurred.
+
+
+## 30 November 2026 — branch ancestry count refresh
+
+- After the three documentation-only [skip ci] checkpoints added during this continuation, GitHub compare reports develop 522 commits ahead of main and 0 behind. Main remains an ancestor; this is not approval to promote develop. Latest code-validation run remains develop #1902 SUCCESS on code head 4d3323c37eaab9a8f7c45ea01571b4da8ba8406e; subsequent commits only append project-memory documentation and intentionally skip CI.
+
+
+## 30 November 2026 — M5 UAT and staging-bootstrap entrypoint follow-up (source-only)
+
+- Rechecked the live GitHub state before continuing. Develop CI run #1902 (`46313448137`) passed all 10 mandatory jobs on code head `4d3323c37eaab9a8f7c45ea01571b4da8ba8406e`; k6 and staging release were skipped. Main CI #1898 (`46313037020`) passed all 10 mandatory jobs on `e0cd486ec5198d1a7b509a1d3d30142a4d2741db`. The latest develop ref subsequently includes documentation-only checkpoint commits; no code-validation claim is made for a different source tree. Combined status on the current develop ref exposes only external Vercel free-plan build-rate-limit failures, not GitHub Actions failures.
+- Reviewed the remaining named M5/M6 UAT PostgreSQL constructor candidates: `m5-roundtrip-check.ts`, `m5-uat-run.ts`, `m5-uat-verification.ts` and `m6-uat-run.ts` all invoke `assertLocalUatExecution` before constructing their Pool. The guard requires explicit development/test environment and `SCS_UAT_CONFIRM=true`, and validates local-only DB/API/Redis/Docker targets. This closes those listed candidates only; it is not an exhaustive repository-wide connection-factory proof.
+- Rechecked staging bootstrap preflight paths: `verify-staging-bootstrap-target.ts` validates the connected client with `assertStagingBootstrapTarget`; `check-staging-merchant-bootstrap.ts` validates the connected pooled client and establishes the staging bootstrap actor context; platform/RBAC/merchant/staff/store bootstrap writers call the same exact staging target and actor-context helpers before writes. No script was run and no credentials or targets were configured.
+- Existing seed/migration safeguards remain in place: `seed-pg.ts` and `seed-catalog.ts` perform purpose-specific pre-connect target resolution and post-connect identity/privilege validation; migration and reset paths retain their distinct target policies. No seed, migration, reset, bootstrap, audit or database connection/query was executed.
+- Outbox follow-up: the current generic `OutboxDispatcher` remains writer-only and logs that polling is disabled; non-carrier rows must remain PENDING until a real adapter exists. `ShippingCarrierWorker` remains the sole owner of `shipping.carrier.*`. The 25-Nov event ownership inventory is a bounded publisher scan, not a complete repository-wide dynamic publisher/event-history reconciliation; do not enable a generic consumer or claim all publishers are mapped.
+- PR #138 remains OPEN/DRAFT/UNMERGED and is not a merge candidate; the 28-Nov directional tree review found no demonstrated source-only runtime implementation to extract. PR #190 remains OPEN/DRAFT/UNMERGED because ISO minor-unit arithmetic conflicts with legacy fixed-/100 and *100 paths without per-record scale metadata. Main remains an ancestor of develop (latest live compare: 523 ahead / 0 behind); this is not release promotion. Do not merge develop into main.
+- Next bounded work: continue the remaining repository-wide direct PostgreSQL constructor/import and indirect factory inventory, then reconcile every outbox publisher call chain against the ownership map. Keep the work source-only/read-only, batch meaningful changes, and avoid redundant CI. No reviewer request, staging/shared DB operation, worker activation, deployment, restart, grant/ACL/RLS change, provider call or release occurred.
+
+
+## 30 November 2026 — PR #191 merged; post-merge CI queued
+
+- PR #191 `fix(security): preflight operator database targets before connecting` was reviewed and squash-merged to `develop` at `88b65859f0cb7e278df359a81432b9d0bc817097`. It contains 16 files / 441 additions / 37 deletions and consolidates pre-connect guards for all staging bootstrap writers and verification, read-only staging audits, and the bootstrap-token CLI.
+- Exact PR-head CI run #1911 (`46358685916`) completed SUCCESS on `9ea78dedd03c9a4b49c026b20becbf6c506ad467`: all 10 mandatory jobs passed (Lint & Typecheck, Mobile, Unit/Coverage, Migration Full Apply, Boundary Lint, Web/Admin Tests, Integration Tests, Build, Contract Spec & Codegen, Container Build & Smoke). k6 and staging release were skipped as expected.
+- Review confirmed that pre-connect environment, explicit approval, exact URL database path and CA material checks run before Pool/Client construction; existing connected-session database/role/TLS/privilege/ownership and actor-context checks remain. Unit coverage was added for the new preflight policies.
+- Post-merge develop CI run #1912 (`46361513111`) was created on exact merge commit `88b65859f0cb7e278df359a81432b9d0bc817097`; it was QUEUED at checkpoint time, with Lint & Typecheck queued and Mobile in progress. Recheck this exact run before claiming post-merge validation.
+- No staging/shared DB connection/query, bootstrap, read-only audit, seed, migration, reset, grant/ACL/RLS change, worker activation, deployment, provider call, credential change or release occurred. Staging release remains disabled.
+- PR #138 remains OPEN/DRAFT/UNMERGED and must never be merged wholesale. PR #190 remains OPEN/DRAFT/UNMERGED pending resolution of platform-wide monetary scale and legacy-data compatibility. Do not promote develop to main; main remains the release boundary.
+- Next: verify post-merge run #1912, then continue the bounded repository-wide direct PostgreSQL constructor/import and indirect factory inventory and outbox publisher/consumer ownership reconciliation. Keep source-only/read-only boundaries, batch meaningful changes, and avoid unnecessary CI.
+
+
+## G-002 continuation — 30 November 2026 20:18 (worker actor-scope spot check)
+
+- Refreshed GitHub state: `develop` = `d3267d97625e40d456a41a15a313d02a9d8ead53`; `main` = `e0cd486ec5198d1a7b509a1d3d30142a4d2741db`. Keep the branches separate; no promotion or merge.
+- PR #193 remains OPEN / DRAFT / UNMERGED; exact-head Actions run #46465491724 passed all 10 mandatory jobs (Lint & Typecheck, Mobile, Web/Admin, Unit/Coverage, Migration Full Apply, E6 Boundary Lint, Integration, Contract/Codegen, Build, Container Smoke). k6 and staging release were skipped.
+- PR #195 remains OPEN / DRAFT / UNMERGED; exact-head Actions run #46451381524 passed the same 10 mandatory jobs. k6 and staging release were skipped. Do not mark either PR ready or merge automatically.
+- PR #138 remains OPEN / DRAFT / UNMERGED and currently reports mergeable=false. Preserve it; do not rebase/merge/reset or duplicate its implementation. PR #182 is closed; PR #190 currency work and PR #192 outbox work remain separate open draft workstreams.
+- Source-only G-002 spot check reviewed `PaymentProofCleanupWorker` -> `PaymentsService.cleanupStaleProofUploads`: service creates a dedicated proof-cleanup worker identity and wraps claim transaction, payment-reference lookup, intent updates and retry-state writes in `runWithProofCleanupActor` / `DatabaseService.withActorContext`. The timer itself does not bypass the actor-context boundary.
+- Reviewed `AutoCompleteWorker`: claim, canonical completion processing and conditional claim release are invoked under worker actor context; the service's fenced completion path remains canonical. Reviewed `ReturnExpirationWorker`: lease acquisition/renewal, pause checks, fenced batch and release use its worker-context wrapper. Reviewed `ShippingCarrierWorker`: carrier namespace claim/recovery is platform-worker work; per-shipment handling remains the separate exact-org context boundary already covered by PR #179 and prior audit.
+- `OutboxDispatcher` remains writer-only and deliberately non-polling; no generic delivery is inferred. Carrier events remain exclusively owned by `ShippingCarrierWorker`.
+- No new confirmed actor-context defect was established in these sampled scheduled workers. This is a bounded spot check, not an exhaustive audit of every worker or every publisher call chain. Continue with the remaining direct/indirect PostgreSQL factory inventory and publisher caller-chain matrix; only implement proven gaps.
+- No database or staging/production system was contacted; no migration, seed, reset, deployment, release, provider call, worker activation or DB backup was performed. No CI was dispatched by this audit; the cited PR CI runs already existed.
+
+
+## G-002 continuation — 30 November 2026 22:5x (connection-factory and outbox source review)
+
+- Refreshed baseline: `develop` was at `d3267d97625e40d456a41a15a313d02a9d8ead53`; `main` remains `e0cd486ec5198d1a7b509a1d3d30142a4d2741db`. Keep branches separate; no promotion or merge.
+- Rechecked exact-head CI records: PR #193 code head `73b0561205246c6e0fa9242cdd748d7449922a5c` passed run #1925 (`46380102901`), and PR #195 code head `90d9261de0a772050d092b47e44516f91f68e5be` passed run #1949 (`46451381524`); all 10 mandatory jobs passed on each. PR #193 and #195 remain OPEN/DRAFT/UNMERGED. k6 and staging release remain skipped.
+- Direct connection-factory source comparison: current develop `apps/api/src/common/database/database.service.ts` creates the application Pool and a separate development/test bootstrap Pool. The bootstrap connection currently performs only `SELECT 1` before acquiring the migration lock and applying migrations/seed. The matching PR #193 version adds `resolveRuntimeDatabaseTarget` before pool construction and `assertConnectedRuntimeDatabaseTarget` on both the application and bootstrap connections. This is a confirmed gap in develop, already addressed by the separate, exact-head-CI-green PR #193; do not duplicate the implementation or merge it automatically.
+- The reviewed `DatabaseService.withActorContext` uses one transaction-bound Drizzle handle, transaction-local `set_config(..., true)`, AsyncLocalStorage scoping, identical-actor nested reuse, and rejects actor switching or use of a completed scope. It remains opt-in; it is not a global interceptor and does not itself establish full route/RLS coverage.
+- Carrier worker follow-up: current develop's `carrier-shipment-tenant-context.ts` resolves the store's authoritative org in a short platform-worker scope, verifies the order belongs to that store under the resolved org, and returns exact `orgId/storeId/orderId`. Tracking-poller per-shipment event/status writes and delivery bridge use that org-bound worker context. Reconciliation create/cancel per-shipment writes and retry outbox+shipment update use the same exact-org context; global claim/lease scans remain explicitly platform-worker operations. No new defect was confirmed in these reviewed paths.
+- Outbox caller-chain review: current `OutboxDispatcher` is writer-only; `publish` inserts PENDING events and accepts an optional transaction client. Carrier reconciliation writes `shipping.carrier.create` plus shipment retry state atomically under the resolved org. `ShippingCarrierWorker` remains the only consumer of `shipping.carrier.*`; unknown carrier events are not acknowledged. No generic non-carrier consumer is present or enabled.
+- The current develop versions of catalog publication, inventory low-stock/transfer, merchant verification submission, pricing update/tier, review creation and carrier webhook retry still contain the atomicity gaps identified in PR #192. PR #192's code head `db5719fe3beb0e75c7219cd595e2a03e5876b6cf` passed all 10 mandatory jobs in run #1915 (`46373516343`); latest branch update `f691ff79642ec07efa7054c776638a26749cdcb7` is documentation-only. Keep PR #192 separate, draft and unmerged; do not duplicate its changes or treat them as present on develop.
+- This was a bounded source review, not an exhaustive scan of every API source file, dynamic import or SQL factory. Remaining work: continue the direct/indirect PostgreSQL factory inventory and publisher callsite reconciliation, particularly helper-based/dynamic inserts and commission/settlement/dispute producers; only implement gaps not already covered by open PRs.
+- Safety: no DB or staging connection/query, UAT/demo script, migration, seed, reset, deployment, provider call, worker activation, credential/grant/default-ACL/RLS change, release or backup occurred. No CI was dispatched; cited runs already existed. Continue avoiding redundant CI and keep all draft PR boundaries intact.
+
+
+## G-002 continuation — 30 November 2026 23:0x (remaining outbox producer families)
+
+- Continued the bounded producer call-chain review on develop for CommissionReversalService, SettlementAdjustmentService, DisputesService, StoreMembershipService, ReturnsService and PaymentsService.
+- Commission reversal receives the caller transaction and passes it explicitly to `OutboxDispatcher.publish`. Settlement adjustment create/submit/approve/approval-added/reject/post paths pass the same transaction client. Dispute open/evidence/response/resolve paths likewise pass the transaction client. Store membership add/reactivate/remove/role-change/activate/deactivate paths pass their transaction client. Returns lifecycle publishers reviewed (request/reject/cancel/ship/inspect/refund/escalate/admin resolution) pass the transaction client. Payment create/proof/confirm/reject/COD/refund/settlement/cancel/expire paths reviewed pass the active transaction/executor explicitly; object-storage upload remains outside the DB transaction while the intent/payment/outbox commit is transaction-bound.
+- No new outbox atomicity gap was confirmed in these six producer modules. These call paths do not imply an active downstream consumer: non-carrier events remain PENDING while generic delivery is disabled. PR #192 remains the separate atomicity remediation for its enumerated catalog/inventory/merchant/pricing/reviews/webhook gaps.
+- No database or external provider/storage operation was invoked; this was source inspection only. Remaining G-002 work is to continue the direct/indirect PostgreSQL factory inventory and helper/dynamic outbox insert discovery without duplicating PR #193/#192/#195. No CI was dispatched.
+
+ 
+## G-002 continuation — 30 November 2026 (PostgreSQL connection-factory inventory, CLI and runtime paths)
+
+- Continued the direct/indirect PostgreSQL factory inventory on develop by inspecting the API package scripts and every identified first-party DB CLI/runtime entry point.
+- Direct pg.Pool construction sites confirmed in the inspected paths:
+  1. apps/api/src/common/database/database.service.ts: application runtime pool and separate development/test migration+RBAC bootstrap pool. Current develop validates deployed role/TLS identity on the app pool, but the development/test pool has only SELECT 1 before it acquires a migration lock and performs schema/data writes. PR #193 already adds exact local database/role preflight before pool creation and connected-target verification for both pools. No duplicate fix should be created.
+  2. apps/api/infra/drizzle/migrate-pg.ts: standalone migration pool uses resolveDatabaseCliTarget('migration'), purpose-specific pool options, and assertConnectedDatabaseCliTarget before migration operations.
+  3. apps/api/infra/drizzle/seed-pg.ts: RBAC seed pool uses the same guarded pattern for purpose rbac-seed and verifies the connected target before seed writes.
+  4. apps/api/infra/drizzle/seed-catalog.ts: catalog seed pool uses purpose catalog-seed, explicit production/demo profile policy, guarded pool options and connected-target verification before seed writes.
+  5. apps/api/scripts/audit-db-access.ts: separate audit pool requires explicit staging environment, exact database approval, CA certificate, and a connected read-only-role/TLS/ownership preflight before beginning a READ ONLY transaction.
+- Indirect database entry points inspected: apps/api/scripts/bootstrap-staging.ts only orchestrates the separately guarded platform/merchant/store/staff scripts using distinct bootstrap and RBAC-seed URLs; it does not instantiate a client itself. apps/api/infra/drizzle/reset.ts and apps/api/src/scripts/demo-data.ts execute psql via local Docker only and call the explicit local-UAT safety gate before commands; they are not Node PostgreSQL pool factories. apps/api/infra/pg-proxy.ts is a TCP-to-local-Docker proxy, with an explicit local-UAT gate, not a PostgreSQL client. apps/api/infra/catalog-import-cli.ts contains no PostgreSQL client construction. Migration identity, operator actor-context and runtime identity helper modules accept existing clients or issue queries; they do not create pools.
+- The API package manifest exposes guarded DB scripts for migrate, RBAC seed, catalog seed, staging bootstrap, access audit, reset and demo seed. The db:generate script delegates to drizzle-kit configuration rather than a first-party pg.Pool factory; no live command was run.
+- Current source inventory is still bounded to the API package entry points and inspected helper modules. Repository-wide code search returned no indexed matches in this environment, so this is not yet a proof that no additional dynamic imports, alternate client libraries, test-only factories or app packages instantiate PostgreSQL connections. Continue by enumerating the remaining application package manifests and database adapter imports, then inspect direct pg, postgres and Drizzle node-postgres construction outside the API package.
+- Safety: source inspection only. No DATABASE_URL was used to connect; no CLI, migration, seed, reset, audit, demo/UAT, staging or provider operation was executed. No CI was dispatched. Preserve PR #193 as the existing fix for the runtime/bootstrap local target gap; do not duplicate or merge automatically.
+
+
+## G-002 continuation — 30 November 2026 (workspace-level adapter scope)
+
+- Inspected root package.json and pnpm workspace declarations. Workspace packages are apps/*, packages/* and mobile/packages/* (with apps/scs-platform-b2-test excluded); mobile Flutter is a separate root-level project.
+- Inspected apps/web and apps/admin manifests: their declared runtime dependencies do not include pg, postgres, drizzle-orm or a server-side database adapter. Inspected packages/contracts, packages/env and packages/ui-kit manifests: none declares PostgreSQL/Drizzle dependencies. The mobile Flutter manifest uses Drift for local app persistence and does not declare a PostgreSQL driver; remote API access is via Dio.
+- This supports the current architecture assumption that direct PostgreSQL access is concentrated in apps/api, but package manifests alone are not a full source import scan and do not rule out unusual transitive or dynamically loaded clients.
+- Inspected apps/api/drizzle.config.ts: drizzle-kit is configured with DATABASE_URL and a loopback development fallback. The exposed db:generate script invokes drizzle-kit generate (schema-to-migration generation, not a database mutation or connection step); do not run drizzle-kit push/studio/introspective commands from this config without a separate explicit target guard. No such command was run.
+- Current direct first-party pg.Pool inventory across the inspected API paths remains: two pools in DatabaseService, plus one each in migrate-pg.ts, seed-pg.ts, seed-catalog.ts and audit-db-access.ts. The latter four have purpose-specific target policy and connected identity checks; the audit is staging-only and read-only. Local reset/demo use guarded Docker psql, and staging bootstrap orchestrates the guarded CLIs.
+- Remaining work is now a source-level scan within apps/api for any alternate Pool/Client construction hidden outside the identified entry points, plus indirect helper/dynamic imports. Repository code-search indexing did not return source matches in this environment, so do not claim exhaustive repository coverage yet. Continue without live database access or redundant CI.
+
+
+## G-002 continuation — 30 November 2026 (PR #193 guard and PostgreSQL test-factory review)
+
+- Re-reviewed all PR #193 changed paths and its exact implementation. The runtime target guard requires SCS_ENVIRONMENT to match effective NODE_ENV, explicit local/test confirmation, exact expected database and role, loopback-only host, and rejects node-postgres host query overrides before a Pool is created. After connect it verifies current_database, session_user and current_user.
+- PR #193 also passes the same target policy into the dedicated development/test bootstrap pool and verifies the connected target before acquiring the migration lock or running migration/seed writes. onModuleInit verifies the application pool first and refuses automatic development/test migration when no validated local target exists.
+- PR #193's unit tests cover production/staging bypass of local-only policy, explicit development/test confirmation, host override rejection, remote-host rejection, environment mismatch, database mismatch and connected database/session/effective-role mismatch. Its PostgreSQL integration test uses Testcontainers as primary, refuses CI fallback, requires local-UAT confirmation for a local Windows fallback, and verifies the connected admin database and role before CREATE/DROP DATABASE. These controls are already implemented on that PR; no duplicate changes made.
+- The bootstrap helper still catches/logs migration/bootstrap errors instead of failing API startup. The connected-target assertion occurs before migration lock or writes, so a mismatched bootstrap connection cannot perform the guarded migration/seed work; the operational trade-off is that API startup may continue with bootstrap incomplete. Record this as a startup/readiness behavior to evaluate separately, not as a bypass of the target guard.
+- Test-only PostgreSQL pools were observed in the inspected M7.2.4-A.1 integration test; they are Testcontainers-backed, with a guarded local fallback, and verify connected identity before destructive database setup. This is a test harness, not a production runtime pool.
+- No additional source modifications are needed in this PR review. PR #193 remains draft/unmerged; its CI was already green. No CI, DB, Testcontainers, Docker, migration, seed or staging command was run in this continuation.
+
+
+## G-002 continuation — 30 November 2026 (latest CI and carrier/currency boundary verification)
+
+- Refreshed open PR inventory: #138, #190, #192, #193, #194 and #195 remain OPEN / DRAFT / UNMERGED. Do not merge any of them automatically. PR #190 remains a mixed-scale compatibility blocker; PR #194 is its documentation-only source evidence.
+- PR #193 latest security-correction commit 2cac3579a2ffc03617f0b40b8bbd10da62d8a15e has CI run #1950 (46465491724) completed SUCCESS. All 10 mandatory jobs passed: lint/typecheck, mobile, web/admin tests, unit/coverage, migration full apply, boundary lint, integration tests, contract/codegen, build and container smoke. k6 and staging release were skipped. PR #195 code commit 90d9261de0a772050d092b47e44516f91f68e5be has CI run #1949 (46451381524) completed SUCCESS with the same 10 mandatory jobs; k6 and staging release skipped.
+- PR #194 source evidence cross-check on current develop: Shared web formatter still uses minor/100 and 2 decimals; mobile shared formatter still uses minor/100 and 2 decimals; admin formatter still uses minor/100. Aramex provider at apps/api/src/modules/shipping/aramex/aramex.provider.ts converts returned quote amounts with Math.round(major*100), and COD/customs outbound values with minor/100. These confirm the existing fixed-two-decimal provider/application boundary. No currency-specific persisted scale is inferred.
+- Corrected an operational nuance in the outbox ownership inventory: ShippingModule is imported by AppModule and registers ShippingCarrierWorker as a Nest provider; ShippingCarrierWorker.onModuleInit schedules startPolling after 8 seconds, then polls every 5 seconds. Therefore the carrier worker is wired for automatic polling whenever the API module is running; "no worker activation performed" means no manual activation/deployment was performed during this work, not that the source worker is disabled. Aramex provider registration itself performs no HTTP calls; external calls occur only when a supported carrier event is processed. Generic non-carrier outbox polling remains disabled in OutboxDispatcher.
+- The worker's current startup timer has no explicit environment/feature flag in the reviewed source. Treat that as a separate operational configuration review item before any release/worker policy change; do not change runtime activation as part of this source-only review.
+- Source-only review; no provider call, worker command, deployment, database connection, migration, seed, reset or CI dispatch occurred. No release authorization inferred. Continue G-002 by checking remaining alternate DB adapters and outbox direct inserts; keep the draft PR boundaries unchanged.
+
+---
+
+## Latest checkpoint — 30 November 2026 (currency-scale audit PR opened)
+
+- PR #194 — [expanded currency minor-unit compatibility audit](https://github.com/nabeel2323/scs-platform/pull/194) — OPEN / DRAFT / UNMERGED, documentation-only, based on current `develop`. It records the cross-surface fixed-two-decimal contract evidence, mobile offer/price-list editor gaps, Aramex provider `*100`/`/100` conversions and API scale-documentation gaps. No code or behavior changes, and no CI is expected for its `[skip ci]` documentation commits.
+- PR #190 remains OPEN / DRAFT / UNMERGED; it is 13 commits ahead and 33 behind current develop. Its mixed ISO-scale arithmetic is not safe to merge. PR #194 is the review record for the blocker; do not merge #190 until the scale contract and historical compatibility are resolved.
+- Compatibility-first recommendation: preserve fixed-two-decimal persisted `*_minor` values; treat ISO precision as reference metadata only until a versioned platform-wide migration and authorized historical-data audit are designed. No product decision or code change has been applied.
+- PR #192 remains draft with exact code-head CI #1915 green (10/10 mandatory). PR #193 remains draft with exact code-head CI #1925 green (10/10 mandatory, including container smoke). Neither was merged. No database or staging operation, migration, seed, provider call, worker activation, deployment or release was performed.
+- Continue the remaining source-only import/export/provider and money reader/writer inventory; do not run a historical data query or modify PR #190 arithmetic until the scale contract is decided. Keep PR #138 protected and do not merge it wholesale. Avoid redundant CI and routine per-step approval questions.
+
+---
+
+---
+
+## Latest checkpoint — 30 November 2026 (currency-scale audit expanded; compatibility decision pending)
+
+- PR #192 (outbox state/event atomicity) remains OPEN / DRAFT / UNMERGED at `f691ff79642ec07efa7054c776638a26749cdcb7`. Exact code-head CI #1915 (`46373516343`) passed all 10 mandatory jobs; only docs-only `[skip ci]` commits followed. Do not merge automatically.
+- PR #193 (dev/test runtime DB target safety plus P7/M7.2.4 manual verifier guards) remains OPEN / DRAFT / UNMERGED. Exact code head `73b0561205246c6e0fa9242cdd748d7449922a5c` passed all 10 mandatory jobs in CI #1925 (`46380102901`), including Container Build & Smoke. The latest commit `043379f6013bd1f7ba47b7d975d5e8fb9263bbca` is a project-memory-only `[skip ci]` update. No database or manual verifier was run. No merge or release was performed.
+- PR #190 (ISO reference selectors) remains OPEN / DRAFT / UNMERGED at `7f4d8a4b7018f9512cd78cdc58d1381af1054970`. It is 13 commits ahead and 33 behind current develop at `2162014c9dff34a9203364dc3aceb85b64ec56f2`; do not merge it directly or reimplement its selector feature.
+- Currency audit expanded on branch `audit/currency-minor-unit-source-review-20261130`, latest audit commit `069b6f850a7060d50e8b9225313ba8340c4c7434` (provider review `b640127bd2ad412259f071ee81caaf66687943d0`; mobile review `dd2fc2719d16f443d2dc174fb429150815a80bb4`; initial follow-up `e967792b26fecd7b01660f7f59aec2af28f5827a`), in `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md`. The follow-up traced API cart/order/pricing/payment/promotion/return/settlement/shipping integer arithmetic and frontend offer, promotion and shipping entry paths. It confirmed the platform currently treats persisted `*_minor` values as fixed two-decimal units, with no per-record scale snapshot. PR #190 changes selected offer writers and shared web/mobile formatters to ISO scale but leaves admin formatters, return pages and several raw integer-entry paths on the old fixed-two-decimal assumption. This creates cross-surface disagreement and historical reinterpretation risk.
+- Compatibility-first recommendation recorded in the audit: preserve fixed-two-decimal persisted amounts for existing `*_minor` fields; keep ISO precision metadata informational only until a separate versioned, platform-wide scale migration is designed. No product decision has been made and no PR #190 code has been altered. Keep #190 draft.
+- Branch `audit/currency-minor-unit-source-review-20261130` is based on current develop and contains documentation only; the update uses `[skip ci]`. Continue the remaining API/web/mobile/admin writer-reader and import/export/provider payload inventory before implementing a money-contract change.
+- Safety: no database was queried or modified; no migrations, seeds, manual verifiers, deployment, provider calls, worker activation or staging release occurred. Keep staging release disabled. PR #138 remains protected and must never be merged wholesale. Avoid routine approval questions, redundant CI runs, and reimplementation of already-merged work.
+
+---
+
+---
+
+## 30 November 2026 — catalog import/export currency boundary follow-up (source-only)
+
+- Continued the PR #190 compatibility audit against current `develop` at `2162014c9dff34a9203364dc3aceb85b64ec56f2`.
+- Merchant CSV import requires `priceMinor`, documents prices as halalas (10.50 SAR = 1050), parses the field as an integer and persists it directly as `price_tiers.unit_price_minor`. Merchant CSV export serializes stored `unitPriceMinor` directly to the same `priceMinor` field. The interchange file has no currency or scale/version column.
+- The import path's `getOrCreateDefaultPriceList` creates a missing default list with hard-coded `currency: 'SAR'`; the import mapping does not carry a currency or scale. If this path creates the default list for a non-SAR store, it can persist the supplied integer under SAR rather than the store's intended currency. Record this as a separate catalog-import currency correctness issue; do not patch it by guessing at store currency or data semantics.
+- The separate full-catalog XLSX template/export uses taxonomy/catalog sheets and currently has no price field in its declared sheet headers. Do not confuse it with the price-bearing merchant CSV.
+- Payment provider scope clarified: the registry's built-in/default provider is manual verification. It passes `amountMinor` and `currency` through without external major-unit conversion and has no webhook support. The provider interface is future-extensible, but this pass did not establish an active digital payment gateway. Aramex remains the confirmed active external integration with explicit `*100` and `/100` conversion.
+- Updated `docs/production/SCS-CURRENCY-MINOR-UNIT-COMPATIBILITY-AUDIT-2026-11-30.md` on PR #194 with these findings. This was source-only and documentation-only; no database was queried, no CSV/XLSX was imported/exported against live data, and no provider was called.
+- PR #190 remains OPEN / DRAFT / UNMERGED; preserve its reference-data selector work but do not merge its mixed ISO-scale arithmetic. PR #194 remains documentation-only. No database/staging operation, migration, seed, reset, deployment, worker activation, credential change, release or CI run was performed.
+- Next: trace the catalog-import default price-list currency source and remaining admin/web/mobile money writer/reader edges; prepare a compatibility-safe implementation slice only after the fixed-two-decimal contract is formally adopted. Keep the work source-only and avoid redundant CI.
+
+---
+
+## 30 November 2026 — price-list currency default trace (source-only)
+
+- Followed the merchant-import default SAR finding into the pricing module. `PricingService.createPriceList` stores `input.currency || 'SAR'`; the Drizzle `price_lists.currency` column also defaults to SAR; the catalog CSV import helper separately creates a missing default list with SAR.
+- The generic price-list create input accepts an optional currency, but the reviewed path does not snapshot a scale/version or visibly validate the list currency against the store's configured currency. These defaults may be intentional for the current deployment; they are not proof that existing data is wrong. Before changing them, trace every caller and the authoritative store-currency source, then define explicit multi-currency behavior. Do not silently substitute store currency.
+- Updated PR #194's audit document with this source trace. No code change, database query, import, provider call, or CI run was performed.
+
+---
+
+## 30 November 2026 — CI checkpoint refresh
+
+- Rechecked the latest completed develop workflow: CI run #1912 (`46361513111`) completed SUCCESS on exact merge commit `88b65859f0cb7e278df359a81432b9d0bc817097`. This closes the previously queued post-merge check for PR #191.
+- Reconfirmed PR #192 exact code-head run #1915 (`46373516343`) SUCCESS on `db5719fe3beb0e75c7219cd595e2a03e5876b6cf`, and PR #193 exact code-head run #1925 (`46380102901`) SUCCESS on `73b0561205246c6e0fa9242cdd748d7449922a5c`. Both have later documentation-only `[skip ci]` heads; these runs validate their code commits, not the later docs-only commits.
+- PR #190, #192, #193 and #194 are all still OPEN / DRAFT / UNMERGED. PR #190 remains blocked by mixed money-scale behavior; PR #192 and #193 remain separate remediation drafts; PR #194 remains documentation-only. No merge was performed.
+- The latest PR #194 docs/memory commits use `[skip ci]`; no redundant CI run was triggered. No database or staging operation, migration, seed, reset, deployment, provider call, worker activation or release occurred.
+
+---
+
+## 30 November 2026 — authoritative store currency and price-list defaults (source-only)
+
+- Confirmed `stores.currency` is a required 3-character field with SAR database default in `apps/api/src/modules/merchant/merchant.schema.ts`.
+- `PricingService.createPriceList` defaults omitted currency to SAR instead of resolving the owning store's currency; merchant CSV import's `getOrCreateDefaultPriceList` also creates missing lists with SAR. The generic controller checks store access but the reviewed create path does not compare the supplied/default list currency to the store currency.
+- This is a source-level inconsistency for explicitly non-SAR stores, not proof of any mislabelled current rows. Before fixing it, decide whether price lists may intentionally use a currency independent of store currency (multi-currency price lists) or must inherit the store currency by default. If both are supported, default from the store but allow explicit validated overrides; keep API and import creation behavior consistent. Do not silently force equality without confirming product semantics.
+- Updated PR #194's audit document. Documentation-only; no database read/write, import/export, CI, provider call or deployment.
+
+---
+
+## 30 November 2026 — store currency lifecycle trace (source-only)
+
+- Store creation accepts an optional currency and defaults to SAR; store update can change `stores.currency` directly without cascading to price lists or rewriting price-tier amounts.
+- Price-list creation separately accepts optional currency and defaults to SAR; catalog CSV import auto-creation also defaults to SAR. Pricing responses expose each price list's currency separately from the store's currency, supporting a model where a store's default currency and individual price-list currencies may differ.
+- Recommended contract to resolve before implementation: treat store currency as default/display currency and each price-list currency as authoritative for its own tier amounts; default new price lists/import-created lists from the store currency unless an explicit list currency is provided. A store currency update must not silently mutate existing price lists or tier amounts. If the product instead requires single-currency-only, enforce it explicitly and plan a controlled transition. No code change applied.

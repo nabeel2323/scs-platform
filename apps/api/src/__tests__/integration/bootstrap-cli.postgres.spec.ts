@@ -42,7 +42,7 @@ function makeOptions(
 ): IssueTokenOptions {
   return {
     databaseUrl,
-    environment: 'development',
+    environment: 'test',
     operator: 'test-operator',
     ttlSeconds: 300,
     revokeExisting: false,
@@ -111,9 +111,21 @@ describe('Bootstrap CLI issuance (PostgreSQL)', () => {
   let databaseUrl: string;
   const migrationsDir = path.resolve(__dirname, '../../../../../infra/drizzle/migrations');
 
+  const originalTargetEnv = {
+    environment: process.env['SCS_ENVIRONMENT'],
+    confirm: process.env['SCS_TEST_DATABASE_CONFIRM'],
+    database: process.env['SCS_TEST_DATABASE'],
+    role: process.env['SCS_TEST_DATABASE_ROLE'],
+  };
+
   beforeAll(async () => {
     container = await new PostgreSqlContainer('postgres:16-alpine').start();
     databaseUrl = container.getConnectionUri();
+    const target = new URL(databaseUrl);
+    process.env['SCS_ENVIRONMENT'] = 'test';
+    process.env['SCS_TEST_DATABASE_CONFIRM'] = 'true';
+    process.env['SCS_TEST_DATABASE'] = decodeURIComponent(target.pathname.slice(1));
+    process.env['SCS_TEST_DATABASE_ROLE'] = decodeURIComponent(target.username);
     pool = new Pool({ connectionString: databaseUrl });
 
     for (const file of migrationFiles()) {
@@ -121,7 +133,18 @@ describe('Bootstrap CLI issuance (PostgreSQL)', () => {
     }
   }, 180_000);
 
-  afterAll(async () => { await pool?.end(); await container?.stop(); }, 30_000);
+  afterAll(async () => {
+    await pool?.end();
+    await container?.stop();
+    if (originalTargetEnv.environment === undefined) delete process.env['SCS_ENVIRONMENT'];
+    else process.env['SCS_ENVIRONMENT'] = originalTargetEnv.environment;
+    if (originalTargetEnv.confirm === undefined) delete process.env['SCS_TEST_DATABASE_CONFIRM'];
+    else process.env['SCS_TEST_DATABASE_CONFIRM'] = originalTargetEnv.confirm;
+    if (originalTargetEnv.database === undefined) delete process.env['SCS_TEST_DATABASE'];
+    else process.env['SCS_TEST_DATABASE'] = originalTargetEnv.database;
+    if (originalTargetEnv.role === undefined) delete process.env['SCS_TEST_DATABASE_ROLE'];
+    else process.env['SCS_TEST_DATABASE_ROLE'] = originalTargetEnv.role;
+  }, 30_000);
 
   afterEach(async () => {
     await pool.query(`TRUNCATE organization_members, users, bootstrap_authorizations, organizations, audit_logs RESTART IDENTITY CASCADE`);
@@ -146,6 +169,50 @@ describe('Bootstrap CLI issuance (PostgreSQL)', () => {
     ]);
     expect(res.rows[0].token_digest).toBe(digest);
     expect(res.rows[0].token_digest).not.toBe(result.token);
+  });
+
+  it('refuses staging issuance when the exact staging target approval is not configured', async () => {
+    await seedRbacAndOrg(pool);
+    const opts = makeOptions(databaseUrl, {
+      environment: 'staging',
+      purpose: 'super_admin_bootstrap',
+    });
+
+    await expect(issueToken(opts)).rejects.toThrow();
+    expect(await countTokens(pool)).toBe(0);
+  });
+
+  it('sets a transaction-local bootstrap operator principal for the issuance audit', async () => {
+    await seedRbacAndOrg(pool);
+    await pool.query(`
+      CREATE FUNCTION capture_bootstrap_actor_context() RETURNS trigger AS $capture$
+      BEGIN
+        NEW.metadata = COALESCE(NEW.metadata, '{}'::jsonb) ||
+          jsonb_build_object(
+            '_test_actor_kind', current_setting('app.actor_kind', true),
+            '_test_actor_id', current_setting('app.actor_id', true)
+          );
+        RETURN NEW;
+      END;
+      $capture$ LANGUAGE plpgsql
+    `);
+    await pool.query(`
+      CREATE TRIGGER capture_bootstrap_actor_context
+      BEFORE INSERT ON audit_logs
+      FOR EACH ROW
+      WHEN (NEW.action = 'auth.bootstrap.token_issued')
+      EXECUTE FUNCTION capture_bootstrap_actor_context()
+    `);
+
+    try {
+      await issueToken(makeOptions(databaseUrl));
+      const metadata = await getAuditMetadata(pool);
+      expect(metadata[0]._test_actor_kind).toBe('bootstrap');
+      expect(metadata[0]._test_actor_id).toBe('bootstrap-cli:test-operator');
+    } finally {
+      await pool.query('DROP TRIGGER IF EXISTS capture_bootstrap_actor_context ON audit_logs');
+      await pool.query('DROP FUNCTION IF EXISTS capture_bootstrap_actor_context()');
+    }
   });
 
   it('valid recovery issuance succeeds', async () => {

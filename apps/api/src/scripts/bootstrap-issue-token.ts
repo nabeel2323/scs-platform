@@ -10,6 +10,18 @@
  *   SCS_ENVIRONMENT     Explicitly named target environment:
  *                       development | test | staging | production
  *   SCS_OPERATOR        Name/identifier of the operator issuing the token
+ *   Development only:
+ *     SCS_LOCAL_DATABASE_CONFIRM=true
+ *     SCS_LOCAL_DATABASE=<exact database>
+ *     SCS_LOCAL_DATABASE_ROLE=<exact database role>
+ *   Test only:
+ *     SCS_TEST_DATABASE_CONFIRM=true
+ *     SCS_TEST_DATABASE=<exact disposable database>
+ *     SCS_TEST_DATABASE_ROLE=<exact disposable database role>
+ *   Staging only:
+ *     SCS_STAGING_BOOTSTRAP_CONFIRM=true
+ *     SCS_STAGING_BOOTSTRAP_DATABASE=<exact current_database()>
+ *     SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>
  *
  * Flags:
  *   --ttl-seconds       Token lifetime in seconds (default: 86400 = 24h;
@@ -33,10 +45,24 @@
  *     without --confirm-production, when a Super Admin already exists, or
  *     when an unexpired token already exists (unless --revoke-existing).
  *   - Never infers environment from DATABASE_URL; never prints credentials.
+ *   - Development/test require an exact database and role, explicit purpose
+ *     confirmation, a loopback PostgreSQL host, and same-session identity checks.
+ *   - Production-like issuance requires verified TLS and a non-privileged,
+ *     non-owning database identity on the exact issuing connection.
+ *   - The issuance transaction carries an explicit bootstrap operator context.
  */
 
 import { Client } from 'pg';
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { isProductionLikeEnv } from '../config/env-gate';
+import { RUNTIME_DATABASE_IDENTITY_SQL } from '../common/database/runtime-database-identity';
+import { setOperatorActorContext } from '../common/database/operator-actor-context';
+import { assertStagingBootstrapTarget, resolveStagingBootstrapTarget } from '../../scripts/staging-bootstrap-safety';
+import {
+  assertConnectedDatabaseCliTarget,
+  resolveDatabaseCliTarget,
+} from '../../infra/drizzle/cli-target-guard';
 
 type Environment = 'development' | 'test' | 'staging' | 'production';
 
@@ -141,6 +167,18 @@ Required env vars:
   DATABASE_URL        PostgreSQL connection string (never printed)
   SCS_ENVIRONMENT     development | test | staging | production
   SCS_OPERATOR        Operator name/identifier
+  Development only:
+    SCS_LOCAL_DATABASE_CONFIRM=true
+    SCS_LOCAL_DATABASE=<exact database>
+    SCS_LOCAL_DATABASE_ROLE=<exact database role>
+  Test only:
+    SCS_TEST_DATABASE_CONFIRM=true
+    SCS_TEST_DATABASE=<exact disposable database>
+    SCS_TEST_DATABASE_ROLE=<exact disposable database role>
+  Staging only:
+    SCS_STAGING_BOOTSTRAP_CONFIRM=true
+    SCS_STAGING_BOOTSTRAP_DATABASE=<exact target database>
+    SCS_STAGING_BOOTSTRAP_APPROVAL=I_APPROVE_STAGING_BOOTSTRAP:<database>
 
 Flags:
   --ttl-seconds       Token lifetime in seconds (default: 86400, min: 300, max: 604800)
@@ -154,6 +192,10 @@ Operator safety:
     DATABASE_URL.
   - DATABASE_URL is never printed or logged.
   - Production requires --confirm-production.
+  - Development/test require exact target database and role, explicit
+    confirmation, loopback-only URL and same-session identity checks.
+  - Staging requires an exact database name and purpose-specific approval token;
+    the connected database, session/effective role and verified TLS are checked.
   - The plaintext token is shown exactly once on stdout and never stored.
 `);
       process.exit(0);
@@ -173,7 +215,115 @@ function tokenDigest(plaintext: string): string {
   return crypto.createHash('sha256').update(plaintext).digest('hex');
 }
 
+
+export interface BootstrapTokenConnectionOptions {
+  ssl?: { ca: string; rejectUnauthorized: true } | { rejectUnauthorized: true };
+}
+
+/**
+ * Resolve the environment-specific database target and TLS options before
+ * constructing or connecting a PostgreSQL client. The connected-session
+ * identity check in assertBootstrapTokenTarget() remains mandatory.
+ */
+export function resolveBootstrapTokenConnectionOptions(
+  databaseUrl: string,
+  environment: Environment,
+  confirmProduction: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): BootstrapTokenConnectionOptions {
+  if (env['SCS_ENVIRONMENT']?.trim().toLowerCase() !== environment) {
+    throw new Error('SCS_ENVIRONMENT must match the explicitly selected bootstrap target before connecting.');
+  }
+
+  const caFile = env['PGSSLROOTCERT']?.trim();
+  const readCa = (): string => {
+    if (!caFile) throw new Error('PGSSLROOTCERT is required for this bootstrap target.');
+    let ca: string;
+    try {
+      ca = readFileSync(caFile, 'utf8');
+    } catch {
+      throw new Error('PGSSLROOTCERT must point to a readable CA certificate before connecting.');
+    }
+    if (!ca.trim()) throw new Error('PGSSLROOTCERT must contain a non-empty CA certificate.');
+    return ca;
+  };
+
+  if (environment === 'development' || environment === 'test') {
+    resolveDatabaseCliTarget('migration', databaseUrl, env);
+    return caFile ? { ssl: { ca: readCa(), rejectUnauthorized: true } } : {};
+  }
+
+  if (environment === 'staging') {
+    const target = resolveStagingBootstrapTarget(databaseUrl, caFile ?? '', env);
+    return { ssl: { ca: target.ca, rejectUnauthorized: true } };
+  }
+
+  if (!confirmProduction) {
+    throw new Error('Refusing to issue a bootstrap token against production without --confirm-production.');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(databaseUrl);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  if ((parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') || !parsed.hostname) {
+    throw new Error('Production DATABASE_URL must be a PostgreSQL URL with an explicit host.');
+  }
+
+  return caFile
+    ? { ssl: { ca: readCa(), rejectUnauthorized: true } }
+    : { ssl: { rejectUnauthorized: true } };
+}
+
 const ISSUANCE_ADVISORY_LOCK_KEY = 0x53435343; // 'SCSC'
+
+/** Verify the purpose-specific target before bootstrap token issuance can mutate anything. */
+export async function assertBootstrapTokenTarget(
+  client: Pick<Client, 'query'>,
+  environment: Environment,
+  databaseUrl?: string,
+): Promise<void> {
+  if (environment === 'development' || environment === 'test') {
+    if (!databaseUrl) {
+      throw new Error('DATABASE_URL is required to verify the local bootstrap-token target.');
+    }
+    const policy = resolveDatabaseCliTarget('migration', databaseUrl);
+    await assertConnectedDatabaseCliTarget(client, policy);
+    return;
+  }
+
+  if (environment === 'staging') {
+    // Reuse the purpose-specific staging bootstrap target contract. It verifies
+    // the exact database, operator approval, session/effective identity,
+    // privileged role flags, object ownership and verified TLS on this client.
+    await assertStagingBootstrapTarget(client, 'bootstrap-issue-token');
+    return;
+  }
+
+  if (isProductionLikeEnv(environment)) {
+    const identityResult = await client.query(RUNTIME_DATABASE_IDENTITY_SQL);
+    const identity = identityResult.rows[0];
+    if (!identity) {
+      throw new Error('Operator database identity is unavailable; refusing to issue a bootstrap authorization.');
+    }
+
+    const unsafe: string[] = [];
+    if (identity.session_user !== identity.current_user) unsafe.push('session/effective role mismatch');
+    if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
+    if (identity.session_role_bypassrls || identity.effective_role_bypassrls) unsafe.push('BYPASSRLS');
+    if (identity.session_role_createrole || identity.effective_role_createrole) unsafe.push('CREATEROLE');
+    if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
+    if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
+    if (identity.ssl !== true) unsafe.push('TLS disabled or unverified');
+
+    if (unsafe.length > 0) {
+      throw new Error(
+        `Unsafe operator database identity (${unsafe.join(', ')}); refusing to issue a bootstrap authorization.`,
+      );
+    }
+  }
+}
 
 export async function issueToken(
   options: IssueTokenOptions,
@@ -201,13 +351,26 @@ export async function issueToken(
     );
   }
 
-  const client = new Client({ connectionString: databaseUrl });
-  await client.connect();
-
+  const connectionOptions = resolveBootstrapTokenConnectionOptions(
+    databaseUrl,
+    environment,
+    confirmProduction,
+  );
+  const client = new Client({
+    connectionString: databaseUrl,
+    ...connectionOptions,
+  });
+  let connected = false;
   try {
+    await client.connect();
+    connected = true;
+
+    await assertBootstrapTokenTarget(client, environment, databaseUrl);
+
     await client.query('BEGIN');
 
     await client.query(`SELECT pg_advisory_xact_lock(${ISSUANCE_ADVISORY_LOCK_KEY})`);
+    await setOperatorActorContext(client, 'bootstrap', `bootstrap-cli:${operator}`);
 
     const existingAdmin = await client.query(`
       SELECT COUNT(*)::int AS cnt
@@ -284,7 +447,7 @@ export async function issueToken(
 
     return { token: plaintextToken, digest, expiresAt, purpose };
   } finally {
-    await client.end();
+    if (connected) await client.end();
   }
 }
 

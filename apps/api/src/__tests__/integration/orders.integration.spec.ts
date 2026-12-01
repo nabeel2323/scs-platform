@@ -13,6 +13,7 @@ const ORDER_ID = 'order-001';
 const STORE_ID = 'store-001';
 const BUYER_ID = 'buyer-001';
 const MERCHANT_ID = 'merchant-001';
+const testCaller = { sub: MERCHANT_ID, role: 'ADMIN', activeOrg: null };
 
 /**
  * Creates a stateful mock that tracks order status changes.
@@ -64,6 +65,8 @@ function createStatefulMocks(initialStatus: string) {
       }),
     }),
     // Mock transaction: executes callback with same mock db
+    // Master-order recalculation acquires a row lock before reading status.
+    execute: vi.fn().mockResolvedValue({ rows: [] }),
     transaction: vi.fn(async (cb: any) => cb(db)),
     query: {
       orders: {
@@ -99,7 +102,12 @@ function createStatefulMocks(initialStatus: string) {
     },
   };
 
-  const mockDbService = { db } as any;
+  const mockDbService = {
+    db,
+    withActorContext: vi.fn(
+      async (_actor: unknown, operation: () => Promise<unknown>) => operation(),
+    ),
+  } as any;
   const mockOutbox = { publish: vi.fn().mockResolvedValue(undefined) } as any;
   const mockPromotions = {
     resolveApplicable: vi.fn().mockResolvedValue(null),
@@ -136,7 +144,7 @@ describe('Order Lifecycle Integration', () => {
         mocks.mockPromotions,
       );
 
-      const result = await service.acceptOrder(ORDER_ID, MERCHANT_ID);
+      const result = await service.acceptOrder(ORDER_ID, MERCHANT_ID, testCaller);
 
       expect(result.status).toBe('ACCEPTED');
       expect(mocks.mockOutbox.publish).toHaveBeenCalledWith(
@@ -154,7 +162,7 @@ describe('Order Lifecycle Integration', () => {
         mocks.mockPromotions,
       );
 
-      await expect(service.acceptOrder(ORDER_ID, MERCHANT_ID)).rejects.toThrow(ConflictException);
+      await expect(service.acceptOrder(ORDER_ID, MERCHANT_ID, testCaller)).rejects.toThrow(ConflictException);
     });
 
     it('should reject DELIVERED → ACCEPTED', async () => {
@@ -165,7 +173,7 @@ describe('Order Lifecycle Integration', () => {
         mocks.mockPromotions,
       );
 
-      await expect(service.acceptOrder(ORDER_ID, MERCHANT_ID)).rejects.toThrow(ConflictException);
+      await expect(service.acceptOrder(ORDER_ID, MERCHANT_ID, testCaller)).rejects.toThrow(ConflictException);
     });
   });
 
@@ -178,13 +186,21 @@ describe('Order Lifecycle Integration', () => {
         mocks.mockPromotions,
       );
 
-      const result = await service.rejectOrder(ORDER_ID, MERCHANT_ID, 'Out of stock');
+      const result = await service.rejectOrder(
+        ORDER_ID,
+        MERCHANT_ID,
+        'Out of stock',
+        { sub: MERCHANT_ID, role: 'ADMIN', activeOrg: null },
+      );
 
       expect(result.status).toBe('REJECTED');
       expect(mocks.mockOutbox.publish).toHaveBeenCalledWith(
         'order.rejected',
         ORDER_ID,
         expect.objectContaining({ reason: 'Out of stock' }),
+        {},
+        null,
+        expect.anything(),
       );
     });
 
@@ -196,9 +212,14 @@ describe('Order Lifecycle Integration', () => {
         mocks.mockPromotions,
       );
 
-      await expect(service.rejectOrder(ORDER_ID, MERCHANT_ID, 'Changed mind')).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        service.rejectOrder(
+          ORDER_ID,
+          MERCHANT_ID,
+          'Changed mind',
+          { sub: MERCHANT_ID, role: 'ADMIN', activeOrg: null },
+        ),
+      ).rejects.toThrow(ConflictException);
     });
   });
 
@@ -291,7 +312,12 @@ describe('Order Lifecycle Integration', () => {
         mocks.mockPromotions,
       );
 
-      const result = await service.cancelOrder(ORDER_ID, BUYER_ID, 'CUSTOMER_REQUEST');
+      const result = await service.cancelOrder(
+        ORDER_ID,
+        BUYER_ID,
+        'CUSTOMER_REQUEST',
+        { sub: BUYER_ID, role: 'BUYER', activeOrg: null },
+      );
       expect(result.status).toBe('CANCELLED');
     });
 
@@ -305,9 +331,14 @@ describe('Order Lifecycle Integration', () => {
           mocks.mockPromotions,
         );
 
-        await expect(service.cancelOrder(ORDER_ID, BUYER_ID, 'CUSTOMER_REQUEST')).rejects.toThrow(
-          ConflictException,
-        );
+        await expect(
+          service.cancelOrder(
+            ORDER_ID,
+            BUYER_ID,
+            'CUSTOMER_REQUEST',
+            { sub: BUYER_ID, role: 'BUYER', activeOrg: null },
+          ),
+        ).rejects.toThrow(ConflictException);
       },
     );
 
@@ -319,7 +350,12 @@ describe('Order Lifecycle Integration', () => {
         mocks.mockPromotions,
       );
 
-      await service.cancelOrder(ORDER_ID, BUYER_ID, 'CUSTOMER_REQUEST');
+      await service.cancelOrder(
+        ORDER_ID,
+        BUYER_ID,
+        'CUSTOMER_REQUEST',
+        { sub: BUYER_ID, role: 'BUYER', activeOrg: null },
+      );
 
       expect(mocks.mockOutbox.publish).toHaveBeenCalledWith(
         'order.cancelled',
@@ -433,7 +469,7 @@ describe('Order Lifecycle Integration', () => {
       const result = await service.partiallyAcceptOrder(ORDER_ID, MERCHANT_ID, [
         { itemId: 'item-1', qtyConfirmed: 8 },
         { itemId: 'item-2', qtyConfirmed: 5 },
-      ]);
+      ], testCaller);
 
       expect(result.status).toBe('PARTIALLY_ACCEPTED');
     });
@@ -451,7 +487,7 @@ describe('Order Lifecycle Integration', () => {
 
       await service.partiallyAcceptOrder(ORDER_ID, MERCHANT_ID, [
         { itemId: 'item-1', qtyConfirmed: 5 },
-      ]);
+      ], testCaller);
 
       // New subtotal should be 5 * 200 = 1000 (not 10 * 200 = 2000)
       expect(mocks.updateSet).toHaveBeenCalledWith(

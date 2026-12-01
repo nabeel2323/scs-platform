@@ -38,6 +38,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { DatabaseService } from '../../common/database/database.service';
 import { OrdersService } from '../../modules/orders/orders.service';
+import { AutoCompleteWorker } from '../../modules/orders/auto-complete.worker';
 import { InventoryService } from '../../modules/inventory/inventory.service';
 import { PromotionsService } from '../../modules/promotions/promotions.service';
 import { seedPlatformRbac } from '../../../infra/drizzle/seed-pg';
@@ -143,7 +144,7 @@ describe('M7.3-A — Security, Concurrency & Idempotency (integration)', () => {
     const cartId = randomUUID();
     await pool.query(`INSERT INTO carts (id, user_id, status) VALUES ($1, $2, 'ACTIVE')`, [cartId, buyerId]);
     await pool.query(`INSERT INTO cart_items (id, cart_id, store_id, variant_id, quantity, price_minor, line_total_minor, offer_id) VALUES ($1, $2, $3, $4, 2, 1000, 2000, $5)`, [randomUUID(), cartId, sId, vId, oId]);
-    const co = await ordersService.checkout({ buyerId, deliveryAddress: {}, idempotencyKey: `m73a-${randomUUID()}` });
+    const co = await ordersService.checkout({ buyerId, deliveryAddress: {}, idempotencyKey: `m73a-${randomUUID()}` }, { sub: buyerId, role: 'BUYER', activeOrg: null });
     const orderId = co.subOrders[0]!.id;
     const ownerOrgId = acceptOrgId || (sId === storeB ? orgB : orgA);
     const caller = { sub: mId, role: 'MERCHANT_OWNER', activeOrg: ownerOrgId };
@@ -165,7 +166,7 @@ describe('M7.3-A — Security, Concurrency & Idempotency (integration)', () => {
     const cartId = randomUUID();
     await pool.query(`INSERT INTO carts (id, user_id, status) VALUES ($1, $2, 'ACTIVE')`, [cartId, buyerId]);
     await pool.query(`INSERT INTO cart_items (id, cart_id, store_id, variant_id, quantity, price_minor, line_total_minor, offer_id) VALUES ($1, $2, $3, $4, 2, 1000, 2000, $5)`, [randomUUID(), cartId, sId, vId, oId]);
-    const co = await ordersService.checkout({ buyerId, deliveryAddress: {}, idempotencyKey: `m73a-${randomUUID()}` });
+    const co = await ordersService.checkout({ buyerId, deliveryAddress: {}, idempotencyKey: `m73a-${randomUUID()}` }, { sub: buyerId, role: 'BUYER', activeOrg: null });
     const orderId = co.subOrders[0]!.id;
     const ownerOrgId = acceptOrgId || (sId === storeB ? orgB : orgA);
     const caller = { sub: mId, role: 'MERCHANT_OWNER', activeOrg: ownerOrgId };
@@ -202,11 +203,23 @@ describe('M7.3-A — Security, Concurrency & Idempotency (integration)', () => {
     const client = await pool.connect();
     try { await seedPlatformRbac(client); } finally { client.release(); }
 
-    database = { db } as DatabaseService;
+    database = new DatabaseService();
+    database.db = db;
     const promotions = new PromotionsService(database);
     const realOutbox = new OutboxDispatcher(database);
     const inventoryService = new InventoryService(database, realOutbox);
-    ordersService = new OrdersService(database, realOutbox, promotions, realtime, undefined, notifications);
+    ordersService = new OrdersService(
+      database,
+      realOutbox,
+      promotions,
+      realtime,
+      undefined,
+      notifications,
+      {
+        assertDriverEligibleForStore: vi.fn().mockResolvedValue(undefined),
+        validateCheckoutSelection: vi.fn().mockResolvedValue(undefined),
+      } as any,
+    );
 
     // Roles
     const rolesRes = await pool.query(`SELECT id, key FROM roles`);
@@ -231,8 +244,8 @@ describe('M7.3-A — Security, Concurrency & Idempotency (integration)', () => {
     await pool.query(`INSERT INTO organization_members (id, org_id, user_id, role_id, status) VALUES ($1, $2, $3, $4, 'ACTIVE')`, [randomUUID(), orgA, driverA, roleById.get('DRIVER')]);
 
     // Store + Warehouse
-    await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-a-m73a', 'Store A', 'APPROVED')`, [storeA, orgA]);
-    await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-b-m73a', 'Store B', 'APPROVED')`, [storeB, orgB]);
+    await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status, verification_status) VALUES ($1, $2, 'store-a-m73a', 'Store A', 'ACTIVE', 'VERIFIED')`, [storeA, orgA]);
+    await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status, verification_status) VALUES ($1, $2, 'store-b-m73a', 'Store B', 'ACTIVE', 'VERIFIED')`, [storeB, orgB]);
     await pool.query(`INSERT INTO warehouses (id, store_id, name) VALUES ($1, $2, 'WH A')`, [warehouseA, storeA]);
 
     // Product + Variant + Offer
@@ -327,7 +340,7 @@ describe('M7.3-A — Security, Concurrency & Idempotency (integration)', () => {
       const cartId = randomUUID();
       await pool.query(`INSERT INTO carts (id, user_id, status) VALUES ($1, $2, 'ACTIVE')`, [cartId, buyerA]);
       await pool.query(`INSERT INTO cart_items (id, cart_id, store_id, variant_id, quantity, price_minor, line_total_minor, offer_id) VALUES ($1, $2, $3, $4, 2, 1000, 2000, $5)`, [randomUUID(), cartId, storeA, variantA, offerA]);
-      const co = await ordersService.checkout({ buyerId: buyerA, deliveryAddress: {}, idempotencyKey: `m73a-cd-${randomUUID()}` });
+      const co = await ordersService.checkout({ buyerId: buyerA, deliveryAddress: {}, idempotencyKey: `m73a-cd-${randomUUID()}` }, { sub: buyerA, role: 'BUYER', activeOrg: null });
       const orderId = co.subOrders[0]!.id;
       const caller = { sub: merchantA, role: 'MERCHANT_OWNER', activeOrg: orgA };
       await ordersService.acceptOrder(orderId, merchantA, caller);
@@ -358,6 +371,105 @@ describe('M7.3-A — Security, Concurrency & Idempotency (integration)', () => {
       expect(fulfilled.length).toBe(1);
       expect(rejected.length).toBe(1);
     });
+
+    it('CON-M73A-05: Two PostgreSQL workers cannot claim the same due order', async () => {
+      const orderId = await createDeliveredOrder(buyerA, merchantA, storeA, variantA, offerA);
+      await pool.query(
+        `UPDATE orders
+         SET auto_complete_at = NOW() - INTERVAL '1 minute',
+             auto_complete_claimed_at = NULL,
+             auto_complete_claimed_by = NULL
+         WHERE id = $1`,
+        [orderId],
+      );
+
+      const workerA = new AutoCompleteWorker(database, ordersService);
+      const workerB = new AutoCompleteWorker(database, ordersService);
+      const [claimA, claimB] = await Promise.all([
+        (workerA as any).claimNextOrder(),
+        (workerB as any).claimNextOrder(),
+      ]);
+
+      expect([claimA, claimB].filter(Boolean)).toHaveLength(1);
+      const winningWorker = claimA ? workerA : workerB;
+      const persisted = await pool.query(
+        `SELECT auto_complete_claimed_by FROM orders WHERE id = $1`,
+        [orderId],
+      );
+      expect(persisted.rows[0].auto_complete_claimed_by).toBe((winningWorker as any).workerId);
+    });
+
+    it('CON-M73A-06: Expired lease is reclaimed and a stale worker is fenced out', async () => {
+      const orderId = await createDeliveredOrder(buyerA, merchantA, storeA, variantA, offerA);
+      await pool.query(
+        `UPDATE orders
+         SET auto_complete_at = NOW() - INTERVAL '1 minute',
+             auto_complete_claimed_at = NULL,
+             auto_complete_claimed_by = NULL
+         WHERE id = $1`,
+        [orderId],
+      );
+
+      const crashedWorker = new AutoCompleteWorker(database, ordersService);
+      const replacementWorker = new AutoCompleteWorker(database, ordersService);
+      const firstClaim = await (crashedWorker as any).claimNextOrder();
+      expect(firstClaim?.id).toBe(orderId);
+      const staleOwner = (crashedWorker as any).workerId;
+      const replacementOwner = (replacementWorker as any).workerId;
+
+      // Simulate process death: leave the lease behind, then move it beyond expiry.
+      await pool.query(
+        `UPDATE orders
+         SET auto_complete_claimed_at = NOW() - INTERVAL '6 minutes'
+         WHERE id = $1 AND auto_complete_claimed_by = $2`,
+        [orderId, staleOwner],
+      );
+
+      const reclaimed = await (replacementWorker as any).claimNextOrder();
+      expect(reclaimed?.id).toBe(orderId);
+      const persisted = await pool.query(
+        `SELECT status, auto_complete_claimed_by FROM orders WHERE id = $1`,
+        [orderId],
+      );
+      expect(persisted.rows[0].auto_complete_claimed_by).toBe(replacementOwner);
+      expect(persisted.rows[0].status).toBe('DELIVERED');
+
+      // A stale process's finally/release path must not clear the replacement
+      // worker's lease after the order has been reclaimed.
+      await (crashedWorker as any).releaseClaim(orderId);
+      const afterStaleRelease = await pool.query(
+        `SELECT auto_complete_claimed_by FROM orders WHERE id = $1`,
+        [orderId],
+      );
+      expect(afterStaleRelease.rows[0].auto_complete_claimed_by).toBe(replacementOwner);
+
+      await expect(
+        ordersService.completeOrder(orderId, 'system', 'SYSTEM', 'AUTO_COMPLETION', staleOwner),
+      ).rejects.toThrow(/concurrent completion rejected/);
+
+      const afterStaleAttempt = await pool.query(
+        `SELECT status, auto_complete_claimed_by FROM orders WHERE id = $1`,
+        [orderId],
+      );
+      expect(afterStaleAttempt.rows[0].status).toBe('DELIVERED');
+      expect(afterStaleAttempt.rows[0].auto_complete_claimed_by).toBe(replacementOwner);
+
+      await ordersService.completeOrder(
+        orderId,
+        'system',
+        'SYSTEM',
+        'AUTO_COMPLETION',
+        replacementOwner,
+      );
+      const completed = await pool.query(
+        `SELECT status, auto_complete_claimed_by, auto_complete_claimed_at
+         FROM orders WHERE id = $1`,
+        [orderId],
+      );
+      expect(completed.rows[0].status).toBe('COMPLETED');
+      expect(completed.rows[0].auto_complete_claimed_by).toBeNull();
+      expect(completed.rows[0].auto_complete_claimed_at).toBeNull();
+    });
   });
 
   // ═══════════════════════════════════════════════════════════════════
@@ -367,8 +479,14 @@ describe('M7.3-A — Security, Concurrency & Idempotency (integration)', () => {
   describe('Idempotency', () => {
     it('IDE-M73A-01: Confirm after auto-complete returns success', async () => {
       const orderId = await createDeliveredOrder(buyerA, merchantA, storeA, variantA, offerA);
-      // Auto-complete first
-      await ordersService.completeOrder(orderId, 'system', 'SYSTEM', 'AUTO_COMPLETION');
+      // Simulate the durable claim made by AutoCompleteWorker before invoking
+      // the canonical completion transition.
+      const workerId = `integration-worker-${randomUUID()}`;
+      await pool.query(
+        `UPDATE orders SET auto_complete_claimed_at = NOW(), auto_complete_claimed_by = $2 WHERE id = $1`,
+        [orderId, workerId],
+      );
+      await ordersService.completeOrder(orderId, 'system', 'SYSTEM', 'AUTO_COMPLETION', workerId);
       const status1 = (await pool.query(`SELECT status FROM orders WHERE id = $1`, [orderId])).rows[0].status;
       expect(status1).toBe('COMPLETED');
       // Buyer confirms after — should be idempotent (returns success, order stays COMPLETED)
@@ -388,7 +506,7 @@ describe('M7.3-A — Security, Concurrency & Idempotency (integration)', () => {
       expect(status1).toBe('COMPLETED');
       // Auto-complete after — should fail (order is COMPLETED, not DELIVERED)
       await expect(
-        ordersService.completeOrder(orderId, 'system', 'SYSTEM', 'AUTO_COMPLETION'),
+        ordersService.completeOrder(orderId, 'system', 'SYSTEM', 'AUTO_COMPLETION', 'stale-worker'),
       ).rejects.toThrow();
     });
 
