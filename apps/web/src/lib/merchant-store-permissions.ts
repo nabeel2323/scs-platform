@@ -7,6 +7,7 @@ export interface StoreMemberAccessActor {
 export interface StoreMemberAccessRecord {
   userId: string;
   role: string;
+  status: string;
 }
 
 const PLATFORM_BYPASS_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'SYSTEM']);
@@ -20,5 +21,6 @@ export function canManageStoreMembers(
   if (!actor.perms?.includes('merchant:products:write')) return false;
 
   const membership = members.find((member) => member.userId === actor.id);
-  return membership?.role === 'OWNER' || membership?.role === 'ADMIN';
+  return membership?.status === 'ACTIVE' &&
+    (membership.role === 'OWNER' || membership.role === 'ADMIN');
 }
