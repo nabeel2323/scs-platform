@@ -81,18 +81,15 @@ export class JwtAuthGuard implements CanActivate {
     }
     let liveSession: { id: string } | undefined;
     try {
-      liveSession = await this.database.withActorContext(
-        { actorKind: 'authentication', authOperation: 'refresh_token' },
-        () => this.database.db.query.sessions.findFirst({
-          where: and(
-            eq(sessions.id, payload.sid!),
-            eq(sessions.userId, payload.sub!),
-            isNull(sessions.revokedAt),
-            gt(sessions.expiresAt, new Date()),
-          ),
-          columns: { id: true },
-        }),
-      );
+      liveSession = await this.database.db.query.sessions.findFirst({
+        where: and(
+          eq(sessions.id, payload.sid!),
+          eq(sessions.userId, payload.sub!),
+          isNull(sessions.revokedAt),
+          gt(sessions.expiresAt, new Date()),
+        ),
+        columns: { id: true },
+      });
     } catch {
       throw new ServiceUnavailableException('Unable to verify access-token session');
     }

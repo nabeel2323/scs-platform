@@ -54,15 +54,12 @@ describe('JwtAuthGuard — denylist enforcement (API-B9)', () => {
   let jwt: { verify: ReturnType<typeof vi.fn> };
   let redis: { client: { get: ReturnType<typeof vi.fn> } };
   let guard: JwtAuthGuard;
-  let database: { withActorContext: ReturnType<typeof vi.fn>; db: { query: { sessions: { findFirst: ReturnType<typeof vi.fn> } } } };
+  let database: { db: { query: { sessions: { findFirst: ReturnType<typeof vi.fn> } } } };
 
   beforeEach(() => {
     jwt = { verify: vi.fn() };
     redis = { client: { get: vi.fn() } };
-    database = {
-      withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
-      db: { query: { sessions: { findFirst: vi.fn().mockResolvedValue({ id: 'sess-1' }) } } },
-    };
+    database = { db: { query: { sessions: { findFirst: vi.fn().mockResolvedValue({ id: 'sess-1' }) } } } };
     guard = new JwtAuthGuard(jwt as any, redis as any, database as any);
   });
 

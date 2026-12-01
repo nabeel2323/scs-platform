@@ -1711,3 +1711,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - User explicitly prefers related fixes to be grouped into one coherent implementation batch and one commit wherever practical, rather than many small commits that each trigger CI. Add the code, tests, documentation/parity updates, and project-memory checkpoint for a related task together; run focused tests before committing, then trigger CI once for the completed batch.
 - Do not stop to ask for approval at every intermediate implementation step. Continue autonomously through inspection, implementation, focused tests, grouped commit, CI verification, and the next directly related cleanup. Ask only when a genuinely consequential product/security decision is ambiguous or an external action requires authorization.
 - A task is complete only after implementation, tests, documentation/project-memory updates, commit, and required CI verification have been completed. Do not report a task as complete while its CI run is still pending.
+
+
+## 2 December 2026 — session-revocation implementation CI follow-up
+
+- First implementation CI exposed stale unit/integration harness assumptions: one older guard test constructed the guard with two dependencies and expected sid-less JWTs to pass; a real HTTP authorization fixture minted a shared synthetic sid without persisting a session; identity membership mocks lacked the transaction update/insert methods now required for atomic membership-plus-revocation writes.
+- Adjusted the guard to perform its narrowly scoped session lookup through the existing root database handle (the same direct sessions-query path already used by identity session listing), while still failing closed with 503 if the database cannot verify the session. This avoids opening a nested actor-context transaction inside the global request guard.
+- Updated the HTTP fixture to persist a distinct real session row for each minted test token, updated unit mocks for the transactional writes, and aligned the old token-denylist test with the new mandatory sid contract.
+- No staging database or deployment actions were performed; these are test-fixture changes only.

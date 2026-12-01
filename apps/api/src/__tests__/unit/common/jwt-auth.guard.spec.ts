@@ -7,11 +7,10 @@ function makeContext() {
   return { switchToHttp: () => ({ getRequest: () => request }), request } as any;
 }
 
-function makeGuard(session: { id: string } | undefined = { id: 'session-1' }) {
+function makeGuard(session: { id: string } | null = { id: 'session-1' }) {
   const jwt = { verify: vi.fn().mockReturnValue({ sub: 'user-1', sid: 'session-1', jti: 'token-1', exp: 9999999999 }) };
   const redis = { client: { get: vi.fn().mockResolvedValue(null) } };
   const database = {
-    withActorContext: vi.fn(async (_actor: unknown, operation: () => Promise<unknown>) => operation()),
     db: { query: { sessions: { findFirst: vi.fn().mockResolvedValue(session) } } },
   };
   return { guard: new JwtAuthGuard(jwt as any, redis as any, database as any), jwt, redis, database };
@@ -22,12 +21,11 @@ describe('JwtAuthGuard durable session revocation', () => {
     const { guard, database } = makeGuard();
     const context = makeContext();
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(database.withActorContext).toHaveBeenCalledOnce();
     expect(database.db.query.sessions.findFirst).toHaveBeenCalledOnce();
     expect(context.request.user.sid).toBe('session-1');
   });
   it('rejects a token whose session is revoked, missing, or expired', async () => {
-    const { guard } = makeGuard(undefined);
+    const { guard } = makeGuard(null);
     await expect(guard.canActivate(makeContext())).rejects.toBeInstanceOf(UnauthorizedException);
   });
   it('rejects legacy tokens without a session id', async () => {
@@ -38,7 +36,7 @@ describe('JwtAuthGuard durable session revocation', () => {
   });
   it('fails closed when the session store cannot be checked', async () => {
     const { guard, database } = makeGuard();
-    database.withActorContext.mockRejectedValue(new Error('database unavailable'));
+    database.db.query.sessions.findFirst.mockRejectedValue(new Error('database unavailable'));
     await expect(guard.canActivate(makeContext())).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
   it('rejects a token on the Redis denylist before checking the session', async () => {

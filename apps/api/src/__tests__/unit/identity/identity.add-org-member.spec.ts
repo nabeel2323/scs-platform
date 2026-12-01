@@ -47,6 +47,8 @@ function createMocks() {
     execute: vi.fn().mockResolvedValue(undefined),
     query: db.query,
     delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+    insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
+    update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) }),
   };
   (db as any).transaction = vi.fn(async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction));
 
