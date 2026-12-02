@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -69,6 +69,7 @@ export default function MerchantOnboardingPage() {
   >([]);
   const [newDocType, setNewDocType] = useState('COMMERCIAL_REG');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Created store ID (set after step 1)
   const [createdStoreId, setCreatedStoreId] = useState<string | null>(null);
@@ -76,11 +77,16 @@ export default function MerchantOnboardingPage() {
 
   function addDocument() {
     if (!selectedFile) return;
-    setDocuments([...documents, {
-      docType: newDocType, fileName: selectedFile.name, fileSize: selectedFile.size,
-      mimeType: resolveDocumentMimeType(selectedFile), file: selectedFile,
-    }]);
-    setSelectedFile(null);
+    try {
+      setDocuments([...documents, {
+        docType: newDocType, fileName: selectedFile.name, fileSize: selectedFile.size,
+        mimeType: resolveDocumentMimeType(selectedFile), file: selectedFile,
+      }]);
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } catch (err: any) {
+      setError(err.message || 'Unsupported document format');
+    }
   }
 
   function removeDocument(idx: number) {
@@ -365,6 +371,7 @@ export default function MerchantOnboardingPage() {
             </Field>
             <Field label="Choose File">
               <input
+                ref={fileInputRef}
                 type="file"
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                 style={{ ...inputStyle, padding: '6px 8px' }}

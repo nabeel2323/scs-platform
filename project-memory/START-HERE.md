@@ -1756,3 +1756,6 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - REG-014: merchant UI exposed correction/rejection feedback but did not provide a resubmit action for the same store; the old onboarding wizard would create a second store instead. The organization page now resubmits the latest request's store after corrections and refreshes status/history.
 - REG-015: document upload was gated by organization-write permission despite the API requiring store-write; document download was visible to org members while its API required store-write. Align UI upload gating and change merchant download to read permission while retaining active-membership checks.
 - No database or staging data was queried or changed; no migration, seed, deployment, provider call or worker activation was performed.
+
+
+- Follow-up REG-011 detail: browser file inputs can return an empty or generic MIME type. The web client now resolves supported PDF/JPG/PNG/DOC/DOCX MIME types from the extension, rejects unsupported/mismatched files, and sends the same MIME through presign, object PUT and document registration. The API client now requires MIME, positive file size and storage key in its registration contract; the server DTO allowlists document MIME types and storage-key shape. No arbitrary max file size was imposed without a defined product/storage policy.
