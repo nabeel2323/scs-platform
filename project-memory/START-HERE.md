@@ -1839,3 +1839,10 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Grouped correction: update the fixture to VERIFIED; add a focused PENDING-organization rejection test; check membership before active/verification state in `requestOrgUpdate`. No permission was broadened and no schema or migration changed.
 - Update the HTML register with run #2072 and this remediation. REG-020/021 remain pending exact-head CI; do not mark complete based on the earlier #2067 result because that run predates these source changes.
 - Next: run the focused API unit tests, then obtain a fresh exact-head mandatory Actions run. Continue merchant registration/verification audit; REG-009, REG-010, REG-011 and REG-019 remain policy/design gates. Keep fixes/tests/register/memory grouped to minimize CI runs. No database, migration, seed, staging, production, deployment, provider or worker action was performed.
+
+
+## 3 December 2026 — CI run #2073 follow-up
+
+- Exact-head run #2073 on `16d1286cfa066d90b6d9f251e95e27d451494652` passed Mobile, Lint & Typecheck, Boundary Lint, Integration Tests, Migration Full Apply and Web/Admin Tests. Unit Tests + Coverage failed on one stale assertion in `organization-verified-update-guard.spec.ts`; 5,294 API tests passed and one failed. Build, Contract Spec & Codegen, Container Build & Smoke Test, k6 and staging release were skipped.
+- The test for an unverified organization expected no membership lookup. The service intentionally checks membership before exposing verification state, so update the test to expect one membership lookup and no insert. This validates the privacy-safe ordering and preserves the expected ConflictException.
+- Group this test correction with the living HTML register and project-memory update in one commit; rerun exact-head mandatory CI. REG-020/021 remain pending until mandatory CI passes.
