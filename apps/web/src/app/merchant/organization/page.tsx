@@ -593,16 +593,22 @@ export default function MerchantOrganizationPage() {
     setSavedMsg('');
     try {
       await submitVerification(latestVerification.storeId);
-      const [freshOrg, freshHistory, freshStore] = await Promise.all([
-        fetchOrganization(org.id),
-        fetchOrgVerifications(org.id),
-        fetchStore(latestVerification.storeId),
-      ]);
-      populate(freshOrg);
-      setVerifications(freshHistory);
-      populateStore(freshStore);
       setSavedMsg('Your updated verification request has been submitted.');
       setTimeout(() => setSavedMsg(''), 6000);
+      try {
+        const [freshOrg, freshHistory, freshStore] = await Promise.all([
+          fetchOrganization(org.id),
+          fetchOrgVerifications(org.id),
+          fetchStore(latestVerification.storeId),
+        ]);
+        populate(freshOrg);
+        setVerifications(freshHistory);
+        populateStore(freshStore);
+      } catch {
+        setVerificationError(
+          'Your request was submitted, but the page could not refresh its status. Retry the verification history shortly.',
+        );
+      }
     } catch (err: any) {
       setVerificationError(err.message || 'Failed to resubmit verification');
     } finally {

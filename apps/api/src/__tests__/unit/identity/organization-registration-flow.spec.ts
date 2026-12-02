@@ -33,6 +33,32 @@ describe('IdentityService organization registration lifecycle', () => {
     await expect(service.createOrg({ name: 'Example', type: 'WHOLESALER', country: 'SA' }, 'user-1')).rejects.toThrow('Merchant owner role is not configured');
     expect(transaction).not.toHaveBeenCalled();
   });
+  it('joins an active organization without revoking the current session for switchOrg', async () => {
+    const org = { id: 'org-1', name: 'Example', isActive: true };
+    const inserts: unknown[] = [];
+    const tx = {
+      insert: vi.fn((table: unknown) => ({
+        values: vi.fn(async (value: unknown) => { inserts.push({ table, value }); }),
+      })),
+      update: vi.fn(),
+    };
+    const transaction = vi.fn(async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx));
+    const organizationLookup = vi.fn().mockResolvedValueOnce(org).mockResolvedValueOnce(org);
+    const db = { db: {
+      transaction,
+      query: {
+        organizations: { findFirst: organizationLookup },
+        organizationMembers: { findFirst: vi.fn().mockResolvedValue(null) },
+        roles: { findFirst: vi.fn().mockResolvedValue({ id: 'member-role' }) },
+      },
+    }};
+    const service = new IdentityService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    await expect(service.joinOrgByInvite('user-1', 'ABC123')).resolves.toMatchObject({ id: 'org-1' });
+    expect(transaction).toHaveBeenCalledOnce();
+    expect(tx.update).not.toHaveBeenCalled();
+    expect(inserts).toHaveLength(1);
+  });
+
   it('does not join an inactive organization', async () => {
     const db = { db: { query: { organizations: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1', isActive: false }) } } } };
     const service = new IdentityService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
