@@ -1735,3 +1735,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Follow-up PR #200 adds revocation of every unrevoked session for `SUSPENDED` and `INACTIVE`, preserves sessions when status becomes `ACTIVE`, and adds unit coverage for all three transitions.
 - PR #199 was superseded because its project-memory file conflicted with the newer develop checkpoint. Its code was ported onto current develop without carrying forward stale memory content.
 - Completion requires the full repository CI workflow on the final PR head; Vercel checks alone are not sufficient. No database or staging operations are part of this change.
+
+
+## 2 December 2026 — PR #200 merged; post-merge CI trigger
+
+- PR #200 (\u0060fix(auth): revoke sessions when admin suspends a user\u0060) was merged into \u0060develop\u0060 by squash at \u00608e5ff331cd4ef40b83b34a785507446a0511336d\u0060. The merge includes atomic revocation of all unrevoked sessions when an admin changes a user to \u0060SUSPENDED\u0060 or \u0060INACTIVE\u0060, preserves sessions on \u0060ACTIVE\u0060, and adds focused unit tests.
+- The squash commit message included \u0060[skip ci]\u0060 (inherited from the project-memory-only source commit), so GitHub Actions did not start on the merge commit. This does not count as CI validation.
+- This checkpoint is intentionally a normal develop push (no skip marker) to request the full \u0060.github/workflows/ci.yml\u0060 workflow against the merged develop tree. The workflow's staging-release job remains hard-disabled (\u0060if: false && ...\u0060); no staging release or deployment is authorized or expected.
+- Do not describe PR #200 as CI-verified until the exact post-merge develop run completes with all mandatory jobs successful. No database, migration, seed, provider, worker, staging or production operation was performed.
