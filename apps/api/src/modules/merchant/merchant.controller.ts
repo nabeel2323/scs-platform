@@ -272,7 +272,7 @@ export class MerchantController {
   /** Merchant-accessible document download (org-members only). */
   @Post('documents/:id/merchant-presign')
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:stores:write')
+  @RequirePermission('merchant:stores:read')
   async presignMerchantDocument(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.merchantService.presignForMerchant(id, user.sub, {
       sub: user.sub,

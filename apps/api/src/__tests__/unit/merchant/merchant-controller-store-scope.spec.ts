@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MerchantController } from '../../../modules/merchant/merchant.controller';
+import { PERMISSIONS_KEY } from '../../../common/guards/current-user.decorator';
 import { ForbiddenException } from '@nestjs/common';
 import { assertStoreInOrg, assertStoreMember } from '../../../common/tenant-scope';
 
@@ -9,6 +10,12 @@ vi.mock('../../../common/tenant-scope', () => ({
 }));
 
 describe('MerchantController store detail access', () => {
+  it('uses read permission for merchant document downloads', () => {
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, MerchantController.prototype.presignMerchantDocument)).toEqual([
+      'merchant:stores:read',
+    ]);
+  });
+
   it('rejects store creation outside the active tenant even if the caller may manage another tenant', async () => {
     const merchantService = { createStore: vi.fn() };
     const controller = new MerchantController(merchantService as any, {} as any, {} as any);

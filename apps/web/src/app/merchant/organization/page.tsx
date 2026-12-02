@@ -16,6 +16,7 @@ import {
   presignDocumentUpload,
   registerDocument,
   fetchOrgVerifications,
+  submitVerification,
   submitOrgUpdateRequest,
   fetchOrgUpdateRequests,
   fetchMyStores,
@@ -115,6 +116,7 @@ export default function MerchantOrganizationPage() {
   const [uploadDocType, setUploadDocType] = useState('COMMERCIAL_REG');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [resubmittingVerification, setResubmittingVerification] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Verification history (admin correction feedback)
@@ -523,7 +525,7 @@ export default function MerchantOrganizationPage() {
   };
 
   const handleUploadDocument = async () => {
-    if (!canEditOrganization) return;
+    if (!canEditStore) return;
     if (!org || !uploadFile) return;
     setUploading(true);
     setError('');
@@ -581,6 +583,30 @@ export default function MerchantOrganizationPage() {
   const needsCorrection =
     latestVerification &&
     (latestVerification.status === 'REVISION' || latestVerification.status === 'REJECTED');
+
+  const handleResubmitVerification = async () => {
+    if (!canEditStore || !org || !latestVerification || !needsCorrection || org.isActive === false) return;
+    setResubmittingVerification(true);
+    setVerificationError('');
+    setSavedMsg('');
+    try {
+      await submitVerification(latestVerification.storeId);
+      const [freshOrg, freshHistory, freshStore] = await Promise.all([
+        fetchOrganization(org.id),
+        fetchOrgVerifications(org.id),
+        fetchStore(latestVerification.storeId),
+      ]);
+      populate(freshOrg);
+      setVerifications(freshHistory);
+      populateStore(freshStore);
+      setSavedMsg('Your updated verification request has been submitted.');
+      setTimeout(() => setSavedMsg(''), 6000);
+    } catch (err: any) {
+      setVerificationError(err.message || 'Failed to resubmit verification');
+    } finally {
+      setResubmittingVerification(false);
+    }
+  };
 
   const isVerified = org?.verificationStatus === 'VERIFIED';
   const pendingUpdate = updateRequests.find((r) => r.status === 'PENDING');
@@ -779,6 +805,15 @@ export default function MerchantOrganizationPage() {
                 >
                   Reviewer notes: {latestVerification.decisionNotes}
                 </div>
+              )}
+              {canEditStore && org.isActive !== false && (
+                <button
+                  onClick={handleResubmitVerification}
+                  disabled={resubmittingVerification}
+                  style={{ ...primaryBtn, marginTop: 14, marginLeft: 34 }}
+                >
+                  {resubmittingVerification ? 'Submitting…' : 'Resubmit for verification'}
+                </button>
               )}
             </div>
           )}
@@ -1381,7 +1416,7 @@ export default function MerchantOrganizationPage() {
             ) : null}
 
             {/* Upload new document */}
-            {canEditOrganization && (
+            {canEditStore && (
               <div style={{ marginTop: 16, borderTop: '1px solid #eef2f5', paddingTop: 16 }}>
                 {!uploadOpen ? (
                   <button onClick={() => setUploadOpen(true)} style={ghostBtn}>
