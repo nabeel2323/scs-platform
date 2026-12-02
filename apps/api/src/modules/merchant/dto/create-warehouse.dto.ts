@@ -9,7 +9,7 @@ export class CreateWarehouseDto {
 
   @IsOptional()
   @IsObject()
-  address?: Record<string, unknown>;
+  address?: Record<string, string>;
 
   @IsOptional()
   @IsString()

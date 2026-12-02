@@ -46,5 +46,5 @@ export class CreateStoreDto {
 
   @IsOptional()
   @IsObject()
-  address?: Record<string, unknown>;
+  address?: Record<string, string>;
 }
