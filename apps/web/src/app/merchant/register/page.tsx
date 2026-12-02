@@ -12,6 +12,7 @@ import {
   createWarehouse,
   registerDocument,
   presignDocumentUpload,
+  resolveDocumentMimeType,
   submitVerification,
   type UserProfile,
 } from '../../../lib/api';
@@ -118,17 +119,22 @@ export default function MerchantRegistrationPage() {
 
   function addDocument() {
     if (!selectedFile) return;
-    setDocuments([
-      ...documents,
-      {
-        docType: newDocType,
-        fileName: selectedFile.name,
-        fileSize: selectedFile.size,
-        mimeType: selectedFile.type || 'application/pdf',
-        file: selectedFile,
-      },
-    ]);
-    setSelectedFile(null);
+    try {
+      setDocuments([
+        ...documents,
+        {
+          docType: newDocType,
+          fileName: selectedFile.name,
+          fileSize: selectedFile.size,
+          mimeType: resolveDocumentMimeType(selectedFile),
+          file: selectedFile,
+        },
+      ]);
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } catch (err: any) {
+      setError(err.message || 'Unsupported document format');
+    }
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 

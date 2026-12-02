@@ -15,6 +15,7 @@ import {
   presignDocumentDownload,
   presignDocumentUpload,
   registerDocument,
+  resolveDocumentMimeType,
   fetchOrgVerifications,
   submitVerification,
   submitOrgUpdateRequest,
@@ -531,16 +532,17 @@ export default function MerchantOrganizationPage() {
     setError('');
     setSavedMsg('');
     try {
-      // 1. Get presigned URL for S3 upload
+      const mimeType = resolveDocumentMimeType(uploadFile);
+      // 1. Get a presigned URL using the validated extension/MIME contract.
       const { uploadUrl, storageKey } = await presignDocumentUpload({
         fileName: uploadFile.name,
-        mimeType: uploadFile.type || 'application/octet-stream',
+        mimeType,
       });
-      // 2. PUT file bytes directly to S3
+      // 2. PUT file bytes directly to S3.
       const putRes = await fetch(uploadUrl, {
         method: 'PUT',
         body: uploadFile,
-        headers: { 'Content-Type': uploadFile.type || 'application/octet-stream' },
+        headers: { 'Content-Type': mimeType },
       });
       if (!putRes.ok) throw new Error('Failed to upload file to storage');
       // 3. Register the document in the database
@@ -548,7 +550,7 @@ export default function MerchantOrganizationPage() {
         orgId: org.id,
         docType: uploadDocType,
         fileName: uploadFile.name,
-        mimeType: uploadFile.type || undefined,
+        mimeType,
         fileSize: uploadFile.size,
         storageKey,
       });

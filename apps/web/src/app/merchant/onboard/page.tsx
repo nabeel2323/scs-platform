@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   createStore, createWarehouse, registerDocument, presignDocumentUpload,
-  submitVerification, fetchProfile,
+  resolveDocumentMimeType, submitVerification, fetchProfile,
 } from '../../../lib/api';
 import { getSession } from '../../../lib/auth';
 import { PageHeader } from '@scs/ui-kit';
@@ -78,7 +78,7 @@ export default function MerchantOnboardingPage() {
     if (!selectedFile) return;
     setDocuments([...documents, {
       docType: newDocType, fileName: selectedFile.name, fileSize: selectedFile.size,
-      mimeType: selectedFile.type || 'application/pdf', file: selectedFile,
+      mimeType: resolveDocumentMimeType(selectedFile), file: selectedFile,
     }]);
     setSelectedFile(null);
   }

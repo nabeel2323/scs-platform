@@ -366,6 +366,24 @@ export async function fetchOrgUpdateRequests(orgId: string): Promise<OrgUpdateRe
   return res.json();
 }
 
+export function resolveDocumentMimeType(file: { name: string; type: string }): string {
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+  const mimeByExtension: Record<string, string> = {
+    pdf: 'application/pdf',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  };
+  const expectedMime = mimeByExtension[extension];
+  if (!expectedMime) throw new Error('Unsupported document format. Use PDF, JPG, PNG, DOC or DOCX.');
+  if (file.type && file.type !== 'application/octet-stream' && file.type !== expectedMime) {
+    throw new Error('The selected file type does not match its file extension.');
+  }
+  return expectedMime;
+}
+
 export async function presignDocumentUpload(input: {
   fileName: string;
   mimeType: string;
@@ -384,9 +402,9 @@ export async function registerDocument(input: {
   storeId?: string;
   docType: string;
   fileName: string;
-  mimeType?: string;
-  fileSize?: number;
-  storageKey?: string;
+  mimeType: string;
+  fileSize: number;
+  storageKey: string;
 }): Promise<BusinessDocument> {
   const res = await authFetch(`${API_URL}/v1/documents`, {
     method: 'POST',
