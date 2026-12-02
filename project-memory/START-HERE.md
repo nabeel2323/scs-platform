@@ -1864,3 +1864,10 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - The failures showed the preceding commit did not yet contain the intended source edits. Corrected in `f345fb7fbc1fd2325ea82bdb42725af1aed1d828`: `requestOrgUpdate` now checks membership before organization state; the shared activeOrg fixture now includes `verificationStatus: VERIFIED`; non-member test asserts no organization lookup; the PENDING-org guard test expects membership lookup before verification state.
 - REG-023 source correction is now present in the same commit: `MerchantService.uploadDocument` checks caller tenant/store scope before S3 HEAD and retains the second check before insertion. A cross-tenant regression test asserts no HEAD and no insert. Await exact-head CI before marking complete.
 - HTML register updated with CI #2075 evidence. REG-022 immutable upload/content validation and REG-010 durable onboarding recovery remain open. PR #201 stays open/unmerged; no DB, migration, seed, staging, production or deployment operation.
+
+
+## 3 December 2026 — CI #2077 coverage follow-up
+
+- Exact-head GitHub Actions run #2077 (`46981520354`) on `1c8ff0c03499fb43aee313e3030244313566cc64`: Mobile, Lint & Typecheck (including format check), Migration Full Apply, Boundary Lint, Integration Tests and Web & Admin App Tests passed. API unit suite passed all executed tests (5,295 passed; 110 skipped), but identity-module branch coverage was 84.98% versus 85%; this is a coverage-threshold failure, not a failing test.
+- Add a focused `IdentityService.updateOrg` missing-organization regression to exercise the `NotFoundException` guard and assert no update write. Keep the 85% threshold unchanged. Run focused identity tests and a fresh exact-head mandatory CI before declaring REG-020/021 and REG-023 fully validated.
+- REG-022 immutable upload/content validation and REG-010 durable onboarding recovery remain open. PR #201 remains open/unmerged. No database, migration, seed, staging, production, deployment or storage-object operation was performed.

@@ -71,3 +71,15 @@ describe('IdentityService verified organization legal-detail workflow', () => {
     expect(h.insert).not.toHaveBeenCalled();
   });
 });
+
+
+describe('IdentityService.updateOrg missing organization guard', () => {
+  it('returns NotFoundException when the organization row is missing', async () => {
+    const h = serviceFor(undefined as any);
+
+    await expect(h.identity.updateOrg('missing-org', { legalName: 'Changed Legal Name' }))
+      .rejects.toThrow('Organization not found');
+    expect(h.transaction).toHaveBeenCalledOnce();
+    expect(h.update).not.toHaveBeenCalled();
+  });
+});
