@@ -385,6 +385,8 @@ export function resolveDocumentMimeType(file: { name: string; type: string }): s
 }
 
 export async function presignDocumentUpload(input: {
+  orgId: string;
+  storeId?: string;
   fileName: string;
   mimeType: string;
 }): Promise<{ uploadUrl: string; storageKey: string }> {

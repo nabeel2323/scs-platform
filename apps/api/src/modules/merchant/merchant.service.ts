@@ -69,9 +69,9 @@ export class MerchantService {
    * documents must reference a store in the same organization and, for
    * merchant callers, an ACTIVE store membership.
    */
-  private async assertDocumentUploadScope(
-    input: UploadDocumentInput,
-    caller: CallerContext,
+  async assertDocumentUploadScope(
+    input: Pick<UploadDocumentInput, 'orgId' | 'storeId'>,
+    caller: { sub: string; role: string; activeOrg?: string | null },
   ): Promise<void> {
     if (!isTenantPrivileged(caller)) {
       if (!caller.activeOrg || caller.activeOrg !== input.orgId) {
@@ -475,6 +475,25 @@ export class MerchantService {
     // no object was ever written to, and the download presign 404s NoSuchKey.
     // Fall back to a deterministic key only for legacy callers.
     const storageKey = input.storageKey?.trim() || `docs/${input.orgId}/${docId}/${input.fileName}`;
+    if (input.storageKey?.trim()) {
+      const expectedScope = `docs/${input.orgId}/${input.storeId || 'org'}/`;
+      if (!storageKey.startsWith(expectedScope)) {
+        throw new ForbiddenException('Document storage key does not match its organization/store');
+      }
+      const bucket = process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads';
+      let objectMetadata: { ContentLength?: number; ContentType?: string };
+      try {
+        objectMetadata = await this.storage.headObject(bucket, storageKey);
+      } catch {
+        throw new BadRequestException('Uploaded document object was not found in storage');
+      }
+      if (objectMetadata.ContentLength !== input.fileSize) {
+        throw new BadRequestException('Uploaded document size does not match the registered file size');
+      }
+      if ((objectMetadata.ContentType || '').toLowerCase() !== (input.mimeType || 'application/pdf').toLowerCase()) {
+        throw new BadRequestException('Uploaded document MIME type does not match the registered file type');
+      }
+    }
 
     await this.db.db.insert(businessDocuments).values({
       id: docId,

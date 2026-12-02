@@ -146,7 +146,10 @@ export default function MerchantOnboardingPage() {
         try {
           for (const doc of documents) {
             const { uploadUrl, storageKey } = await presignDocumentUpload({
-              fileName: doc.fileName, mimeType: doc.mimeType,
+              orgId: createdOrgId,
+              storeId: createdStoreId,
+              fileName: doc.fileName,
+              mimeType: doc.mimeType,
             });
             const upload = await fetch(uploadUrl, {
               method: 'PUT', body: doc.file, headers: { 'Content-Type': doc.mimeType },

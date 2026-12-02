@@ -535,6 +535,7 @@ export default function MerchantOrganizationPage() {
       const mimeType = resolveDocumentMimeType(uploadFile);
       // 1. Get a presigned URL using the validated extension/MIME contract.
       const { uploadUrl, storageKey } = await presignDocumentUpload({
+        orgId: org.id,
         fileName: uploadFile.name,
         mimeType,
       });

@@ -226,17 +226,20 @@ export class MerchantController {
   @Post('documents/presign-upload')
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
-  async presignDocumentUpload(@Body() body: PresignDocumentUploadDto) {
-    // Sanitize the client-supplied filename before embedding it in the object
-    // key (strip path separators / traversal). The exact key returned here is
-    // sent back by the client on POST /documents and persisted as storageKey,
-    // so the upload and download keys always match.
+  async presignDocumentUpload(
+    @CurrentUser() user: JwtPayload,
+    @Body() body: PresignDocumentUploadDto,
+  ) {
+    if (!user.activeOrg || body.orgId !== user.activeOrg) {
+      throw new ForbiddenException('Document organization must match the active organization');
+    }
+    await this.merchantService.assertDocumentUploadScope(
+      { orgId: body.orgId, storeId: body.storeId },
+      { sub: user.sub, role: user.role, activeOrg: user.activeOrg },
+    );
     const safeName =
-      (body.fileName || 'document')
-        .replace(/\.\./g, '_')
-        .replace(/[\\/]+/g, '_')
-        .trim() || 'document';
-    const key = `docs/${crypto.randomUUID()}/${safeName}`;
+      body.fileName.replace(/\.\./g, '_').replace(/[\\/]+/g, '_').trim() || 'document';
+    const key = `docs/${body.orgId}/${body.storeId || 'org'}/${crypto.randomUUID()}/${safeName}`;
     const bucket = process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads';
     const uploadUrl = await this.storage.createPresignedPutUrl(
       bucket,

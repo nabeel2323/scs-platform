@@ -323,23 +323,85 @@ describe('MerchantService.uploadDocument', () => {
 
   it('persists the client-supplied storageKey so downloads presign the uploaded object', async () => {
     const { db, values } = mockUploadDb();
-    const storage = { createPresignedGetUrl: vi.fn(), createPresignedPutUrl: vi.fn() };
+    const storage = {
+      createPresignedGetUrl: vi.fn(),
+      createPresignedPutUrl: vi.fn(),
+      headObject: vi.fn().mockResolvedValue({ ContentLength: 123, ContentType: 'application/pdf' }),
+    };
     const service = new MerchantService(db as any, { publish: vi.fn() } as any, storage as any);
 
     await service.uploadDocument({
       orgId: 'org-1',
+      storeId: 'store-1',
       docType: 'COMMERCIAL_REG',
       fileName: 'cr.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 123,
       uploadedBy: 'user-1',
-      storageKey: 'docs/presigned-uuid/cr.pdf',
+      storageKey: 'docs/org-1/store-1/00000000-0000-4000-8000-000000000003/cr.pdf',
     });
 
     expect(values).toHaveBeenCalledWith(
       expect.objectContaining({
         fileName: 'cr.pdf',
-        storageKey: 'docs/presigned-uuid/cr.pdf',
+        storageKey: 'docs/org-1/store-1/00000000-0000-4000-8000-000000000003/cr.pdf',
       }),
     );
+  });
+
+  it('rejects registration when the uploaded object does not exist', async () => {
+    const { db, values } = mockUploadDb();
+    const storage = { headObject: vi.fn().mockRejectedValue(new Error('NoSuchKey')) };
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, storage as any);
+
+    await expect(service.uploadDocument({
+      orgId: 'org-1',
+      storeId: 'store-1',
+      docType: 'COMMERCIAL_REG',
+      fileName: 'cr.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 123,
+      uploadedBy: 'user-1',
+      storageKey: 'docs/org-1/store-1/00000000-0000-4000-8000-000000000003/cr.pdf',
+    })).rejects.toThrow('Uploaded document object was not found in storage');
+    expect(values).not.toHaveBeenCalled();
+  });
+
+  it('rejects a storage key outside the requested organization/store scope', async () => {
+    const { db, values } = mockUploadDb();
+    const storage = { headObject: vi.fn() };
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, storage as any);
+
+    await expect(service.uploadDocument({
+      orgId: 'org-1',
+      storeId: 'store-1',
+      docType: 'COMMERCIAL_REG',
+      fileName: 'cr.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 123,
+      uploadedBy: 'user-1',
+      storageKey: 'docs/org-1/store-2/00000000-0000-4000-8000-000000000003/cr.pdf',
+    })).rejects.toThrow('Document storage key does not match its organization/store');
+    expect(storage.headObject).not.toHaveBeenCalled();
+    expect(values).not.toHaveBeenCalled();
+  });
+
+  it('rejects mismatched object size or MIME metadata', async () => {
+    const { db, values } = mockUploadDb();
+    const storage = { headObject: vi.fn().mockResolvedValue({ ContentLength: 124, ContentType: 'application/pdf' }) };
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, storage as any);
+
+    await expect(service.uploadDocument({
+      orgId: 'org-1',
+      storeId: 'store-1',
+      docType: 'COMMERCIAL_REG',
+      fileName: 'cr.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 123,
+      uploadedBy: 'user-1',
+      storageKey: 'docs/org-1/store-1/00000000-0000-4000-8000-000000000003/cr.pdf',
+    })).rejects.toThrow('Uploaded document size does not match');
+    expect(values).not.toHaveBeenCalled();
   });
 
   it('falls back to a deterministic docs/{orgId}/{docId}/{fileName} key when none is supplied', async () => {

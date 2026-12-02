@@ -256,6 +256,8 @@ export default function MerchantRegistrationPage() {
             // metadata was sent, so storageKey pointed at a non-existent object
             // and reviewer downloads failed with NoSuchKey (404).
             const { uploadUrl, storageKey } = await presignDocumentUpload({
+              orgId: createdOrgId,
+              storeId: createdStoreId,
               fileName: doc.fileName,
               mimeType: doc.mimeType,
             });

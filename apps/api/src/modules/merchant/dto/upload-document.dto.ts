@@ -34,6 +34,6 @@ export class UploadDocumentDto {
 
   @IsString()
   @MaxLength(512)
-  @Matches(/^docs\/[0-9a-f-]{36}\//i)
+  @Matches(/^docs\/[0-9a-f-]{36}\/(?:org|[0-9a-f-]{36})\/[0-9a-f-]{36}\//i)
   storageKey!: string;
 }

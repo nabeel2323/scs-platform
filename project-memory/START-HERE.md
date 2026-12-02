@@ -1759,3 +1759,6 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 
 - Follow-up REG-011 detail: browser file inputs can return an empty or generic MIME type. The web client now resolves supported PDF/JPG/PNG/DOC/DOCX MIME types from the extension, rejects unsupported/mismatched files, and sends the same MIME through presign, object PUT and document registration. The API client now requires MIME, positive file size and storage key in its registration contract; the server DTO allowlists document MIME types and storage-key shape. No arbitrary max file size was imposed without a defined product/storage policy.
+
+
+- REG-011 upload integrity follow-up: presigned keys are now scoped under the active organization and optional store. The presign endpoint validates active membership/store access; document registration rechecks scope, verifies the object exists in the uploads bucket, and compares object ContentLength/ContentType to the registered metadata before inserting the document row. The browser client passes org/store identity for presign requests. Remaining policy/security work: define maximum file size, inspect content signatures (not only object metadata), and design orphan cleanup/replacement versioning.

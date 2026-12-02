@@ -1,4 +1,4 @@
-import { IsIn, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 
 const DOCUMENT_MIME_TYPES = [
   'application/pdf',
@@ -9,6 +9,13 @@ const DOCUMENT_MIME_TYPES = [
 ];
 
 export class PresignDocumentUploadDto {
+  @IsUUID()
+  orgId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  storeId?: string;
+
   @IsString()
   @MaxLength(255)
   @Matches(/^[^/\\]+$/)
