@@ -1730,3 +1730,5 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Post-merge review of PR #198 found one adjacent lifecycle gap: `AdminService.updateUserStatus` changed a user's status but did not revoke existing sessions. Since `JwtAuthGuard` now accepts access tokens only when their durable session remains live, suspension/deactivation must revoke the user's sessions in the same database transaction as the status update.
 - A focused follow-up is being prepared on `fix/revoke-sessions-on-user-suspension-20261202`: revoke all unrevoked sessions for `SUSPENDED` and `INACTIVE` status changes; do not revoke sessions when a user is activated. Add unit coverage for both transitions.
 - This follow-up is not complete until the focused tests and the single consolidated PR CI run pass. No database or staging operations are part of this change.
+
+- CI handoff: PR #199 is the consolidated review gate for this change. Its final code head must receive the repository's full `CI` workflow (10 mandatory checks) before merge; Vercel build statuses alone do not satisfy this requirement.
