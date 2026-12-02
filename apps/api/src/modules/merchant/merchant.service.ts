@@ -624,6 +624,17 @@ export class MerchantService {
       const [store] = await tx.select().from(stores)
         .where(eq(stores.id, storeId)).for('update');
       if (!store) throw new NotFoundException('Store not found');
+
+      // Organization verification is a shared legal-identity state, not the
+      // state of whichever store was submitted most recently. Lock the org row
+      // after the store so concurrent submissions/reviews across its stores
+      // cannot downgrade an already verified organization.
+      const [organization] = await tx.select({
+        verificationStatus: organizations.verificationStatus,
+      }).from(organizations)
+        .where(eq(organizations.id, store.orgId)).for('update');
+      if (!organization) throw new NotFoundException('Organization not found');
+
       const [existing] = await tx.select({ id: verificationRequests.id })
         .from(verificationRequests)
         .where(and(
@@ -638,9 +649,11 @@ export class MerchantService {
       });
       await tx.update(stores).set({ verificationStatus: 'PENDING', updatedAt: new Date() })
         .where(eq(stores.id, storeId));
-      await tx.update(organizations)
-        .set({ verificationStatus: 'PENDING', updatedAt: new Date() })
-        .where(eq(organizations.id, store.orgId));
+      if (organization.verificationStatus !== 'VERIFIED') {
+        await tx.update(organizations)
+          .set({ verificationStatus: 'PENDING', updatedAt: new Date() })
+          .where(eq(organizations.id, store.orgId));
+      }
       await this.outbox.publish(
         'merchant.verification.submitted', requestId,
         { requestId, storeId, orgId: store.orgId }, { userId }, null, tx,
@@ -761,6 +774,16 @@ export class MerchantService {
       if (!store) throw new NotFoundException('Store not found');
       if (store.orgId !== request.orgId)
         throw new BadRequestException('Verification organization does not match the store');
+
+      // A store-level review must not revoke an organization's already
+      // approved legal identity. Serialize decisions across stores on the
+      // organization row and preserve VERIFIED once reached.
+      const [organization] = await tx.select({
+        verificationStatus: organizations.verificationStatus,
+      }).from(organizations)
+        .where(eq(organizations.id, request.orgId)).for('update');
+      if (!organization) throw new NotFoundException('Organization not found');
+
       const now = new Date();
       const [updated] = await tx
         .update(verificationRequests)
@@ -809,11 +832,13 @@ export class MerchantService {
       // The organizations table uses IN_REVIEW (not the store-level REVIEW
       // value). Keep these status vocabularies distinct to satisfy the DB
       // constraint and preserve the organization's review lifecycle.
-      await tx.update(organizations).set({
-        verificationStatus:
-          decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
-        updatedAt: now,
-      }).where(eq(organizations.id, request.orgId));
+      if (organization.verificationStatus !== 'VERIFIED') {
+        await tx.update(organizations).set({
+          verificationStatus:
+            decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
+          updatedAt: now,
+        }).where(eq(organizations.id, request.orgId));
+      }
 
       if (decision === 'APPROVED') {
         const activated = await tx

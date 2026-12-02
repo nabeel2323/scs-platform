@@ -42,14 +42,20 @@ function createMocks() {
 }
 
 describe('MerchantService.reviewVerification', () => {
-  function setup(status = 'SUBMITTED', missing?: 'request' | 'store', mismatch = false) {
+  function setup(
+    status = 'SUBMITTED',
+    missing?: 'request' | 'store',
+    mismatch = false,
+    orgVerificationStatus = 'PENDING',
+  ) {
     const request = { id: 'request', storeId: 'store', orgId: 'org', status };
     const lock = vi
       .fn()
       .mockResolvedValueOnce(missing === 'request' ? [] : [request])
       .mockResolvedValueOnce(
         missing === 'store' ? [] : [{ id: 'store', orgId: mismatch ? 'wrong' : 'org' }],
-      );
+      )
+      .mockResolvedValueOnce([{ verificationStatus: orgVerificationStatus }]);
     const updates: { table: unknown; values: any; predicate: any }[] = [];
     const insert = vi.fn().mockResolvedValue(undefined);
     const tx = {
@@ -80,7 +86,7 @@ describe('MerchantService.reviewVerification', () => {
       'APPROVED',
       'Reviewed',
     );
-    expect(test.lock.mock.calls).toEqual([['update'], ['update']]);
+    expect(test.lock.mock.calls).toEqual([['update'], ['update'], ['update']]);
     expect(result.autoActivatedProductCount).toBe(1);
     const productUpdate = test.updates.find((update) => update.table === products)!;
     expect(productUpdate.values).toMatchObject({
@@ -119,6 +125,21 @@ describe('MerchantService.reviewVerification', () => {
     expect(test.updates.some((update) => update.table === products)).toBe(false);
     expect(result.resolvedAt === null).toBe(decision === 'REVISION');
   });
+  it.each(['APPROVED', 'REJECTED', 'REVISION'] as const)(
+    'preserves an already VERIFIED organization after a %s store decision',
+    async (decision) => {
+      const test = setup('SUBMITTED', undefined, false, 'VERIFIED');
+      await test.service.reviewVerification(
+        'request',
+        'reviewer',
+        decision,
+        decision === 'REVISION' ? 'Please update the store documents' : undefined,
+        decision === 'REJECTED' ? ['Store certificate is invalid'] : undefined,
+      );
+      expect(test.lock.mock.calls).toEqual([['update'], ['update'], ['update']]);
+      expect(test.updates.some((update) => update.table === organizations)).toBe(false);
+    },
+  );
   it.each(['APPROVED', 'REJECTED'])('refuses already %s requests', async (status) => {
     const test = setup(status);
     await expect(

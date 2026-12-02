@@ -4,16 +4,17 @@ import { MerchantService } from '../../../modules/merchant/merchant.service';
 import { stores, verificationRequests } from '../../../modules/merchant/merchant.schema';
 import { organizations } from '../../../modules/identity/identity.schema';
 
-function setup(existing = false) {
-  const lock = vi.fn().mockResolvedValue([{ id: 'store-1', orgId: 'org-1' }]);
+function setup(existing = false, orgVerificationStatus = 'PENDING') {
+  const storeLock = vi.fn().mockResolvedValue([{ id: 'store-1', orgId: 'org-1' }]);
+  const orgLock = vi.fn().mockResolvedValue([{ verificationStatus: orgVerificationStatus }]);
   const pending = vi.fn().mockResolvedValue(existing ? [{ id: 'old' }] : []);
   const select = vi.fn(() => {
     const callNumber = select.mock.calls.length;
     return {
       from: () => ({
         where: () =>
-          callNumber === 1
-            ? { for: lock }
+          callNumber <= 2
+            ? { for: callNumber === 1 ? storeLock : orgLock }
             : { limit: pending },
       }),
     };
@@ -54,7 +55,8 @@ function setup(existing = false) {
   return {
     service: new MerchantService(db as any, { publish: vi.fn() } as any, {} as any),
     tx,
-    lock,
+    storeLock,
+    orgLock,
     pending,
     insertValues,
   };
@@ -65,8 +67,9 @@ describe('MerchantService.submitVerification concurrency', () => {
     const h = setup();
     await h.service.submitVerification('store-1', 'user-1');
 
-    expect(h.tx.select).toHaveBeenCalledTimes(2);
-    expect(h.lock).toHaveBeenCalledWith('update');
+    expect(h.tx.select).toHaveBeenCalledTimes(3);
+    expect(h.storeLock).toHaveBeenCalledWith('update');
+    expect(h.orgLock).toHaveBeenCalledWith('update');
     expect(h.pending).toHaveBeenCalledOnce();
     expect(h.tx.insert).toHaveBeenCalledWith(verificationRequests);
     expect(h.insertValues).toHaveBeenCalledWith(
@@ -86,9 +89,19 @@ describe('MerchantService.submitVerification concurrency', () => {
       ConflictException,
     );
 
-    expect(h.lock).toHaveBeenCalledWith('update');
+    expect(h.storeLock).toHaveBeenCalledWith('update');
+    expect(h.orgLock).toHaveBeenCalledWith('update');
     expect(h.pending).toHaveBeenCalledOnce();
     expect(h.tx.insert).not.toHaveBeenCalled();
     expect(h.tx.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('MerchantService.submitVerification organization status', () => {
+  it('preserves VERIFIED organization status when submitting another store', async () => {
+    const h = setup(false, 'VERIFIED');
+    await h.service.submitVerification('store-1', 'user-1');
+    expect(h.tx.update).toHaveBeenCalledWith(stores);
+    expect(h.tx.update).not.toHaveBeenCalledWith(organizations);
   });
 });

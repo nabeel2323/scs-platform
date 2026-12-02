@@ -1320,19 +1320,30 @@ export class IdentityService {
    * Deactivated organizations cannot be edited (G7) — reactivate first.
    */
   async updateOrg(orgId: string, data: { name?: string; legalName?: string; taxId?: string }) {
-    const org = await this.getOrg(orgId);
-    if (org.isActive === false) {
-      throw new ForbiddenException('Organization is deactivated and cannot be edited. Contact support for assistance.');
-    }
-    const updates: Record<string, string | Date> = {};
-    if (data['name']) updates['name'] = data['name'];
-    if (data['legalName'] !== undefined) updates['legalName'] = data['legalName'] ?? '';
-    if (data['taxId'] !== undefined) updates['taxId'] = data['taxId'] ?? '';
-    updates['updatedAt'] = new Date();
+    // Serialize the verification-state check with reviewer decisions. A plain
+    // read followed by an update would allow a direct edit to race the moment
+    // an organization becomes VERIFIED.
+    return this.db.db.transaction(async (tx) => {
+      const [org] = await tx.select().from(organizations)
+        .where(eq(organizations.id, orgId)).for('update');
+      if (!org) throw new NotFoundException('Organization not found');
+      if (org.isActive === false) {
+        throw new ForbiddenException('Organization is deactivated and cannot be edited. Contact support for assistance.');
+      }
+      if (org.verificationStatus === 'VERIFIED') {
+        throw new ConflictException(
+          'Verified organization details must be changed through an admin-approved update request',
+        );
+      }
+      const updates: Record<string, string | Date> = {};
+      if (data['name']) updates['name'] = data['name'];
+      if (data['legalName'] !== undefined) updates['legalName'] = data['legalName'] ?? '';
+      if (data['taxId'] !== undefined) updates['taxId'] = data['taxId'] ?? '';
+      updates['updatedAt'] = new Date();
 
-    await this.db.db.update(organizations).set(updates).where(eq(organizations.id, orgId));
-
-    return this.getOrg(orgId);
+      await tx.update(organizations).set(updates).where(eq(organizations.id, orgId));
+      return { ...org, ...updates };
+    });
   }
 
   /**
@@ -1360,6 +1371,11 @@ export class IdentityService {
     const org = await this.getOrg(orgId);
     if (org.isActive === false) {
       throw new ForbiddenException('Organization is deactivated and cannot be edited. Contact support for assistance.');
+    }
+    if (org.verificationStatus !== 'VERIFIED') {
+      throw new ConflictException(
+        'Organization must be verified before submitting a legal-details update request',
+      );
     }
     const membership = await this.db.db.query.organizationMembers.findFirst({
       where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)),

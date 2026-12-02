@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ConflictException } from '@nestjs/common';
+import { IdentityService } from '../../../modules/identity/identity.service';
+import { organizations, organizationUpdateRequests } from '../../../modules/identity/identity.schema';
+
+function serviceFor(org: Record<string, unknown>, options: { member?: unknown; pending?: unknown } = {}) {
+  const findOrg = vi.fn().mockResolvedValue(org);
+  const findMember = vi.fn().mockResolvedValue(options.member ?? { id: 'membership-1' });
+  const findPending = vi.fn().mockResolvedValue(options.pending ?? null);
+  const where = vi.fn().mockResolvedValue(undefined);
+  const set = vi.fn(() => ({ where }));
+  const update = vi.fn(() => ({ set }));
+  const returning = vi.fn().mockResolvedValue([{ id: 'update-1', status: 'PENDING' }]);
+  const values = vi.fn(() => ({ returning }));
+  const insert = vi.fn(() => ({ values }));
+  const select = vi.fn(() => ({
+    from: () => ({ where: () => ({ for: vi.fn().mockResolvedValue([org]) }) }),
+  }));
+  const transaction = vi.fn(async (callback: (tx: any) => Promise<unknown>) =>
+    callback({ select, update }),
+  );
+  const db = {
+    db: {
+      transaction,
+      query: {
+        organizations: { findFirst: findOrg },
+        organizationMembers: { findFirst: findMember },
+        organizationUpdateRequests: { findFirst: findPending },
+      },
+      update,
+      insert,
+    },
+  };
+  const identity = new IdentityService(
+    db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any,
+  );
+  return { identity, update, insert, values, findOrg, findMember, findPending, select, transaction };
+}
+
+describe('IdentityService verified organization legal-detail workflow', () => {
+  it('rejects direct legal-detail edits for VERIFIED organizations', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'VERIFIED' });
+    await expect(h.identity.updateOrg('org-1', { legalName: 'Changed Legal Name' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(h.transaction).toHaveBeenCalledOnce();
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it('allows direct edits before verification', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
+    await expect(h.identity.updateOrg('org-1', { legalName: 'Changed Legal Name' }))
+      .resolves.toMatchObject({ id: 'org-1' });
+    expect(h.transaction).toHaveBeenCalledOnce();
+    expect(h.update).toHaveBeenCalledWith(organizations);
+  });
+
+  it('allows an active organization member to request legal-detail changes after verification', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'VERIFIED' });
+    await expect(h.identity.requestOrgUpdate('org-1', 'user-1', { legalName: 'Changed Legal Name' }))
+      .resolves.toMatchObject({ id: 'update-1', status: 'PENDING' });
+    expect(h.findMember).toHaveBeenCalledOnce();
+    expect(h.insert).toHaveBeenCalledWith(organizationUpdateRequests);
+  });
+
+  it('rejects update requests before organization verification', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
+    await expect(h.identity.requestOrgUpdate('org-1', 'user-1', { legalName: 'Changed Legal Name' }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(h.findMember).not.toHaveBeenCalled();
+    expect(h.insert).not.toHaveBeenCalled();
+  });
+});
