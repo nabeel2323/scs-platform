@@ -1765,3 +1765,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 
 - The document presign membership/store check runs in a short user actor-context transaction before the external S3 presign call. Document registration verifies S3 object metadata outside the database transaction, then rechecks tenant/store scope and inserts/reads the document inside a short actor-context transaction. The upload route no longer wraps the external S3 HEAD request in a request transaction.
+
+
+## 2 December 2026 — merchant registration/verification CI correction
+
+- PR #201 (\u0060fix(merchant): complete registration and verification workflow parity\u0060) is open against \u0060develop\u0060 on branch \u0060audit/merchant-registration-verification-completeness-20261202\u0060. It currently contains the grouped Web/Admin/API workflow remediation, focused regression tests, HTML register and memory updates (31 changed files; 19 commits at the time of this checkpoint).
+- Exact-head GitHub Actions run #2064 (\u006046844403406\u0060) passed Lint & Typecheck, Mobile, Migration Full Apply, Boundary Lint and Web/Admin App Tests. Unit/Coverage and Integration failed on the same regression: the organization verification CHECK constraint permits \u0060PENDING\u0060, \u0060IN_REVIEW\u0060, \u0060VERIFIED\u0060, \u0060REJECTED\u0060 and \u0060SUSPENDED\u0060; it does not permit the store-level \u0060REVIEW\u0060 state. Store revision remains \u0060REVIEW\u0060; organization revision must be \u0060IN_REVIEW\u0060.
+- Corrected the organization status mapping to \u0060IN_REVIEW\u0060, aligned the unit test, and added a PostgreSQL integration assertion for both organization and store status after REJECTED/REVISION. The HTML register now records this exact CI finding and keeps the workflow marked in progress until a clean exact-head run.
+- The same run's remaining 1,865/1,866 integration assertions passed; the only failing assertion was this invalid organization enum. Web/Admin tests and all static/build prerequisites that ran were successful. Vercel Admin returned a build-rate-limit failure; it is not a substitute for GitHub Actions.
+- Do not merge PR #201 until exact-head mandatory CI passes. No DB, migration, seed, staging, production, provider or worker action was performed by this source remediation.

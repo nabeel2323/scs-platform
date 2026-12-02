@@ -114,7 +114,7 @@ describe('MerchantService.reviewVerification', () => {
     expect(result.autoActivatedProductCount).toBe(0);
     const organizationUpdate = test.updates.find((update) => update.table === organizations);
     expect(organizationUpdate?.values.verificationStatus).toBe(
-      decision === 'REJECTED' ? 'REJECTED' : 'REVIEW',
+      decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
     );
     expect(test.updates.some((update) => update.table === products)).toBe(false);
     expect(result.resolvedAt === null).toBe(decision === 'REVISION');

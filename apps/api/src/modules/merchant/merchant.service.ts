@@ -806,8 +806,12 @@ export class MerchantService {
         );
 
       let autoActivatedProductCount = 0;
+      // The organizations table uses IN_REVIEW (not the store-level REVIEW
+      // value). Keep these status vocabularies distinct to satisfy the DB
+      // constraint and preserve the organization's review lifecycle.
       await tx.update(organizations).set({
-        verificationStatus: decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'REVIEW',
+        verificationStatus:
+          decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
         updatedAt: now,
       }).where(eq(organizations.id, request.orgId));
 

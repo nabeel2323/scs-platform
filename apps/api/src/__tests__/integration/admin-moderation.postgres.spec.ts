@@ -191,6 +191,8 @@ describe('admin moderation on PostgreSQL', () => {
     expect(result.autoActivatedProductCount).toBe(0);
     expect((await db.select().from(products).where(eq(products.id, id)))[0]).toMatchObject({ status: 'DRAFT', updatedAt: date });
     expect((await db.select().from(stores).where(eq(stores.id, storeId)))[0]?.verificationStatus).toBe(decision === 'REVISION' ? 'REVIEW' : 'REJECTED');
+    const organization = (await db.select().from(organizations).where(eq(organizations.id, (await db.select().from(verificationRequests).where(eq(verificationRequests.id, requestId)))[0]!.orgId)))[0];
+    expect(organization?.verificationStatus).toBe(decision === 'REVISION' ? 'IN_REVIEW' : 'REJECTED');
   });
 
   it('rolls back request/store/org/products when the outbox insert fails', async () => {
