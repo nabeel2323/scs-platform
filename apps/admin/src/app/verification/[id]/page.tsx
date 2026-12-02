@@ -8,7 +8,7 @@ import Link from 'next/link';
 import {
   fetchVerificationRequest,
   fetchStore,
-  fetchStoreDocuments,
+  fetchOrgDocuments,
   reviewVerification,
   presignDocumentDownload,
   deactivateAdminOrganization,
@@ -78,7 +78,10 @@ export default function VerificationReviewPage() {
       .then(async (req) => {
         const [storeData, docs] = await Promise.all([
           fetchStore(req.storeId),
-          fetchStoreDocuments(req.storeId),
+          // The organization document endpoint includes both organization-level
+          // and store-linked records. Fetching only by store hid legal documents
+          // uploaded from the merchant organization page (storeId = null).
+          fetchOrgDocuments(req.orgId),
         ]);
         if (current) {
           setRequest(req);

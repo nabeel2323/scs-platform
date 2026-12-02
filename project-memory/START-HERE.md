@@ -1777,3 +1777,6 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 
 - Final Web UI review of the merchant correction banner caught a small presentation defect: the structured rejection reason was rendered once as a list and again as a duplicated inline sentence. Removed the duplicate and strengthened the Web regression test to assert each rejection reason appears exactly once. This is included in the same grouped PR and must pass the final exact-head CI.
+
+
+- Additional workflow review found REG-018: Admin verification detail loaded documents only through the store-scoped endpoint, hiding organization-level legal documents (records with \u0060storeId = null\u0060) uploaded from the merchant organization page. The detail now loads the full organization document collection; an Admin regression fixture asserts that a legal-registration document with no storeId is visible. This is included in PR #201 and requires the new exact-head CI run.

@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   orgIsActive: true,
   fetchVerificationRequest: vi.fn(),
   fetchStore: vi.fn(),
-  fetchStoreDocuments: vi.fn(),
+  fetchOrgDocuments: vi.fn(),
   deactivateAdminOrganization: vi.fn(),
 }));
 
@@ -33,7 +33,7 @@ vi.mock('../lib/auth', () => ({
 vi.mock('../lib/api', () => ({
   fetchVerificationRequest: mocks.fetchVerificationRequest,
   fetchStore: mocks.fetchStore,
-  fetchStoreDocuments: mocks.fetchStoreDocuments,
+  fetchOrgDocuments: mocks.fetchOrgDocuments,
   deactivateAdminOrganization: mocks.deactivateAdminOrganization,
   reviewVerification: vi.fn(),
   presignDocumentDownload: vi.fn(),
@@ -119,7 +119,21 @@ beforeEach(() => {
     address: null,
     description: null,
   });
-  mocks.fetchStoreDocuments.mockReset().mockResolvedValue([]);
+  mocks.fetchOrgDocuments.mockReset().mockResolvedValue([
+    {
+      id: 'org-doc-1',
+      orgId: 'org-1',
+      storeId: null,
+      docType: 'COMMERCIAL_REG',
+      fileName: 'legal-registration.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 2048,
+      storageKey: 'docs/org-1/org/legal-registration.pdf',
+      verificationStatus: 'PENDING',
+      uploadedBy: 'merchant-1',
+      createdAt: '2026-12-01T10:00:00.000Z',
+    },
+  ]);
   mocks.deactivateAdminOrganization.mockReset().mockResolvedValue({});
 });
 
@@ -134,6 +148,7 @@ describe('Verification organization status action permissions', () => {
     expect(await screen.findByText('Legal Organization Details')).toBeTruthy();
     expect(screen.getByText('Example Trading LLC')).toBeTruthy();
     expect(screen.getByText('123456789')).toBeTruthy();
+    expect(screen.getByText('legal-registration.pdf')).toBeTruthy();
     expect(screen.getByText('WHOLESALER')).toBeTruthy();
     expect(screen.getByText('SA')).toBeTruthy();
   });
