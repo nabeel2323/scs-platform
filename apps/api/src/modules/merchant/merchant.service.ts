@@ -105,6 +105,15 @@ export class MerchantService {
     }
   }
 
+  async assertDocumentUploadScopeForPresign(
+    input: Pick<UploadDocumentInput, 'orgId' | 'storeId'>,
+    caller: { sub: string; role: string; activeOrg?: string | null },
+  ): Promise<void> {
+    // Keep the membership/store checks in a short actor-context transaction.
+    // The controller then generates the presigned URL after this read scope ends.
+    await this.runWithDocumentActor(caller, () => this.assertDocumentUploadScope(input, caller));
+  }
+
   // ── Stores ─────────────────────────────────────────────────────
 
   async createStore(input: CreateStoreInput, userId: string) {

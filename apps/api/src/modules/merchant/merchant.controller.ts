@@ -233,7 +233,7 @@ export class MerchantController {
     if (!user.activeOrg || body.orgId !== user.activeOrg) {
       throw new ForbiddenException('Document organization must match the active organization');
     }
-    await this.merchantService.assertDocumentUploadScope(
+    await this.merchantService.assertDocumentUploadScopeForPresign(
       { orgId: body.orgId, storeId: body.storeId },
       { sub: user.sub, role: user.role, activeOrg: user.activeOrg },
     );

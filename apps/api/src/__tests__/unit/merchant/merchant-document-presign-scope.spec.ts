@@ -4,7 +4,7 @@ import { MerchantController } from '../../../modules/merchant/merchant.controlle
 
 describe('MerchantController document presign tenant scope', () => {
   it('binds the presigned object key to the active organization and optional store', async () => {
-    const merchantService = { assertDocumentUploadScope: vi.fn().mockResolvedValue(undefined) };
+    const merchantService = { assertDocumentUploadScopeForPresign: vi.fn().mockResolvedValue(undefined) };
     const storage = { createPresignedPutUrl: vi.fn().mockResolvedValue('https://upload.example') };
     const controller = new MerchantController(merchantService as any, storage as any, {} as any);
 
@@ -13,7 +13,7 @@ describe('MerchantController document presign tenant scope', () => {
       { orgId: 'org-1', storeId: 'store-1', fileName: 'cr.pdf', mimeType: 'application/pdf' } as any,
     );
 
-    expect(merchantService.assertDocumentUploadScope).toHaveBeenCalledWith(
+    expect(merchantService.assertDocumentUploadScopeForPresign).toHaveBeenCalledWith(
       { orgId: 'org-1', storeId: 'store-1' },
       { sub: 'user-1', role: 'MERCHANT', activeOrg: 'org-1' },
     );
@@ -26,7 +26,7 @@ describe('MerchantController document presign tenant scope', () => {
   });
 
   it('rejects a different organization before generating a presigned URL', async () => {
-    const merchantService = { assertDocumentUploadScope: vi.fn() };
+    const merchantService = { assertDocumentUploadScopeForPresign: vi.fn() };
     const storage = { createPresignedPutUrl: vi.fn() };
     const controller = new MerchantController(merchantService as any, storage as any, {} as any);
 
@@ -34,7 +34,7 @@ describe('MerchantController document presign tenant scope', () => {
       { sub: 'user-1', role: 'MERCHANT', activeOrg: 'org-1' } as any,
       { orgId: 'org-2', fileName: 'cr.pdf', mimeType: 'application/pdf' } as any,
     )).rejects.toBeInstanceOf(ForbiddenException);
-    expect(merchantService.assertDocumentUploadScope).not.toHaveBeenCalled();
+    expect(merchantService.assertDocumentUploadScopeForPresign).not.toHaveBeenCalled();
     expect(storage.createPresignedPutUrl).not.toHaveBeenCalled();
   });
 });

@@ -1762,3 +1762,6 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 
 - REG-011 upload integrity follow-up: presigned keys are now scoped under the active organization and optional store. The presign endpoint validates active membership/store access; document registration rechecks scope, verifies the object exists in the uploads bucket, and compares object ContentLength/ContentType to the registered metadata before inserting the document row. The browser client passes org/store identity for presign requests. Remaining policy/security work: define maximum file size, inspect content signatures (not only object metadata), and design orphan cleanup/replacement versioning.
+
+
+- The document presign membership/store check runs in a short user actor-context transaction before the external S3 presign call; the S3 call itself remains outside the database transaction, preserving the existing request-transaction boundary.
