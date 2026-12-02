@@ -343,7 +343,10 @@ describe('MerchantService.uploadDocument', () => {
     const values = vi.fn().mockResolvedValue(undefined);
     const insert = vi.fn(() => ({ values }));
     const findFirst = vi.fn().mockResolvedValue({ id: 'doc-1' });
-    const db = { db: { insert, query: { businessDocuments: { findFirst } } } };
+    const db = {
+      withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
+      db: { insert, query: { businessDocuments: { findFirst } } },
+    };
     return { db, values };
   }
 
@@ -373,6 +376,19 @@ describe('MerchantService.uploadDocument', () => {
         storageKey: 'docs/org-1/store-1/00000000-0000-4000-8000-000000000003/cr.pdf',
       }),
     );
+  });
+
+  it('rejects cross-tenant callers before checking storage metadata', async () => {
+    const { db, values } = mockUploadDb();
+    const storage = { headObject: vi.fn() };
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, storage as any);
+    await expect(service.uploadDocument({
+      orgId: 'org-B', storeId: 'store-B', docType: 'COMMERCIAL_REG', fileName: 'cr.pdf',
+      mimeType: 'application/pdf', fileSize: 123, uploadedBy: 'user-1',
+      storageKey: 'docs/org-B/store-B/00000000-0000-4000-8000-000000000003/cr.pdf',
+    }, { sub: 'user-1', role: 'MERCHANT', activeOrg: 'org-A' } as any)).rejects.toThrow(ForbiddenException);
+    expect(storage.headObject).not.toHaveBeenCalled();
+    expect(values).not.toHaveBeenCalled();
   });
 
   it('rejects registration when the uploaded object does not exist', async () => {

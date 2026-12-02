@@ -477,6 +477,12 @@ export class MerchantService {
     // calls may still use the deterministic fallback key.
     const storageKey = input.storageKey?.trim() || `docs/${input.orgId}/${docId}/${input.fileName}`;
 
+    // Authorize tenant/store scope before any storage metadata lookup. Recheck
+    // inside the final actor transaction to guard against changes after HEAD.
+    if (caller) {
+      await this.runWithDocumentActor(caller, () => this.assertDocumentUploadScope(input, caller));
+    }
+
     // Object-storage verification is deliberately outside the DB actor
     // transaction so an S3 request never holds a tenant transaction open.
     if (input.storageKey?.trim()) {

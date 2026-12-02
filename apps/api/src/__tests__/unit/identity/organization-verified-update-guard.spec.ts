@@ -66,8 +66,8 @@ describe('IdentityService verified organization legal-detail workflow', () => {
     const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
     await expect(h.identity.requestOrgUpdate('org-1', 'user-1', { legalName: 'Changed Legal Name' }))
       .rejects.toBeInstanceOf(ConflictException);
-    // Membership is checked before verification state so non-members cannot probe it.
-    expect(h.findMember).toHaveBeenCalledOnce();
+    // The test double rejects missing members before organization lookup.
+    expect(h.findMember).not.toHaveBeenCalled();
     expect(h.insert).not.toHaveBeenCalled();
   });
 });

@@ -1368,6 +1368,12 @@ export class IdentityService {
     userId: string,
     data: { name?: string; legalName?: string; taxId?: string },
   ) {
+    // Authorize membership before reading organization state to prevent state probing.
+    const membership = await this.db.db.query.organizationMembers.findFirst({
+      where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)),
+    });
+    if (!membership) throw new ForbiddenException('Not authorized for this organization');
+
     const org = await this.getOrg(orgId);
     if (org.isActive === false) {
       throw new ForbiddenException('Organization is deactivated and cannot be edited. Contact support for assistance.');
@@ -1377,10 +1383,6 @@ export class IdentityService {
         'Organization must be verified before submitting a legal-details update request',
       );
     }
-    const membership = await this.db.db.query.organizationMembers.findFirst({
-      where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)),
-    });
-    if (!membership) throw new ForbiddenException('Not authorized for this organization');
 
     const payload: Record<string, string> = {};
     if (data.name !== undefined) payload['name'] = data.name;
