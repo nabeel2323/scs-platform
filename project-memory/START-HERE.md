@@ -1794,3 +1794,6 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 
 - Documentation reconciliation: the living HTML register now records run #2067 as passed for the implementation head and distinguishes the later documentation-only commits from tested application source. REG-010 and REG-011 evidence is expanded; presigned URL expiry is correctly marked implemented (900-second cap), while content-signature validation, undefined file-size policy, orphan cleanup/versioning and onboarding draft/resume remain open.
+
+
+- Final register reconciliation commit `adce6d57bd62f53f903bd31c268d88795f39b0e2` corrects REG-011: presign expiry is already implemented at 900 seconds; content-byte/signature validation, approved size policy, orphan cleanup and replacement/version semantics remain open. The branch's implementation source remains the CI-validated `fc5fee5be0d46d57538ba3fbfe9ecc92d749b417`; all later commits are documentation-only.
