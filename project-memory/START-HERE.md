@@ -1722,3 +1722,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 
 - Follow-up CI diagnosis: the remaining HTTP authorization 503s were caused by this test harness's explicit Nest constructor metadata still declaring the old two-argument JwtAuthGuard constructor. Updated the metadata to include DatabaseService. The one remaining identity add-member unit assertion also needed to assert the now-transactional insert rather than the root DB insert. This is test harness alignment, not an application behavior change.
+
+
+
+## 2 December 2026 — account suspension session-revocation follow-up
+
+- Post-merge review of PR #198 found one adjacent lifecycle gap: `AdminService.updateUserStatus` changed a user's status but did not revoke existing sessions. Since `JwtAuthGuard` now accepts access tokens only when their durable session remains live, suspension/deactivation must revoke the user's sessions in the same database transaction as the status update.
+- A focused follow-up is being prepared on `fix/revoke-sessions-on-user-suspension-20261202`: revoke all unrevoked sessions for `SUSPENDED` and `INACTIVE` status changes; do not revoke sessions when a user is activated. Add unit coverage for both transitions.
+- This follow-up is not complete until the focused tests and the single consolidated PR CI run pass. No database or staging operations are part of this change.
