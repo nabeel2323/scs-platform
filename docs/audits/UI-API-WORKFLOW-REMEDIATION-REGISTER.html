@@ -31,4 +31,12 @@
 <li>No schema, migration, database, seed, staging, production, deployment, provider, worker or storage-object operation was performed. PR #201 remains open and unmerged.</li>
 </ul>
 </section>
+<section id="ci-2075-follow-up">
+<h2>3 December 2026 — CI #2075 follow-up and verified authorization ordering</h2>
+<ul>
+<li><strong>CI #2075</strong> (<a href="https://github.com/nabeel2323/scs-platform/actions/runs/46977836925">46977836925</a>) completed. Six mandatory checks passed (Mobile, Lint &amp; Typecheck, Integration Tests, Web &amp; Admin App Tests, Migration Full Apply, Boundary Lint); Unit Tests + Coverage failed with four assertions. Build, Contract Spec &amp; Codegen, Container Build &amp; Smoke Test, staging release and k6 were skipped.</li>
+<li>The failure exposed that the shared identity fixture still lacked <code>verificationStatus: VERIFIED</code>, and membership ordering had not been changed in the source at the tested head. The follow-up source commit moves membership lookup ahead of organization state, sets the fixture to VERIFIED and asserts a non-member is rejected without organization lookup. The focused guard test must expect one membership lookup before a PENDING verification-state rejection.</li>
+<li><strong>REG-023 implementation:</strong> merchant document registration now runs caller org/store authorization before S3 HEAD and retains the existing second check before insertion. Added a cross-tenant regression test requiring rejection before storage metadata access or database insert. This is source-implemented but remains pending exact-head CI validation.</li>
+<li>REG-022 immutable upload/content validation and REG-010 durable onboarding recovery remain open design/policy gates. PR #201 remains open/unmerged. No database, migration, seed, staging, production or deployment operation was performed.</li>
+</ul></section>
 </body></html>
