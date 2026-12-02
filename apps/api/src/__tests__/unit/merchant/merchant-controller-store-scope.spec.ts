@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MerchantController } from '../../../modules/merchant/merchant.controller';
+import { ForbiddenException } from '@nestjs/common';
 import { assertStoreInOrg, assertStoreMember } from '../../../common/tenant-scope';
 
 vi.mock('../../../common/tenant-scope', () => ({
@@ -8,6 +9,29 @@ vi.mock('../../../common/tenant-scope', () => ({
 }));
 
 describe('MerchantController store detail access', () => {
+  it('rejects store creation outside the active tenant even if the caller may manage another tenant', async () => {
+    const merchantService = { createStore: vi.fn() };
+    const controller = new MerchantController(merchantService as any, {} as any, {} as any);
+    await expect(controller.createStore(
+      { sub: 'merchant-a', activeOrg: 'org-a' } as any,
+      { orgId: 'org-b', displayName: 'Store B' } as any,
+    )).rejects.toBeInstanceOf(ForbiddenException);
+    expect(merchantService.createStore).not.toHaveBeenCalled();
+  });
+
+  it('creates a store only under the active tenant', async () => {
+    const merchantService = { createStore: vi.fn().mockResolvedValue({ id: 'store-a' }) };
+    const controller = new MerchantController(merchantService as any, {} as any, {} as any);
+    await expect(controller.createStore(
+      { sub: 'merchant-a', activeOrg: 'org-a' } as any,
+      { orgId: 'org-a', displayName: 'Store A' } as any,
+    )).resolves.toEqual({ id: 'store-a' });
+    expect(merchantService.createStore).toHaveBeenCalledWith(
+      { orgId: 'org-a', displayName: 'Store A' },
+      'merchant-a',
+    );
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(assertStoreInOrg).mockResolvedValue(undefined as any);

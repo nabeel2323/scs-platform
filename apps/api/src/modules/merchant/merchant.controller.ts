@@ -1,5 +1,6 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
   Post,
   Patch,
@@ -11,13 +12,11 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import {
-  MerchantService,
-  CreateStoreInput,
-  UpdateStoreInput,
-  CreateWarehouseInput,
-  UploadDocumentInput,
-} from './merchant.service';
+import { MerchantService, CreateWarehouseInput, UpdateStoreInput } from './merchant.service';
+import { CreateStoreDto } from './dto/create-store.dto';
+import { CreateWarehouseDto } from './dto/create-warehouse.dto';
+import { UploadDocumentDto } from './dto/upload-document.dto';
+import { PresignDocumentUploadDto } from './dto/presign-document-upload.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { StorageService } from '../../common/storage/storage.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -78,7 +77,10 @@ export class MerchantController {
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
-  async createStore(@CurrentUser() user: JwtPayload, @Body() input: CreateStoreInput) {
+  async createStore(@CurrentUser() user: JwtPayload, @Body() input: CreateStoreDto) {
+    if (!user.activeOrg || input.orgId !== user.activeOrg) {
+      throw new ForbiddenException('Store must be created under the active organization');
+    }
     return this.merchantService.createStore(input, user.sub);
   }
 
@@ -172,7 +174,7 @@ export class MerchantController {
   async createWarehouse(
     @CurrentUser() user: JwtPayload,
     @Param('storeId') storeId: string,
-    @Body() input: CreateWarehouseInput,
+    @Body() input: CreateWarehouseDto,
   ) {
     await this.assertMerchantStoreAccess(user, storeId);
     return this.merchantService.createWarehouse(storeId, input);
@@ -207,7 +209,7 @@ export class MerchantController {
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
-  async uploadDocument(@CurrentUser() user: JwtPayload, @Body() input: UploadDocumentInput) {
+  async uploadDocument(@CurrentUser() user: JwtPayload, @Body() input: UploadDocumentDto) {
     return this.merchantService.uploadDocument(
       {
         ...input,
@@ -224,7 +226,7 @@ export class MerchantController {
   @Post('documents/presign-upload')
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
-  async presignDocumentUpload(@Body() body: { fileName: string; mimeType: string }) {
+  async presignDocumentUpload(@Body() body: PresignDocumentUploadDto) {
     // Sanitize the client-supplied filename before embedding it in the object
     // key (strip path separators / traversal). The exact key returned here is
     // sent back by the client on POST /documents and persisted as storageKey,
