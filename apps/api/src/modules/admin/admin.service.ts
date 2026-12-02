@@ -812,6 +812,13 @@ export class AdminService {
 
       await tx.update(users).set({ status, updatedAt: new Date() }).where(eq(users.id, userId));
 
+      // A suspended or inactive account must lose every existing access token immediately.
+      // Keep revocation atomic with the status change so no live session survives a failed update.
+      if (status !== 'ACTIVE') {
+        await tx.update(sessions).set({ revokedAt: new Date() })
+          .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+      }
+
       // Record audit event (outside row locks, non-throwing)
       await this.audit.record({
         actorType: 'ADMIN',
