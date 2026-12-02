@@ -39,6 +39,7 @@ function makeHarness(options?: {
   const createPresignedGetUrl = vi.fn().mockResolvedValue('https://storage.example/signed');
 
   const db = {
+    withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
     db: {
       insert,
       query: {

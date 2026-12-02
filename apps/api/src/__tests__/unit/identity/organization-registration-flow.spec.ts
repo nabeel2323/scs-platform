@@ -13,19 +13,49 @@ describe('CreateOrganizationDto', () => {
 });
 describe('IdentityService organization registration lifecycle', () => {
   it('creates organization and owner membership atomically without revoking the current session', async () => {
-    const org = { id: 'org-1', name: 'Example', type: 'WHOLESALER', country: 'SA', isActive: true };
+    const org = { name: 'Example', type: 'WHOLESALER', country: 'SA', isActive: true };
     const inserts: Array<{ table: unknown; values: unknown }> = [];
-    const tx = { insert: vi.fn((table: unknown) => ({ values: vi.fn(async (values: unknown) => { inserts.push({ table, values }); }) })), update: vi.fn() };
+    let createdOrgId: string | undefined;
+    const tx = {
+      insert: vi.fn((table: unknown) => ({
+        values: vi.fn(async (values: unknown) => {
+          inserts.push({ table, values });
+          if (table === organizations) createdOrgId = (values as { id: string }).id;
+        }),
+      })),
+      update: vi.fn(),
+    };
     const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx));
-    const orgLookup = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(org);
-    const db = { db: { transaction, query: { organizations: { findFirst: orgLookup }, roles: { findFirst: vi.fn().mockResolvedValue({ id: 'owner-role' }) } } } };
+    const orgLookup = vi.fn().mockImplementation(async () =>
+      createdOrgId ? { ...org, id: createdOrgId } : null,
+    );
+    const db = {
+      db: {
+        transaction,
+        query: {
+          organizations: { findFirst: orgLookup },
+          roles: { findFirst: vi.fn().mockResolvedValue({ id: 'owner-role' }) },
+        },
+      },
+    };
     const service = new IdentityService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-    await expect(service.createOrg({ name: 'Example', type: 'WHOLESALER', country: 'SA' }, 'user-1')).resolves.toMatchObject({ id: 'org-1' });
+
+    await expect(
+      service.createOrg({ name: 'Example', type: 'WHOLESALER', country: 'SA' }, 'user-1'),
+    ).resolves.toMatchObject({ id: expect.any(String) });
+
     expect(transaction).toHaveBeenCalledOnce();
     expect(inserts.map((entry) => entry.table)).toEqual([organizations, organizationMembers]);
     expect(tx.update).not.toHaveBeenCalled();
-    expect(inserts[1]?.values).toMatchObject({ orgId: 'org-1', userId: 'user-1', roleId: 'owner-role', status: 'ACTIVE' });
+    expect(createdOrgId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(inserts[1]?.values).toMatchObject({
+      orgId: createdOrgId,
+      userId: 'user-1',
+      roleId: 'owner-role',
+      status: 'ACTIVE',
+    });
   });
+
   it('does not create an orphan organization when the owner role is missing', async () => {
     const transaction = vi.fn();
     const db = { db: { transaction, query: { organizations: { findFirst: vi.fn().mockResolvedValue(null) }, roles: { findFirst: vi.fn().mockResolvedValue(null) } } } };

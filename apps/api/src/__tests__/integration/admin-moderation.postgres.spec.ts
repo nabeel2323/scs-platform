@@ -185,7 +185,9 @@ describe('admin moderation on PostgreSQL', () => {
   it.each(['REJECTED', 'REVISION'] as const)('%s leaves drafts unchanged', async decision => {
     const { storeId, requestId } = await approvalFixture();
     const id = await product(storeId);
-    const result = await merchant.reviewVerification(requestId, actorId, decision);
+    const notes = decision === 'REVISION' ? 'Please provide the corrected registration document.' : undefined;
+    const rejectionReasons = decision === 'REJECTED' ? ['The submitted registration document is invalid.'] : undefined;
+    const result = await merchant.reviewVerification(requestId, actorId, decision, notes, rejectionReasons);
     expect(result.autoActivatedProductCount).toBe(0);
     expect((await db.select().from(products).where(eq(products.id, id)))[0]).toMatchObject({ status: 'DRAFT', updatedAt: date });
     expect((await db.select().from(stores).where(eq(stores.id, storeId)))[0]?.verificationStatus).toBe(decision === 'REVISION' ? 'REVIEW' : 'REJECTED');
