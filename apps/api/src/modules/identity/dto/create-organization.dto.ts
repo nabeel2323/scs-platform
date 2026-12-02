@@ -4,7 +4,7 @@ export class CreateOrganizationDto {
   @Matches(/\S/, { message: 'Organization name must contain non-whitespace text' })
   name!: string;
   @IsIn(['WHOLESALER', 'RETAILER', 'LOGISTICS'])
-  type!: 'WHOLESALER' | 'RETAILER' | 'LOGISTICS';
+  type!: string;
   @IsString()
   @Matches(/^[A-Z]{2}$/, { message: 'Country must be an uppercase ISO 3166-1 alpha-2 code' })
   country!: string;
