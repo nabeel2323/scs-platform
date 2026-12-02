@@ -97,7 +97,11 @@ beforeEach(() => {
     id: 'request-1',
     storeId: 'store-1',
     status: 'SUBMITTED',
-    org: { id: 'org-1', name: 'Example Org', isActive: mocks.orgIsActive },
+    org: {
+      id: 'org-1', name: 'Example Org', legalName: 'Example Trading LLC',
+      taxId: '123456789', country: 'SA', type: 'WHOLESALER',
+      verificationStatus: 'PENDING', isActive: mocks.orgIsActive,
+    },
     decisionNotes: null,
     resolvedAt: null,
   }));
@@ -125,6 +129,15 @@ afterEach(() => {
 });
 
 describe('Verification organization status action permissions', () => {
+  it('shows the legal organization identity required for review', async () => {
+    render(<VerificationReviewPage />);
+    expect(await screen.findByText('Legal Organization Details')).toBeTruthy();
+    expect(screen.getByText('Example Trading LLC')).toBeTruthy();
+    expect(screen.getByText('123456789')).toBeTruthy();
+    expect(screen.getByText('WHOLESALER')).toBeTruthy();
+    expect(screen.getByText('SA')).toBeTruthy();
+  });
+
   it('rechecks admin:users:write before deactivating after permission loss', async () => {
     const { rerender } = render(<VerificationReviewPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Deactivate Merchant' }));

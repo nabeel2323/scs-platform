@@ -103,7 +103,7 @@ export interface VerificationRequest {
   orgName?: string | null;
   orgType?: string | null;
   /** Owning organization (attached by GET /v1/verification/:id). */
-  org?: { id: string; name: string; isActive: boolean } | null;
+  org?: { id: string; name: string; legalName: string | null; taxId: string | null; country: string; type: string; verificationStatus: string; isActive: boolean } | null;
 }
 
 export interface Store {

@@ -112,7 +112,7 @@ export default function VerificationReviewPage() {
     setError(null);
     setSuccess(null);
     try {
-      const reasons = decision === 'REJECTED' && rejectionReason ? [rejectionReason] : undefined;
+      const reasons = decision === 'REJECTED' && rejectionReason.trim() ? [rejectionReason.trim()] : undefined;
 
       const updated = await reviewVerification(request.id, decision, notes || undefined, reasons);
       if (generation !== active.current) return;
@@ -336,6 +336,21 @@ export default function VerificationReviewPage() {
           </section>
         )}
 
+        {request?.org && (
+          <section style={{ marginBottom: 24 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f3340', marginBottom: 12 }}>Legal Organization Details</h2>
+            <div style={{ background: '#f8fafb', borderRadius: 10, padding: 20, border: '1px solid #e0e7eb', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <InfoRow label="Organization Name" value={request.org.name} />
+              <InfoRow label="Legal Name" value={request.org.legalName || 'Not provided'} />
+              <InfoRow label="Business Type" value={request.org.type} />
+              <InfoRow label="Country" value={request.org.country} />
+              <InfoRow label="Tax ID / VAT" value={request.org.taxId || 'Not provided'} />
+              <InfoRow label="Organization Verification" value={request.org.verificationStatus} />
+              <InfoRow label="Organization Status" value={request.org.isActive ? 'ACTIVE' : 'DEACTIVATED'} />
+            </div>
+          </section>
+        )}
+
         {/* Documents */}
         <section style={{ marginBottom: 24 }}>
           <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f3340', marginBottom: 12 }}>
@@ -479,7 +494,7 @@ export default function VerificationReviewPage() {
                 <label
                   style={{ display: 'block', fontSize: 13, color: '#5b6b74', marginBottom: 4 }}
                 >
-                  Reviewer Notes
+                  Reviewer Notes {decision === 'REVISION' ? '(required)' : '(optional)'}
                 </label>
                 <textarea
                   value={notes}
@@ -527,7 +542,7 @@ export default function VerificationReviewPage() {
 
               <button
                 onClick={handleSubmit}
-                disabled={submitting || (decision === 'REJECTED' && !rejectionReason)}
+                disabled={submitting || (decision === 'REJECTED' && !rejectionReason.trim()) || (decision === 'REVISION' && !notes.trim())}
                 style={{
                   padding: '10px 28px',
                   borderRadius: 6,
@@ -561,6 +576,7 @@ export default function VerificationReviewPage() {
             >
               <InfoRow label="Status" value={request.status} />
               {request.decisionNotes && <InfoRow label="Notes" value={request.decisionNotes} />}
+              {request.rejectionReasons?.length ? <InfoRow label="Rejection Reasons" value={request.rejectionReasons.join('; ')} /> : null}
               {request.resolvedAt && (
                 <InfoRow label="Resolved" value={new Date(request.resolvedAt).toLocaleString()} />
               )}

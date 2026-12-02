@@ -591,44 +591,31 @@ export class MerchantService {
   // ── Verification ───────────────────────────────────────────────
 
   async submitVerification(storeId: string, userId: string) {
-    const store = await this.getStore(storeId);
-
-    // Check for existing pending request
-    const existing = await this.db.db.query.verificationRequests.findFirst({
-      where: and(
-        eq(verificationRequests.storeId, storeId),
-        eq(verificationRequests.status, 'SUBMITTED'),
-      ),
-    });
-    if (existing) throw new ConflictException('Verification request already pending');
-
     const requestId = crypto.randomUUID();
     await this.db.db.transaction(async (tx) => {
+      // Serialize submissions per store; check pending states under the same lock.
+      const [store] = await tx.select().from(stores)
+        .where(eq(stores.id, storeId)).for('update');
+      if (!store) throw new NotFoundException('Store not found');
+      const [existing] = await tx.select({ id: verificationRequests.id })
+        .from(verificationRequests)
+        .where(and(
+          eq(verificationRequests.storeId, storeId),
+          inArray(verificationRequests.status, ['SUBMITTED', 'UNDER_REVIEW']),
+        )).limit(1);
+      if (existing) throw new ConflictException('Verification request already pending');
+
       await tx.insert(verificationRequests).values({
-        id: requestId,
-        storeId,
-        orgId: store['orgId'],
-        status: 'SUBMITTED',
-        submittedBy: userId,
-        autoVerified: false,
+        id: requestId, storeId, orgId: store.orgId,
+        status: 'SUBMITTED', submittedBy: userId, autoVerified: false,
       });
-
-      // Update store verification status
-      await tx
-        .update(stores)
-        .set({ verificationStatus: 'PENDING', updatedAt: new Date() })
+      await tx.update(stores).set({ verificationStatus: 'PENDING', updatedAt: new Date() })
         .where(eq(stores.id, storeId));
-
       await this.outbox.publish(
-        'merchant.verification.submitted',
-        requestId,
-        { requestId, storeId, orgId: store['orgId'] },
-        { userId },
-        null,
-        tx,
+        'merchant.verification.submitted', requestId,
+        { requestId, storeId, orgId: store.orgId }, { userId }, null, tx,
       );
     });
-
     return this.getVerificationRequest(requestId);
   }
 
@@ -682,7 +669,10 @@ export class MerchantService {
     // state without a separate endpoint.
     const org = await this.db.db.query.organizations.findFirst({
       where: eq(organizations.id, req.orgId),
-      columns: { id: true, name: true, isActive: true },
+      columns: {
+        id: true, name: true, legalName: true, taxId: true,
+        country: true, type: true, verificationStatus: true, isActive: true,
+      },
     });
     return { ...req, org: org ?? null };
   }
@@ -786,11 +776,12 @@ export class MerchantService {
         );
 
       let autoActivatedProductCount = 0;
+      await tx.update(organizations).set({
+        verificationStatus: decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'REVIEW',
+        updatedAt: now,
+      }).where(eq(organizations.id, request.orgId));
+
       if (decision === 'APPROVED') {
-        await tx
-          .update(organizations)
-          .set({ verificationStatus: 'VERIFIED', updatedAt: now })
-          .where(eq(organizations.id, request.orgId));
         const activated = await tx
           .update(products)
           .set({

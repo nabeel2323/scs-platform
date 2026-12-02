@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { CurrentUser, JwtPayload, RequirePermission } from '../../common/guards/current-user.decorator';
 import { OrgUpdateRequestDto } from './dto/org-update-request.dto';
+import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { TenantDatabaseContextInterceptor } from '../../common/database/tenant-database-context.interceptor';
 import { DatabaseService } from '../../common/database/database.service';
 import { assertActiveOrgMembership } from '../../common/tenant-scope';
@@ -47,7 +48,7 @@ export class OrganizationsController {
   @RequirePermission('identity:organizations:create')
   async createOrg(
     @CurrentUser() user: JwtPayload,
-    @Body() body: { name: string; type: string; country: string; legalName?: string; taxId?: string },
+    @Body() body: CreateOrganizationDto,
   ) {
     return this.identityService.createOrg(body, user.sub);
   }

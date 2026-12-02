@@ -168,6 +168,7 @@ export default function MerchantRegistrationPage() {
         setError(null);
         try {
           const org = await joinOrganization(inviteCode.trim());
+          await switchOrg(org.id);
           setSuccess(`You joined ${org.name}! Redirecting to your account...`);
           setTimeout(() => router.push('/account'), 1500);
         } catch (err: any) {

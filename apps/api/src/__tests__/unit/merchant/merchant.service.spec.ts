@@ -106,8 +106,16 @@ describe('MerchantService.reviewVerification', () => {
   });
   it.each(['REJECTED', 'REVISION'] as const)('%s does not activate products', async (decision) => {
     const test = setup();
-    const result = await test.service.reviewVerification('request', 'reviewer', decision);
+    const result = await test.service.reviewVerification(
+      'request', 'reviewer', decision,
+      decision === 'REVISION' ? 'Please provide an updated document' : undefined,
+      decision === 'REJECTED' ? ['The submitted certificate is expired'] : undefined,
+    );
     expect(result.autoActivatedProductCount).toBe(0);
+    const organizationUpdate = test.updates.find((update) => update.table === organizations);
+    expect(organizationUpdate?.values.verificationStatus).toBe(
+      decision === 'REJECTED' ? 'REJECTED' : 'REVIEW',
+    );
     expect(test.updates.some((update) => update.table === products)).toBe(false);
     expect(result.resolvedAt === null).toBe(decision === 'REVISION');
   });

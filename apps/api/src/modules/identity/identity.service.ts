@@ -1219,36 +1219,26 @@ export class IdentityService {
   ) {
     const orgId = crypto.randomUUID();
     const inviteCode = await this.generateInviteCode();
-    await this.db.db.insert(organizations).values({
-      id: orgId,
-      type: data.type,
-      name: data.name,
-      legalName: data.legalName ?? null,
-      taxId: data.taxId ?? null,
-      country: data.country,
-      verificationStatus: 'PENDING',
-      inviteCode,
-    });
-
-    // Add the creator as the organization owner (MERCHANT_OWNER role).
     const ownerRole = await this.db.db.query.roles.findFirst({
       where: eq(roles.key, 'MERCHANT_OWNER'),
     });
+    if (!ownerRole) throw new NotFoundException('Merchant owner role is not configured');
 
-    if (ownerRole) {
-      await this.db.db.transaction(async (tx) => {
-        await tx.insert(organizationMembers).values({
-          id: crypto.randomUUID(),
-          orgId,
-          userId: creatorId,
-          roleId: ownerRole.id,
-          status: 'ACTIVE',
-        });
-        await tx.update(sessions).set({ revokedAt: new Date() })
-          .where(and(eq(sessions.userId, creatorId), isNull(sessions.revokedAt)));
+    // Organization and initial owner membership must commit atomically.
+    await this.db.db.transaction(async (tx) => {
+      await tx.insert(organizations).values({
+        id: orgId, type: data.type, name: data.name,
+        legalName: data.legalName ?? null, taxId: data.taxId ?? null,
+        country: data.country, verificationStatus: 'PENDING', inviteCode,
       });
-    }
+      await tx.insert(organizationMembers).values({
+        id: crypto.randomUUID(), orgId, userId: creatorId,
+        roleId: ownerRole.id, status: 'ACTIVE',
+      });
+    });
 
+    // Keep the current session alive for switchOrg to rotate the token and
+    // deny-list the previous access-token JTI.
     return this.getOrg(orgId);
   }
 
@@ -1281,6 +1271,7 @@ export class IdentityService {
       where: eq(organizations.inviteCode, normalized),
     });
     if (!org) throw new BadRequestException('Invalid or expired invite code');
+    if (!org.isActive) throw new ForbiddenException('Organization is not active');
 
     // Prevent duplicate membership
     const existing = await this.db.db.query.organizationMembers.findFirst({
@@ -1295,15 +1286,11 @@ export class IdentityService {
 
     await this.db.db.transaction(async (tx) => {
       await tx.insert(organizationMembers).values({
-        id: crypto.randomUUID(),
-        orgId: org.id,
-        userId,
-        roleId: memberRole.id,
-        status: 'ACTIVE',
+        id: crypto.randomUUID(), orgId: org.id, userId,
+        roleId: memberRole.id, status: 'ACTIVE',
       });
-      await tx.update(sessions).set({ revokedAt: new Date() })
-        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
     });
+    // switchOrg performs the access-token rotation and prior-JTI invalidation.
 
     return this.getOrg(org.id);
   }

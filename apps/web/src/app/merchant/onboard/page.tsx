@@ -3,7 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createStore, createWarehouse, registerDocument, submitVerification, fetchProfile } from '../../../lib/api';
+import {
+  createStore, createWarehouse, registerDocument, presignDocumentUpload,
+  submitVerification, fetchProfile,
+} from '../../../lib/api';
 import { getSession } from '../../../lib/auth';
 import { PageHeader } from '@scs/ui-kit';
 import { CURRENCY_OPTIONS } from '../../../lib/reference-data';
@@ -61,18 +64,23 @@ export default function MerchantOnboardingPage() {
   const [managerPhone, setManagerPhone] = useState('');
 
   // Step 3: Documents
-  const [documents, setDocuments] = useState<{ docType: string; fileName: string }[]>([]);
+  const [documents, setDocuments] = useState<
+    { docType: string; fileName: string; fileSize: number; mimeType: string; file: File }[]
+  >([]);
   const [newDocType, setNewDocType] = useState('COMMERCIAL_REG');
-  const [newDocName, setNewDocName] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   // Created store ID (set after step 1)
   const [createdStoreId, setCreatedStoreId] = useState<string | null>(null);
   const [createdOrgId, setCreatedOrgId] = useState<string | null>(null);
 
   function addDocument() {
-    if (!newDocName.trim()) return;
-    setDocuments([...documents, { docType: newDocType, fileName: newDocName.trim() }]);
-    setNewDocName('');
+    if (!selectedFile) return;
+    setDocuments([...documents, {
+      docType: newDocType, fileName: selectedFile.name, fileSize: selectedFile.size,
+      mimeType: selectedFile.type || 'application/pdf', file: selectedFile,
+    }]);
+    setSelectedFile(null);
   }
 
   function removeDocument(idx: number) {
@@ -131,12 +139,16 @@ export default function MerchantOnboardingPage() {
         setSubmitting(true);
         try {
           for (const doc of documents) {
+            const { uploadUrl, storageKey } = await presignDocumentUpload({
+              fileName: doc.fileName, mimeType: doc.mimeType,
+            });
+            const upload = await fetch(uploadUrl, {
+              method: 'PUT', body: doc.file, headers: { 'Content-Type': doc.mimeType },
+            });
+            if (!upload.ok) throw new Error(`Upload of "${doc.fileName}" failed (${upload.status}). Check bucket CORS rules.`);
             await registerDocument({
-              orgId: createdOrgId,
-              storeId: createdStoreId,
-              docType: doc.docType,
-              fileName: doc.fileName,
-              fileSize: 0,
+              orgId: createdOrgId, storeId: createdStoreId, docType: doc.docType,
+              fileName: doc.fileName, mimeType: doc.mimeType, fileSize: doc.fileSize, storageKey,
             });
           }
           setCurrentStep(3);
@@ -351,16 +363,15 @@ export default function MerchantOnboardingPage() {
                 ))}
               </select>
             </Field>
-            <Field label="File Name">
+            <Field label="Choose File">
               <input
-                type="text"
-                value={newDocName}
-                onChange={(e) => setNewDocName(e.target.value)}
-                style={inputStyle}
-                placeholder="e.g. cr_certificate.pdf"
+                type="file"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                style={{ ...inputStyle, padding: '6px 8px' }}
+                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
               />
             </Field>
-            <button onClick={addDocument} style={{ ...primaryBtnStyle, marginBottom: 0, whiteSpace: 'nowrap' }}>
+            <button onClick={addDocument} disabled={!selectedFile} style={{ ...primaryBtnStyle, marginBottom: 0, whiteSpace: 'nowrap', opacity: selectedFile ? 1 : 0.5 }}>
               Add
             </button>
           </div>
