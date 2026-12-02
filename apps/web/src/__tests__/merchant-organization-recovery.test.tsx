@@ -151,10 +151,10 @@ describe('merchant organization auxiliary read recovery', () => {
     api.fetchOrganization.mockResolvedValue({ ...organization, verificationStatus: 'PENDING' });
 
     render(<MerchantOrganizationPage />);
+    expect(await screen.findByText(/Expired commercial registration/)).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Resubmit for verification' }));
 
     expect(await screen.findByText('Your updated verification request has been submitted.')).toBeTruthy();
-    expect(screen.getByText(/Expired commercial registration/)).toBeTruthy();
     expect(api.submitVerification).toHaveBeenCalledWith('store-1');
     expect(api.fetchOrgVerifications).toHaveBeenCalledTimes(2);
   });
