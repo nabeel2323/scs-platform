@@ -1797,3 +1797,13 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 
 - Final register reconciliation commit `adce6d57bd62f53f903bd31c268d88795f39b0e2` corrects REG-011: presign expiry is already implemented at 900 seconds; content-byte/signature validation, approved size policy, orphan cleanup and replacement/version semantics remain open. The branch's implementation source remains the CI-validated `fc5fee5be0d46d57538ba3fbfe9ecc92d749b417`; all later commits are documentation-only.
+
+
+## 2 December 2026 — Admin verification queue parity review
+
+- Reviewed the Admin queue config, ManagementPage data contract, API controller, generic admin table query builder/parser, verification schema, merchant review service and detail page.
+- Queue contract is aligned: Admin UI calls the paginated `/v1/admin/verification-queue` route and expects `{data,total,limit,offset}`; API builds the same. UI filters/statuses, sort keys and date fields are allowlisted; parser rejects unknown query keys and validates pagination, sort/date fields, booleans and UUID filters. Persisted decision statuses APPROVED/REJECTED/REVISION match the filter values; SUBMITTED/UNDER_REVIEW are the pending states used in submission/review.
+- Queue, detail and review actions require `merchant:verification:review`. The detail UI only shows the decision form for SUBMITTED/UNDER_REVIEW. It loads organization-level documents (including `storeId = null`) and the matching legal organization details. No confirmed Admin queue UI/API completeness defect was found in this bounded review.
+- Recorded REG-019 in the living HTML register: legacy `GET /v1/admin/verifications` is guarded by `admin:merchants:read`, whereas canonical `GET /v1/admin/verification-queue` is guarded by `merchant:verification:review`; both call the same paginated query. The Admin UI uses the canonical route, and detail/review remain review-gated. This is a permission-contract clarification requiring confirmation against the platform's intended read-vs-review policy; do not change the guard without that policy.
+- PR #201 is open, unmerged, and GitHub currently reports mergeable=true. Its current head is `4b145992fb83777a7e514e2419e80ca700b68e72`; implementation source remains `fc5fee5be0d46d57538ba3fbfe9ecc92d749b417`, covered by exact-head Actions run #2067 (`46850585367`), all 10 mandatory jobs successful. Later branch commits are documentation-only. No new application CI was triggered by this review.
+- No database, migration, seed, staging, production, storage object, provider, worker or deployment operation was performed. REG-009/010/011 remain open as previously specified.
