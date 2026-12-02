@@ -78,7 +78,7 @@ function createService(mocks: ReturnType<typeof createMocks>) {
   );
 }
 
-const activeOrg = { id: 'org-1', name: 'Test Org', isActive: true };
+const activeOrg = { id: 'org-1', name: 'Test Org', isActive: true, verificationStatus: 'VERIFIED' };
 const membership = { id: 'm-1', orgId: 'org-1', userId: 'user-1', status: 'ACTIVE' };
 
 describe('IdentityService.requestOrgUpdate', () => {
@@ -116,6 +116,15 @@ describe('IdentityService.requestOrgUpdate', () => {
 
     await expect(service.requestOrgUpdate('org-1', 'user-1', { name: 'X' }))
       .rejects.toThrow(ForbiddenException);
+  });
+
+
+  it('throws ConflictException for organizations that are not verified', async () => {
+    mocks.findFirstOrg.mockResolvedValue({ ...activeOrg, verificationStatus: 'PENDING' });
+
+    await expect(service.requestOrgUpdate('org-1', 'user-1', { legalName: 'New Legal' }))
+      .rejects.toThrow(ConflictException);
+    expect(mocks.db.insert).not.toHaveBeenCalled();
   });
 
   it('throws ConflictException when a PENDING request already exists', async () => {

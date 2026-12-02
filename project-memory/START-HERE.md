@@ -1830,3 +1830,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - REG-009, REG-010 and REG-011 remain open for document policy, privacy/retention approval for server-backed drafts, and secure content validation/upload lifecycle policy. REG-019 remains a read-vs-review permission contract clarification.
 
 - Follow-up semantic correction in commit `b64ad215d9c6dbecf68aaa7450a8ed87bc19d94d`: do not preserve VERIFIED across a reviewer decision. Because the review page includes organization-level documents in the reviewed document set, the reviewer may legitimately reject or request revision of those documents. Only the in-flight store submission preserves the prior organization status; the review decision intentionally remains authoritative.
+
+
+## 3 December 2026 — PR #201 CI regression follow-up
+
+- Rechecked PR #201 and exact-head GitHub Actions run #2072 on `d1df0a007e30d2a1009ed390a5b61a79c2adcc32`. Unit Tests + Coverage failed in three assertions in `identity.org-update-request.spec.ts`; the other evaluated jobs (Mobile, Lint & Typecheck, Boundary Lint, Integration Tests, Migration Full Apply, Web/Admin Tests) succeeded. Build, Contract Spec & Codegen, Container Build & Smoke Test, k6 and staging release were skipped after the unit-test failure.
+- Root cause: the legacy `activeOrg` test fixture omitted `verificationStatus: VERIFIED`, so the new REG-020 guard correctly rejected the requests before the tests could assert request creation, non-member authorization and empty-payload validation. The service also checked verification status before membership, allowing a non-member to distinguish an unverified organization.
+- Grouped correction: update the fixture to VERIFIED; add a focused PENDING-organization rejection test; check membership before active/verification state in `requestOrgUpdate`. No permission was broadened and no schema or migration changed.
+- Update the HTML register with run #2072 and this remediation. REG-020/021 remain pending exact-head CI; do not mark complete based on the earlier #2067 result because that run predates these source changes.
+- Next: run the focused API unit tests, then obtain a fresh exact-head mandatory Actions run. Continue merchant registration/verification audit; REG-009, REG-010, REG-011 and REG-019 remain policy/design gates. Keep fixes/tests/register/memory grouped to minimize CI runs. No database, migration, seed, staging, production, deployment, provider or worker action was performed.
