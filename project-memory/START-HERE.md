@@ -1,4 +1,9 @@
-> **Current checkpoint (2026-12-01):** The active priority is the UI/API parity and user/role-permission audit, before any further develop-to-main promotion. See [UI/API and RBAC audit checkpoint](UI-API-RBAC-AUDIT-2026-12-01.md). This supersedes older task-order and PR-status notes below: PR #138 is now closed unmerged, its preservation branch remains, there are no open PRs, and `develop` is 20 commits ahead / 1 behind `main` pending final CI and history reconciliation.
+> **Current checkpoint (2026-12-02):** Immediate session and RBAC permission revocation is implemented on `main` and `develop`. PR #198 was merged to `main` at `5f7b5494d94b6d9da68e4c73f59d7cd3d9d211b0`; its exact source head `00aacb25680cf23926e8d008a7c66979b7f47ce7` passed GitHub Actions run #2033 (`46768135707`), with all 10 mandatory jobs successful. k6 and staging release were skipped by workflow design. `develop` was safely fast-forwarded to the main merge commit using an expected-head check; no force push. PR #138 and its preservation branches remain untouched. Next: continue the bounded G-002/source security audit from the current synchronized head; group related fixes, tests, docs and memory updates into one implementation batch and one CI run. No database, migration, seed, staging release, deployment, provider call, worker activation or production action was performed.
+>
+> See `project-memory/SESSION-RBAC-REVOCATION-CHECKPOINT-2026-12-02.md` for the implementation and validation details.
+>
+> ---
+>
 
 ## Latest continuation — 1 December 2026 (integration-first objective)
 
