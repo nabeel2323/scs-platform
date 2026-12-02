@@ -71,7 +71,7 @@ export class MerchantService {
    */
   async assertDocumentUploadScope(
     input: Pick<UploadDocumentInput, 'orgId' | 'storeId'>,
-    caller: { sub: string; role: string; activeOrg?: string | null },
+    caller: { sub: string; role?: string | null; activeOrg?: string | null },
   ): Promise<void> {
     if (!isTenantPrivileged(caller)) {
       if (!caller.activeOrg || caller.activeOrg !== input.orgId) {
@@ -107,7 +107,7 @@ export class MerchantService {
 
   async assertDocumentUploadScopeForPresign(
     input: Pick<UploadDocumentInput, 'orgId' | 'storeId'>,
-    caller: { sub: string; role: string; activeOrg?: string | null },
+    caller: { sub: string; role?: string | null; activeOrg?: string | null },
   ): Promise<void> {
     // Keep the membership/store checks in a short actor-context transaction.
     // The controller then generates the presigned URL after this read scope ends.
