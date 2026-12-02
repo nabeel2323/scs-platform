@@ -472,18 +472,13 @@ export class MerchantService {
   // ── Documents ──────────────────────────────────────────────────
 
   async uploadDocument(input: UploadDocumentInput, caller?: CallerContext) {
-    // HTTP callers always supply context. Context-free calls remain available
-    // only to trusted internal workflows, consistent with tenant-scope policy.
-    if (caller) {
-      await this.assertDocumentUploadScope(input, caller);
-    }
-
     const docId = crypto.randomUUID();
-    // Persist the key the client actually uploaded to (returned by
-    // POST /documents/presign-upload). Without this the record points at a key
-    // no object was ever written to, and the download presign 404s NoSuchKey.
-    // Fall back to a deterministic key only for legacy callers.
+    // Persist the key returned by the presign endpoint. Context-free legacy
+    // calls may still use the deterministic fallback key.
     const storageKey = input.storageKey?.trim() || `docs/${input.orgId}/${docId}/${input.fileName}`;
+
+    // Object-storage verification is deliberately outside the DB actor
+    // transaction so an S3 request never holds a tenant transaction open.
     if (input.storageKey?.trim()) {
       const expectedScope = `docs/${input.orgId}/${input.storeId || 'org'}/`;
       if (!storageKey.startsWith(expectedScope)) {
@@ -504,21 +499,25 @@ export class MerchantService {
       }
     }
 
-    await this.db.db.insert(businessDocuments).values({
-      id: docId,
-      orgId: input.orgId,
-      storeId: input.storeId || null,
-      docType: input.docType,
-      fileName: input.fileName,
-      mimeType: input.mimeType || 'application/pdf',
-      fileSize: input.fileSize || 0,
-      storageKey,
-      verificationStatus: 'PENDING',
-      uploadedBy: input.uploadedBy,
-      expiresAt: input.expiresAt || null,
+    // Re-check tenant/store membership and perform all database work in a
+    // short actor-context transaction after the external storage check.
+    return this.runWithDocumentActor(caller, async () => {
+      if (caller) await this.assertDocumentUploadScope(input, caller);
+      await this.db.db.insert(businessDocuments).values({
+        id: docId,
+        orgId: input.orgId,
+        storeId: input.storeId || null,
+        docType: input.docType,
+        fileName: input.fileName,
+        mimeType: input.mimeType || 'application/pdf',
+        fileSize: input.fileSize || 0,
+        storageKey,
+        verificationStatus: 'PENDING',
+        uploadedBy: input.uploadedBy,
+        expiresAt: input.expiresAt || null,
+      });
+      return this.getDocument(docId);
     });
-
-    return this.getDocument(docId);
   }
 
   async getDocument(docId: string) {

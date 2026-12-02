@@ -206,7 +206,6 @@ export class MerchantController {
   // ── Documents ──────────────────────────────────────────────────
 
   @Post('documents')
-  @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
   async uploadDocument(@CurrentUser() user: JwtPayload, @Body() input: UploadDocumentDto) {
