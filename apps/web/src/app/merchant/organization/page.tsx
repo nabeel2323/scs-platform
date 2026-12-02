@@ -803,11 +803,6 @@ export default function MerchantOrganizationPage() {
                   ))}
                 </ul>
               )}
-              {latestVerification.rejectionReasons?.length ? (
-                <div style={{ margin: '8px 0 0 34px', fontSize: 12, color: '#8a3030' }}>
-                  Rejection reasons: {latestVerification.rejectionReasons.join(' · ')}
-                </div>
-              ) : null}
               {latestVerification.decisionNotes && (
                 <div
                   style={{

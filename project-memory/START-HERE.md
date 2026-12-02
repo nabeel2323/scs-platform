@@ -1774,3 +1774,6 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Corrected the organization status mapping to \u0060IN_REVIEW\u0060, aligned the unit test, and added a PostgreSQL integration assertion for both organization and store status after REJECTED/REVISION. The HTML register now records this exact CI finding and keeps the workflow marked in progress until a clean exact-head run.
 - The same run's remaining 1,865/1,866 integration assertions passed; the only failing assertion was this invalid organization enum. Web/Admin tests and all static/build prerequisites that ran were successful. Vercel Admin returned a build-rate-limit failure; it is not a substitute for GitHub Actions.
 - Do not merge PR #201 until exact-head mandatory CI passes. No DB, migration, seed, staging, production, provider or worker action was performed by this source remediation.
+
+
+- Final Web UI review of the merchant correction banner caught a small presentation defect: the structured rejection reason was rendered once as a list and again as a duplicated inline sentence. Removed the duplicate and strengthened the Web regression test to assert each rejection reason appears exactly once. This is included in the same grouped PR and must pass the final exact-head CI.
