@@ -140,8 +140,8 @@ describe('merchant organization auxiliary read recovery', () => {
     api.fetchOrgVerifications
       .mockResolvedValueOnce([{
         id: 'request-1', storeId: 'store-1', orgId: 'org-1',
-        status: 'REVISION', decisionNotes: 'Please upload the current registration certificate.',
-        rejectionReasons: [], submittedAt: '2026-12-01T10:00:00Z', reviewedAt: '2026-12-01T11:00:00Z',
+        status: 'REJECTED', decisionNotes: 'Please upload the current registration certificate.',
+        rejectionReasons: ['Expired commercial registration'], submittedAt: '2026-12-01T10:00:00Z', reviewedAt: '2026-12-01T11:00:00Z',
       }])
       .mockResolvedValueOnce([{
         id: 'request-2', storeId: 'store-1', orgId: 'org-1',
@@ -154,6 +154,7 @@ describe('merchant organization auxiliary read recovery', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Resubmit for verification' }));
 
     expect(await screen.findByText('Your updated verification request has been submitted.')).toBeTruthy();
+    expect(screen.getByText(/Expired commercial registration/)).toBeTruthy();
     expect(api.submitVerification).toHaveBeenCalledWith('store-1');
     expect(api.fetchOrgVerifications).toHaveBeenCalledTimes(2);
   });
