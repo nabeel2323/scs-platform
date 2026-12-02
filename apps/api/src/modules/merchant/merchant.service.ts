@@ -611,6 +611,9 @@ export class MerchantService {
       });
       await tx.update(stores).set({ verificationStatus: 'PENDING', updatedAt: new Date() })
         .where(eq(stores.id, storeId));
+      await tx.update(organizations)
+        .set({ verificationStatus: 'PENDING', updatedAt: new Date() })
+        .where(eq(organizations.id, store.orgId));
       await this.outbox.publish(
         'merchant.verification.submitted', requestId,
         { requestId, storeId, orgId: store.orgId }, { userId }, null, tx,

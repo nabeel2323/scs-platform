@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { MerchantService } from '../../../modules/merchant/merchant.service';
 import { stores, verificationRequests } from '../../../modules/merchant/merchant.schema';
+import { organizations } from '../../../modules/identity/identity.schema';
 function setup(existing = false) {
   const lock = vi.fn().mockResolvedValue([{ id: 'store-1', orgId: 'org-1' }]);
   const pending = vi.fn().mockResolvedValue(existing ? [{ id: 'old' }] : []);
@@ -19,6 +20,7 @@ describe('MerchantService.submitVerification concurrency', () => {
     expect(h.pending).toHaveBeenCalledOnce(); expect(h.tx.insert).toHaveBeenCalledWith(verificationRequests);
     expect(h.insertValues).toHaveBeenCalledWith(expect.objectContaining({ storeId: 'store-1', orgId: 'org-1', status: 'SUBMITTED' }));
     expect(h.tx.update).toHaveBeenCalledWith(stores);
+    expect(h.tx.update).toHaveBeenCalledWith(organizations);
   });
   it('rejects pending duplicate without writes', async () => {
     const h = setup(true); await expect(h.service.submitVerification('store-1', 'user-1')).rejects.toBeInstanceOf(ConflictException);

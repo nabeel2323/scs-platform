@@ -1,7 +1,7 @@
 import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 export class CreateOrganizationDto {
   @IsString() @MinLength(2) @MaxLength(160)
-  @Matches(/\\S/, { message: 'Organization name must contain non-whitespace text' })
+  @Matches(/\S/, { message: 'Organization name must contain non-whitespace text' })
   name!: string;
   @IsIn(['WHOLESALER', 'RETAILER', 'LOGISTICS'])
   type!: 'WHOLESALER' | 'RETAILER' | 'LOGISTICS';

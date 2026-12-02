@@ -10,7 +10,7 @@ export class ReviewVerificationDto {
   @ValidateIf((value: ReviewVerificationDto) => value.decision === 'REVISION')
   @IsString()
   @IsNotEmpty()
-  @Matches(/\\S/, { message: 'Reviewer notes must contain non-whitespace text' })
+  @Matches(/\S/, { message: 'Reviewer notes must contain non-whitespace text' })
   @MaxLength(5000)
   notes?: string;
 
@@ -20,7 +20,7 @@ export class ReviewVerificationDto {
   @ArrayMaxSize(20)
   @IsString({ each: true })
   @IsNotEmpty({ each: true })
-  @Matches(/\\S/, { each: true, message: 'Rejection reasons must contain non-whitespace text' })
+  @Matches(/\S/, { each: true, message: 'Rejection reasons must contain non-whitespace text' })
   @MaxLength(500, { each: true })
   rejectionReasons?: string[];
 }
