@@ -125,19 +125,24 @@ describe('MerchantService.reviewVerification', () => {
     expect(test.updates.some((update) => update.table === products)).toBe(false);
     expect(result.resolvedAt === null).toBe(decision === 'REVISION');
   });
-  it.each(['APPROVED', 'REJECTED', 'REVISION'] as const)(
-    'preserves an already VERIFIED organization after a %s store decision',
-    async (decision) => {
+  it.each([
+    ['APPROVED', 'VERIFIED'],
+    ['REJECTED', 'REJECTED'],
+    ['REVISION', 'IN_REVIEW'],
+  ] as const)(
+    'applies the %s review decision to the shared organization status even if it was previously VERIFIED',
+    async (decision, expectedStatus) => {
       const test = setup('SUBMITTED', undefined, false, 'VERIFIED');
       await test.service.reviewVerification(
         'request',
         'reviewer',
         decision,
-        decision === 'REVISION' ? 'Please update the store documents' : undefined,
-        decision === 'REJECTED' ? ['Store certificate is invalid'] : undefined,
+        decision === 'REVISION' ? 'Please update the organization/store documents' : undefined,
+        decision === 'REJECTED' ? ['Submitted verification documents are invalid'] : undefined,
       );
       expect(test.lock.mock.calls).toEqual([['update'], ['update'], ['update']]);
-      expect(test.updates.some((update) => update.table === organizations)).toBe(false);
+      expect(test.updates.find((update) => update.table === organizations)?.values.verificationStatus)
+        .toBe(expectedStatus);
     },
   );
   it.each(['APPROVED', 'REJECTED'])('refuses already %s requests', async (status) => {

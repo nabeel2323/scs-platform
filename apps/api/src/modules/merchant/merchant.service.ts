@@ -775,9 +775,9 @@ export class MerchantService {
       if (store.orgId !== request.orgId)
         throw new BadRequestException('Verification organization does not match the store');
 
-      // A store-level review must not revoke an organization's already
-      // approved legal identity. Serialize decisions across stores on the
-      // organization row and preserve VERIFIED once reached.
+      // Organization-level documents are part of this review as well as the
+      // store documents. Serialize decisions across stores on the shared org
+      // row, then let the reviewer decision update its legal-identity status.
       const [organization] = await tx.select({
         verificationStatus: organizations.verificationStatus,
       }).from(organizations)
@@ -832,13 +832,11 @@ export class MerchantService {
       // The organizations table uses IN_REVIEW (not the store-level REVIEW
       // value). Keep these status vocabularies distinct to satisfy the DB
       // constraint and preserve the organization's review lifecycle.
-      if (organization.verificationStatus !== 'VERIFIED') {
-        await tx.update(organizations).set({
-          verificationStatus:
-            decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
-          updatedAt: now,
-        }).where(eq(organizations.id, request.orgId));
-      }
+      await tx.update(organizations).set({
+        verificationStatus:
+          decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
+        updatedAt: now,
+      }).where(eq(organizations.id, request.orgId));
 
       if (decision === 'APPROVED') {
         const activated = await tx
