@@ -1727,3 +1727,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 
 - Follow-up CI diagnosis: the remaining HTTP authorization 503s were caused by this test harness's explicit Nest constructor metadata still declaring the old two-argument JwtAuthGuard constructor. Updated the metadata to include DatabaseService. The one remaining identity add-member unit assertion also needed to assert the now-transactional insert rather than the root DB insert. This is test harness alignment, not an application behavior change.
+
+
+## 2 December 2026 — account suspension session-revocation follow-up
+
+- Post-merge review of PR #198 found an adjacent lifecycle gap: `AdminService.updateUserStatus` changed a user's status but did not revoke existing sessions. Because `JwtAuthGuard` validates durable session state, suspension/deactivation must revoke sessions atomically with the status update.
+- Follow-up PR #200 adds revocation of every unrevoked session for `SUSPENDED` and `INACTIVE`, preserves sessions when status becomes `ACTIVE`, and adds unit coverage for all three transitions.
+- PR #199 was superseded because its project-memory file conflicted with the newer develop checkpoint. Its code was ported onto current develop without carrying forward stale memory content.
+- Completion requires the full repository CI workflow on the final PR head; Vercel checks alone are not sufficient. No database or staging operations are part of this change.
