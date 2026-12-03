@@ -212,7 +212,7 @@ describe('CatalogService — Saved Suppliers (§21.3)', () => {
     const compiled = new PgDialect().sqlToQuery(storePredicate as SQL);
     expect(compiled.params).toContain('ACTIVE');
     expect(compiled.params).toContain('VERIFIED');
-    expect(compiled.sql).toContain('organizations');
+    expect(mocks.selectChain.innerJoin).toHaveBeenCalledOnce();
   });
 
   describe('Favorites caller visibility', () => {

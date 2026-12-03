@@ -169,7 +169,7 @@ export class SearchService {
           orderByExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = ${products.id} AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}) ASC NULLS LAST, ${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
           break;
         case 'price_desc':
-          orderByExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = ${products.id} AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL) DESC NULLS LAST, ${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
+          orderByExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = ${products.id} AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}) DESC NULLS LAST, ${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
           break;
         case 'newest':
           orderByExpr = sql`${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
@@ -375,7 +375,7 @@ export class SearchService {
         textSortExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}) ASC NULLS LAST, p.created_at DESC, p.id ASC`;
         break;
       case 'price_desc':
-        textSortExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL) DESC NULLS LAST, p.created_at DESC, p.id ASC`;
+        textSortExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}) DESC NULLS LAST, p.created_at DESC, p.id ASC`;
         break;
       case 'newest':
         textSortExpr = sql`p.created_at DESC, p.id ASC`;
