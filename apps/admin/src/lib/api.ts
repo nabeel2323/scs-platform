@@ -593,6 +593,8 @@ export interface AdminOrgDetail extends AdminOrg {
     currency: string;
     locale: string;
     verificationStatus: string;
+    verificationRequestId: string | null;
+    verificationRequestStatus: string | null;
     address: Record<string, unknown>;
     createdAt: string;
   }[];
