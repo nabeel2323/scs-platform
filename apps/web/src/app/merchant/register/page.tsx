@@ -9,6 +9,10 @@ import {
   createOrganization,
   joinOrganization,
   createStore,
+  fetchStore,
+  fetchWarehouses,
+  fetchOrgDocuments,
+  fetchOrgVerifications,
   createWarehouse,
   registerDocument,
   presignDocumentUpload,
@@ -221,23 +225,34 @@ export default function MerchantRegistrationPage() {
       }
       setSubmitting(true);
       try {
-        const store = await createStore({
-          orgId: createdOrgId,
-          displayName: displayName.trim(),
-          description: description.trim() || undefined,
-          currency,
-          locale,
-          address: city ? { city } : undefined,
-        });
-        setCreatedStoreId(store.id);
+        // Reuse the store if a later step failed after creation. This prevents
+        // the deterministic duplicate-store path when warehouse creation fails.
+        const store = createdStoreId
+          ? await fetchStore(createdStoreId)
+          : await createStore({
+              orgId: createdOrgId,
+              displayName: displayName.trim(),
+              description: description.trim() || undefined,
+              currency,
+              locale,
+              address: city ? { city } : undefined,
+            });
+        if (!createdStoreId) setCreatedStoreId(store.id);
 
-        // Create warehouse if provided
+        // A warehouse request may have committed even if its response was lost.
+        // Reconcile the store's authoritative warehouse list before retrying.
         if (warehouseName.trim()) {
-          await createWarehouse(store.id, {
-            name: warehouseName.trim(),
-            address: warehouseCity ? { city: warehouseCity } : undefined,
-            managerName: managerName.trim() || undefined,
-          });
+          const existingWarehouses = await fetchWarehouses(store.id);
+          const alreadyCreated = existingWarehouses.some(
+            (warehouse) => warehouse.name.trim() === warehouseName.trim(),
+          );
+          if (!alreadyCreated) {
+            await createWarehouse(store.id, {
+              name: warehouseName.trim(),
+              address: warehouseCity ? { city: warehouseCity } : undefined,
+              managerName: managerName.trim() || undefined,
+            });
+          }
         }
         setCurrentStep(3);
       } catch (err: any) {
@@ -250,11 +265,19 @@ export default function MerchantRegistrationPage() {
       if (documents.length > 0 && createdStoreId && createdOrgId) {
         setSubmitting(true);
         try {
+          // Reconcile already-finalized documents before retrying a partially
+          // completed sequential upload batch. Never duplicate a successful prior item.
+          const existingDocuments = await fetchOrgDocuments(createdOrgId);
           for (const doc of documents) {
-            // Upload the real bytes to object storage first, then register the
-            // document against the key the file was stored at. Previously only
-            // metadata was sent, so storageKey pointed at a non-existent object
-            // and reviewer downloads failed with NoSuchKey (404).
+            const alreadyRegistered = existingDocuments.some(
+              (existing) =>
+                existing.storeId === createdStoreId &&
+                existing.docType === doc.docType &&
+                existing.fileName === doc.fileName &&
+                existing.fileSize === doc.fileSize,
+            );
+            if (alreadyRegistered) continue;
+            // Upload the real bytes to quarantine first, then finalize server-side.
             const { uploadUrl, storageKey } = await presignDocumentUpload({
               orgId: createdOrgId,
               storeId: createdStoreId,
@@ -298,7 +321,15 @@ export default function MerchantRegistrationPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await submitVerification(createdStoreId);
+      if (!createdOrgId) throw new Error('Organization context is missing. Refresh your organization and retry.');
+      // Recover a request whose successful response was lost before retrying.
+      const history = await fetchOrgVerifications(createdOrgId);
+      const pendingRequest = history.find(
+        (request) =>
+          request.storeId === createdStoreId &&
+          ['SUBMITTED', 'UNDER_REVIEW'].includes(request.status),
+      );
+      if (!pendingRequest) await submitVerification(createdStoreId);
       router.push('/merchant/success');
     } catch (err: any) {
       setError(err.message || 'Failed to submit for verification');
