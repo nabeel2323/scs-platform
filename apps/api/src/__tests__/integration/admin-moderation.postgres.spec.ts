@@ -50,7 +50,7 @@ describe('admin moderation on PostgreSQL', () => {
     merchant = new MerchantService(database, { publish: vi.fn() } as any, storage as any);
     catalog = new CatalogService(database, {} as any, { publish: vi.fn() } as any, storage as any, { record: vi.fn() } as any, { evaluate: () => ({ effects: new Map(), errors: [] }) } as any, taxonomyService, {} as any, {} as any, {} as any);
     admin = new AdminService(database, storage as any, { send: vi.fn().mockResolvedValue(undefined) } as any, {} as any, catalog, taxonomyService, {} as any);
-    await db.insert(organizations).values({ id: orgId, name: 'Fixture organization', type: 'WHOLESALER', country: 'SA' });
+    await db.insert(organizations).values({ id: orgId, name: 'Fixture organization', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(users).values({ id: actorId, fullName: 'Reviewer', phone: '+19999999999' });
     await db.insert(roles).values({ id: roleId, key: 'TEST_MEMBER', name: 'Test member' });
     for (const [index, id] of fixtureIds.entries()) {
@@ -96,7 +96,7 @@ describe('admin moderation on PostgreSQL', () => {
   it('escapes wildcard search, deduplicates memberships, and never exposes credentials', async () => {
     await db.update(users).set({ email: 'literal_%@example.test' }).where(eq(users.id, fixtureIds[0]!));
     const secondOrg = randomUUID();
-    await db.insert(organizations).values({ id: secondOrg, name: 'Other', type: 'RETAILER', country: 'SA' });
+    await db.insert(organizations).values({ id: secondOrg, name: 'Other', type: 'RETAILER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(organizationMembers).values([orgId, secondOrg].map(org => ({ id: randomUUID(), orgId: org, userId: fixtureIds[0]!, roleId })));
     const result = await listAdminTable(db, 'users', { roleId, search: '_%' });
     expect(result.total).toBe(1);
@@ -128,7 +128,7 @@ describe('admin moderation on PostgreSQL', () => {
 
   async function approvalFixture() {
     const storeId = randomUUID(), requestId = randomUUID(), organizationId = randomUUID();
-    await db.insert(organizations).values({ id: organizationId, name: 'Approval org', type: 'WHOLESALER', country: 'SA' });
+    await db.insert(organizations).values({ id: organizationId, name: 'Approval org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(stores).values({ id: storeId, orgId: organizationId, slug: storeId, displayName: 'Approval store' });
     await db.insert(verificationRequests).values({ id: requestId, storeId, orgId: organizationId, submittedBy: actorId });
     return { storeId, requestId, organizationId };

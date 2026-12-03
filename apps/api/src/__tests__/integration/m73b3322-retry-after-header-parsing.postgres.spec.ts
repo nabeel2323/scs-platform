@@ -162,7 +162,7 @@ describe('M7.3-B.3.3.2.2 — Retry-After Header Parsing (PostgreSQL)', () => {
     try { await seedPlatformRbac(client); } finally { client.release(); }
 
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`,
       [orgA],
     );
     await pool.query(

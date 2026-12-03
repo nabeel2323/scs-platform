@@ -152,7 +152,7 @@ describe('P9 — NP-A15 Performance (PostgreSQL)', () => {
       [userId],
     );
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Perf Org', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Perf Org', 'SA', 'VERIFIED')`,
       [orgId],
     );
     await pool.query(

@@ -80,8 +80,8 @@ describe('M7.2.2 Remediation — Zone Enforcement & Multi-Merchant Checkout', ()
     const roleById = new Map(rolesRes.rows.map((r: any) => [r.key, r.id] as const));
 
     // Create test orgs, users, stores
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`, [orgB]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`, [orgB]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant A', '+966500000001')`, [merchantA]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant B', '+966500000002')`, [merchantB]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Buyer', '+966500000003')`, [buyerId]);

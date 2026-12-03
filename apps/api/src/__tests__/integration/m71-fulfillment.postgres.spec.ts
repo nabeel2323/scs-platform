@@ -121,7 +121,7 @@ describe('M7.1 — Order Fulfillment Lifecycle', () => {
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Driver Two', '+10000000096')`, [otherDriverId]);
 
     // Org (requires type + country) + Store + Warehouse
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Test Org', 'SA')`, [orgId]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Test Org', 'SA', 'VERIFIED')`, [orgId]);
     // Organization members with roles
     await pool.query(`INSERT INTO organization_members (id, org_id, user_id, role_id, status) VALUES ($1, $2, $3, $4, 'ACTIVE')`, [randomUUID(), orgId, merchantId, roleById.get('MERCHANT_OWNER')]);
     await pool.query(`INSERT INTO organization_members (id, org_id, user_id, role_id, status) VALUES ($1, $2, $3, $4, 'ACTIVE')`, [randomUUID(), orgId, buyerId, roleById.get('BUYER')]);
