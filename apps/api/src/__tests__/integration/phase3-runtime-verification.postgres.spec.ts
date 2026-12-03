@@ -177,7 +177,7 @@ describe('RV-2: Synthetic JSONB Backfill', () => {
        ($2, 'count', 'Count', 'INTEGER', 'PRODUCT')`,
       [colorDefId, intDefId]);
 
-    await pool.query(`INSERT INTO organizations (id, name, type, country) VALUES ($1, 'BF Org', 'WHOLESALER', 'SA')`, [orgId]);
+    await pool.query(`INSERT INTO organizations (id, name, type, country, verification_status) VALUES ($1, 'BF Org', 'WHOLESALER', 'SA', 'VERIFIED')`, [orgId]);
     await pool.query(`INSERT INTO stores (id, org_id, slug, display_name) VALUES ($1, $2, 'bf-store', 'BF')`, [storeId, orgId]);
 
     // S1: Empty JSONB -> SKIP
@@ -348,7 +348,7 @@ describe('RV-3: Typed Attribute Authority', () => {
     }
     await db.insert(productTypes).values({ id: ptId, name: 'AuthType', code: 'auth-type', variantDimensions: [sizeDefId] });
     await db.insert(productTypeAttributes).values({ id: randomUUID(), productTypeId: ptId, attributeDefinitionId: sizeDefId, displayOrder: 0 });
-    await db.insert(organizations).values({ id: orgId, name: 'Auth Org', type: 'WHOLESALER', country: 'SA' });
+    await db.insert(organizations).values({ id: orgId, name: 'Auth Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(stores).values({ id: storeId, orgId, slug: 'auth-store', displayName: 'Auth' });
   }, 120_000);
 
@@ -456,7 +456,7 @@ describe('RV-4: createVariant() Atomicity', () => {
     }
     await db.insert(productTypes).values({ id: ptId, name: 'AtomType', code: 'atom-type', variantDimensions: [sizeDefId] });
     await db.insert(productTypeAttributes).values({ id: randomUUID(), productTypeId: ptId, attributeDefinitionId: sizeDefId, displayOrder: 0 });
-    await db.insert(organizations).values({ id: orgId, name: 'Atom Org', type: 'WHOLESALER', country: 'SA' });
+    await db.insert(organizations).values({ id: orgId, name: 'Atom Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(stores).values({ id: storeId, orgId, slug: 'atom-store', displayName: 'Atom' });
   }, 120_000);
 
@@ -545,7 +545,7 @@ describe('RV-5: updateVariant() Contract', () => {
     await applyMigrationFiles(pool, getMigrationFiles());
     const orgId = randomUUID();
     storeId = randomUUID();
-    await db.insert(organizations).values({ id: orgId, name: 'Upd Org', type: 'WHOLESALER', country: 'SA' });
+    await db.insert(organizations).values({ id: orgId, name: 'Upd Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(stores).values({ id: storeId, orgId, slug: 'upd-store', displayName: 'Upd' });
   }, 120_000);
 
@@ -637,7 +637,7 @@ describe('RV-6: Concurrency', () => {
     }
     await db.insert(productTypes).values({ id: ptId, name: 'ConcType', code: 'conc-type', variantDimensions: [sizeDefId] });
     await db.insert(productTypeAttributes).values({ id: randomUUID(), productTypeId: ptId, attributeDefinitionId: sizeDefId, displayOrder: 0 });
-    await db.insert(organizations).values({ id: orgId, name: 'Conc Org', type: 'WHOLESALER', country: 'SA' });
+    await db.insert(organizations).values({ id: orgId, name: 'Conc Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(stores).values({ id: storeId, orgId, slug: 'conc-store', displayName: 'Conc' });
   }, 180_000);
 
@@ -783,8 +783,8 @@ describe('RV-7: Multi-Tenant Isolation', () => {
     await db.insert(productTypes).values({ id: ptId, name: 'MTType', code: 'mt-type', variantDimensions: [sizeDefId] });
     await db.insert(productTypeAttributes).values({ id: randomUUID(), productTypeId: ptId, attributeDefinitionId: sizeDefId, displayOrder: 0 });
     await db.insert(organizations).values([
-      { id: orgA, name: 'Org A', type: 'WHOLESALER', country: 'SA' },
-      { id: orgB, name: 'Org B', type: 'WHOLESALER', country: 'SA' },
+      { id: orgA, name: 'Org A', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
+      { id: orgB, name: 'Org B', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
     ]);
     await db.insert(stores).values([
       { id: storeA, orgId: orgA, slug: 'store-a', displayName: 'A' },
@@ -842,7 +842,7 @@ describe('RV-8: JSONB Deprecation', () => {
     await applyMigrationFiles(pool, getMigrationFiles());
     const orgId = randomUUID();
     storeId = randomUUID();
-    await db.insert(organizations).values({ id: orgId, name: 'Dep Org', type: 'WHOLESALER', country: 'SA' });
+    await db.insert(organizations).values({ id: orgId, name: 'Dep Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(stores).values({ id: storeId, orgId, slug: 'dep-store', displayName: 'Dep' });
   }, 120_000);
 

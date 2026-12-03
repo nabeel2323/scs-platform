@@ -223,7 +223,7 @@ describe('M7.3-B.1 — Cancellation Concurrency (PostgreSQL)', () => {
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Buyer A', '+12000000003')`, [buyerA]);
 
     // Org
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
 
     // Memberships
     await pool.query(
@@ -764,7 +764,7 @@ describe('M7.3-B.1 — Failure Injection (PostgreSQL)', () => {
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Buyer FI', '+12000000013')`, [buyerA]);
 
     // Org
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org FI', 'SA')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org FI', 'SA', 'VERIFIED')`, [orgA]);
 
     // Memberships
     await pool.query(

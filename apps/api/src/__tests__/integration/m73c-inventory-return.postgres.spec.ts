@@ -175,8 +175,8 @@ describe('M7.3-C — Inventory Return-to-Stock (PostgreSQL)', () => {
     for (const [id, name, phone] of [[merchantA, 'M A', '+13000000101'], [buyerA, 'B A', '+13000000103'], [driverA, 'D A', '+13000000104'], [adminA, 'Ad A', '+13000000105'], [merchantB, 'M B', '+13000000106']] as [string, string, string][]) {
       await poolRef.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, $2, $3)`, [id, name, phone]);
     }
-    await poolRef.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
-    await poolRef.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`, [orgB]);
+    await poolRef.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
+    await poolRef.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`, [orgB]);
     for (const [oid, uid, rk] of [[orgA, merchantA, 'MERCHANT_OWNER'], [orgA, buyerA, 'BUYER'], [orgA, driverA, 'DRIVER'], [orgA, adminA, 'ADMIN'], [orgB, merchantB, 'MERCHANT_OWNER']] as [string, string, string][]) {
       await poolRef.query(`INSERT INTO organization_members (id, org_id, user_id, role_id, status) VALUES ($1, $2, $3, $4, 'ACTIVE')`, [randomUUID(), oid, uid, roleById.get(rk)]);
     }

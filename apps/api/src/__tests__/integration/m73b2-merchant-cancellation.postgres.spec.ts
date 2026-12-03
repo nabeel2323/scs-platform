@@ -247,7 +247,7 @@ describe('M7.3-B.2 — Merchant Cancellation + Shipment Sync (PostgreSQL)', () =
     // ── Org A setup ──
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant A', '+13000000001')`, [merchantA]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Buyer A', '+13000000002')`, [buyerA]);
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
     await pool.query(
       `INSERT INTO organization_members (id, org_id, user_id, role_id, status) VALUES ($1, $2, $3, $4, 'ACTIVE')`,
       [randomUUID(), orgA, merchantA, roleById.get('MERCHANT_OWNER')],
@@ -284,7 +284,7 @@ describe('M7.3-B.2 — Merchant Cancellation + Shipment Sync (PostgreSQL)', () =
     // ── Org B setup ──
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant B', '+13000000003')`, [merchantB]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Buyer B', '+13000000004')`, [buyerB]);
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`, [orgB]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`, [orgB]);
     await pool.query(
       `INSERT INTO organization_members (id, org_id, user_id, role_id, status) VALUES ($1, $2, $3, $4, 'ACTIVE')`,
       [randomUUID(), orgB, merchantB, roleById.get('MERCHANT_OWNER')],
