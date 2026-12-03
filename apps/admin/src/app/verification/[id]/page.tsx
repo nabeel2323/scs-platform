@@ -382,7 +382,7 @@ export default function VerificationReviewPage() {
                     <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
                       {doc.storeId === null
                         ? 'Organization-wide document'
-                        : doc.storeId === request.storeId
+                        : doc.storeId === request?.storeId
                           ? 'Document for this store'
                           : `Document for another store · ${doc.storeId}`}
                     </div>
