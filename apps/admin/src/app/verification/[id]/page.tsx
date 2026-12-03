@@ -7,7 +7,6 @@ import { getUser } from '../../../lib/auth';
 import Link from 'next/link';
 import {
   fetchVerificationRequest,
-  fetchStore,
   fetchOrgDocuments,
   reviewVerification,
   presignDocumentDownload,
@@ -40,7 +39,8 @@ const DOC_TYPE_LABELS: Record<string, string> = {
 export default function VerificationReviewPage() {
   const params = useParams();
   const requestId = params['id'] as string;
-  const { hasAccess, missingPerms } = useRequirePerms(['merchant:verification:review']);
+  const { hasAccess, missingPerms } = useRequirePerms(['admin:merchants:read']);
+  const { hasAccess: canReview } = useRequirePerms(['merchant:verification:review']);
   const [ready, setReady] = useState(false);
   const [revision, setRevision] = useState(0);
   const [success, setSuccess] = useState<string | null>(null);
@@ -76,16 +76,10 @@ export default function VerificationReviewPage() {
     setRequest(null);
     fetchVerificationRequest(requestId)
       .then(async (req) => {
-        const [storeData, docs] = await Promise.all([
-          fetchStore(req.storeId),
-          // The organization document endpoint includes both organization-level
-          // and store-linked records. Fetching only by store hid legal documents
-          // uploaded from the merchant organization page (storeId = null).
-          fetchOrgDocuments(req.orgId),
-        ]);
+        const docs = await fetchOrgDocuments(req.orgId);
         if (current) {
           setRequest(req);
-          setStore(storeData);
+          setStore(req.store ?? null);
           setDocuments(docs);
           // Hydrate the real org status so the toggle reflects the database (G11).
           if (req.org) {
@@ -168,6 +162,7 @@ export default function VerificationReviewPage() {
   }
 
   async function handleDownloadDoc(docId: string) {
+    if (!canReview) return;
     setDownloadingDocId(docId);
     try {
       const url = await presignDocumentDownload(docId);
@@ -181,7 +176,7 @@ export default function VerificationReviewPage() {
 
   if (ready && !hasAccess)
     return (
-      <AccessDenied requiredPerms={['merchant:verification:review']} missingPerms={missingPerms} />
+      <AccessDenied requiredPerms={['admin:merchants:read']} missingPerms={missingPerms} />
     );
   if (!ready || loading) {
     return (
@@ -408,7 +403,7 @@ export default function VerificationReviewPage() {
                     >
                       {doc.verificationStatus}
                     </span>
-                    <button
+                    {canReview && <button
                       onClick={() => handleDownloadDoc(doc.id)}
                       disabled={downloadingDocId === doc.id}
                       style={{
@@ -425,7 +420,7 @@ export default function VerificationReviewPage() {
                       }}
                     >
                       {downloadingDocId === doc.id ? 'Preparing…' : 'Download'}
-                    </button>
+                    </button>}
                   </div>
                 </div>
               ))}
@@ -434,7 +429,7 @@ export default function VerificationReviewPage() {
         </section>
 
         {/* Review Form */}
-        {isReviewable && (
+        {isReviewable && canReview && (
           <section style={{ marginBottom: 24 }}>
             <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f3340', marginBottom: 12 }}>
               Decision
