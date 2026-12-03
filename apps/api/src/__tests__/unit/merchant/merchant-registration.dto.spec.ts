@@ -35,5 +35,7 @@ describe('merchant registration request DTOs', () => {
     const invalid = Object.assign(new PresignDocumentUploadDto(), { orgId: 'not-a-uuid', fileName: 'cr.pdf', mimeType: 'text/html', fileSize: 10 * 1024 * 1024 + 1 });
     expect(await validate(valid)).toHaveLength(0);
     expect(await validate(invalid)).not.toHaveLength(0);
+    const missingSize = Object.assign(new PresignDocumentUploadDto(), { orgId: '00000000-0000-4000-8000-000000000001', fileName: 'cr.pdf', mimeType: 'application/pdf' });
+    expect(await validate(missingSize)).not.toHaveLength(0);
   });
 });
