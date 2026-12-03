@@ -4,9 +4,10 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  createStore, createWarehouse, registerDocument, presignDocumentUpload,
+  createStore, createWarehouse, registerDocument, presignDocumentUpload, createDocumentUploadIdempotencyKey,
   resolveDocumentMimeType, submitVerification, fetchProfile, fetchStore,
   fetchWarehouses, fetchOrgDocuments, fetchOrgVerifications,
+  fetchOnboardingCheckpoint, saveOnboardingCheckpoint,
 } from '../../../lib/api';
 import { getSession } from '../../../lib/auth';
 import { PageHeader } from '@scs/ui-kit';
@@ -37,6 +38,25 @@ export default function MerchantOnboardingPage() {
         const profile = await fetchProfile();
         if (profile.activeOrgId) {
           setActiveOrgId(profile.activeOrgId);
+          setCreatedOrgId(profile.activeOrgId);
+          // Restore resource pointers only; sensitive form values and document
+          // bytes remain in the browser session and must be re-entered/reselected.
+          try {
+            const checkpoint = await fetchOnboardingCheckpoint('ONBOARD');
+            if (checkpoint.orgId === profile.activeOrgId) {
+              const ids = checkpoint.resourceIds || {};
+              setCreatedStoreId(ids.storeId || null);
+              setCreatedWarehouseId(ids.warehouseId || null);
+              setOperationKeys(checkpoint.operationKeys || {});
+              const stepByStage: Record<string, number> = {
+                PROFILE: 0, STORE: 0, WAREHOUSE: 1,
+                DOCUMENTS: 2, REVIEW: 3, SUBMITTED: 3,
+              };
+              setCurrentStep(stepByStage[checkpoint.stage] ?? 0);
+            }
+          } catch {
+            // Continue with the normal onboarding flow if checkpoint recovery is unavailable.
+          }
         } else if (!profile.organizations || profile.organizations.length === 0) {
           // No org at all — redirect to registration
           router.push('/merchant/register');
@@ -75,6 +95,8 @@ export default function MerchantOnboardingPage() {
   // Created store ID (set after step 1)
   const [createdStoreId, setCreatedStoreId] = useState<string | null>(null);
   const [createdOrgId, setCreatedOrgId] = useState<string | null>(null);
+  const [createdWarehouseId, setCreatedWarehouseId] = useState<string | null>(null);
+  const [operationKeys, setOperationKeys] = useState<{ organization?: string; store?: string; warehouse?: string }>({});
 
   function addDocument() {
     if (!selectedFile) return;
@@ -96,6 +118,7 @@ export default function MerchantOnboardingPage() {
 
   async function handleNext() {
     setError(null);
+    let checkpointOperationKeys = operationKeys;
 
     if (currentStep === 0) {
       // Create store
@@ -106,18 +129,32 @@ export default function MerchantOnboardingPage() {
         // Reuse a previously created store when a later operation failed.
         // The API-backed idempotency contract remains the protection for lost
         // create responses; this guard prevents same-session duplicate retries.
-        const store = createdStoreId
-          ? await fetchStore(createdStoreId)
-          : await createStore({
-              orgId: activeOrgId,
-              displayName: displayName.trim(),
-              description: description.trim() || undefined,
-              currency,
-              locale,
-              address: city ? { city } : undefined,
-            });
+        let store = createdStoreId ? await fetchStore(createdStoreId) : null;
+        if (!store) {
+          const storeKey = checkpointOperationKeys.store || crypto.randomUUID();
+          const nextOperationKeys = { ...checkpointOperationKeys, store: storeKey };
+          checkpointOperationKeys = nextOperationKeys;
+          await saveOnboardingCheckpoint({
+            flowType: 'ONBOARD', stage: 'STORE', orgId: activeOrgId,
+            operationKeys: nextOperationKeys,
+          });
+          setOperationKeys(nextOperationKeys);
+          store = await createStore({
+            orgId: activeOrgId,
+            displayName: displayName.trim(),
+            description: description.trim() || undefined,
+            currency,
+            locale,
+            address: city ? { city } : undefined,
+          }, storeKey);
+        }
         if (!createdStoreId) setCreatedStoreId(store.id);
         setCreatedOrgId(activeOrgId);
+        await saveOnboardingCheckpoint({
+          flowType: 'ONBOARD', stage: 'WAREHOUSE', orgId: activeOrgId,
+          resourceIds: { organizationId: activeOrgId, storeId: store.id },
+          operationKeys: checkpointOperationKeys,
+        });
         setCurrentStep(1);
       } catch (err: any) {
         setError(err.message || 'Failed to create store');
@@ -129,18 +166,42 @@ export default function MerchantOnboardingPage() {
       if (warehouseName.trim() && createdStoreId) {
         setSubmitting(true);
         try {
+          let warehouseId = createdWarehouseId;
           const existingWarehouses = await fetchWarehouses(createdStoreId);
           const alreadyCreated = existingWarehouses.some(
             (warehouse) => warehouse.name.trim() === warehouseName.trim(),
           );
           if (!alreadyCreated) {
-            await createWarehouse(createdStoreId, {
+            const warehouseKey = checkpointOperationKeys.warehouse || crypto.randomUUID();
+            const nextOperationKeys = { ...checkpointOperationKeys, warehouse: warehouseKey };
+            checkpointOperationKeys = nextOperationKeys;
+            await saveOnboardingCheckpoint({
+              flowType: 'ONBOARD', stage: 'WAREHOUSE', orgId: createdOrgId || activeOrgId,
+              resourceIds: { organizationId: createdOrgId || activeOrgId || undefined, storeId: createdStoreId },
+              operationKeys: nextOperationKeys,
+            });
+            setOperationKeys(nextOperationKeys);
+            const warehouse = await createWarehouse(createdStoreId, {
               name: warehouseName.trim(),
               address: warehouseCity ? { city: warehouseCity } : undefined,
               managerName: managerName.trim() || undefined,
               managerPhone: managerPhone.trim() || undefined,
-            });
+            }, warehouseKey);
+            warehouseId = warehouse.id;
+            setCreatedWarehouseId(warehouse.id);
+          } else {
+            const warehouse = existingWarehouses.find((item) => item.name.trim() === warehouseName.trim());
+            if (warehouse) { warehouseId = warehouse.id; setCreatedWarehouseId(warehouse.id); }
           }
+          await saveOnboardingCheckpoint({
+            flowType: 'ONBOARD', stage: 'DOCUMENTS', orgId: createdOrgId || activeOrgId,
+            resourceIds: {
+              organizationId: createdOrgId || activeOrgId || undefined,
+              storeId: createdStoreId,
+              ...(warehouseId ? { warehouseId } : {}),
+            },
+            operationKeys: checkpointOperationKeys,
+          });
           setCurrentStep(2);
         } catch (err: any) {
           setError(err.message || 'Failed to create warehouse');
@@ -149,6 +210,15 @@ export default function MerchantOnboardingPage() {
           setSubmitting(false);
         }
       } else {
+        await saveOnboardingCheckpoint({
+          flowType: 'ONBOARD', stage: 'DOCUMENTS', orgId: createdOrgId || activeOrgId,
+          resourceIds: {
+            organizationId: createdOrgId || activeOrgId || undefined,
+            storeId: createdStoreId || undefined,
+            warehouseId: createdWarehouseId || undefined,
+          },
+          operationKeys: checkpointOperationKeys,
+        });
         setCurrentStep(2);
       }
     } else if (currentStep === 2) {
@@ -166,13 +236,22 @@ export default function MerchantOnboardingPage() {
                 existing.fileSize === doc.fileSize,
             );
             if (alreadyRegistered) continue;
-            const { uploadUrl, storageKey } = await presignDocumentUpload({
+            const uploadKey = await createDocumentUploadIdempotencyKey({
+              file: doc.file,
+              docType: doc.docType,
+              orgId: createdOrgId,
+              storeId: createdStoreId,
+            });
+            const intent = await presignDocumentUpload({
               orgId: createdOrgId,
               storeId: createdStoreId,
               fileName: doc.fileName,
               mimeType: doc.mimeType,
               fileSize: doc.fileSize,
-            });
+            }, uploadKey);
+            if (intent.alreadyFinalized) continue;
+            if (!intent.uploadUrl) throw new Error('Document upload intent is already being finalized. Retry shortly.');
+            const { uploadUrl, storageKey } = intent;
             const upload = await fetch(uploadUrl, {
               method: 'PUT', body: doc.file, headers: { 'Content-Type': doc.mimeType },
             });
@@ -182,6 +261,15 @@ export default function MerchantOnboardingPage() {
               fileName: doc.fileName, mimeType: doc.mimeType, fileSize: doc.fileSize, storageKey,
             });
           }
+          await saveOnboardingCheckpoint({
+            flowType: 'ONBOARD', stage: 'REVIEW', orgId: createdOrgId || activeOrgId,
+            resourceIds: {
+              organizationId: createdOrgId || activeOrgId || undefined,
+              storeId: createdStoreId || undefined,
+              warehouseId: createdWarehouseId || undefined,
+            },
+            operationKeys: checkpointOperationKeys,
+          });
           setCurrentStep(3);
         } catch (err: any) {
           setError(err.message || 'Failed to register documents');
@@ -190,6 +278,15 @@ export default function MerchantOnboardingPage() {
           setSubmitting(false);
         }
       } else {
+        await saveOnboardingCheckpoint({
+          flowType: 'ONBOARD', stage: 'REVIEW', orgId: createdOrgId || activeOrgId,
+          resourceIds: {
+            organizationId: createdOrgId || activeOrgId || undefined,
+            storeId: createdStoreId || undefined,
+            warehouseId: createdWarehouseId || undefined,
+          },
+          operationKeys: checkpointOperationKeys,
+        });
         setCurrentStep(3);
       }
     }
@@ -208,6 +305,15 @@ export default function MerchantOnboardingPage() {
           ['SUBMITTED', 'UNDER_REVIEW'].includes(request.status),
       );
       if (!pendingRequest) await submitVerification(createdStoreId);
+      await saveOnboardingCheckpoint({
+        flowType: 'ONBOARD', stage: 'SUBMITTED', orgId: createdOrgId,
+        resourceIds: {
+          organizationId: createdOrgId || undefined,
+          storeId: createdStoreId,
+          warehouseId: createdWarehouseId || undefined,
+        },
+        operationKeys,
+      });
       router.push('/merchant/success');
     } catch (err: any) {
       setError(err.message || 'Failed to submit for verification');

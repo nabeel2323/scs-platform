@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, UseInterceptors, Req, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, UseInterceptors, Req, Headers, ParseUUIDPipe } from '@nestjs/common';
 import { IdentityService } from './identity.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -65,8 +65,11 @@ export class OrganizationsController {
   async createOrg(
     @CurrentUser() user: JwtPayload,
     @Body() body: CreateOrganizationDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.identityService.createOrg(body, user.sub);
+    return idempotencyKey
+      ? this.identityService.createOrg(body, user.sub, idempotencyKey)
+      : this.identityService.createOrg(body, user.sub);
   }
 
   @Post('join')

@@ -1260,29 +1260,61 @@ export class IdentityService {
   async createOrg(
     data: { name: string; type: string; country: string; legalName?: string; taxId?: string },
     creatorId: string,
+    idempotencyKey?: string,
   ) {
-    const orgId = crypto.randomUUID();
-    const inviteCode = await this.generateInviteCode();
-    const ownerRole = await this.db.db.query.roles.findFirst({
-      where: eq(roles.key, 'MERCHANT_OWNER'),
-    });
+    const key = idempotencyKey?.trim();
+    if (key && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+      throw new BadRequestException('Idempotency-Key must be a UUID');
+    }
+    const orgId = key || crypto.randomUUID();
+    const ownerRole = await this.db.db.query.roles.findFirst({ where: eq(roles.key, 'MERCHANT_OWNER') });
     if (!ownerRole) throw new NotFoundException('Merchant owner role is not configured');
 
-    // Organization and initial owner membership must commit atomically.
-    await this.db.db.transaction(async (tx) => {
-      await tx.insert(organizations).values({
-        id: orgId, type: data.type, name: data.name,
-        legalName: data.legalName ?? null, taxId: data.taxId ?? null,
-        country: data.country, verificationStatus: 'PENDING', inviteCode,
+    const replay = async () => {
+      const existing = await this.db.db.query.organizations.findFirst({ where: eq(organizations.id, orgId) });
+      if (!existing) return null;
+      const membership = await this.db.db.query.organizationMembers.findFirst({
+        where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, creatorId)),
       });
-      await tx.insert(organizationMembers).values({
-        id: crypto.randomUUID(), orgId, userId: creatorId,
-        roleId: ownerRole.id, status: 'ACTIVE',
-      });
-    });
+      if (!membership || membership.status !== 'ACTIVE' || membership.roleId !== ownerRole.id) {
+        throw new ConflictException('Idempotency key is already associated with another organization operation');
+      }
+      if (existing.name !== data.name || existing.type !== data.type || existing.country !== data.country ||
+          existing.legalName !== (data.legalName ?? null) || existing.taxId !== (data.taxId ?? null)) {
+        throw new ConflictException('Idempotency key was reused with different organization details');
+      }
+      return existing;
+    };
 
-    // Keep the current session alive for switchOrg to rotate the token and
-    // deny-list the previous access-token JTI.
+    if (key) {
+      const existing = await replay();
+      if (existing) return existing;
+    }
+
+    const inviteCode = await this.generateInviteCode();
+    try {
+      // The resource ID is derived from the caller's persisted operation key.
+      // The organization and owner membership still commit atomically.
+      await this.db.db.transaction(async (tx) => {
+        await tx.insert(organizations).values({
+          id: orgId, type: data.type, name: data.name,
+          legalName: data.legalName ?? null, taxId: data.taxId ?? null,
+          country: data.country, verificationStatus: 'PENDING', inviteCode,
+        });
+        await tx.insert(organizationMembers).values({
+          id: crypto.randomUUID(), orgId, userId: creatorId,
+          roleId: ownerRole.id, status: 'ACTIVE',
+        });
+      });
+    } catch (error) {
+      // A concurrent request with the same key may have committed first.
+      if (key) {
+        const existing = await replay();
+        if (existing) return existing;
+      }
+      throw error;
+    }
+
     return this.getOrg(orgId);
   }
 

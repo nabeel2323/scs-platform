@@ -14,6 +14,7 @@ import {
   fetchOrgDocuments,
   presignDocumentDownload,
   presignDocumentUpload,
+  createDocumentUploadIdempotencyKey,
   registerDocument,
   resolveDocumentMimeType,
   fetchOrgVerifications,
@@ -533,13 +534,26 @@ export default function MerchantOrganizationPage() {
     setSavedMsg('');
     try {
       const mimeType = resolveDocumentMimeType(uploadFile);
-      // 1. Get a presigned URL using the validated extension/MIME contract.
-      const { uploadUrl, storageKey } = await presignDocumentUpload({
+      // Stable file identity lets the API resume an interrupted upload intent.
+      const uploadKey = await createDocumentUploadIdempotencyKey({
+        file: uploadFile, docType: uploadDocType, orgId: org.id,
+      });
+      const intent = await presignDocumentUpload({
         orgId: org.id,
         fileName: uploadFile.name,
         mimeType,
         fileSize: uploadFile.size,
-      });
+      }, uploadKey);
+      if (intent.alreadyFinalized) {
+        await loadDocuments(org.id);
+        setUploadFile(null);
+        setUploadOpen(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        setSavedMsg('This document was already uploaded successfully');
+        return;
+      }
+      if (!intent.uploadUrl) throw new Error('Document upload intent is already being finalized. Retry shortly.');
+      const { uploadUrl, storageKey } = intent;
       // 2. PUT file bytes directly to S3.
       const putRes = await fetch(uploadUrl, {
         method: 'PUT',

@@ -33,6 +33,19 @@ describe('MerchantController store detail access', () => {
     expect(merchantService.createStore).not.toHaveBeenCalled();
   });
 
+  it('passes a supplied idempotency key to store creation', async () => {
+    const merchantService = { createStore: vi.fn().mockResolvedValue({ id: 'store-a' }) };
+    const controller = new MerchantController(merchantService as any, {} as any, {} as any);
+    await expect(controller.createStore(
+      { sub: 'merchant-a', activeOrg: 'org-a' } as any,
+      { orgId: 'org-a', displayName: 'Store A' } as any,
+      '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c04',
+    )).resolves.toEqual({ id: 'store-a' });
+    expect(merchantService.createStore).toHaveBeenCalledWith(
+      { orgId: 'org-a', displayName: 'Store A' }, 'merchant-a', '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c04',
+    );
+  });
+
   it('creates a store only under the active tenant', async () => {
     const merchantService = { createStore: vi.fn().mockResolvedValue({ id: 'store-a' }) };
     const controller = new MerchantController(merchantService as any, {} as any, {} as any);

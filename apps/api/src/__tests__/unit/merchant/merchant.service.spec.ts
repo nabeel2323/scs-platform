@@ -502,3 +502,98 @@ describe('MerchantService.createStore', () => {
     expect(outbox.publish).toHaveBeenCalledOnce();
   });
 });
+
+describe('MerchantService onboarding create idempotency', () => {
+  it('replays store creation only for the same owner and matching payload', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c02';
+    const existingStore = {
+      id: key, orgId: 'org-1', displayName: 'Example Store', description: null,
+      logoUrl: null, coverUrl: null, currency: 'SAR', timezone: 'Asia/Riyadh',
+      locale: 'ar', address: {},
+    };
+    const transaction = vi.fn();
+    const db = { db: {
+      transaction,
+      query: {
+        organizations: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
+        organizationMembers: { findFirst: vi.fn().mockResolvedValue({ status: 'ACTIVE' }) },
+        stores: { findFirst: vi.fn().mockResolvedValue(existingStore) },
+        storeMembers: { findFirst: vi.fn().mockResolvedValue({ status: 'ACTIVE', role: 'OWNER' }) },
+      },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    await expect(service.createStore({ orgId: 'org-1', displayName: 'Example Store' }, 'user-1', key))
+      .resolves.toEqual(existingStore);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('replays warehouse creation only for the same store and matching payload', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c03';
+    const existingStore = { id: 'store-1', orgId: 'org-1' };
+    const existingWarehouse = {
+      id: key, storeId: 'store-1', name: 'Main Warehouse', address: {},
+      managerName: null, managerPhone: null, status: 'ACTIVE',
+    };
+    const transaction = vi.fn();
+    const db = { db: {
+      transaction,
+      query: {
+        stores: { findFirst: vi.fn().mockResolvedValue(existingStore) },
+        warehouses: { findFirst: vi.fn().mockResolvedValue(existingWarehouse) },
+      },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    await expect(service.createWarehouse('store-1', { name: 'Main Warehouse' }, key))
+      .resolves.toEqual(existingWarehouse);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('MerchantService document upload intent idempotency', () => {
+  it('reuses the same actor-scoped staging intent for an identical file retry', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c05';
+    const input = {
+      orgId: 'org-1', storeId: 'store-1', fileName: 'certificate.pdf',
+      mimeType: 'application/pdf', fileSize: 1024,
+    };
+    const existing = {
+      id: key, ...input, uploadedBy: 'user-1',
+      stagingKey: 'quarantine/docs/org-1/store-1/upload-key',
+      status: 'UPLOADING', documentId: null,
+    };
+    const insert = vi.fn();
+    const db = { db: {
+      insert,
+      query: { documentUploadIntents: { findFirst: vi.fn().mockResolvedValue(existing) } },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    (service as any).runWithDocumentActor = (_caller: unknown, operation: () => Promise<unknown>) => operation();
+    (service as any).assertDocumentUploadScope = vi.fn().mockResolvedValue(undefined);
+
+    await expect(service.createDocumentUploadIntent(input, { sub: 'user-1', role: 'MERCHANT_OWNER', activeOrg: 'org-1' }, key))
+      .resolves.toEqual({ id: key, storageKey: existing.stagingKey });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a document idempotency key reused across actors or file metadata', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c05';
+    const existing = {
+      id: key, orgId: 'org-1', storeId: 'store-1', fileName: 'other.pdf',
+      mimeType: 'application/pdf', fileSize: 1024, uploadedBy: 'user-2',
+      stagingKey: 'quarantine/docs/org-1/store-1/upload-key', status: 'UPLOADING', documentId: null,
+    };
+    const db = { db: {
+      insert: vi.fn(),
+      query: { documentUploadIntents: { findFirst: vi.fn().mockResolvedValue(existing) } },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    (service as any).runWithDocumentActor = (_caller: unknown, operation: () => Promise<unknown>) => operation();
+    (service as any).assertDocumentUploadScope = vi.fn().mockResolvedValue(undefined);
+
+    await expect(service.createDocumentUploadIntent({
+      orgId: 'org-1', storeId: 'store-1', fileName: 'certificate.pdf',
+      mimeType: 'application/pdf', fileSize: 1024,
+    }, { sub: 'user-1', role: 'MERCHANT_OWNER', activeOrg: 'org-1' }, key))
+      .rejects.toThrow('Idempotency key was reused with different document details');
+  });
+});

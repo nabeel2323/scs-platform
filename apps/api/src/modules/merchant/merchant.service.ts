@@ -118,75 +118,72 @@ export class MerchantService {
 
   // ── Stores ─────────────────────────────────────────────────────
 
-  async createStore(input: CreateStoreInput, userId: string) {
-    // Ensure org exists and user is a member
-    const org = await this.db.db.query.organizations.findFirst({
-      where: eq(organizations.id, input.orgId),
-    });
+  async createStore(input: CreateStoreInput, userId: string, idempotencyKey?: string) {
+    const key = idempotencyKey?.trim();
+    if (key && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+      throw new BadRequestException('Idempotency-Key must be a UUID');
+    }
+    const org = await this.db.db.query.organizations.findFirst({ where: eq(organizations.id, input.orgId) });
     if (!org) throw new NotFoundException('Organization not found');
-
-    // Ownership guard: the permission check on the controller proves the caller
-    // holds merchant:stores:write for their *active* org, but the target orgId is
-    // supplied in the body. Verify an ACTIVE membership in that specific org so an
-    // owner of org A cannot create a store under org B (IDOR hardening, API-B6).
     const membership = await this.db.db.query.organizationMembers.findFirst({
-      where: and(
-        eq(organizationMembers.orgId, input.orgId),
-        eq(organizationMembers.userId, userId),
-      ),
+      where: and(eq(organizationMembers.orgId, input.orgId), eq(organizationMembers.userId, userId)),
     });
     if (!membership || membership.status !== 'ACTIVE') {
       throw new ForbiddenException('You are not an active member of this organization');
     }
 
+    const storeId = key || crypto.randomUUID();
+    const requestedAddress = input.address || {};
+    const replay = async () => {
+      const existing = await this.db.db.query.stores.findFirst({ where: eq(stores.id, storeId) });
+      if (!existing) return null;
+      const ownerMembership = await this.db.db.query.storeMembers.findFirst({
+        where: and(eq(storeMembers.storeId, storeId), eq(storeMembers.userId, userId)),
+      });
+      if (!ownerMembership || ownerMembership.status !== 'ACTIVE' || ownerMembership.role !== 'OWNER') {
+        throw new ConflictException('Idempotency key is already associated with another store operation');
+      }
+      const matches = existing.orgId === input.orgId && existing.displayName === input.displayName &&
+        existing.description === (input.description || null) && existing.logoUrl === (input.logoUrl || null) &&
+        existing.coverUrl === (input.coverUrl || null) && existing.currency === (input.currency || 'SAR') &&
+        existing.timezone === (input.timezone || 'Asia/Riyadh') && existing.locale === (input.locale || 'ar') &&
+        JSON.stringify(existing.address || {}) === JSON.stringify(requestedAddress) &&
+        (!input.slug || existing.slug === input.slug);
+      if (!matches) throw new ConflictException('Idempotency key was reused with different store details');
+      return existing;
+    };
+    if (key) {
+      const existing = await replay();
+      if (existing) return existing;
+    }
+
     const slug = input.slug || this.generateSlug(input.displayName);
+    const existingSlug = await this.db.db.query.stores.findFirst({ where: eq(stores.slug, slug) });
+    if (existingSlug) throw new ConflictException('Store slug already taken');
 
-    // Check slug uniqueness
-    const existing = await this.db.db.query.stores.findFirst({
-      where: eq(stores.slug, slug),
-    });
-    if (existing) throw new ConflictException('Store slug already taken');
-
-    const storeId = crypto.randomUUID();
-
-    // Store creation, initial OWNER membership and the creation event must be
-    // atomic. Without the membership row, the creator cannot manage members or
-    // use store-scoped merchant routes (which fail closed on store membership).
-    await this.db.db.transaction(async (tx) => {
-      await tx.insert(stores).values({
-        id: storeId,
-        orgId: input.orgId,
-        slug,
-        displayName: input.displayName,
-        description: input.description || null,
-        logoUrl: input.logoUrl || null,
-        coverUrl: input.coverUrl || null,
-        currency: input.currency || 'SAR',
-        timezone: input.timezone || 'Asia/Riyadh',
-        locale: input.locale || 'ar',
-        status: 'DRAFT',
-        verificationStatus: 'PENDING',
-        address: input.address || {},
-        metadata: {},
+    try {
+      await this.db.db.transaction(async (tx) => {
+        await tx.insert(stores).values({
+          id: storeId, orgId: input.orgId, slug, displayName: input.displayName,
+          description: input.description || null, logoUrl: input.logoUrl || null,
+          coverUrl: input.coverUrl || null, currency: input.currency || 'SAR',
+          timezone: input.timezone || 'Asia/Riyadh', locale: input.locale || 'ar',
+          status: 'DRAFT', verificationStatus: 'PENDING', address: requestedAddress, metadata: {},
+        });
+        await tx.insert(storeMembers).values({ storeId, userId, role: 'OWNER', status: 'ACTIVE' });
+        await this.outbox.publish(
+          'merchant.store.created', storeId,
+          { storeId, orgId: input.orgId, slug, displayName: input.displayName },
+          { userId }, null, tx,
+        );
       });
-
-      await tx.insert(storeMembers).values({
-        storeId,
-        userId,
-        role: 'OWNER',
-        status: 'ACTIVE',
-      });
-
-      await this.outbox.publish(
-        'merchant.store.created',
-        storeId,
-        { storeId, orgId: input.orgId, slug, displayName: input.displayName },
-        { userId },
-        null,
-        tx,
-      );
-    });
-
+    } catch (error) {
+      if (key) {
+        const existing = await replay();
+        if (existing) return existing;
+      }
+      throw error;
+    }
     return this.getStore(storeId);
   }
 
@@ -442,20 +439,41 @@ export class MerchantService {
 
   // ── Warehouses ─────────────────────────────────────────────────
 
-  async createWarehouse(storeId: string, input: CreateWarehouseInput) {
-    await this.getStore(storeId); // ensure store exists
-
-    const warehouseId = crypto.randomUUID();
-    await this.db.db.insert(warehouses).values({
-      id: warehouseId,
-      storeId,
-      name: input.name,
-      address: input.address || {},
-      managerName: input.managerName || null,
-      managerPhone: input.managerPhone || null,
-      status: 'ACTIVE',
-    });
-
+  async createWarehouse(storeId: string, input: CreateWarehouseInput, idempotencyKey?: string) {
+    const key = idempotencyKey?.trim();
+    if (key && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+      throw new BadRequestException('Idempotency-Key must be a UUID');
+    }
+    await this.getStore(storeId);
+    const warehouseId = key || crypto.randomUUID();
+    const requestedAddress = input.address || {};
+    const replay = async () => {
+      const existing = await this.db.db.query.warehouses.findFirst({ where: eq(warehouses.id, warehouseId) });
+      if (!existing) return null;
+      const matches = existing.storeId === storeId && existing.name === input.name &&
+        JSON.stringify(existing.address || {}) === JSON.stringify(requestedAddress) &&
+        existing.managerName === (input.managerName || null) && existing.managerPhone === (input.managerPhone || null);
+      if (!matches) throw new ConflictException('Idempotency key was reused with different warehouse details');
+      return existing;
+    };
+    if (key) {
+      const existing = await replay();
+      if (existing) return existing;
+    }
+    try {
+      await this.db.db.transaction(async (tx) => {
+        await tx.insert(warehouses).values({
+          id: warehouseId, storeId, name: input.name, address: requestedAddress,
+          managerName: input.managerName || null, managerPhone: input.managerPhone || null, status: 'ACTIVE',
+        });
+      });
+    } catch (error) {
+      if (key) {
+        const existing = await replay();
+        if (existing) return existing;
+      }
+      throw error;
+    }
     return this.getWarehouse(warehouseId);
   }
 
@@ -490,15 +508,56 @@ export class MerchantService {
 
   // ── Documents ──────────────────────────────────────────────────
 
-  async createDocumentUploadIntent(input: { orgId: string; storeId?: string; fileName: string; mimeType: string; fileSize: number }, caller: CallerContext) {
+  async createDocumentUploadIntent(
+    input: { orgId: string; storeId?: string; fileName: string; mimeType: string; fileSize: number },
+    caller: CallerContext,
+    idempotencyKey?: string,
+  ): Promise<{ id: string; storageKey: string; alreadyFinalized?: boolean }> {
+    const key = idempotencyKey?.trim();
+    if (key && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+      throw new BadRequestException('Idempotency-Key must be a UUID');
+    }
     await this.runWithDocumentActor(caller, () => this.assertDocumentUploadScope(input, caller));
-    const id = crypto.randomUUID(), safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 180) || 'document';
-    const scope = input.storeId || 'org', stagingKey = `quarantine/docs/${input.orgId}/${scope}/${id}`;
+    const id = key || crypto.randomUUID();
+    const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 180) || 'document';
+    const scope = input.storeId || 'org';
+    const stagingKey = `quarantine/docs/${input.orgId}/${scope}/${id}`;
     const finalStorageKey = `docs/${input.orgId}/${scope}/${id}/${safeName}`;
-    await this.runWithDocumentActor(caller, async () => this.db.db.insert(documentUploadIntents).values({
-      id, orgId: input.orgId, storeId: input.storeId || null, uploadedBy: caller.sub, stagingKey,
-      finalStorageKey, fileName: input.fileName, mimeType: input.mimeType, fileSize: input.fileSize, status: 'UPLOADING',
-    }));
+    const findExisting = () => this.runWithDocumentActor(caller, () =>
+      this.db.db.query.documentUploadIntents.findFirst({ where: eq(documentUploadIntents.id, id) }),
+    );
+    const replay = async () => {
+      const existing = await findExisting();
+      if (!existing) return null;
+      if (existing.orgId !== input.orgId || existing.storeId !== (input.storeId || null) ||
+          existing.uploadedBy !== caller.sub || existing.fileName !== input.fileName ||
+          existing.mimeType !== input.mimeType || existing.fileSize !== input.fileSize) {
+        throw new ConflictException('Idempotency key was reused with different document details');
+      }
+      if (['FINALIZED', 'CLEANUP_PENDING', 'CLEANING'].includes(existing.status) && existing.documentId) {
+        return { id: existing.id, storageKey: existing.stagingKey, alreadyFinalized: true };
+      }
+      if (existing.status === 'FINALIZING') {
+        throw new ConflictException('Document upload is already being finalized; retry shortly');
+      }
+      return { id: existing.id, storageKey: existing.stagingKey };
+    };
+    if (key) {
+      const existing = await replay();
+      if (existing) return existing;
+    }
+    try {
+      await this.runWithDocumentActor(caller, async () => this.db.db.insert(documentUploadIntents).values({
+        id, orgId: input.orgId, storeId: input.storeId || null, uploadedBy: caller.sub, stagingKey,
+        finalStorageKey, fileName: input.fileName, mimeType: input.mimeType, fileSize: input.fileSize, status: 'UPLOADING',
+      }));
+    } catch (error) {
+      if (key) {
+        const existing = await replay();
+        if (existing) return existing;
+      }
+      throw error;
+    }
     return { id, storageKey: stagingKey };
   }
 

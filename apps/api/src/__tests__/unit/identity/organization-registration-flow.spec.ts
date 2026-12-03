@@ -63,6 +63,39 @@ describe('IdentityService organization registration lifecycle', () => {
     await expect(service.createOrg({ name: 'Example', type: 'WHOLESALER', country: 'SA' }, 'user-1')).rejects.toThrow('Merchant owner role is not configured');
     expect(transaction).not.toHaveBeenCalled();
   });
+  it('replays an organization create when the same owner, key and payload are retried', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c01';
+    const existing = { id: key, name: 'Example', type: 'WHOLESALER', country: 'SA', legalName: null, taxId: null };
+    const db = { db: {
+      transaction: vi.fn(),
+      query: {
+        roles: { findFirst: vi.fn().mockResolvedValue({ id: 'owner-role' }) },
+        organizations: { findFirst: vi.fn().mockResolvedValue(existing) },
+        organizationMembers: { findFirst: vi.fn().mockResolvedValue({ status: 'ACTIVE', roleId: 'owner-role' }) },
+      },
+    }};
+    const service = new IdentityService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    await expect(service.createOrg({ name: 'Example', type: 'WHOLESALER', country: 'SA' }, 'user-1', key))
+      .resolves.toEqual(existing);
+    expect(db.db.transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects reuse of an organization idempotency key with changed payload', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c01';
+    const db = { db: {
+      transaction: vi.fn(),
+      query: {
+        roles: { findFirst: vi.fn().mockResolvedValue({ id: 'owner-role' }) },
+        organizations: { findFirst: vi.fn().mockResolvedValue({ id: key, name: 'Original', type: 'WHOLESALER', country: 'SA', legalName: null, taxId: null }) },
+        organizationMembers: { findFirst: vi.fn().mockResolvedValue({ status: 'ACTIVE', roleId: 'owner-role' }) },
+      },
+    }};
+    const service = new IdentityService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    await expect(service.createOrg({ name: 'Changed', type: 'WHOLESALER', country: 'SA' }, 'user-1', key))
+      .rejects.toThrow('Idempotency key was reused with different organization details');
+    expect(db.db.transaction).not.toHaveBeenCalled();
+  });
+
   it('joins an active organization without revoking the current session for switchOrg', async () => {
     const org = { id: 'org-1', name: 'Example', isActive: true };
     const inserts: unknown[] = [];

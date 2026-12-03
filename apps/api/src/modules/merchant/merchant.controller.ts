@@ -7,6 +7,7 @@ import {
   Param,
   Body,
   Query,
+  Headers,
   HttpCode,
   HttpStatus,
   UseGuards,
@@ -76,11 +77,17 @@ export class MerchantController {
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
-  async createStore(@CurrentUser() user: JwtPayload, @Body() input: CreateStoreDto) {
+  async createStore(
+    @CurrentUser() user: JwtPayload,
+    @Body() input: CreateStoreDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
     if (!user.activeOrg || input.orgId !== user.activeOrg) {
       throw new ForbiddenException('Store must be created under the active organization');
     }
-    return this.merchantService.createStore(input, user.sub);
+    return idempotencyKey
+      ? this.merchantService.createStore(input, user.sub, idempotencyKey)
+      : this.merchantService.createStore(input, user.sub);
   }
 
   @Get('stores')
@@ -176,9 +183,12 @@ export class MerchantController {
     @CurrentUser() user: JwtPayload,
     @Param('storeId') storeId: string,
     @Body() input: CreateWarehouseDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     await this.assertMerchantStoreAccess(user, storeId);
-    return this.merchantService.createWarehouse(storeId, input);
+    return idempotencyKey
+      ? this.merchantService.createWarehouse(storeId, input, idempotencyKey)
+      : this.merchantService.createWarehouse(storeId, input);
   }
 
   @Get('stores/:storeId/warehouses')
@@ -229,14 +239,25 @@ export class MerchantController {
   async presignDocumentUpload(
     @CurrentUser() user: JwtPayload,
     @Body() body: PresignDocumentUploadDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     if (!user.activeOrg || body.orgId !== user.activeOrg) {
       throw new ForbiddenException('Document organization must match the active organization');
     }
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
-    const intent = await this.merchantService.createDocumentUploadIntent(
-      { orgId: body.orgId, storeId: body.storeId, fileName: body.fileName, mimeType: body.mimeType, fileSize: body.fileSize }, caller,
-    );
+    const intent = await (idempotencyKey
+      ? this.merchantService.createDocumentUploadIntent(
+          { orgId: body.orgId, storeId: body.storeId, fileName: body.fileName, mimeType: body.mimeType, fileSize: body.fileSize },
+          caller,
+          idempotencyKey,
+        )
+      : this.merchantService.createDocumentUploadIntent(
+          { orgId: body.orgId, storeId: body.storeId, fileName: body.fileName, mimeType: body.mimeType, fileSize: body.fileSize },
+          caller,
+        ));
+    if (intent.alreadyFinalized) {
+      return { uploadUrl: null, storageKey: intent.storageKey, uploadId: intent.id, alreadyFinalized: true };
+    }
     const bucket = process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads';
     const uploadUrl = await this.storage.createPresignedPutUrl(bucket, intent.storageKey, body.mimeType, 900, body.fileSize);
     return { uploadUrl, storageKey: intent.storageKey, uploadId: intent.id };

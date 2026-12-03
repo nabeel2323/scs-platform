@@ -16,8 +16,11 @@ import {
   createWarehouse,
   registerDocument,
   presignDocumentUpload,
+  createDocumentUploadIdempotencyKey,
   resolveDocumentMimeType,
   submitVerification,
+  fetchOnboardingCheckpoint,
+  saveOnboardingCheckpoint,
   type UserProfile,
 } from '../../../lib/api';
 import { getUser, switchOrg } from '../../../lib/auth';
@@ -88,6 +91,8 @@ export default function MerchantRegistrationPage() {
   // Created IDs (set during submission flow)
   const [createdOrgId, setCreatedOrgId] = useState<string | null>(null);
   const [createdStoreId, setCreatedStoreId] = useState<string | null>(null);
+  const [createdWarehouseId, setCreatedWarehouseId] = useState<string | null>(null);
+  const [operationKeys, setOperationKeys] = useState<{ organization?: string; store?: string; warehouse?: string }>({});
 
   // Org step: create a new org or join an existing one via invite code
   const [orgMode, setOrgMode] = useState<'create' | 'join'>('create');
@@ -111,6 +116,27 @@ export default function MerchantRegistrationPage() {
               : '',
         );
         setEmail(p.email || '');
+        // Resume only non-sensitive workflow metadata. Form fields and file bytes
+        // are intentionally not persisted; users re-enter them after a restart.
+        try {
+          const checkpoint = await fetchOnboardingCheckpoint('REGISTER');
+          const ids = checkpoint.resourceIds || {};
+          const orgId = checkpoint.orgId || ids.organizationId || null;
+          setCreatedOrgId(orgId);
+          setCreatedStoreId(ids.storeId || null);
+          setCreatedWarehouseId(ids.warehouseId || null);
+          setOperationKeys(checkpoint.operationKeys || {});
+          const stepByStage: Record<string, number> = {
+            PROFILE: 0, BUSINESS: 1, STORE: 2, WAREHOUSE: 2,
+            DOCUMENTS: 3, REVIEW: 4, SUBMITTED: 4,
+          };
+          setCurrentStep(stepByStage[checkpoint.stage] ?? 0);
+          if (orgId && p.activeOrgId !== orgId) {
+            try { await switchOrg(orgId); } catch { /* retain checkpoint; user can switch org and retry */ }
+          }
+        } catch {
+          // Checkpoint recovery is best-effort; normal registration remains available.
+        }
       } catch {
         // If profile fetch fails, user might not be logged in
         router.push('/auth/login');
@@ -148,6 +174,7 @@ export default function MerchantRegistrationPage() {
 
   async function handleNext() {
     setError(null);
+    let checkpointOperationKeys = operationKeys;
 
     if (currentStep === 0) {
       // Update profile
@@ -160,6 +187,15 @@ export default function MerchantRegistrationPage() {
         await updateProfile({
           fullName: fullName.trim(),
           email: email.trim() || undefined,
+        });
+        await saveOnboardingCheckpoint({
+          flowType: 'REGISTER', stage: 'BUSINESS', orgId: createdOrgId,
+          operationKeys: checkpointOperationKeys,
+          resourceIds: {
+            ...(createdOrgId ? { organizationId: createdOrgId } : {}),
+            ...(createdStoreId ? { storeId: createdStoreId } : {}),
+            ...(createdWarehouseId ? { warehouseId: createdWarehouseId } : {}),
+          },
         });
         setCurrentStep(1);
       } catch (err: any) {
@@ -195,18 +231,31 @@ export default function MerchantRegistrationPage() {
       }
       setSubmitting(true);
       try {
+        const organizationKey = checkpointOperationKeys.organization || crypto.randomUUID();
+        const nextOperationKeys = { ...checkpointOperationKeys, organization: organizationKey };
+        checkpointOperationKeys = nextOperationKeys;
+        await saveOnboardingCheckpoint({
+          flowType: 'REGISTER', stage: 'BUSINESS',
+          operationKeys: nextOperationKeys,
+        });
+        setOperationKeys(nextOperationKeys);
         const org = await createOrganization({
           name: orgName.trim(),
           type: orgType,
           country,
           legalName: legalName.trim() || undefined,
           taxId: taxId.trim() || undefined,
-        });
+        }, organizationKey);
         setCreatedOrgId(org.id);
         // The JWT issued at login predates this org, so it carries no merchant
         // permissions. Re-issue it for the new org (MERCHANT_OWNER) so the gated
         // store/warehouse/document/verification writes below are authorized (API-B6).
         await switchOrg(org.id);
+        await saveOnboardingCheckpoint({
+          flowType: 'REGISTER', stage: 'STORE', orgId: org.id,
+          resourceIds: { organizationId: org.id },
+          operationKeys: checkpointOperationKeys,
+        });
         setCurrentStep(2);
       } catch (err: any) {
         setError(err.message || 'Failed to create organization');
@@ -227,33 +276,67 @@ export default function MerchantRegistrationPage() {
       try {
         // Reuse the store if a later step failed after creation. This prevents
         // the deterministic duplicate-store path when warehouse creation fails.
-        const store = createdStoreId
-          ? await fetchStore(createdStoreId)
-          : await createStore({
-              orgId: createdOrgId,
-              displayName: displayName.trim(),
-              description: description.trim() || undefined,
-              currency,
-              locale,
-              address: city ? { city } : undefined,
-            });
+        let store = createdStoreId ? await fetchStore(createdStoreId) : null;
+        if (!store) {
+          const storeKey = checkpointOperationKeys.store || crypto.randomUUID();
+          const nextOperationKeys = { ...checkpointOperationKeys, store: storeKey };
+          checkpointOperationKeys = nextOperationKeys;
+          await saveOnboardingCheckpoint({
+            flowType: 'REGISTER', stage: 'STORE', orgId: createdOrgId,
+            resourceIds: { organizationId: createdOrgId },
+            operationKeys: nextOperationKeys,
+          });
+          setOperationKeys(nextOperationKeys);
+          store = await createStore({
+            orgId: createdOrgId,
+            displayName: displayName.trim(),
+            description: description.trim() || undefined,
+            currency,
+            locale,
+            address: city ? { city } : undefined,
+          }, storeKey);
+        }
         if (!createdStoreId) setCreatedStoreId(store.id);
 
         // A warehouse request may have committed even if its response was lost.
         // Reconcile the store's authoritative warehouse list before retrying.
+        let warehouseId = createdWarehouseId;
         if (warehouseName.trim()) {
           const existingWarehouses = await fetchWarehouses(store.id);
           const alreadyCreated = existingWarehouses.some(
             (warehouse) => warehouse.name.trim() === warehouseName.trim(),
           );
           if (!alreadyCreated) {
-            await createWarehouse(store.id, {
+            const warehouseKey = checkpointOperationKeys.warehouse || crypto.randomUUID();
+            const nextOperationKeys = { ...checkpointOperationKeys, warehouse: warehouseKey };
+            checkpointOperationKeys = nextOperationKeys;
+            await saveOnboardingCheckpoint({
+              flowType: 'REGISTER', stage: 'WAREHOUSE', orgId: createdOrgId,
+              resourceIds: { organizationId: createdOrgId, storeId: store.id },
+              operationKeys: nextOperationKeys,
+            });
+            setOperationKeys(nextOperationKeys);
+            const warehouse = await createWarehouse(store.id, {
               name: warehouseName.trim(),
               address: warehouseCity ? { city: warehouseCity } : undefined,
               managerName: managerName.trim() || undefined,
-            });
+            }, warehouseKey);
+            warehouseId = warehouse.id;
+            setCreatedWarehouseId(warehouse.id);
+          } else {
+            const warehouse = existingWarehouses.find((item) => item.name.trim() === warehouseName.trim());
+            if (warehouse) { warehouseId = warehouse.id; setCreatedWarehouseId(warehouse.id); }
           }
         }
+        await saveOnboardingCheckpoint({
+          flowType: 'REGISTER', stage: 'DOCUMENTS', orgId: createdOrgId,
+          resourceIds: {
+            organizationId: createdOrgId,
+            storeId: store.id,
+            ...(warehouseId ? { warehouseId } : {}),
+          },
+          operationKeys: checkpointOperationKeys,
+        });
         setCurrentStep(3);
       } catch (err: any) {
         setError(err.message || 'Failed to create store');
@@ -278,13 +361,22 @@ export default function MerchantRegistrationPage() {
             );
             if (alreadyRegistered) continue;
             // Upload the real bytes to quarantine first, then finalize server-side.
-            const { uploadUrl, storageKey } = await presignDocumentUpload({
+            const uploadKey = await createDocumentUploadIdempotencyKey({
+              file: doc.file,
+              docType: doc.docType,
+              orgId: createdOrgId,
+              storeId: createdStoreId,
+            });
+            const intent = await presignDocumentUpload({
               orgId: createdOrgId,
               storeId: createdStoreId,
               fileName: doc.fileName,
               mimeType: doc.mimeType,
               fileSize: doc.fileSize,
-            });
+            }, uploadKey);
+            if (intent.alreadyFinalized) continue;
+            if (!intent.uploadUrl) throw new Error('Document upload intent is already being finalized. Retry shortly.');
+            const { uploadUrl, storageKey } = intent;
             // PUT bytes to object storage — fail early so we never register
             // metadata pointing at a non-existent object (NoSuchKey on download).
             const putRes = await fetch(uploadUrl, {
@@ -312,6 +404,15 @@ export default function MerchantRegistrationPage() {
           setSubmitting(false);
         }
       }
+      await saveOnboardingCheckpoint({
+        flowType: 'REGISTER', stage: 'REVIEW', orgId: createdOrgId,
+        resourceIds: {
+          organizationId: createdOrgId || undefined,
+          storeId: createdStoreId || undefined,
+          warehouseId: createdWarehouseId || undefined,
+        },
+        operationKeys: checkpointOperationKeys,
+      });
       setCurrentStep(4);
     }
   }
@@ -330,6 +431,15 @@ export default function MerchantRegistrationPage() {
           ['SUBMITTED', 'UNDER_REVIEW'].includes(request.status),
       );
       if (!pendingRequest) await submitVerification(createdStoreId);
+      await saveOnboardingCheckpoint({
+        flowType: 'REGISTER', stage: 'SUBMITTED', orgId: createdOrgId,
+        resourceIds: {
+          organizationId: createdOrgId,
+          storeId: createdStoreId,
+          warehouseId: createdWarehouseId || undefined,
+        },
+        operationKeys,
+      });
       router.push('/merchant/success');
     } catch (err: any) {
       setError(err.message || 'Failed to submit for verification');
