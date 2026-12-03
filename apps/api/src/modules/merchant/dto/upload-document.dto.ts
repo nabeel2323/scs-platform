@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const DOCUMENT_TYPES = ['COMMERCIAL_REG', 'TAX_CERT', 'BANK_LETTER', 'NATIONAL_ID'];
 const DOCUMENT_MIME_TYPES = [
@@ -30,6 +30,7 @@ export class UploadDocumentDto {
 
   @IsInt()
   @Min(1)
+  @Max(10 * 1024 * 1024)
   fileSize!: number;
 
   @IsString()
