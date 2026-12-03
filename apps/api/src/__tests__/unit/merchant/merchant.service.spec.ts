@@ -597,3 +597,60 @@ describe('MerchantService document upload intent idempotency', () => {
       .rejects.toThrow('Idempotency key was reused with different document details');
   });
 });
+
+
+describe('MerchantService cleaned document upload intent recovery', () => {
+  const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c06';
+  const input = {
+    orgId: 'org-1', storeId: 'store-1', fileName: 'certificate.pdf',
+    mimeType: 'application/pdf', fileSize: 1024,
+  };
+  const caller = { sub: 'user-1', role: 'MERCHANT_OWNER', activeOrg: 'org-1' };
+
+  it('reopens a fully cleaned, unregistered intent with the same deterministic key', async () => {
+    const existing = {
+      id: key, ...input, uploadedBy: caller.sub, stagingKey: 'quarantine/docs/org-1/store-1/retry',
+      finalStorageKey: 'docs/org-1/store-1/retry/certificate.pdf', status: 'CLEANED',
+      documentId: null, attemptCount: 4,
+    };
+    const returning = vi.fn().mockResolvedValue([{ id: key }]);
+    const where = vi.fn().mockReturnValue({ returning });
+    const set = vi.fn().mockReturnValue({ where });
+    const update = vi.fn().mockReturnValue({ set });
+    const db = { db: {
+      update,
+      query: { documentUploadIntents: { findFirst: vi.fn().mockResolvedValue(existing) } },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    (service as any).runWithDocumentActor = (_caller: unknown, operation: () => Promise<unknown>) => operation();
+    (service as any).assertDocumentUploadScope = vi.fn().mockResolvedValue(undefined);
+
+    await expect(service.createDocumentUploadIntent(input, caller, key))
+      .resolves.toEqual({ id: key, storageKey: existing.stagingKey });
+    expect(update).toHaveBeenCalledOnce();
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'UPLOADING', attemptCount: 0, leaseOwner: null, leaseExpiresAt: null,
+      nextAttemptAt: null, cleanedAt: null, lastErrorCode: null,
+    }));
+  });
+
+  it('does not hand out a staging key while cleanup still owns the intent', async () => {
+    const existing = {
+      id: key, ...input, uploadedBy: caller.sub, stagingKey: 'quarantine/docs/org-1/store-1/retry',
+      finalStorageKey: 'docs/org-1/store-1/retry/certificate.pdf', status: 'CLEANING',
+      documentId: null,
+    };
+    const update = vi.fn();
+    const db = { db: {
+      update,
+      query: { documentUploadIntents: { findFirst: vi.fn().mockResolvedValue(existing) } },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    (service as any).runWithDocumentActor = (_caller: unknown, operation: () => Promise<unknown>) => operation();
+    (service as any).assertDocumentUploadScope = vi.fn().mockResolvedValue(undefined);
+
+    await expect(service.createDocumentUploadIntent(input, caller, key))
+      .rejects.toThrow('Document upload intent is being finalized or cleaned');
+    expect(update).not.toHaveBeenCalled();
+  });
+});

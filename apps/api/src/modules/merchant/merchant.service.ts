@@ -537,8 +537,30 @@ export class MerchantService {
       if (['FINALIZED', 'CLEANUP_PENDING', 'CLEANING'].includes(existing.status) && existing.documentId) {
         return { id: existing.id, storageKey: existing.stagingKey, alreadyFinalized: true };
       }
-      if (existing.status === 'FINALIZING') {
-        throw new ConflictException('Document upload is already being finalized; retry shortly');
+      if (['FINALIZING', 'CLEANUP_PENDING', 'CLEANING', 'FAILED'].includes(existing.status)) {
+        throw new ConflictException('Document upload intent is being finalized or cleaned; retry shortly');
+      }
+      if (existing.status === 'CLEANED' && !existing.documentId) {
+        // Cleanup has confirmed both server-owned objects are deleted. Re-open
+        // the same deterministic intent with a fresh retention clock. The
+        // compare-and-set prevents racing a cleanup worker or another retry.
+        const now = new Date();
+        const [reopened] = await this.runWithDocumentActor(caller, () =>
+          this.db.db.update(documentUploadIntents).set({
+            status: 'UPLOADING', attemptCount: 0, leaseOwner: null, leaseExpiresAt: null,
+            nextAttemptAt: null, cleanedAt: null, lastErrorCode: null, createdAt: now, updatedAt: now,
+          }).where(and(
+            eq(documentUploadIntents.id, existing.id),
+            eq(documentUploadIntents.status, 'CLEANED'),
+            isNull(documentUploadIntents.documentId),
+          )).returning({ id: documentUploadIntents.id }),
+        );
+        if (reopened) return { id: existing.id, storageKey: existing.stagingKey };
+        const latest = await findExisting();
+        if (latest?.status === 'UPLOADING' && !latest.documentId) {
+          return { id: latest.id, storageKey: latest.stagingKey };
+        }
+        throw new ConflictException('Document upload intent is being reconciled; retry shortly');
       }
       return { id: existing.id, storageKey: existing.stagingKey };
     };
