@@ -79,7 +79,7 @@ async function createStoreOrg(
     `+966${suffix.padStart(9, '0')}`,
   ]);
   await pool.query(
-    `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', $2, 'SA')`,
+    `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', $2, 'SA', 'VERIFIED')`,
     [orgId, `Org ${suffix}`],
   );
   await pool.query(

@@ -120,8 +120,8 @@ describe('M7.2.3-B.1 — PostgreSQL Integration', () => {
     const roleById = new Map(rolesRes.rows.map((r: any) => [r.key, r.id] as const));
 
     // 6. Create two orgs for tenant isolation testing
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'RETAILER', 'Org B', 'SA')`, [orgB]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'RETAILER', 'Org B', 'SA', 'VERIFIED')`, [orgB]);
 
     // 7. Users
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant A', '+966500000001')`, [merchantA]);
