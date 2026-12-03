@@ -2077,3 +2077,9 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Found an API/UI state mismatch: Admin correctly exposes review controls only for `SUBMITTED` and `UNDER_REVIEW`, but the API previously rejected only `APPROVED`/`REJECTED`, allowing a stale `REVISION` request to be approved or rejected later through a direct API call after a newer request had been submitted.
 - API review now accepts decisions only for `SUBMITTED`/`UNDER_REVIEW`; `REVISION` is treated as a completed decision for that request and receives `resolvedAt`. Merchant resubmission creates a new request; old revision requests remain immutable history and cannot mutate current store/organization status.
 - Added regression coverage for refusing decisions on all non-open statuses and for recording resolution time for REVISION. Exact-head CI is pending; PR #201 remains open/unmerged. No database or live environment changes were made.
+
+
+## 4 December 2026 — Verification evidence scope correction
+- Admin verification detail previously called the organization-wide document list, causing evidence from unrelated stores in the same organization to appear in an individual store's review. Labels disclosed the other store, but the review evidence panel was not request-scoped.
+- Added read-only `GET /v1/verification/:id/documents`, guarded by `admin:merchants:read`. It returns only organization-wide documents plus documents belonging to the request's store, with a safe metadata projection that excludes storage keys and presigned URLs. Existing organization detail retains the full organization document list. Reviewer-only download permission remains unchanged.
+- Admin verification detail now uses the request-scoped endpoint. Exact-head CI is pending; no DB/schema changes or live environment operations were performed.

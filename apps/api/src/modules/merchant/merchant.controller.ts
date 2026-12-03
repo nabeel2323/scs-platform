@@ -335,6 +335,14 @@ export class MerchantController {
     return this.merchantService.listVerificationsForOrg(orgId, user.sub);
   }
 
+  @Get('verification/:id/documents')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('admin:merchants:read')
+  async getVerificationDocuments(@Param('id') id: string) {
+    return this.merchantService.listVerificationDocuments(id);
+  }
+
   @Get('verification/:id')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard)

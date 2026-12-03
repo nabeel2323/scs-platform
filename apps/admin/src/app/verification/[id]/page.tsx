@@ -7,7 +7,7 @@ import { getUser } from '../../../lib/auth';
 import Link from 'next/link';
 import {
   fetchVerificationRequest,
-  fetchOrgDocuments,
+  fetchVerificationDocuments,
   reviewVerification,
   presignDocumentDownload,
   deactivateAdminOrganization,
@@ -76,7 +76,7 @@ export default function VerificationReviewPage() {
     setRequest(null);
     fetchVerificationRequest(requestId)
       .then(async (req) => {
-        const docs = await fetchOrgDocuments(req.orgId);
+        const docs = await fetchVerificationDocuments(req.id);
         if (current) {
           setRequest(req);
           setStore(req.store ?? null);

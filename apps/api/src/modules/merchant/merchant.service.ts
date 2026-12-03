@@ -941,6 +941,28 @@ export class MerchantService {
     return rows;
   }
 
+  async listVerificationDocuments(requestId: string) {
+    const request = await this.db.db.query.verificationRequests.findFirst({
+      where: eq(verificationRequests.id, requestId),
+      columns: { id: true, orgId: true, storeId: true },
+    });
+    if (!request) throw new NotFoundException('Verification request not found');
+    // Review evidence is limited to shared organization evidence plus this
+    // request's store. Other stores' private documents remain on org detail.
+    return this.db.db.query.businessDocuments.findMany({
+      where: and(
+        eq(businessDocuments.orgId, request.orgId),
+        or(eq(businessDocuments.storeId, request.storeId), isNull(businessDocuments.storeId)),
+      ),
+      columns: {
+        id: true, orgId: true, storeId: true, docType: true, fileName: true,
+        mimeType: true, fileSize: true, verificationStatus: true, uploadedBy: true,
+        reviewedBy: true, reviewedAt: true, rejectionReason: true, expiresAt: true, createdAt: true,
+      },
+      orderBy: [desc(businessDocuments.createdAt)],
+    });
+  }
+
   async getVerificationRequest(requestId: string) {
     const req = await this.db.db.query.verificationRequests.findFirst({
       where: eq(verificationRequests.id, requestId),

@@ -166,6 +166,12 @@ export async function fetchVerificationQueue(params?: {
   return res.json();
 }
 
+export async function fetchVerificationDocuments(id: string): Promise<BusinessDocument[]> {
+  const res = await authFetch(`${API_URL}/v1/verification/${id}/documents`);
+  if (!res.ok) throw new Error(`Failed to fetch verification evidence: ${res.status}`);
+  return res.json();
+}
+
 export async function fetchVerificationRequest(id: string): Promise<VerificationRequest> {
   const res = await authFetch(`${API_URL}/v1/verification/${id}`);
   if (!res.ok) throw new Error(`Failed to fetch verification request: ${res.status}`);
