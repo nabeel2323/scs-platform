@@ -73,6 +73,17 @@
 
 **Compatibility gate:** verify copy semantics, metadata behavior, checksum behavior and delete consistency against each supported S3-compatible provider (AWS S3, MinIO and Backblaze B2) in automated integration tests before enabling the new path. Do not claim immutability until only server credentials can write final keys and no client-signed URL targets them.
 
+## REG-024 — Organization-wide public eligibility
+
+**Adopted security decision**
+- Buyer-facing visibility and purchase eligibility require all four conditions: store status ACTIVE, store verificationStatus VERIFIED, owning organization isActive true, and organization verificationStatus VERIFIED.
+- Apply the same gate to public store lists/details, product lists/details/search, buyer-facing offer lists/rankings, saved-supplier discovery and checkout.
+- Enforce the eligibility check again inside the authoritative checkout transaction while locking the store/organization rows so a concurrent rejection/revision cannot race checkout.
+- When organization verification becomes IN_REVIEW, REJECTED or SUSPENDED, all of its stores and offers become unavailable to buyers immediately. Preserve store, product, offer, order and audit records; do not cascade-delete or automatically rewrite store-level historical statuses.
+- Submitting an additional store does not downgrade an already VERIFIED organization. A subsequent organization-level review decision is authoritative because organization legal documents are included in that review.
+
+**Implementation status:** confirmed gap; buyer-facing read/search/offer/checkout gates require a coordinated source/test batch. Do not mark complete until all public surfaces and transactional checkout are covered.
+
 ## Rollout and acceptance
 
 - Implement read/review permission separation and 10 MiB server-side size enforcement first, with unit/integration tests.
