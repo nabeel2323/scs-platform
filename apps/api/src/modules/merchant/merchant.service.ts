@@ -513,7 +513,7 @@ export class MerchantService {
         intent.mimeType !== input.mimeType || intent.fileSize !== input.fileSize) {
       throw new ForbiddenException('Document upload intent does not match this request');
     }
-    if (intent.status === 'FINALIZED' && intent.documentId) {
+    if (['FINALIZED', 'CLEANUP_PENDING', 'CLEANING'].includes(intent.status) && intent.documentId) {
       const doc = await this.runWithDocumentActor(caller, () => this.getDocument(intent.documentId!));
       const { storageKey: _key, storageUrl: _url, ...safe } = doc; return safe;
     }
@@ -529,7 +529,7 @@ export class MerchantService {
       .returning({ id: documentUploadIntents.id }));
     if (!claimed) {
       const current = await this.runWithDocumentActor(caller, () => this.db.db.query.documentUploadIntents.findFirst({ where: eq(documentUploadIntents.id, intent.id) }));
-      if (current?.status === 'FINALIZED' && current.documentId) {
+      if (current && ['FINALIZED', 'CLEANUP_PENDING', 'CLEANING'].includes(current.status) && current.documentId) {
         const doc = await this.runWithDocumentActor(caller, () => this.getDocument(current.documentId!));
         const { storageKey: _key, storageUrl: _url, ...safe } = doc; return safe;
       }
@@ -571,7 +571,12 @@ export class MerchantService {
           .where(eq(documentUploadIntents.id, intent.id));
         return newDocId;
       });
-      await this.storage.deleteObject(bucket, intent.stagingKey).catch(() => undefined);
+      const stagingDeleted = await this.storage.deleteObject(bucket, intent.stagingKey).then(() => true).catch(() => false);
+      if (!stagingDeleted) {
+        await this.runWithDocumentActor(caller, () => this.db.db.update(documentUploadIntents)
+          .set({ status: 'CLEANUP_PENDING', nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000), lastErrorCode: 'STAGING_CLEANUP_PENDING', updatedAt: new Date() })
+          .where(and(eq(documentUploadIntents.id, intent.id), eq(documentUploadIntents.status, 'FINALIZED'))));
+      }
       const doc = await this.runWithDocumentActor(caller, () => this.getDocument(finalizedDocId));
       const { storageKey: _key, storageUrl: _url, ...safe } = doc; return safe;
     } catch (error) {
@@ -602,7 +607,7 @@ export class MerchantService {
           SELECT id
           FROM business_document_upload_intents
           WHERE status IN ('UPLOADING', 'FINALIZING', 'CLEANUP_PENDING', 'CLEANING')
-            AND ((status = 'FINALIZING' AND updated_at <= ${staleBefore}) OR (status <> 'FINALIZING' AND created_at <= ${staleBefore}))
+            AND ((status = 'FINALIZING' AND updated_at <= ${staleBefore}) OR (status = 'CLEANUP_PENDING' AND document_id IS NOT NULL) OR (status <> 'FINALIZING' AND status <> 'CLEANUP_PENDING' AND created_at <= ${staleBefore}) OR (status = 'CLEANUP_PENDING' AND document_id IS NULL AND created_at <= ${staleBefore}))
             AND (lease_expires_at IS NULL OR lease_expires_at <= now())
             AND (next_attempt_at IS NULL OR next_attempt_at <= now())
           ORDER BY updated_at, id
@@ -638,6 +643,7 @@ export class MerchantService {
           }),
         );
         if (referenced) {
+          await this.storage.deleteObject(bucket, intent.stagingKey);
           await this.runWithDocumentCleanupActor(workerId, () => this.db.db.update(documentUploadIntents)
             .set({ status: 'FINALIZED', documentId: referenced.id, leaseOwner: null, leaseExpiresAt: null, nextAttemptAt: null, updatedAt: new Date() })
             .where(and(eq(documentUploadIntents.id, intent.id), eq(documentUploadIntents.status, 'CLEANING'), eq(documentUploadIntents.leaseOwner, workerId))));

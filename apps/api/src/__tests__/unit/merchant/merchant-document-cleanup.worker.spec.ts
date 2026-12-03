@@ -29,11 +29,12 @@ describe('MerchantService.cleanupStaleDocumentUploadIntents', () => {
     expect(test.findFirst).toHaveBeenCalledOnce();
   });
 
-  it('preserves a final object referenced by a business document', async () => {
+  it('preserves a final object and removes its quarantine copy when referenced by a business document', async () => {
     vi.stubEnv('MERCHANT_DOCUMENT_QUARANTINE_RETENTION_DAYS', '30');
     const test = makeCleanupService({ referenced: { id: 'document-1' } });
     await expect(test.service.cleanupStaleDocumentUploadIntents()).resolves.toMatchObject({ committed: 1, cleaned: 0 });
-    expect(test.storage.deleteObject).not.toHaveBeenCalled();
+    expect(test.storage.deleteObject).toHaveBeenCalledOnce();
+    expect(test.storage.deleteObject).toHaveBeenCalledWith('scs-uploads', 'quarantine/docs/org-1/store-1/intent-1');
     expect(test.updates).toContainEqual(expect.objectContaining({ status: 'FINALIZED', documentId: 'document-1' }));
   });
 
