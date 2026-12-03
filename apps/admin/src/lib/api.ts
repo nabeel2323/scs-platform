@@ -102,8 +102,9 @@ export interface VerificationRequest {
   storeSlug?: string | null;
   orgName?: string | null;
   orgType?: string | null;
-  /** Owning organization (attached by GET /v1/verification/:id). */
+  /** Owning organization and safe store projection (attached by GET /v1/verification/:id). */
   org?: { id: string; name: string; legalName: string | null; taxId: string | null; country: string; type: string; verificationStatus: string; isActive: boolean } | null;
+  store?: Store | null;
 }
 
 export interface Store {
