@@ -34,6 +34,9 @@ function setup(existing = false, orgVerificationStatus = 'PENDING') {
     db: {
       transaction,
       query: {
+        stores: {
+          findFirst: vi.fn().mockResolvedValue({ id: 'store-1', orgId: 'org-1', displayName: 'Example Store' }),
+        },
         verificationRequests: {
           findFirst: vi.fn().mockResolvedValue({
             id: 'new',
