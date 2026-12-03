@@ -21,18 +21,18 @@ describe('merchant registration request DTOs', () => {
       orgId: '00000000-0000-4000-8000-000000000001',
       storeId: '00000000-0000-4000-8000-000000000002',
       docType: 'COMMERCIAL_REG', fileName: 'cr.pdf', mimeType: 'application/pdf',
-      fileSize: 1234, storageKey: 'docs/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000003/cr.pdf',
+      fileSize: 10 * 1024 * 1024, storageKey: 'docs/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000003/cr.pdf',
     });
     const invalid = Object.assign(new UploadDocumentDto(), {
       orgId: 'org', docType: 'UNKNOWN', fileName: '../cr.pdf', mimeType: 'text/html',
-      fileSize: 0, storageKey: 'arbitrary/path',
+      fileSize: 10 * 1024 * 1024 + 1, storageKey: 'arbitrary/path',
     });
     expect(await validate(valid)).toHaveLength(0);
     expect(await validate(invalid)).not.toHaveLength(0);
   });
   it('allows only supported document MIME types for presigned uploads', async () => {
-    const valid = Object.assign(new PresignDocumentUploadDto(), { orgId: '00000000-0000-4000-8000-000000000001', storeId: '00000000-0000-4000-8000-000000000002', fileName: 'cr.pdf', mimeType: 'application/pdf' });
-    const invalid = Object.assign(new PresignDocumentUploadDto(), { orgId: 'not-a-uuid', fileName: 'cr.pdf', mimeType: 'text/html' });
+    const valid = Object.assign(new PresignDocumentUploadDto(), { orgId: '00000000-0000-4000-8000-000000000001', storeId: '00000000-0000-4000-8000-000000000002', fileName: 'cr.pdf', mimeType: 'application/pdf', fileSize: 1024 });
+    const invalid = Object.assign(new PresignDocumentUploadDto(), { orgId: 'not-a-uuid', fileName: 'cr.pdf', mimeType: 'text/html', fileSize: 10 * 1024 * 1024 + 1 });
     expect(await validate(valid)).toHaveLength(0);
     expect(await validate(invalid)).not.toHaveLength(0);
   });
