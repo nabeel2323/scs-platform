@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const DOCUMENT_MIME_TYPES = [
   'application/pdf',
@@ -23,4 +23,9 @@ export class PresignDocumentUploadDto {
 
   @IsIn(DOCUMENT_MIME_TYPES)
   mimeType!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(10 * 1024 * 1024)
+  fileSize!: number;
 }
