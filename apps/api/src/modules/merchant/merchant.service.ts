@@ -539,7 +539,7 @@ export class MerchantService {
    * platform reviewer (merchant:verification:review) or an org member.
    */
   private async assertOrgAccess(orgId: string, userId: string, perms: string[]) {
-    if (perms.includes('merchant:verification:review')) return;
+    if (perms.includes('merchant:verification:review') || perms.includes('admin:merchants:read')) return;
     await this.assertActiveOrgMembership(orgId, userId);
   }
 
@@ -547,6 +547,7 @@ export class MerchantService {
     await this.assertOrgAccess(orgId, userId, perms);
     return this.db.db.query.businessDocuments.findMany({
       where: eq(businessDocuments.orgId, orgId),
+      columns: { id: true, orgId: true, storeId: true, docType: true, fileName: true, mimeType: true, fileSize: true, verificationStatus: true, uploadedBy: true, reviewedBy: true, reviewedAt: true, rejectionReason: true, expiresAt: true, createdAt: true },
       orderBy: [desc(businessDocuments.createdAt)],
     });
   }
@@ -556,6 +557,7 @@ export class MerchantService {
     await this.assertOrgAccess(store.orgId, userId, perms);
     return this.db.db.query.businessDocuments.findMany({
       where: eq(businessDocuments.storeId, storeId),
+      columns: { id: true, orgId: true, storeId: true, docType: true, fileName: true, mimeType: true, fileSize: true, verificationStatus: true, uploadedBy: true, reviewedBy: true, reviewedAt: true, rejectionReason: true, expiresAt: true, createdAt: true },
       orderBy: [desc(businessDocuments.createdAt)],
     });
   }
@@ -714,8 +716,11 @@ export class MerchantService {
       where: eq(verificationRequests.id, requestId),
     });
     if (!req) throw new NotFoundException('Verification request not found');
-    // Attach the owning organization so admin UIs can show its active/deactivated
-    // state without a separate endpoint.
+    // Attach safe store and organization projections for the read-only Admin detail view.
+    const store = await this.db.db.query.stores.findFirst({
+      where: eq(stores.id, req.storeId),
+      columns: { id: true, orgId: true, slug: true, displayName: true, description: true, logoUrl: true, coverUrl: true, currency: true, timezone: true, locale: true, status: true, verificationStatus: true, address: true, createdAt: true, updatedAt: true },
+    });
     const org = await this.db.db.query.organizations.findFirst({
       where: eq(organizations.id, req.orgId),
       columns: {
@@ -723,7 +728,7 @@ export class MerchantService {
         country: true, type: true, verificationStatus: true, isActive: true,
       },
     });
-    return { ...req, org: org ?? null };
+    return { ...req, store: store ?? null, org: org ?? null };
   }
 
   /**
