@@ -89,7 +89,8 @@ function Cell({ row, field }: { row: AdminRecord; field: string }) {
   );
 }
 function VerificationLink({ entity, row }: { entity: ManagementEntity; row: AdminRecord }) {
-  const { hasAccess } = useRequirePerms(['merchant:verification:review']);
+  const { hasAccess } = useRequirePerms(['admin:merchants:read']);
+  const { hasAccess: canReview } = useRequirePerms(['merchant:verification:review']);
   if (!hasAccess || !['merchants', 'verification'].includes(entity)) return null;
   return (
     <Link
@@ -101,7 +102,7 @@ function VerificationLink({ entity, row }: { entity: ManagementEntity; row: Admi
             : `/verification?storeId=${row.id}`
       }
     >
-      Review / View
+      {canReview ? 'Review / View' : 'View'}
     </Link>
   );
 }
