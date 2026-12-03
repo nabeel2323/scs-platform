@@ -258,8 +258,8 @@ describe('Phase 3 — RBAC + Tenant Isolation + Security', () => {
     superAdminRoleId = roleMap.get('SUPER_ADMIN')!;
 
     await db.insert(organizations).values([
-      { id: orgA, name: 'Org Alpha', type: 'WHOLESALER', country: 'SA' },
-      { id: orgB, name: 'Org Beta', type: 'WHOLESALER', country: 'SA' },
+      { id: orgA, name: 'Org Alpha', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
+      { id: orgB, name: 'Org Beta', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
     ]);
     await db.insert(users).values([
       { id: adminUser, fullName: 'Admin User', phone: '+10000000001' },

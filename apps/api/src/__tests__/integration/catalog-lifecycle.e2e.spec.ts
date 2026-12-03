@@ -206,8 +206,8 @@ describe('Catalog Lifecycle E2E — real PostgreSQL', () => {
 
     // Organizations
     await db.insert(organizations).values([
-      { id: orgA, name: 'Merchant A Organization', type: 'WHOLESALER', country: 'SA' },
-      { id: orgB, name: 'Merchant B Organization', type: 'WHOLESALER', country: 'SA' },
+      { id: orgA, name: 'Merchant A Organization', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
+      { id: orgB, name: 'Merchant B Organization', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
     ]);
 
     // Users
