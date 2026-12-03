@@ -607,7 +607,7 @@ export class MerchantService {
           SELECT id
           FROM business_document_upload_intents
           WHERE status IN ('UPLOADING', 'FINALIZING', 'CLEANUP_PENDING', 'CLEANING')
-            AND ((status = 'FINALIZING' AND updated_at <= ${staleBefore}) OR (status = 'CLEANUP_PENDING' AND document_id IS NOT NULL) OR (status <> 'FINALIZING' AND status <> 'CLEANUP_PENDING' AND created_at <= ${staleBefore}) OR (status = 'CLEANUP_PENDING' AND document_id IS NULL AND created_at <= ${staleBefore}))
+            AND ((status = 'FINALIZING' AND updated_at <= ${staleBefore}) OR (status IN ('CLEANUP_PENDING', 'CLEANING') AND document_id IS NOT NULL) OR (status NOT IN ('FINALIZING', 'CLEANUP_PENDING', 'CLEANING') AND created_at <= ${staleBefore}) OR (status IN ('CLEANUP_PENDING', 'CLEANING') AND document_id IS NULL AND created_at <= ${staleBefore}))
             AND (lease_expires_at IS NULL OR lease_expires_at <= now())
             AND (next_attempt_at IS NULL OR next_attempt_at <= now())
           ORDER BY updated_at, id
