@@ -384,12 +384,18 @@ export function resolveDocumentMimeType(file: { name: string; type: string }): s
   return expectedMime;
 }
 
+export const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
+
 export async function presignDocumentUpload(input: {
   orgId: string;
   storeId?: string;
   fileName: string;
   mimeType: string;
+  fileSize: number;
 }): Promise<{ uploadUrl: string; storageKey: string }> {
+  if (!Number.isInteger(input.fileSize) || input.fileSize < 1 || input.fileSize > MAX_DOCUMENT_SIZE_BYTES) {
+    throw new Error('Each document must be between 1 byte and 10 MiB.');
+  }
   const res = await authFetch(`${API_URL}/v1/documents/presign-upload`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
