@@ -133,6 +133,32 @@ beforeEach(() => {
       uploadedBy: 'merchant-1',
       createdAt: '2026-12-01T10:00:00.000Z',
     },
+    {
+      id: 'store-doc-1',
+      orgId: 'org-1',
+      storeId: 'store-1',
+      docType: 'TAX_CERT',
+      fileName: 'store-tax.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 1024,
+      storageKey: 'docs/org-1/store-1/store-tax.pdf',
+      verificationStatus: 'PENDING',
+      uploadedBy: 'merchant-1',
+      createdAt: '2026-12-01T11:00:00.000Z',
+    },
+    {
+      id: 'other-store-doc-1',
+      orgId: 'org-1',
+      storeId: 'store-2',
+      docType: 'BANK_LETTER',
+      fileName: 'other-store-bank.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 1024,
+      storageKey: 'docs/org-1/store-2/other-store-bank.pdf',
+      verificationStatus: 'PENDING',
+      uploadedBy: 'merchant-1',
+      createdAt: '2026-12-01T12:00:00.000Z',
+    },
   ]);
   mocks.deactivateAdminOrganization.mockReset().mockResolvedValue({});
 });
@@ -149,6 +175,9 @@ describe('Verification organization status action permissions', () => {
     expect(screen.getByText('Example Trading LLC')).toBeTruthy();
     expect(screen.getByText('123456789')).toBeTruthy();
     expect(screen.getByText('legal-registration.pdf')).toBeTruthy();
+    expect(screen.getByText('Organization-wide document')).toBeTruthy();
+    expect(screen.getByText('Document for this store')).toBeTruthy();
+    expect(screen.getByText('Document for another store · store-2')).toBeTruthy();
     expect(screen.getByText('WHOLESALER')).toBeTruthy();
     expect(screen.getByText('SA')).toBeTruthy();
   });

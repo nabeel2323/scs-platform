@@ -379,6 +379,13 @@ export default function VerificationReviewPage() {
                     <div style={{ fontSize: 12, color: '#8a9ba5' }}>
                       {doc.fileName} &middot; {(doc.fileSize / 1024).toFixed(1)} KB
                     </div>
+                    <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+                      {doc.storeId === null
+                        ? 'Organization-wide document'
+                        : doc.storeId === request.storeId
+                          ? 'Document for this store'
+                          : `Document for another store · ${doc.storeId}`}
+                    </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span
