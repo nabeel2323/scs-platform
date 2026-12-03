@@ -57,7 +57,9 @@ vi.mock('../components/detail', () => ({
     </dl>
   ),
   AdminStatusBadge: ({ status }: { status: string }) => <span>{status}</span>,
-  AdminEntityLink: ({ name }: { name: string }) => <span>{name}</span>,
+  AdminEntityLink: ({ type, id, name }: { type: string; id: string; name: string }) => (
+    <a href={type === 'verification' ? `/verification/${id}` : `/organizations/${id}`}>{name}</a>
+  ),
   AdminCopyButton: () => null,
   AdminLoadingSkeleton: () => <div role="status">Loading</div>,
   AdminErrorState: ({ title, message }: { title: string; message: string }) => (
@@ -77,6 +79,8 @@ describe('admin merchant store detail', () => {
       id: 'store-1',
       orgId: 'org-1',
       orgName: 'North Wholesale',
+      verificationRequestId: 'verification-1',
+      verificationRequestStatus: 'SUBMITTED',
       displayName: 'North Store',
       slug: 'north-store',
       status: 'ACTIVE',
@@ -108,5 +112,6 @@ describe('admin merchant store detail', () => {
     expect(screen.getByText('ar')).toBeTruthy();
     expect(screen.getByText('Popularity Badge')).toBeTruthy();
     expect(screen.getByText('Hidden')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'SUBMITTED' }).getAttribute('href')).toBe('/verification/verification-1');
   });
 });
