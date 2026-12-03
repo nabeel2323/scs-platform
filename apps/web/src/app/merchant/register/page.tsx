@@ -260,6 +260,7 @@ export default function MerchantRegistrationPage() {
               storeId: createdStoreId,
               fileName: doc.fileName,
               mimeType: doc.mimeType,
+              fileSize: doc.fileSize,
             });
             // PUT bytes to object storage — fail early so we never register
             // metadata pointing at a non-existent object (NoSuchKey on download).
