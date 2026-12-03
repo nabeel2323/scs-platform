@@ -2083,3 +2083,5 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Admin verification detail previously called the organization-wide document list, causing evidence from unrelated stores in the same organization to appear in an individual store's review. Labels disclosed the other store, but the review evidence panel was not request-scoped.
 - Added read-only `GET /v1/verification/:id/documents`, guarded by `admin:merchants:read`. It returns only organization-wide documents plus documents belonging to the request's store, with a safe metadata projection that excludes storage keys and presigned URLs. Existing organization detail retains the full organization document list. Reviewer-only download permission remains unchanged.
 - Admin verification detail now uses the request-scoped endpoint. Exact-head CI is pending; no DB/schema changes or live environment operations were performed.
+
+- Added focused service regression tests for request-scoped evidence filtering and safe projection; tests assert the query contains organization + current-store scope (including org-wide rows) and omits storage credentials. Exact-head CI remains pending.
