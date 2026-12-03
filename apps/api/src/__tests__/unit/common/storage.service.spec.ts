@@ -9,6 +9,7 @@ vi.mock('@aws-sdk/client-s3', () => ({
     send = vi.fn();
     constructor(_options: unknown) {}
   },
+  CopyObjectCommand: class { constructor(public input: Record<string, unknown>) {} },
   DeleteObjectCommand: class { constructor(public input: unknown) {} },
   GetObjectCommand: class { constructor(public input: unknown) {} },
   HeadObjectCommand: class { constructor(public input: unknown) {} },

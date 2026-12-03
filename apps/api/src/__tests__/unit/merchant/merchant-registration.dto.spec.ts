@@ -21,7 +21,7 @@ describe('merchant registration request DTOs', () => {
       orgId: '00000000-0000-4000-8000-000000000001',
       storeId: '00000000-0000-4000-8000-000000000002',
       docType: 'COMMERCIAL_REG', fileName: 'cr.pdf', mimeType: 'application/pdf',
-      fileSize: 10 * 1024 * 1024, storageKey: 'docs/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000003/cr.pdf',
+      fileSize: 10 * 1024 * 1024, storageKey: 'quarantine/docs/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/00000000-0000-4000-8000-000000000003',
     });
     const invalid = Object.assign(new UploadDocumentDto(), {
       orgId: 'org', docType: 'UNKNOWN', fileName: '../cr.pdf', mimeType: 'text/html',

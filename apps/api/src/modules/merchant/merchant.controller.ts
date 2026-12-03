@@ -27,7 +27,6 @@ import {
   JwtPayload,
   RequirePermission,
 } from '../../common/guards/current-user.decorator';
-import crypto from 'node:crypto';
 import { DatabaseService } from '../../common/database/database.service';
 import { TenantDatabaseContextInterceptor } from '../../common/database/tenant-database-context.interceptor';
 import { assertStoreInOrg, assertStoreMember, type CallerContext } from '../../common/tenant-scope';
@@ -234,22 +233,13 @@ export class MerchantController {
     if (!user.activeOrg || body.orgId !== user.activeOrg) {
       throw new ForbiddenException('Document organization must match the active organization');
     }
-    await this.merchantService.assertDocumentUploadScopeForPresign(
-      { orgId: body.orgId, storeId: body.storeId },
-      { sub: user.sub, role: user.role, activeOrg: user.activeOrg },
+    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    const intent = await this.merchantService.createDocumentUploadIntent(
+      { orgId: body.orgId, storeId: body.storeId, fileName: body.fileName, mimeType: body.mimeType, fileSize: body.fileSize }, caller,
     );
-    const safeName =
-      body.fileName.replace(/\.\./g, '_').replace(/[\\/]+/g, '_').trim() || 'document';
-    const key = `docs/${body.orgId}/${body.storeId || 'org'}/${crypto.randomUUID()}/${safeName}`;
     const bucket = process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads';
-    const uploadUrl = await this.storage.createPresignedPutUrl(
-      bucket,
-      key,
-      body.mimeType || 'application/pdf',
-      900,
-      body.fileSize,
-    );
-    return { uploadUrl, storageKey: key };
+    const uploadUrl = await this.storage.createPresignedPutUrl(bucket, intent.storageKey, body.mimeType, 900, body.fileSize);
+    return { uploadUrl, storageKey: intent.storageKey, uploadId: intent.id };
   }
 
   @Get('documents/org/:orgId')

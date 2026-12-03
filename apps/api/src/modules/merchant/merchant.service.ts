@@ -14,10 +14,11 @@ import {
   businessDocuments,
   verificationRequests,
   storeMembers,
+  documentUploadIntents,
 } from './merchant.schema';
 import { organizations, organizationMembers, users } from '../identity/identity.schema';
 import { orders } from '../orders/orders.schema';
-import { eq, and, or, desc, sql, isNull, inArray } from 'drizzle-orm';
+import { eq, and, or, desc, sql, isNull, inArray, lt } from 'drizzle-orm';
 import { validateSync } from 'class-validator';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { products } from '../catalog/catalog.schema';
@@ -26,6 +27,7 @@ import { outboxEvents } from '../audit/audit.schema';
 import { isUuid } from '../../common/utils/uuid';
 import crypto from 'node:crypto';
 import { isTenantPrivileged, type CallerContext } from '../../common/tenant-scope';
+import { validateDocumentContent, scanDocumentWithClamAv } from './document-upload-security';
 
 /**
  * Merchant service — store lifecycle, warehouses, documents, verification.
@@ -488,59 +490,183 @@ export class MerchantService {
 
   // ── Documents ──────────────────────────────────────────────────
 
+  async createDocumentUploadIntent(input: { orgId: string; storeId?: string; fileName: string; mimeType: string; fileSize: number }, caller: CallerContext) {
+    await this.runWithDocumentActor(caller, () => this.assertDocumentUploadScope(input, caller));
+    const id = crypto.randomUUID(), safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 180) || 'document';
+    const scope = input.storeId || 'org', stagingKey = `quarantine/docs/${input.orgId}/${scope}/${id}`;
+    const finalStorageKey = `docs/${input.orgId}/${scope}/${id}/${safeName}`;
+    await this.runWithDocumentActor(caller, async () => this.db.db.insert(documentUploadIntents).values({
+      id, orgId: input.orgId, storeId: input.storeId || null, uploadedBy: caller.sub, stagingKey,
+      finalStorageKey, fileName: input.fileName, mimeType: input.mimeType, fileSize: input.fileSize, status: 'UPLOADING',
+    }));
+    return { id, storageKey: stagingKey };
+  }
+
   async uploadDocument(input: UploadDocumentInput, caller?: CallerContext) {
-    const docId = crypto.randomUUID();
-    // Persist the key returned by the presign endpoint. Context-free legacy
-    // calls may still use the deterministic fallback key.
-    const storageKey = input.storageKey?.trim() || `docs/${input.orgId}/${docId}/${input.fileName}`;
-
-    // Authorize tenant/store scope before any storage metadata lookup. Recheck
-    // inside the final actor transaction to guard against changes after HEAD.
-    if (caller) {
-      await this.runWithDocumentActor(caller, () => this.assertDocumentUploadScope(input, caller));
+    if (!caller?.sub || !input.storageKey?.trim()) throw new BadRequestException('A valid upload intent is required');
+    await this.runWithDocumentActor(caller, () => this.assertDocumentUploadScope(input, caller));
+    const intent = await this.runWithDocumentActor(caller, () => this.db.db.query.documentUploadIntents.findFirst({
+      where: eq(documentUploadIntents.stagingKey, input.storageKey!),
+    }));
+    if (!intent || intent.orgId !== input.orgId || intent.storeId !== (input.storeId || null) ||
+        intent.uploadedBy !== caller.sub || intent.fileName !== input.fileName ||
+        intent.mimeType !== input.mimeType || intent.fileSize !== input.fileSize) {
+      throw new ForbiddenException('Document upload intent does not match this request');
     }
-
-    // Object-storage verification is deliberately outside the DB actor
-    // transaction so an S3 request never holds a tenant transaction open.
-    if (input.storageKey?.trim()) {
-      const expectedScope = `docs/${input.orgId}/${input.storeId || 'org'}/`;
-      if (!storageKey.startsWith(expectedScope)) {
-        throw new ForbiddenException('Document storage key does not match its organization/store');
+    if (intent.status === 'FINALIZED' && intent.documentId) {
+      const doc = await this.runWithDocumentActor(caller, () => this.getDocument(intent.documentId!));
+      const { storageKey: _key, storageUrl: _url, ...safe } = doc; return safe;
+    }
+    const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
+    if (intent.status === 'FINALIZING' && intent.updatedAt < staleBefore) {
+      await this.runWithDocumentActor(caller, () => this.db.db.update(documentUploadIntents)
+        .set({ status: 'UPLOADING', updatedAt: new Date() })
+        .where(and(eq(documentUploadIntents.id, intent.id), eq(documentUploadIntents.status, 'FINALIZING'), lt(documentUploadIntents.updatedAt, staleBefore))));
+    }
+    const [claimed] = await this.runWithDocumentActor(caller, () => this.db.db.update(documentUploadIntents)
+      .set({ status: 'FINALIZING', lastErrorCode: null, updatedAt: new Date() })
+      .where(and(eq(documentUploadIntents.id, intent.id), eq(documentUploadIntents.status, 'UPLOADING')))
+      .returning({ id: documentUploadIntents.id }));
+    if (!claimed) {
+      const current = await this.runWithDocumentActor(caller, () => this.db.db.query.documentUploadIntents.findFirst({ where: eq(documentUploadIntents.id, intent.id) }));
+      if (current?.status === 'FINALIZED' && current.documentId) {
+        const doc = await this.runWithDocumentActor(caller, () => this.getDocument(current.documentId!));
+        const { storageKey: _key, storageUrl: _url, ...safe } = doc; return safe;
       }
-      const bucket = process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads';
-      let objectMetadata: { ContentLength?: number; ContentType?: string };
+      throw new ConflictException('Document upload is already being finalized; retry shortly');
+    }
+    const bucket = process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads';
+    try {
+      const metadata = await this.storage.headObject(bucket, intent.stagingKey);
+      if (metadata.ContentLength !== intent.fileSize) throw new BadRequestException('Uploaded document size does not match the upload intent');
+      if ((metadata.ContentType || '').toLowerCase() !== intent.mimeType.toLowerCase()) throw new BadRequestException('Uploaded document MIME metadata does not match the upload intent');
+      const bytes = await this.storage.readObjectBuffer(bucket, intent.stagingKey, 10 * 1024 * 1024);
+      const content = validateDocumentContent(bytes, intent.fileName, intent.mimeType);
+      const scan = await scanDocumentWithClamAv(bytes);
+      await this.storage.copyObject(bucket, intent.stagingKey, bucket, intent.finalStorageKey, content.mimeType);
       try {
-        objectMetadata = await this.storage.headObject(bucket, storageKey);
+        const copiedBytes = await this.storage.readObjectBuffer(bucket, intent.finalStorageKey, 10 * 1024 * 1024);
+        const copiedContent = validateDocumentContent(copiedBytes, intent.fileName, intent.mimeType);
+        if (copiedContent.sha256 !== content.sha256) throw new BadRequestException('Final object content changed after malware scanning');
+      } catch (copyVerificationError) {
+        await this.storage.deleteObject(bucket, intent.finalStorageKey).catch(() => undefined);
+        throw copyVerificationError;
+      }
+      const finalizedDocId = await this.runWithDocumentActor(caller, async () => {
+        const [locked] = await this.db.db.select().from(documentUploadIntents)
+          .where(eq(documentUploadIntents.id, intent.id)).for('update');
+        if (!locked) throw new NotFoundException('Document upload intent not found');
+        if (locked.status === 'FINALIZED' && locked.documentId) return locked.documentId;
+        if (locked.status !== 'FINALIZING') throw new ConflictException('Document upload intent is no longer finalizable');
+        const newDocId = crypto.randomUUID();
+        await this.db.db.insert(businessDocuments).values({
+          id: newDocId, orgId: intent.orgId, storeId: intent.storeId, docType: input.docType,
+          fileName: intent.fileName, mimeType: content.mimeType, fileSize: intent.fileSize,
+          storageKey: intent.finalStorageKey, contentSha256: content.sha256,
+          scanEngine: scan.engine, scanVersion: scan.version, scannedAt: scan.scannedAt,
+          verificationStatus: 'PENDING', uploadedBy: intent.uploadedBy,
+        });
+        await this.db.db.update(documentUploadIntents)
+          .set({ status: 'FINALIZED', documentId: newDocId, lastErrorCode: null, updatedAt: new Date() })
+          .where(eq(documentUploadIntents.id, intent.id));
+        return newDocId;
+      });
+      await this.storage.deleteObject(bucket, intent.stagingKey).catch(() => undefined);
+      const doc = await this.runWithDocumentActor(caller, () => this.getDocument(finalizedDocId));
+      const { storageKey: _key, storageUrl: _url, ...safe } = doc; return safe;
+    } catch (error) {
+      await this.runWithDocumentActor(caller, () => this.db.db.update(documentUploadIntents).set({
+        status: 'UPLOADING', lastErrorCode: error instanceof BadRequestException ? 'CONTENT_VALIDATION_FAILED' : 'FINALIZATION_RETRYABLE', updatedAt: new Date(),
+      }).where(and(eq(documentUploadIntents.id, intent.id), eq(documentUploadIntents.status, 'FINALIZING')))).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private runWithDocumentCleanupActor<T>(workerId: string, operation: () => Promise<T>): Promise<T> {
+    return this.db.withActorContext({ actorKind: 'worker', workerId }, operation);
+  }
+
+  async cleanupStaleDocumentUploadIntents(batchSize = 25): Promise<{
+    claimed: number; committed: number; cleaned: number; retried: number; failed: number;
+  }> {
+    const retentionDays = Number(process.env['MERCHANT_DOCUMENT_QUARANTINE_RETENTION_DAYS']);
+    if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 3650) {
+      throw new BadRequestException('Merchant document quarantine retention days must be configured between 1 and 3650');
+    }
+    const limit = Math.max(1, Math.min(100, Math.floor(batchSize) || 25));
+    const workerId = `merchant-document-cleanup-${crypto.randomUUID()}`;
+    const staleBefore = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+    const claimed = await this.runWithDocumentCleanupActor(workerId, () => this.db.db.transaction(async (tx) => {
+      const result = await tx.execute(sql`
+        WITH candidates AS (
+          SELECT id
+          FROM business_document_upload_intents
+          WHERE status IN ('UPLOADING', 'FINALIZING', 'CLEANUP_PENDING', 'CLEANING')
+            AND ((status = 'FINALIZING' AND updated_at <= ${staleBefore}) OR (status <> 'FINALIZING' AND created_at <= ${staleBefore}))
+            AND (lease_expires_at IS NULL OR lease_expires_at <= now())
+            AND (next_attempt_at IS NULL OR next_attempt_at <= now())
+          ORDER BY updated_at, id
+          LIMIT ${limit}
+          FOR UPDATE SKIP LOCKED
+        )
+        UPDATE business_document_upload_intents AS intent
+        SET status = 'CLEANING',
+            lease_owner = ${workerId},
+            lease_expires_at = now() + interval '5 minutes',
+            attempt_count = attempt_count + 1,
+            updated_at = now()
+        FROM candidates
+        WHERE intent.id = candidates.id
+        RETURNING intent.id, intent.staging_key AS "stagingKey",
+          intent.final_storage_key AS "finalStorageKey", intent.attempt_count AS "attemptCount"
+      `);
+      return ((result as any).rows ?? []) as Array<{
+        id: string; stagingKey: string; finalStorageKey: string; attemptCount: number;
+      }>;
+    }));
+    const summary = { claimed: claimed.length, committed: 0, cleaned: 0, retried: 0, failed: 0 };
+    const bucket = process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads';
+    for (const intent of claimed) {
+      try {
+        if (!intent.stagingKey.startsWith('quarantine/docs/') || !intent.finalStorageKey.startsWith('docs/')) {
+          throw new Error('Upload intent contains an unexpected object key prefix');
+        }
+        const referenced = await this.runWithDocumentCleanupActor(workerId, () =>
+          this.db.db.query.businessDocuments.findFirst({
+            where: eq(businessDocuments.storageKey, intent.finalStorageKey),
+            columns: { id: true },
+          }),
+        );
+        if (referenced) {
+          await this.runWithDocumentCleanupActor(workerId, () => this.db.db.update(documentUploadIntents)
+            .set({ status: 'FINALIZED', documentId: referenced.id, leaseOwner: null, leaseExpiresAt: null, nextAttemptAt: null, updatedAt: new Date() })
+            .where(and(eq(documentUploadIntents.id, intent.id), eq(documentUploadIntents.status, 'CLEANING'), eq(documentUploadIntents.leaseOwner, workerId))));
+          summary.committed += 1;
+          continue;
+        }
+        // Both keys are server-owned. Delete is idempotent and only runs after
+        // proving that no business document row references the final key.
+        await this.storage.deleteObject(bucket, intent.stagingKey);
+        await this.storage.deleteObject(bucket, intent.finalStorageKey);
+        await this.runWithDocumentCleanupActor(workerId, () => this.db.db.update(documentUploadIntents)
+          .set({ status: 'CLEANED', leaseOwner: null, leaseExpiresAt: null, nextAttemptAt: null, cleanedAt: new Date(), lastErrorCode: null, updatedAt: new Date() })
+          .where(and(eq(documentUploadIntents.id, intent.id), eq(documentUploadIntents.status, 'CLEANING'), eq(documentUploadIntents.leaseOwner, workerId))));
+        summary.cleaned += 1;
       } catch {
-        throw new BadRequestException('Uploaded document object was not found in storage');
-      }
-      if (objectMetadata.ContentLength !== input.fileSize) {
-        throw new BadRequestException('Uploaded document size does not match the registered file size');
-      }
-      if ((objectMetadata.ContentType || '').toLowerCase() !== (input.mimeType || 'application/pdf').toLowerCase()) {
-        throw new BadRequestException('Uploaded document MIME type does not match the registered file type');
+        const terminal = intent.attemptCount >= 12;
+        const backoffSeconds = Math.min(3600, 30 * 2 ** Math.min(intent.attemptCount - 1, 7));
+        await this.runWithDocumentCleanupActor(workerId, () => this.db.db.update(documentUploadIntents)
+          .set({
+            status: terminal ? 'FAILED' : 'CLEANUP_PENDING',
+            leaseOwner: null, leaseExpiresAt: null,
+            nextAttemptAt: terminal ? null : new Date(Date.now() + backoffSeconds * 1000),
+            lastErrorCode: 'STORAGE_CLEANUP_FAILED', updatedAt: new Date(),
+          })
+          .where(and(eq(documentUploadIntents.id, intent.id), eq(documentUploadIntents.status, 'CLEANING'), eq(documentUploadIntents.leaseOwner, workerId))));
+        if (terminal) summary.failed += 1; else summary.retried += 1;
       }
     }
-
-    // Re-check tenant/store membership and perform all database work in a
-    // short actor-context transaction after the external storage check.
-    return this.runWithDocumentActor(caller, async () => {
-      if (caller) await this.assertDocumentUploadScope(input, caller);
-      await this.db.db.insert(businessDocuments).values({
-        id: docId,
-        orgId: input.orgId,
-        storeId: input.storeId || null,
-        docType: input.docType,
-        fileName: input.fileName,
-        mimeType: input.mimeType || 'application/pdf',
-        fileSize: input.fileSize || 0,
-        storageKey,
-        verificationStatus: 'PENDING',
-        uploadedBy: input.uploadedBy,
-        expiresAt: input.expiresAt || null,
-      });
-      return this.getDocument(docId);
-    });
+    return summary;
   }
 
   async getDocument(docId: string) {
