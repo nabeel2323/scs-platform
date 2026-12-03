@@ -74,7 +74,7 @@ describe('M7.3-B.6 D-2 — shipment search against real PostgreSQL', () => {
     orderId: string; shipmentId: string; trackingId: string; carrierShipmentId: string;
   }) {
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org', 'SA', 'VERIFIED')`,
       [opts.orgId],
     );
     await pool.query(

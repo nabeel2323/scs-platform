@@ -128,7 +128,7 @@ describe('M7.3-B.6 — buyer tracking projection filters RTS events', () => {
     }
 
     // Org + memberships
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Test Org', 'SA')`, [orgId]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Test Org', 'SA', 'VERIFIED')`, [orgId]);
     await pool.query(
       `INSERT INTO organization_members (id, org_id, user_id, role_id, status) VALUES ($1, $2, $3, $4, 'ACTIVE')`,
       [randomUUID(), orgId, merchantId, roleById.get('MERCHANT_OWNER')],

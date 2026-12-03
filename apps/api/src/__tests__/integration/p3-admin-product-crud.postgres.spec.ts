@@ -72,8 +72,8 @@ describe('P3 admin product CRUD on PostgreSQL', () => {
 
     // Seed organizations
     await db.insert(organizations).values([
-      { id: orgId, name: 'P3 Org A', type: 'WHOLESALER', country: 'SA' },
-      { id: orgId2, name: 'P3 Org B', type: 'RETAILER', country: 'SA' },
+      { id: orgId, name: 'P3 Org A', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
+      { id: orgId2, name: 'P3 Org B', type: 'RETAILER', country: 'SA' , verificationStatus: 'VERIFIED' },
     ]);
     await db.insert(users).values({ id: actorId, fullName: 'P3 Admin', phone: '+19990000001' });
     await db.insert(stores).values([
