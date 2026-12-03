@@ -7,8 +7,9 @@ afterEach(() => vi.unstubAllEnvs());
 
 function makeCleanupService(options?: { referenced?: { id: string } | null; deleteError?: Error }) {
   const intent = { id: 'intent-1', stagingKey: 'quarantine/docs/org-1/store-1/intent-1', finalStorageKey: 'docs/org-1/store-1/intent-1/registration.pdf', attemptCount: 1 };
-  const tx = { execute: vi.fn().mockResolvedValue({ rows: [intent] }) };
-  const transaction = vi.fn(async (callback: (tx: typeof tx) => Promise<unknown>) => callback(tx));
+  const txMock = { execute: vi.fn().mockResolvedValue({ rows: [intent] }) };
+  type MockTransaction = typeof txMock;
+  const transaction = vi.fn(async (callback: (transaction: MockTransaction) => Promise<unknown>) => callback(txMock));
   const withActorContext = vi.fn(async (_actor: unknown, operation: () => Promise<unknown>) => operation());
   const findFirst = vi.fn().mockResolvedValue(options?.referenced ?? null);
   const updates: unknown[] = [];

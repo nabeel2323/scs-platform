@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, char, text, boolean, bigint, jsonb, timestamp, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, char, text, boolean, bigint, integer, jsonb, timestamp, uniqueIndex, index } from 'drizzle-orm/pg-core';
 import { organizations, users } from '../identity/identity.schema';
 
 /**
