@@ -43,6 +43,22 @@ export class OrganizationsController {
     );
   }
 
+
+  @Get('onboarding-checkpoint')
+  async getOnboardingCheckpoint(@CurrentUser() user: JwtPayload, @Req() req: any) {
+    return this.identityService.getOnboardingCheckpoint(user.sub, req.query.flow === 'ONBOARD' ? 'ONBOARD' : 'REGISTER');
+  }
+  @Post('onboarding-checkpoint')
+  async saveOnboardingCheckpoint(@CurrentUser() user: JwtPayload, @Body() body: {
+    flowType: 'REGISTER' | 'ONBOARD'; stage: string; orgId?: string | null;
+    resourceIds?: { organizationId?: string; storeId?: string; warehouseId?: string };
+    operationKeys?: { organization?: string; store?: string; warehouse?: string };
+  }) { return this.identityService.saveOnboardingCheckpoint(user.sub, body); }
+  @Delete('onboarding-checkpoint')
+  async clearOnboardingCheckpoint(@CurrentUser() user: JwtPayload, @Req() req: any) {
+    return this.identityService.clearOnboardingCheckpoint(user.sub, req.query.flow === 'ONBOARD' ? 'ONBOARD' : 'REGISTER');
+  }
+
   @Post()
   @UseGuards(PermissionsGuard)
   @RequirePermission('identity:organizations:create')

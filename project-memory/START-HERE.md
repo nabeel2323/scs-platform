@@ -2026,3 +2026,9 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Vercel Admin/Web preview statuses may still be rate-limited by the account's daily deployment quota; CI #2114 is GitHub Actions validation and does not mean a preview deployment succeeded. No staging/production deployment was performed.
 - Continue with server-backed REG-010 implementation and tests. Preserve actor/org isolation, do not persist sensitive form fields, tax/legal data, tokens, presigned URLs, filenames or file bytes, and ensure checkpoint expiry only deletes checkpoint metadata. Keep cleanup worker disabled until retention approval. No DB, migration, seed, provider, scanner, worker or storage-object operation was performed.
 - User preference: group related source/tests/docs/memory changes into one commit and one CI run wherever practical; avoid repeated CI runs for small changes and proceed without asking for approval at every substep.
+
+
+## 3 December 2026 — REG-010 checkpoint API foundation
+- Added authenticated actor-scoped REGISTER/ONBOARD checkpoint endpoints with 30-day expiry. Stored data is limited to stage, resource identifiers and opaque UUID operation-key slots; no form payloads, tax/legal values, credentials, filenames, document bytes, storage keys or presigned URLs.
+- Existing-organization checkpoints require active actor membership; actor identity comes from JWT. Expiry affects checkpoint metadata only and never deletes business resources.
+- REG-010 remains OPEN pending transactional create idempotency, operation-key reservation/replay, browser refresh/restart hydration and upload-intent linking/recovery. Migration 0080 is source-only; no live database was modified.

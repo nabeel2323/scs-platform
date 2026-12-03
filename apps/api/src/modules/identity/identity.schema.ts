@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, char, boolean, timestamp, text, inet, jsonb, integer } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, char, boolean, timestamp, text, inet, jsonb, integer, uniqueIndex, index from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
 /**
@@ -224,3 +224,19 @@ export const accountLinkLog = pgTable('account_link_log', {
   performedBy: uuid('performed_by'), // NULL for self-service
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const onboardingCheckpoints = pgTable('merchant_onboarding_checkpoints', {
+ id: uuid('id').primaryKey().defaultRandom(),
+ actorId: uuid('actor_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+ flowType: varchar('flow_type', { length: 16 }).notNull(),
+ orgId: uuid('org_id').references(() => organizations.id, { onDelete: 'cascade' }),
+ stage: varchar('stage', { length: 32 }).notNull().default('PROFILE'),
+ resourceIds: jsonb('resource_ids').notNull().default({}),
+ operationKeys: jsonb('operation_keys').notNull().default({}),
+ expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+ createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+ updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+ uqActorFlow: uniqueIndex('uq_merchant_onboarding_checkpoint_actor_flow').on(t.actorId, t.flowType),
+ idxExpiry: index('idx_merchant_onboarding_checkpoint_expiry').on(t.expiresAt),
+}));

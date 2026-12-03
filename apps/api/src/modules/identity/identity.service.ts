@@ -23,6 +23,7 @@ import {
   credentialAuditLog,
   accountLinkLog,
   deviceCredentials,
+  onboardingCheckpoints,
 } from './identity.schema';
 import { eq, and, desc, inArray, isNull, sql } from 'drizzle-orm';
 import crypto from 'node:crypto';
@@ -1205,6 +1206,49 @@ export class IdentityService {
     }
 
     return this.getProfile(userId);
+  }
+
+
+  // Actor-scoped, metadata-only onboarding checkpoint API.
+  async getOnboardingCheckpoint(actorId: string, flowType: 'REGISTER' | 'ONBOARD') {
+    const now = new Date();
+    const where = and(eq(onboardingCheckpoints.actorId, actorId), eq(onboardingCheckpoints.flowType, flowType));
+    const row = await this.db.db.query.onboardingCheckpoints.findFirst({ where });
+    if (row && row.expiresAt > now) return row;
+    const expiresAt = new Date(now.getTime() + 30 * 86400000);
+    await this.db.db.insert(onboardingCheckpoints).values({
+      actorId, flowType, stage: 'PROFILE', resourceIds: {}, operationKeys: {}, expiresAt,
+    }).onConflictDoUpdate({ target: [onboardingCheckpoints.actorId, onboardingCheckpoints.flowType],
+      set: { orgId: null, stage: 'PROFILE', resourceIds: {}, operationKeys: {}, expiresAt, updatedAt: now } });
+    return this.db.db.query.onboardingCheckpoints.findFirst({ where });
+  }
+
+  async saveOnboardingCheckpoint(actorId: string, input: {
+    flowType: 'REGISTER' | 'ONBOARD'; stage: string; orgId?: string | null;
+    resourceIds?: { organizationId?: string; storeId?: string; warehouseId?: string };
+    operationKeys?: { organization?: string; store?: string; warehouse?: string };
+  }) {
+    const stages = ['PROFILE','BUSINESS','STORE','WAREHOUSE','DOCUMENTS','REVIEW','SUBMITTED'];
+    if (!['REGISTER','ONBOARD'].includes(input.flowType) || !stages.includes(input.stage)) throw new BadRequestException('Invalid checkpoint flow or stage');
+    if (input.flowType === 'ONBOARD' && !input.orgId) throw new BadRequestException('Organization is required');
+    if (input.orgId) {
+      const m = await this.db.db.query.organizationMembers.findFirst({ where: and(eq(organizationMembers.orgId,input.orgId),eq(organizationMembers.userId,actorId)) });
+      if (!m || m.status !== 'ACTIVE') throw new ForbiddenException('Organization is not accessible');
+    }
+    const ids = input.resourceIds ?? {}, keys = input.operationKeys ?? {};
+    const resourceIds = Object.fromEntries(Object.entries(ids).filter(([k,v]) => ['organizationId','storeId','warehouseId'].includes(k) && typeof v === 'string' && v.length <= 64));
+    const operationKeys = Object.fromEntries(Object.entries(keys).filter(([k,v]) => ['organization','store','warehouse'].includes(k) && typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v)));
+    const now = new Date(), expiresAt = new Date(now.getTime() + 30 * 86400000);
+    await this.db.db.insert(onboardingCheckpoints).values({ actorId, flowType: input.flowType, orgId: input.orgId ?? null,
+      stage: input.stage, resourceIds, operationKeys, expiresAt, updatedAt: now })
+      .onConflictDoUpdate({ target: [onboardingCheckpoints.actorId,onboardingCheckpoints.flowType],
+        set: { orgId: input.orgId ?? null, stage: input.stage, resourceIds, operationKeys, expiresAt, updatedAt: now } });
+    return this.getOnboardingCheckpoint(actorId,input.flowType);
+  }
+
+  async clearOnboardingCheckpoint(actorId: string, flowType: 'REGISTER' | 'ONBOARD') {
+    await this.db.db.delete(onboardingCheckpoints).where(and(eq(onboardingCheckpoints.actorId,actorId),eq(onboardingCheckpoints.flowType,flowType)));
+    return { cleared: true };
   }
 
   // ── Organizations ──────────────────────────────────────────
