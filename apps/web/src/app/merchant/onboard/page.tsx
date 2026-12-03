@@ -150,6 +150,7 @@ export default function MerchantOnboardingPage() {
               storeId: createdStoreId,
               fileName: doc.fileName,
               mimeType: doc.mimeType,
+              fileSize: doc.fileSize,
             });
             const upload = await fetch(uploadUrl, {
               method: 'PUT', body: doc.file, headers: { 'Content-Type': doc.mimeType },
