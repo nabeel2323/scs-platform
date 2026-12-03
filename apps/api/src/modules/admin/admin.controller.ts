@@ -162,7 +162,7 @@ export class AdminController {
   }
 
   @Get('verification-queue')
-  @RequirePermission('merchant:verification:review')
+  @RequirePermission('admin:merchants:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async verificationQueue(@Query() query: AdminListInput) {
     return this.adminService.listVerifications(query);
