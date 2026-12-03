@@ -10,7 +10,7 @@ describe('MerchantController document presign tenant scope', () => {
 
     const result = await controller.presignDocumentUpload(
       { sub: 'user-1', role: 'MERCHANT', activeOrg: 'org-1' } as any,
-      { orgId: 'org-1', storeId: 'store-1', fileName: 'cr.pdf', mimeType: 'application/pdf' } as any,
+      { orgId: 'org-1', storeId: 'store-1', fileName: 'cr.pdf', mimeType: 'application/pdf', fileSize: 1024 } as any,
     );
 
     expect(merchantService.assertDocumentUploadScopeForPresign).toHaveBeenCalledWith(
@@ -22,6 +22,8 @@ describe('MerchantController document presign tenant scope', () => {
       process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads',
       result.storageKey,
       'application/pdf',
+      900,
+      1024,
     );
   });
 
