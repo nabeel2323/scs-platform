@@ -181,7 +181,12 @@ export class StorageService {
         ContentType: contentType,
         ...(contentLength !== undefined ? { ContentLength: contentLength } : {}),
       }),
-      { expiresIn: safeExpiry },
+      {
+        expiresIn: safeExpiry,
+        // The SDK excludes Content-Length from signing by default. Explicitly
+        // include it so the browser cannot change the declared upload size.
+        ...(contentLength !== undefined ? { signableHeaders: new Set(['content-length']) } : {}),
+      },
     );
   }
 }
