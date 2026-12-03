@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MerchantController } from '../../../modules/merchant/merchant.controller';
+import { AdminController } from '../../../modules/admin/admin.controller';
 import { PERMISSIONS_KEY } from '../../../common/guards/current-user.decorator';
 import { ForbiddenException } from '@nestjs/common';
 import { assertStoreInOrg, assertStoreMember } from '../../../common/tenant-scope';
@@ -10,6 +11,12 @@ vi.mock('../../../common/tenant-scope', () => ({
 }));
 
 describe('MerchantController store detail access', () => {
+  it('separates read-only verification queue/detail access from review authority', () => {
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, AdminController.prototype.verificationQueue)).toEqual(['admin:merchants:read']);
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, MerchantController.prototype.getVerificationQueue)).toEqual(['admin:merchants:read']);
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, MerchantController.prototype.getVerificationRequest)).toEqual(['admin:merchants:read']);
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, MerchantController.prototype.reviewVerification)).toEqual(['merchant:verification:review']);
+  });
   it('uses read permission for merchant document downloads', () => {
     expect(Reflect.getMetadata(PERMISSIONS_KEY, MerchantController.prototype.presignMerchantDocument)).toEqual([
       'merchant:stores:read',
