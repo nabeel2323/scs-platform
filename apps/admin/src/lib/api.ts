@@ -104,7 +104,7 @@ export interface VerificationRequest {
   orgType?: string | null;
   /** Owning organization and safe store projection (attached by GET /v1/verification/:id). */
   org?: { id: string; name: string; legalName: string | null; taxId: string | null; country: string; type: string; verificationStatus: string; isActive: boolean } | null;
-  store?: Store | null;
+  store?: VerificationStore | null;
 }
 
 export interface Store {
@@ -126,6 +126,8 @@ export interface Store {
   updatedAt: string;
 }
 
+export type VerificationStore = Pick<Store, 'id' | 'orgId' | 'slug' | 'displayName' | 'description' | 'currency' | 'timezone' | 'locale' | 'status' | 'verificationStatus' | 'address' | 'createdAt'>;
+
 export interface BusinessDocument {
   id: string;
   orgId: string;
@@ -134,8 +136,8 @@ export interface BusinessDocument {
   fileName: string;
   mimeType: string;
   fileSize: number;
-  storageKey: string;
-  storageUrl: string | null;
+  storageKey?: string;
+  storageUrl?: string | null;
   verificationStatus: string;
   uploadedBy: string;
   reviewedBy: string | null;
