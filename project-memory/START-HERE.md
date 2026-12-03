@@ -1917,3 +1917,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - When organization status becomes IN_REVIEW, REJECTED or SUSPENDED, all associated stores/offers become unavailable to buyers immediately. Preserve store/product/offer/order/audit records; do not cascade-delete or rewrite historical store statuses.
 - Additional-store submission preserves an already VERIFIED organization while that store is pending. The later organization-level review decision remains authoritative because organization legal documents are included in the review.
 - Updated the policy decision record and living HTML remediation register. REG-024 source/test remediation is pending; do not close the merchant verification phase until all buyer-facing and transactional paths are covered.
+
+## 3 December 2026 — REG-024 implementation and exact-head validation complete
+- Enforced buyer eligibility as store ACTIVE + VERIFIED AND owning organization isActive + verificationStatus VERIFIED.
+- Coverage includes public store lists/details, store product collections, product details/variants, empty-query and SKU search, full-text search, search facets and price-sort paths, buyer offer lists/rankings, product-card offer prices/counts, saved-supplier discovery, checkout preview and final checkout.
+- Platform-owned canonical products remain publicly readable; seller-derived offer information is filtered independently so an ineligible seller cannot leak through a canonical product card.
+- Final checkout rechecks and locks store + organization rows in the order transaction; preview also refuses quotes for ineligible sellers. Historical store/product/offer/order/audit records are preserved.
+- Exact-head CI #2097 (47050171257), commit 1699a89f84c6cf52580702389d1f4b4611445406, passed all 10 mandatory jobs: Mobile, Lint & Typecheck, Unit Tests + Coverage Gates, Integration Tests, Web & Admin App Tests, Migration Full Apply, Boundary Lint, Contract Spec & Codegen, Container Build & Smoke Test, Build. k6 and staging release skipped by workflow configuration.
+- REG-024 is closed for source implementation and mandatory CI. PR #201 remains open/unmerged pending completion of the broader merchant workflow and policy audit. REG-009 compliance matrix, REG-010 onboarding checkpoints, REG-011 content validation/scanning and REG-022 immutable staging/finalization remain open.
+- No production, shared database, migration, seed, staging, deployment, provider, worker or storage-object operation was performed.
