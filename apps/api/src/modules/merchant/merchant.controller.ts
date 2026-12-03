@@ -244,6 +244,8 @@ export class MerchantController {
       bucket,
       key,
       body.mimeType || 'application/pdf',
+      900,
+      body.fileSize,
     );
     return { uploadUrl, storageKey: key };
   }
@@ -297,7 +299,7 @@ export class MerchantController {
   @Get('verification/queue')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:verification:review')
+  @RequirePermission('admin:merchants:read')
   async getVerificationQueue(
     @Query('status') status?: string,
     @Query('limit') limit?: string,
@@ -323,7 +325,7 @@ export class MerchantController {
   @Get('verification/:id')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:verification:review')
+  @RequirePermission('admin:merchants:read')
   async getVerificationRequest(@Param('id') id: string) {
     return this.merchantService.getVerificationRequest(id);
   }
