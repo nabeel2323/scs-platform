@@ -89,7 +89,7 @@ const mockOffers = [
 function createMocks() {
   const insertValues = vi.fn().mockResolvedValue(undefined);
   const forUpdateRows: unknown[][] = [[mockProduct], mockOffers];
-  let db: any;
+  const db: any = {};
   const forUpdate = vi.fn().mockImplementation(async () => {
     const queued = forUpdateRows.shift();
     if (queued) return queued;
@@ -107,7 +107,7 @@ function createMocks() {
   ));
   const updateSet = vi.fn().mockReturnValue({ where: updateWhere });
 
-  db = {
+  Object.assign(db, {
     insert: vi.fn().mockReturnValue({ values: insertValues }),
     update: vi.fn().mockReturnValue({ set: updateSet }),
     select: vi.fn().mockReturnValue({
@@ -149,7 +149,7 @@ function createMocks() {
       // A4-4: transitions now consult the stock ledger before writing the status.
       stockMovements: { findMany: vi.fn().mockResolvedValue([]) },
     },
-  };
+  });
 
   const mockDbService = {
     db,
