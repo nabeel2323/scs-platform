@@ -4370,11 +4370,14 @@ export class CatalogService {
           verificationStatus: stores.verificationStatus,
         })
         .from(stores)
+        .innerJoin(organizations, eq(stores.orgId, organizations.id))
         .where(
           and(
             inArray(stores.id, storeIds),
             eq(stores.status, 'ACTIVE'),
             eq(stores.verificationStatus, 'VERIFIED'),
+            eq(organizations.isActive, true),
+            eq(organizations.verificationStatus, 'VERIFIED'),
           ),
         );
 
@@ -4393,14 +4396,18 @@ export class CatalogService {
         throw new ForbiddenException('Cannot modify another user\'s saved suppliers');
       }
 
-      const store = await this.db.db.query.stores.findFirst({
-        where: and(
+      const [store] = await this.db.db
+        .select({ id: stores.id })
+        .from(stores)
+        .innerJoin(organizations, eq(stores.orgId, organizations.id))
+        .where(and(
           eq(stores.id, storeId),
           eq(stores.status, 'ACTIVE'),
           eq(stores.verificationStatus, 'VERIFIED'),
-        ),
-        columns: { id: true },
-      });
+          eq(organizations.isActive, true),
+          eq(organizations.verificationStatus, 'VERIFIED'),
+        ))
+        .limit(1);
       if (!store) throw new NotFoundException('Store not found');
 
       const existing = await this.db.db.query.savedSuppliers.findFirst({

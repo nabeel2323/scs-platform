@@ -4,6 +4,7 @@ import { StorageService } from '../../common/storage/storage.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { timeQuery, recordCacheHit, recordCacheMiss } from '../../common/query-metrics';
 import { products, productVariants, brands, categories } from './catalog.schema';
+import { organizations } from '../identity/identity.schema';
 import { merchantOffers } from './catalog.offer.schema';
 import { searchQueries } from './search.schema';
 import {
@@ -65,12 +66,38 @@ export class SearchService {
     );
   }
 
+  /** Canonical products remain platform-visible; merchant products require an eligible store + org. */
+  private publicStoreEligibilitySql(productAlias: 'products' | 'p' = 'products') {
+    if (productAlias === 'p') {
+      return sql`(p.store_id IS NULL OR EXISTS (
+        SELECT 1
+        FROM stores s
+        INNER JOIN organizations o ON o.id = s.org_id
+        WHERE s.id = p.store_id
+          AND s.status = 'ACTIVE'
+          AND s.verification_status = 'VERIFIED'
+          AND o.is_active = true
+          AND o.verification_status = 'VERIFIED'
+      ))`;
+    }
+    return sql`(${products.storeId} IS NULL OR EXISTS (
+      SELECT 1
+      FROM stores s
+      INNER JOIN organizations o ON o.id = s.org_id
+      WHERE s.id = ${products.storeId}
+        AND s.status = 'ACTIVE'
+        AND s.verification_status = 'VERIFIED'
+        AND o.is_active = true
+        AND o.verification_status = 'VERIFIED'
+    ))`;
+  }
+
   async search(query: string, options?: SearchOptions) {
     // Handle missing or empty query — return paginated active products
     if (!query || !query.trim()) {
       const limit = options?.limit || 20;
       const offset = options?.offset || 0;
-      const conditions = [isNull(products.deletedAt), eq(products.status, 'ACTIVE')];
+      const conditions = [isNull(products.deletedAt), eq(products.status, 'ACTIVE'), this.publicStoreEligibilitySql()];
       if (options?.storeId) conditions.push(eq(products.storeId, options.storeId));
       if (options?.categoryId) conditions.push(eq(products.categoryId, options.categoryId));
       if (options?.brandId) conditions.push(eq(products.brandId, options.brandId));
@@ -211,6 +238,7 @@ export class SearchService {
         eq(products.id, skuMatch['productId']),
         isNull(products.deletedAt),
         eq(products.status, 'ACTIVE'),
+        this.publicStoreEligibilitySql(),
       ];
       if (options?.storeId) productConditions.push(eq(products.storeId, options.storeId));
       if (options?.categoryId) productConditions.push(eq(products.categoryId, options.categoryId));
@@ -285,6 +313,7 @@ export class SearchService {
     }
     // Buyer search is always publication-gated; client status cannot widen it.
     conditions.push(eq(products.status, 'ACTIVE'));
+    conditions.push(this.publicStoreEligibilitySql());
 
     // Use raw SQL for trigram similarity + FTS
     const attrFilterSql = this.buildRawAttrFilter(options?.attributeFilters);
@@ -349,6 +378,7 @@ export class SearchService {
         FROM products p
         WHERE p.deleted_at IS NULL
           AND p.status = 'ACTIVE'
+          AND ${this.publicStoreEligibilitySql('p')}
           ${options?.storeId ? sql`AND p.store_id = ${options.storeId}` : sql``}
           ${options?.categoryId ? sql`AND p.category_id = ${options.categoryId}` : sql``}
           ${options?.brandId ? sql`AND p.brand_id = ${options.brandId}` : sql``}
@@ -368,6 +398,7 @@ export class SearchService {
         FROM products p
         WHERE p.deleted_at IS NULL
           AND p.status = 'ACTIVE'
+          AND ${this.publicStoreEligibilitySql('p')}
           ${options?.storeId ? sql`AND p.store_id = ${options.storeId}` : sql``}
           ${options?.categoryId ? sql`AND p.category_id = ${options.categoryId}` : sql``}
           ${attrFilterSql}

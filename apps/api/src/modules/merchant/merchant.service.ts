@@ -225,24 +225,28 @@ export class MerchantService {
    * verification, address or metadata fields from the public slug route.
    */
   async getPublicStoreBySlug(slug: string) {
-    const store = await this.db.db.query.stores.findFirst({
-      where: and(
+    const [store] = await this.db.db
+      .select({
+        id: stores.id,
+        slug: stores.slug,
+        displayName: stores.displayName,
+        description: stores.description,
+        logoUrl: stores.logoUrl,
+        coverUrl: stores.coverUrl,
+        currency: stores.currency,
+        locale: stores.locale,
+        hidePopularityBadge: stores.hidePopularityBadge,
+      })
+      .from(stores)
+      .innerJoin(organizations, eq(stores.orgId, organizations.id))
+      .where(and(
         eq(stores.slug, slug),
         eq(stores.status, 'ACTIVE'),
         eq(stores.verificationStatus, 'VERIFIED'),
-      ),
-      columns: {
-        id: true,
-        slug: true,
-        displayName: true,
-        description: true,
-        logoUrl: true,
-        coverUrl: true,
-        currency: true,
-        locale: true,
-        hidePopularityBadge: true,
-      },
-    });
+        eq(organizations.isActive, true),
+        eq(organizations.verificationStatus, 'VERIFIED'),
+      ))
+      .limit(1);
     if (!store) throw new NotFoundException('Store not found');
     return store;
   }
@@ -380,11 +384,24 @@ export class MerchantService {
     verificationStatus?: string;
     limit?: number;
     offset?: number;
+    publicOnly?: boolean;
   }) {
     const conditions = [];
     if (filters?.status) conditions.push(eq(stores.status, filters.status));
     if (filters?.verificationStatus)
       conditions.push(eq(stores.verificationStatus, filters.verificationStatus));
+    if (filters?.publicOnly) {
+      conditions.push(inArray(stores.id, this.db.db
+        .select({ id: stores.id })
+        .from(stores)
+        .innerJoin(organizations, eq(stores.orgId, organizations.id))
+        .where(and(
+          eq(stores.status, 'ACTIVE'),
+          eq(stores.verificationStatus, 'VERIFIED'),
+          eq(organizations.isActive, true),
+          eq(organizations.verificationStatus, 'VERIFIED'),
+        ))));
+    }
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
     const limit = filters?.limit || 20;

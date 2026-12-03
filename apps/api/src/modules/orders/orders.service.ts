@@ -39,7 +39,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ShippingService } from '../shipping/shipping.service';
 import { ZoneMatchInput } from '../shipping/shipping-cost.resolver';
-import { organizationMembers } from '../identity/identity.schema';
+import { organizationMembers, organizations } from '../identity/identity.schema';
 import {
   computeOrderFinancials,
   resolveDeliveryFeeMinor,
@@ -715,6 +715,27 @@ export class OrdersService {
                 .where(inArray(merchantOffers.id, offerIds))
                 .for('update')
             : [];
+        // Final buyer-eligibility gate: lock stores and owning organizations
+        // inside the same transaction as order creation. A concurrent review
+        // cannot revoke organization eligibility between this check and commit.
+        const checkoutStoreIds = [...grouped.keys()];
+        const eligibleStoreRows = checkoutStoreIds.length > 0
+          ? await tx
+              .select({ id: stores.id })
+              .from(stores)
+              .innerJoin(organizations, eq(stores.orgId, organizations.id))
+              .where(and(
+                inArray(stores.id, checkoutStoreIds),
+                eq(stores.status, 'ACTIVE'),
+                eq(stores.verificationStatus, 'VERIFIED'),
+                eq(organizations.isActive, true),
+                eq(organizations.verificationStatus, 'VERIFIED'),
+              ))
+              .for('update')
+          : [];
+        if (eligibleStoreRows.length !== checkoutStoreIds.length) {
+          throw new BadRequestException('A seller is no longer available to buyers. Please review your cart.');
+        }
         const checkoutVariantById = new Map(
           checkoutVariants.map((variant) => [variant.id, variant]),
         );

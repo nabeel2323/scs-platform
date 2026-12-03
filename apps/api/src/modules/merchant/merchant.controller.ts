@@ -117,7 +117,9 @@ export class MerchantController {
 
     // Buyers/public: show verified stores only
     return this.merchantService.listStores({
+      publicOnly: true,
       verificationStatus: 'VERIFIED',
+      status: 'ACTIVE',
       limit: limit ? parseInt(limit, 10) : 50,
       offset: offset ? parseInt(offset, 10) : 0,
     });
