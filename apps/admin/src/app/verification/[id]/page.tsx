@@ -12,7 +12,7 @@ import {
   presignDocumentDownload,
   deactivateAdminOrganization,
   type VerificationRequest,
-  type Store,
+  type VerificationStore,
   type BusinessDocument,
 } from '../../../lib/api';
 import {
@@ -48,7 +48,7 @@ export default function VerificationReviewPage() {
   const active = useRef(0);
 
   const [request, setRequest] = useState<VerificationRequest | null>(null);
-  const [store, setStore] = useState<Store | null>(null);
+  const [store, setStore] = useState<VerificationStore | null>(null);
   const [documents, setDocuments] = useState<BusinessDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -102,7 +102,7 @@ export default function VerificationReviewPage() {
   }, [requestId, ready, hasAccess, revision]);
 
   async function handleSubmit() {
-    if (!request || pending.current || !hasAccess) return;
+    if (!request || pending.current || !canReview) return;
     pending.current = true;
     const generation = active.current;
     setSubmitting(true);
