@@ -87,7 +87,7 @@ async function createStoreOrg(
     [randomUUID(), orgId, userId, roleById.get('MERCHANT_OWNER')],
   );
   await pool.query(
-    `INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, $3, $4, 'APPROVED')`,
+    `INSERT INTO stores (id, org_id, slug, display_name, status, verification_status) VALUES ($1, $2, $3, $4, 'ACTIVE', 'VERIFIED')`,
     [storeId, orgId, `store-${suffix}`, `Store ${suffix}`],
   );
   await pool.query(`INSERT INTO warehouses (id, store_id, name) VALUES ($1, $2, $3)`, [

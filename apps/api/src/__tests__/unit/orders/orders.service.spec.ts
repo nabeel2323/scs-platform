@@ -437,15 +437,15 @@ describe('OrdersService.previewCheckout', () => {
         },
         products: { findFirst: vi.fn(async () => ({ id: 'product-1', title: 'Widget', moq: 1 })) },
         stores: { findMany: vi.fn(async () => [{ id: 'store-1', currency: 'SAR' }]) },
-        select: vi.fn(() => {
-          const query: any = {
-            from: vi.fn(() => query),
-            innerJoin: vi.fn(() => query),
-            where: vi.fn().mockResolvedValue([{ id: 'store-1' }]),
-          };
-          return query;
-        }),
       },
+      select: vi.fn(() => {
+        const query: any = {
+          from: vi.fn(() => query),
+          innerJoin: vi.fn(() => query),
+          where: vi.fn().mockResolvedValue([{ id: 'store-1' }]),
+        };
+        return query;
+      }),
     };
     const service = new OrdersService({ db, withActorContext: vi.fn(async (_actor: unknown, operation: () => Promise<unknown>) => operation()) } as any, {} as any, {} as any);
     const preview = await service.previewCheckout({

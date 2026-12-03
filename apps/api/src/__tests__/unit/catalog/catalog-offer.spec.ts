@@ -267,7 +267,7 @@ describe('CatalogOfferService — buyer product offer visibility (G-001)', () =>
     expect(compiled.sql).toContain('stores');
     expect(compiled.sql).toContain('organizations');
     expect(compiled.params).toContain('ACTIVE');
-    expect(compiled.params).toContain('VERIFIED');
+    expect(compiled.sql).toContain('VERIFIED');
     expect(compiled.params).toContain(true);
   });
 
@@ -282,7 +282,7 @@ describe('CatalogOfferService — buyer product offer visibility (G-001)', () =>
     expect(compiled.sql).toContain('stores');
     expect(compiled.sql).toContain('organizations');
     expect(compiled.params).toContain('ACTIVE');
-    expect(compiled.params).toContain('VERIFIED');
+    expect(compiled.sql).toContain('VERIFIED');
     expect(compiled.params).toContain(true);
   });
 

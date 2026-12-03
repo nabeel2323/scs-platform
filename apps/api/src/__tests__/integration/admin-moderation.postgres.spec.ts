@@ -128,7 +128,7 @@ describe('admin moderation on PostgreSQL', () => {
 
   async function approvalFixture() {
     const storeId = randomUUID(), requestId = randomUUID(), organizationId = randomUUID();
-    await db.insert(organizations).values({ id: organizationId, name: 'Approval org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
+    await db.insert(organizations).values({ id: organizationId, name: 'Approval org', type: 'WHOLESALER', country: 'SA', verificationStatus: 'PENDING' });
     await db.insert(stores).values({ id: storeId, orgId: organizationId, slug: storeId, displayName: 'Approval store' });
     await db.insert(verificationRequests).values({ id: requestId, storeId, orgId: organizationId, submittedBy: actorId });
     return { storeId, requestId, organizationId };

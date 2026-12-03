@@ -93,8 +93,6 @@ function createMocks() {
   const forUpdate = vi.fn().mockImplementation(async () => {
     const queued = forUpdateRows.shift();
     if (queued) return queued;
-    const availableStores = await db.query.stores.findMany();
-    if (!availableStores.length) return [];
     const cartLines = await db.query.cartItems.findMany();
     return [...new Set(cartLines.map((item: any) => item.storeId))].map((id) => ({
       id,
