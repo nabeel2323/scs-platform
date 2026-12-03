@@ -24,6 +24,7 @@ function fakeDb(options: {
 }) {
   const counts = { stores: 0, variants: 0, resolveVariants: 0, prices: 0 };
   const whereSql: string[] = [];
+  const offerWhereSql: string[] = [];
   let variantReadResolved = false;
 
   const db = {
@@ -48,7 +49,10 @@ function fakeDb(options: {
         },
       },
       merchantOffers: {
-        findMany: async () => options.offers ?? [],
+        findMany: async (config?: { where?: unknown }) => {
+          if (config?.where) offerWhereSql.push(inspect(config.where, { depth: 12, breakLength: Infinity, compact: true }));
+          return options.offers ?? [];
+        },
       },
     },
     select: () => {
@@ -67,7 +71,7 @@ function fakeDb(options: {
     },
   };
 
-  return { db: db as unknown as Parameters<typeof enrichProductCards>[0], counts, whereSql };
+  return { db: db as unknown as Parameters<typeof enrichProductCards>[0], counts, whereSql, offerWhereSql };
 }
 
 const AL_NOOR = {
@@ -124,6 +128,9 @@ describe('enrichProductCards', () => {
     // Seller and variants are batch reads, not per-row ones.
     expect(h.counts.stores).toBe(1);
     expect(h.counts.variants).toBe(1); // enrichProductCards reads variants once
+    expect(h.offerWhereSql[0]).toContain('organizations');
+    expect(h.offerWhereSql[0]).toContain('is_active');
+    expect(h.offerWhereSql[0]).toContain('verification_status');
   });
 
   it('batches all products per store at qty=1 (MOQ is offer-owned)', async () => {

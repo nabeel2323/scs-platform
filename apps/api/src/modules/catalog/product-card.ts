@@ -1,4 +1,4 @@
-import { and, eq, inArray, asc } from 'drizzle-orm';
+import { and, eq, inArray, asc, sql } from 'drizzle-orm';
 import { productVariants, productMedia } from './catalog.schema';
 import { stores, warehouses } from '../merchant/merchant.schema';
 import { inventoryItems } from '../inventory/inventory.schema';
@@ -148,6 +148,15 @@ export async function enrichProductCards<T extends CardSource>(
         ),
         eq(merchantOffers.status, 'ACTIVE'),
         eq(merchantOffers.isAvailable, true),
+        sql`EXISTS (
+          SELECT 1 FROM stores s
+          INNER JOIN organizations o ON o.id = s.org_id
+          WHERE s.id = ${merchantOffers.storeId}
+            AND s.status = 'ACTIVE'
+            AND s.verification_status = 'VERIFIED'
+            AND o.is_active = true
+            AND o.verification_status = 'VERIFIED'
+        )`,
       ),
       columns: {
         id: true,

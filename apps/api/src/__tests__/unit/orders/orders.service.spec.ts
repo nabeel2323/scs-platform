@@ -570,6 +570,8 @@ describe('OrdersService.checkout authoritative offer lock', () => {
       initialIncrement: 1,
       lockedMoq: 5,
       lockedIncrement: 1,
+      eligibleStoreRows: [{ id: 'store-1' }],
+      expectedError: 'Widget:',
     },
     {
       name: 'orderIncrement changes after the cart was created',
@@ -578,10 +580,22 @@ describe('OrdersService.checkout authoritative offer lock', () => {
       initialIncrement: 1,
       lockedMoq: 2,
       lockedIncrement: 2,
+      eligibleStoreRows: [{ id: 'store-1' }],
+      expectedError: 'Widget:',
+    },
+    {
+      name: 'organization is no longer active and verified',
+      quantity: 2,
+      initialMoq: 2,
+      initialIncrement: 1,
+      lockedMoq: 2,
+      lockedIncrement: 1,
+      eligibleStoreRows: [],
+      expectedError: 'A seller is no longer available to buyers',
     },
   ])(
     'rejects when $name',
-    async ({ quantity, initialMoq, initialIncrement, lockedMoq, lockedIncrement }) => {
+    async ({ quantity, initialMoq, initialIncrement, lockedMoq, lockedIncrement, eligibleStoreRows, expectedError }) => {
       const initialOffer = {
         id: 'offer-1',
         storeId: 'store-1',
@@ -631,7 +645,7 @@ describe('OrdersService.checkout authoritative offer lock', () => {
                   return [{ id: 'product-1', storeId: null, status: 'ACTIVE', deletedAt: null, title: 'Widget', moq: 1 }];
                 }
                 if (lockRead === 2) return [lockedOffer];
-                return [{ id: 'store-1' }];
+                return eligibleStoreRows ?? [{ id: 'store-1' }];
               }),
             })),
           };
@@ -710,7 +724,7 @@ describe('OrdersService.checkout authoritative offer lock', () => {
             },
           ],
         }, CHECKOUT_ACTOR),
-      ).rejects.toThrow('Widget:');
+      ).rejects.toThrow(expectedError);
 
       expect(db.transaction).toHaveBeenCalledTimes(1);
       expect(tx.select).toHaveBeenCalledTimes(3);
