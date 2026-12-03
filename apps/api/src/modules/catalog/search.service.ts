@@ -4,7 +4,6 @@ import { StorageService } from '../../common/storage/storage.service';
 import { RedisService } from '../../common/redis/redis.service';
 import { timeQuery, recordCacheHit, recordCacheMiss } from '../../common/query-metrics';
 import { products, productVariants, brands, categories } from './catalog.schema';
-import { organizations } from '../identity/identity.schema';
 import { merchantOffers } from './catalog.offer.schema';
 import { searchQueries } from './search.schema';
 import {

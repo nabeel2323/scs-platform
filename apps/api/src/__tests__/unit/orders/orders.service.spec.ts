@@ -619,19 +619,24 @@ describe('OrdersService.checkout authoritative offer lock', () => {
             ]),
           },
         },
-        select: vi.fn(() => ({
-          from: vi.fn(() => ({
+        select: vi.fn(() => {
+          const query = {
+            from: vi.fn(() => query),
+            innerJoin: vi.fn(() => query),
             where: vi.fn(() => ({
               for: vi.fn(async (mode: string) => {
                 lockModes.push(mode);
                 lockRead += 1;
-                return lockRead === 1
-                  ? [{ id: 'product-1', storeId: null, status: 'ACTIVE', deletedAt: null, title: 'Widget', moq: 1 }]
-                  : [lockedOffer];
+                if (lockRead === 1) {
+                  return [{ id: 'product-1', storeId: null, status: 'ACTIVE', deletedAt: null, title: 'Widget', moq: 1 }];
+                }
+                if (lockRead === 2) return [lockedOffer];
+                return [{ id: 'store-1' }];
               }),
             })),
-          })),
-        })),
+          };
+          return query;
+        }),
         insert: vi.fn(),
       };
       const db = {
@@ -708,8 +713,8 @@ describe('OrdersService.checkout authoritative offer lock', () => {
       ).rejects.toThrow('Widget:');
 
       expect(db.transaction).toHaveBeenCalledTimes(1);
-      expect(tx.select).toHaveBeenCalledTimes(2);
-      expect(lockModes).toEqual(['update', 'update']);
+      expect(tx.select).toHaveBeenCalledTimes(3);
+      expect(lockModes).toEqual(['update', 'update', 'update']);
       expect(tx.insert).not.toHaveBeenCalled();
     },
   );
