@@ -122,7 +122,7 @@ describe('P12 Independent Runtime Verification', () => {
     } finally { client.release(); }
 
     // Seed organizations, stores, users
-    await q(pool, `INSERT INTO organizations (id, type, name, country) VALUES ($1,'WHOLESALER','Org A','SY'),($2,'WHOLESALER','Org B','SY')`, [orgA, orgB]);
+    await q(pool, `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1,'WHOLESALER','Org A','SY', 'VERIFIED'),($2,'WHOLESALER','Org B','SY', 'VERIFIED')`, [orgA, orgB]);
     await q(pool, `INSERT INTO stores (id, org_id, slug, display_name, status) VALUES
       ($1,$2,'store-a1','Store A1','APPROVED'),
       ($3,$2,'store-a2','Store A2','APPROVED'),

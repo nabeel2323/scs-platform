@@ -228,8 +228,8 @@ describe('Transaction Foundation E2E — real PostgreSQL', () => {
     const buyerRoleId = buyerRoleRes.rows[0].id;
 
     await db.insert(organizations).values([
-      { id: orgA, name: 'Merchant A Org', type: 'WHOLESALER', country: 'SA' },
-      { id: orgB, name: 'Merchant B Org', type: 'WHOLESALER', country: 'SA' },
+      { id: orgA, name: 'Merchant A Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
+      { id: orgB, name: 'Merchant B Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
     ]);
     await db.insert(users).values([
       { id: adminUser, fullName: 'Admin', phone: '+10000000001' },
