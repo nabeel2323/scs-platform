@@ -169,6 +169,7 @@ export class StorageService {
     key: string,
     contentType: string,
     expiresInSeconds = 900,
+    contentLength?: number,
   ) {
     this.assertBucketAllowed(bucket);
     const safeExpiry = Math.min(expiresInSeconds, StorageService.MAX_PRESIGN_EXPIRY);
@@ -178,6 +179,7 @@ export class StorageService {
         Bucket: bucket,
         Key: key,
         ContentType: contentType,
+        ...(contentLength !== undefined ? { ContentLength: contentLength } : {}),
       }),
       { expiresIn: safeExpiry },
     );
