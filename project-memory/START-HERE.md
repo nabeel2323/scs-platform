@@ -1906,3 +1906,14 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Remaining REG-011 work: byte-level format-aware validation, bounded DOCX archive parsing, malware quarantine/scanning and operational scanner lifecycle. REG-022 immutable staging → validation/scanning → final-key promotion is not yet implemented. REG-010 idempotent server checkpoints are not yet implemented. REG-009 jurisdiction matrix remains compliance-dependent.
 - Policy decisions remain in `docs/policies/MERCHANT-ONBOARDING-VERIFICATION-POLICY.md`; living status is in `docs/audits/UI-API-WORKFLOW-REMEDIATION-REGISTER.html`.
 - No production, database, migration, seed, staging, provider, worker or storage-object operation was performed. PR #201 remains open/unmerged.
+
+
+## 3 December 2026 — REG-024 organization-wide public eligibility gap
+
+- Confirmed a security/lifecycle inconsistency: organization review decisions set the shared organization verification state, but buyer-facing store/product/offer/checkout paths do not consistently require the owning organization to remain active and VERIFIED.
+- Evidence inspected: MerchantController buyer store listing calls listStores with store verification only; MerchantService public store lookup filters store status/verification only; tenant-scope assertProductReadable permits ACTIVE products without checking store/organization verification; CatalogOfferService activeStoreVisibilityPredicate checks store ACTIVE only; SearchService filters ACTIVE products without a shared organization eligibility predicate; OrdersService pre-transaction store check requires store ACTIVE + VERIFIED but omits organization status.
+- Adopted REG-024 policy: buyer-facing visibility and purchase eligibility require store ACTIVE + VERIFIED AND organization isActive + verificationStatus VERIFIED. Apply to public store lists/details, product lists/details/search, buyer offer lists/rankings, saved-supplier discovery and checkout.
+- Checkout must recheck and lock store/organization eligibility inside the authoritative order transaction to close the race with a concurrent verification rejection/revision.
+- When organization status becomes IN_REVIEW, REJECTED or SUSPENDED, all associated stores/offers become unavailable to buyers immediately. Preserve store/product/offer/order/audit records; do not cascade-delete or rewrite historical store statuses.
+- Additional-store submission preserves an already VERIFIED organization while that store is pending. The later organization-level review decision remains authoritative because organization legal documents are included in the review.
+- Updated the policy decision record and living HTML remediation register. REG-024 source/test remediation is pending; do not close the merchant verification phase until all buyer-facing and transactional paths are covered.
