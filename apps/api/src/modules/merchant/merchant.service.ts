@@ -1004,8 +1004,8 @@ export class MerchantService {
         .where(eq(verificationRequests.id, requestId))
         .for('update');
       if (!request) throw new NotFoundException('Verification request not found');
-      if (request.status === 'APPROVED' || request.status === 'REJECTED') {
-        throw new BadRequestException('Verification request already resolved');
+      if (!['SUBMITTED', 'UNDER_REVIEW'].includes(request.status)) {
+        throw new BadRequestException('Verification request is not open for review');
       }
       const [store] = await tx
         .select()
@@ -1034,7 +1034,7 @@ export class MerchantService {
           reviewedAt: now,
           decisionNotes: notes || null,
           rejectionReasons: rejectionReasons || [],
-          resolvedAt: decision !== 'REVISION' ? now : null,
+          resolvedAt: now,
           updatedAt: now,
         })
         .where(eq(verificationRequests.id, requestId))

@@ -123,7 +123,7 @@ describe('MerchantService.reviewVerification', () => {
       decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
     );
     expect(test.updates.some((update) => update.table === products)).toBe(false);
-    expect(result.resolvedAt === null).toBe(decision === 'REVISION');
+    expect(result.resolvedAt).toBeTruthy();
   });
   it.each([
     ['APPROVED', 'VERIFIED'],
@@ -145,11 +145,11 @@ describe('MerchantService.reviewVerification', () => {
         .toBe(expectedStatus);
     },
   );
-  it.each(['APPROVED', 'REJECTED'])('refuses already %s requests', async (status) => {
+  it.each(['APPROVED', 'REJECTED', 'REVISION'])('refuses non-open %s requests', async (status) => {
     const test = setup(status);
     await expect(
       test.service.reviewVerification('request', 'reviewer', 'APPROVED'),
-    ).rejects.toThrow('already resolved');
+    ).rejects.toThrow('not open for review');
     expect(test.updates).toHaveLength(0);
   });
   it.each(['request', 'store'] as const)('rejects missing %s without writes', async (missing) => {
