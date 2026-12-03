@@ -219,6 +219,23 @@ export class OrdersService {
       }
     }
 
+    const eligiblePreviewStores = storeIds.length > 0
+      ? await this.db.db
+          .select({ id: stores.id })
+          .from(stores)
+          .innerJoin(organizations, eq(stores.orgId, organizations.id))
+          .where(and(
+            inArray(stores.id, storeIds),
+            eq(stores.status, 'ACTIVE'),
+            eq(stores.verificationStatus, 'VERIFIED'),
+            eq(organizations.isActive, true),
+            eq(organizations.verificationStatus, 'VERIFIED'),
+          ))
+      : [];
+    if (eligiblePreviewStores.length !== storeIds.length) {
+      throw new BadRequestException('A seller is no longer available to buyers. Please review your cart.');
+    }
+
     const vatRate = Number(process.env['VAT_RATE'] ?? DEFAULT_VAT_RATE);
     const commissionRate = Number(process.env['COMMISSION_RATE'] ?? DEFAULT_COMMISSION_RATE);
     const platformDeliveryFee = Number(

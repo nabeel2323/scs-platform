@@ -263,9 +263,11 @@ describe('CatalogOfferService — buyer product offer visibility (G-001)', () =>
       isAvailable: true,
     });
     const compiled = new PgDialect().sqlToQuery(query.where as SQL);
-    expect(compiled.sql.toLowerCase()).toContain(' in ');
+    expect(compiled.sql.toLowerCase()).toContain('exists');
     expect(compiled.sql).toContain('stores');
+    expect(compiled.sql).toContain('organizations');
     expect(compiled.params).toContain('ACTIVE');
+    expect(compiled.params).toContain('VERIFIED');
     expect(compiled.params).toContain(true);
   });
 
@@ -276,9 +278,11 @@ describe('CatalogOfferService — buyer product offer visibility (G-001)', () =>
     expect(findManyCalls).toHaveLength(1);
     const query = findManyCalls[0] as { where?: unknown };
     const compiled = new PgDialect().sqlToQuery(query.where as SQL);
-    expect(compiled.sql.toLowerCase()).toContain(' in ');
+    expect(compiled.sql.toLowerCase()).toContain('exists');
     expect(compiled.sql).toContain('stores');
+    expect(compiled.sql).toContain('organizations');
     expect(compiled.params).toContain('ACTIVE');
+    expect(compiled.params).toContain('VERIFIED');
     expect(compiled.params).toContain(true);
   });
 

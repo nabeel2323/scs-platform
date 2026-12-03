@@ -665,6 +665,7 @@ export class SearchService {
           inArray(products.productTypeId, typeIds),
           eq(products.status, 'ACTIVE'),
           isNull(products.deletedAt),
+          this.publicStoreEligibilitySql(),
         ];
         if (categoryId) valueConditions.push(eq(products.categoryId, categoryId));
 

@@ -10,7 +10,6 @@ import { AuditService } from '../audit/index';
 import { merchantOffers, type OfferStatus } from './catalog.offer.schema';
 import { products, productVariants } from './catalog.schema';
 import { stores, warehouses } from '../merchant/merchant.schema';
-import { organizations } from '../identity/identity.schema';
 import { priceLists } from '../pricing/pricing.schema';
 import { orderItems } from '../orders/orders.schema';
 import { eq, and, or, isNull, asc, desc, inArray, sql, count, gte, lt } from 'drizzle-orm';
@@ -298,17 +297,16 @@ export class CatalogOfferService {
    * and unavailable inventory must remain inside merchant/admin workflows.
    */
   private activeStoreVisibilityPredicate() {
-    return inArray(
-      merchantOffers.storeId,
-      this.db.db.select({ id: stores.id }).from(stores)
-        .innerJoin(organizations, eq(stores.orgId, organizations.id))
-        .where(and(
-          eq(stores.status, 'ACTIVE'),
-          eq(stores.verificationStatus, 'VERIFIED'),
-          eq(organizations.isActive, true),
-          eq(organizations.verificationStatus, 'VERIFIED'),
-        )),
-    );
+    return sql`EXISTS (
+      SELECT 1
+      FROM stores eligible_store
+      INNER JOIN organizations eligible_org ON eligible_org.id = eligible_store.org_id
+      WHERE eligible_store.id = ${merchantOffers.storeId}
+        AND eligible_store.status = 'ACTIVE'
+        AND eligible_store.verification_status = 'VERIFIED'
+        AND eligible_org.is_active = true
+        AND eligible_org.verification_status = 'VERIFIED'
+    )`;
   }
 
   async listOffersForProduct(productId: string) {
