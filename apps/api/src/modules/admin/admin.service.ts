@@ -145,7 +145,16 @@ export class AdminService {
       .limit(1);
 
     if (!store) throw new NotFoundException('Merchant not found');
-    return store;
+    const latestVerification = await this.db.db.query.verificationRequests.findFirst({
+      where: eq(verificationRequests.storeId, storeId),
+      orderBy: [desc(verificationRequests.submittedAt)],
+      columns: { id: true, status: true },
+    });
+    return {
+      ...store,
+      verificationRequestId: latestVerification?.id ?? null,
+      verificationRequestStatus: latestVerification?.status ?? null,
+    };
   }
 
   // ── KPIs ─────────────────────────────────────────────────────
@@ -1375,19 +1384,41 @@ export class AdminService {
       }),
     ]);
 
-    // Warehouses belong to stores, not directly to orgs — collect via store IDs
+    // Warehouses and verification requests are store-scoped, not org-scoped.
     const storeIds = orgStores.map((s) => s.id);
-    const orgWarehouses =
+    const [orgWarehouses, storeVerificationRequests] = await Promise.all([
       storeIds.length > 0
-        ? await this.db.db.query.warehouses.findMany({
+        ? this.db.db.query.warehouses.findMany({
             where: inArray(warehouses.storeId, storeIds),
             orderBy: [warehouses.createdAt],
           })
-        : [];
+        : Promise.resolve([]),
+      storeIds.length > 0
+        ? this.db.db.query.verificationRequests.findMany({
+            where: inArray(verificationRequests.storeId, storeIds),
+            orderBy: [desc(verificationRequests.submittedAt)],
+            columns: { id: true, storeId: true, status: true, submittedAt: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    const latestRequestByStore = new Map<string, (typeof storeVerificationRequests)[number]>();
+    for (const request of storeVerificationRequests) {
+      if (!latestRequestByStore.has(request.storeId)) {
+        latestRequestByStore.set(request.storeId, request);
+      }
+    }
+    const storesWithVerification = orgStores.map((store) => {
+      const request = latestRequestByStore.get(store.id);
+      return {
+        ...store,
+        verificationRequestId: request?.id ?? null,
+        verificationRequestStatus: request?.status ?? null,
+      };
+    });
 
     return {
       ...org,
-      stores: orgStores,
+      stores: storesWithVerification,
       warehouses: orgWarehouses,
       documents: orgDocuments,
       members: orgMembers,
