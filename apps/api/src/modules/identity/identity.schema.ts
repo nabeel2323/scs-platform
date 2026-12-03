@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, char, boolean, timestamp, text, inet, jsonb, integer, uniqueIndex, index from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, char, boolean, timestamp, text, inet, jsonb, integer, uniqueIndex, index } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
 /**
