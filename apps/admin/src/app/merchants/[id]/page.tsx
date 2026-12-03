@@ -27,6 +27,7 @@ import { PreviewImage, RecordFields } from '../../../components/RecordFields';
 
 function MerchantDetailContent({ id }: { id: string }) {
   const { hasAccess } = useRequirePerms(['admin:merchants:read']);
+  const { hasAccess: canReadOrganizations } = useRequirePerms(['admin:users:read']);
   const [ready, setReady] = useState(false);
   const [merchant, setMerchant] = useState<AdminRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -121,16 +122,30 @@ function MerchantDetailContent({ id }: { id: string }) {
       key: 'orgId',
       label: 'Organization',
       value: orgId ? (
-        orgName ? (
+        orgName && canReadOrganizations ? (
           <AdminEntityLink type="organization" id={orgId} name={orgName} showIcon />
         ) : (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{orgId}</span>
+            <span>{orgName || orgId}</span>
             <AdminCopyButton value={orgId} label="" />
           </span>
         )
       ) : (
         'Not linked'
+      ),
+    },
+    {
+      key: 'verificationRequest',
+      label: 'Verification Request',
+      value: typeof merchant['verificationRequestId'] === 'string' ? (
+        <AdminEntityLink
+          type="verification"
+          id={merchant['verificationRequestId']}
+          name={String(merchant['verificationRequestStatus'] || 'Open review')}
+          showIcon
+        />
+      ) : (
+        'No verification request'
       ),
     },
     { key: 'createdAt', label: 'Created', value: formatDate(merchant['createdAt'] as string) },
