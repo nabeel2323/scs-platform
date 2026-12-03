@@ -1891,3 +1891,18 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - REG-022: presigned PUT targets staging/quarantine only. Server validates/scans and copies to a random final key never exposed through client PUT; DB references only final key. Replacement creates a new version; cleanup staging. Verify copy/metadata/checksum/delete semantics for AWS S3, MinIO and Backblaze B2 before rollout.
 - Implementation order: (1) read/review permission separation and API-enforced 10 MiB size cap, (2) cohesive staging → validation/scanning → immutable finalization pipeline, (3) idempotent onboarding checkpoints with 30-day metadata TTL. Do not ship a partial upload pipeline that treats unscanned staging objects as verified.
 - No source behavior, database, migration, seed, staging, production, provider, worker or storage-object operation was changed by this policy documentation commit. PR #201 remains open/unmerged pending implementation and exact-head CI.
+
+
+## 3 December 2026 — merchant read/review separation and upload-size enforcement (CI pending)
+
+- Implemented first source batch on the merchant audit branch:
+  - Admin canonical verification queue, merchant-controller verification queue and verification detail GET routes now require `admin:merchants:read`; decision POST remains gated by `merchant:verification:review`.
+  - Admin verification queue table/navigation and detail page accept read permission. Read-only users see View only; reviewer-only decision form and document download are hidden and handler-guarded.
+  - Verification detail API returns a safe store projection so read-only Admin users do not need merchant store-write/read privileges to load detail.
+  - Organization/store document list projections omit storageKey and storageUrl; `admin:merchants:read` is accepted for metadata reads. Presigned document download remains reviewer-only.
+  - Added 10 MiB maximum to presign and document-registration DTOs. Web registration and legacy onboarding pass fileSize; the API binds expected ContentLength into the presigned PUT and retains existing HEAD size/MIME comparison before metadata registration.
+  - Added DTO boundary tests and route permission metadata assertions.
+- Exact-head mandatory CI is pending for this batch. Do not mark REG-019 or the REG-011 size-control subtask CI-validated until it passes.
+- Remaining REG-011 work: byte-level format-aware validation, bounded DOCX archive parsing, malware quarantine/scanning and operational scanner lifecycle. REG-022 immutable staging → validation/scanning → final-key promotion is not yet implemented. REG-010 idempotent server checkpoints are not yet implemented. REG-009 jurisdiction matrix remains compliance-dependent.
+- Policy decisions remain in `docs/policies/MERCHANT-ONBOARDING-VERIFICATION-POLICY.md`; living status is in `docs/audits/UI-API-WORKFLOW-REMEDIATION-REGISTER.html`.
+- No production, database, migration, seed, staging, provider, worker or storage-object operation was performed. PR #201 remains open/unmerged.
