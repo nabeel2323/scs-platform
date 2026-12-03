@@ -538,6 +538,7 @@ export default function MerchantOrganizationPage() {
         orgId: org.id,
         fileName: uploadFile.name,
         mimeType,
+        fileSize: uploadFile.size,
       });
       // 2. PUT file bytes directly to S3.
       const putRes = await fetch(uploadUrl, {
