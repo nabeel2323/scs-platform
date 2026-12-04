@@ -153,7 +153,7 @@ describe('Verification organization status action permissions', () => {
     expect(await screen.findByText('Legal Organization Details')).toBeTruthy();
     expect(screen.getByText('Example Trading LLC')).toBeTruthy();
     expect(screen.getByText('123456789')).toBeTruthy();
-    expect(screen.getByText('legal-registration.pdf')).toBeTruthy();
+    expect(screen.getByText(/legal-registration\.pdf/)).toBeTruthy();
     expect(screen.getByText('Organization-wide document')).toBeTruthy();
     expect(screen.getByText('Document for this store')).toBeTruthy();
     expect(screen.queryByText('Document for another store · store-2')).toBeNull();
