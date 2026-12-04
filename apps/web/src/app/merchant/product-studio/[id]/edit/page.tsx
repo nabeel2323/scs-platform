@@ -33,7 +33,6 @@ export default function ProductStudioEditPage() {
     variantAttributeValues,
     goNext, goPrev,
     handleSaveProduct,
-    handleReload,
     completeness,
   } = studio;
 

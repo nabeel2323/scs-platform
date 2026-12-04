@@ -15,7 +15,7 @@ describe('Product Studio offer permission gate', () => {
       productUpdatedAt: null, status: 'DRAFT', rejectionReason: null,
     } as StudioState;
     render(<StepOffer state={state} setState={vi.fn() as any} canWriteOffers={false} />);
-    expect(screen.getByRole('status')).toHaveTextContent('catalog:offers:write');
+    expect(screen.getByRole('status').textContent ?? '').toContain('catalog:offers:write');
     expect(screen.queryByLabelText(/Base Price/)).toBeNull();
   });
 });
