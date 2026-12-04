@@ -729,11 +729,12 @@ jobs:
     name: Trigger Staging Release
     # Only a push to develop in THIS repository can invoke the release.
     # Pull requests and main pushes never reach the release path.
-    # Safety hold: project owner has not authorized staging releases.
-    # Keep the dedicated release.yml workflow_dispatch path available for a
-    # separately authorized release; CI pushes to develop must never mutate staging.
+    # User-authorized staging policy: after every successful push CI run on
+    # develop, invoke the guarded release workflow for this exact SHA. PR and
+    # main runs remain excluded. release.yml validates the staging target,
+    # environment approvals, DB role separation, migration ledger and deploy SHA.
     if: >-
-      false && github.event_name == 'push' &&
+      github.event_name == 'push' &&
       github.ref == 'refs/heads/develop' &&
       github.repository == 'nabeel2323/scs-platform'
     needs:
