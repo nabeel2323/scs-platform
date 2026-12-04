@@ -178,7 +178,7 @@ describe('admin moderation on PostgreSQL', () => {
     expect(events[0]?.payload).toMatchObject({ autoActivatedProductCount: 3 });
     const future = await product(storeId);
     expect((await db.select().from(products).where(eq(products.id, future)))[0]?.status).toBe('DRAFT');
-    await expect(merchant.reviewVerification(requestId, actorId, 'APPROVED')).rejects.toThrow('already resolved');
+    await expect(merchant.reviewVerification(requestId, actorId, 'APPROVED')).rejects.toThrow('not open for review');
     await expect(catalog.getProductDetail(invalid[9]!, adminActor())).rejects.toThrow();
   });
 
