@@ -110,6 +110,37 @@ describe('persistProductStudioMedia', () => {
     });
   });
 
+  it('persists and deduplicates uploaded media by storage key instead of display URL', async () => {
+    const fetchExisting = vi.fn().mockResolvedValue([{ url: 'products/product-a/image-one.webp' }]);
+    const add = vi.fn().mockResolvedValue({ id: 'media-two' });
+
+    await persistProductStudioMedia(
+      'product-a',
+      [
+        {
+          storageKey: 'products/product-a/image-one.webp',
+          url: 'https://api.example.com/v1/media/products/product-a/image-one.webp',
+          altText: 'Existing upload',
+        },
+        {
+          storageKey: 'products/product-a/image-two.webp',
+          url: 'https://api.example.com/v1/media/products/product-a/image-two.webp',
+          altText: 'New upload',
+        },
+      ],
+      fetchExisting,
+      add,
+    );
+
+    expect(add).toHaveBeenCalledOnce();
+    expect(add).toHaveBeenCalledWith('product-a', {
+      url: 'products/product-a/image-two.webp',
+      mediaType: 'IMAGE',
+      altText: 'New upload',
+      sortOrder: 1,
+    });
+  });
+
   it('does not create media records for an empty media selection', async () => {
     const fetchExisting = vi.fn();
     const add = vi.fn();
