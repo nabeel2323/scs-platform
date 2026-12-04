@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => ({
   fetchVerificationRequest: vi.fn(),
   fetchVerificationDocuments: vi.fn(),
   deactivateAdminOrganization: vi.fn(),
-  reviewVerification: mocks.reviewVerification,
-  presignDocumentDownload: mocks.presignDocumentDownload,
+  reviewVerification: vi.fn(),
+  presignDocumentDownload: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -35,8 +35,8 @@ vi.mock('../lib/api', () => ({
   fetchVerificationRequest: mocks.fetchVerificationRequest,
   fetchVerificationDocuments: mocks.fetchVerificationDocuments,
   deactivateAdminOrganization: mocks.deactivateAdminOrganization,
-  reviewVerification: vi.fn(),
-  presignDocumentDownload: vi.fn(),
+  reviewVerification: mocks.reviewVerification,
+  presignDocumentDownload: mocks.presignDocumentDownload,
 }));
 
 vi.mock('@scs/ui-kit', () => ({
@@ -191,7 +191,7 @@ describe('Verification organization status action permissions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Reactivate Merchant' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
 
-    mocks.perms = [REVIEW];
+    mocks.perms = [READ, REVIEW];
     rerender(<VerificationReviewPage />);
 
     fireEvent.click(screen.getByRole('button', { name: /^Reactivate$/ }));
