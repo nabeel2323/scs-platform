@@ -113,4 +113,78 @@ describe('IdentityService onboarding checkpoints', () => {
     expect(del).toHaveBeenCalledWith(onboardingCheckpoints);
     expect(where).toHaveBeenCalledOnce();
   });
+}
+
+  it('reinitializes an expired checkpoint instead of returning stale progress', async () => {
+    const expired = {
+      actorId: 'actor-1',
+      flowType: 'ONBOARD',
+      stage: 'DOCUMENTS',
+      expiresAt: new Date(Date.now() - 1),
+    };
+    const refreshed = {
+      actorId: 'actor-1',
+      flowType: 'ONBOARD',
+      stage: 'PROFILE',
+      expiresAt: new Date(Date.now() + 30 * 86400000),
+    };
+    const findFirst = vi.fn().mockResolvedValueOnce(expired).mockResolvedValueOnce(refreshed);
+    const onConflictDoUpdate = vi.fn().mockResolvedValue(undefined);
+    const values = vi.fn().mockReturnValue({ onConflictDoUpdate });
+    const insert = vi.fn().mockReturnValue({ values });
+    const service = serviceFor({ db: { query: { onboardingCheckpoints: { findFirst } }, insert } });
+
+    await expect(service.getOnboardingCheckpoint('actor-1', 'ONBOARD')).resolves.toBe(refreshed);
+    expect(onConflictDoUpdate).toHaveBeenCalledOnce();
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({
+      actorId: 'actor-1',
+      flowType: 'ONBOARD',
+      stage: 'PROFILE',
+      resourceIds: {},
+      operationKeys: {},
+      expiresAt: expect.any(Date),
+    }));
+  });
+
+  it('saves a REGISTER checkpoint without organization membership or optional metadata', async () => {
+    const checkpoint = {
+      actorId: 'actor-1',
+      flowType: 'REGISTER',
+      stage: 'BUSINESS',
+      orgId: null,
+      resourceIds: {},
+      operationKeys: {},
+      expiresAt: new Date(Date.now() + 30 * 86400000),
+    };
+    const findFirst = vi.fn().mockResolvedValue(checkpoint);
+    const findMembership = vi.fn();
+    const onConflictDoUpdate = vi.fn().mockResolvedValue(undefined);
+    const values = vi.fn().mockReturnValue({ onConflictDoUpdate });
+    const insert = vi.fn().mockReturnValue({ values });
+    const service = serviceFor({
+      db: {
+        query: {
+          onboardingCheckpoints: { findFirst },
+          organizationMembers: { findFirst: findMembership },
+        },
+        insert,
+      },
+    });
+
+    await expect(service.saveOnboardingCheckpoint('actor-1', {
+      flowType: 'REGISTER',
+      stage: 'BUSINESS',
+    })).resolves.toBe(checkpoint);
+
+    expect(findMembership).not.toHaveBeenCalled();
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({
+      actorId: 'actor-1',
+      flowType: 'REGISTER',
+      orgId: null,
+      stage: 'BUSINESS',
+      resourceIds: {},
+      operationKeys: {},
+      expiresAt: expect.any(Date),
+    }));
+  });
 });
