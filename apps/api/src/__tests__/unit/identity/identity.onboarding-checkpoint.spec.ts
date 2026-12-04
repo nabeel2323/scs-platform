@@ -111,6 +111,6 @@ describe('IdentityService onboarding checkpoints', () => {
     })).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.clearOnboardingCheckpoint('actor-1', 'ONBOARD')).resolves.toEqual({ cleared: true });
     expect(del).toHaveBeenCalledWith(onboardingCheckpoints);
-    expect(delWhere).toHaveBeenCalledOnce();
+    expect(where).toHaveBeenCalledOnce();
   });
 });
