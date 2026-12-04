@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { MerchantController } from '../../../modules/merchant/merchant.controller';
 
 describe('MerchantController database-only metadata and review actor context (G-002)', () => {
-  it('scopes database-only document registration/listing and verification review handlers', () => {
+  it('scopes database-only document listing and verification review handlers', () => {
     const scoped = [
-      'uploadDocument',
       'listOrgDocuments',
       'listStoreDocuments',
       'reviewVerification',
@@ -20,6 +19,7 @@ describe('MerchantController database-only metadata and review actor context (G-
 
   it('keeps object-storage presign handlers outside the request transaction', () => {
     const storageHandlers = [
+      'uploadDocument',
       'presignDocumentUpload',
       'presignDocument',
       'presignMerchantDocument',

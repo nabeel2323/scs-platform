@@ -93,7 +93,7 @@ async function createStoreUser(
   const warehouseId = randomUUID();
 
   await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, $2, $3)`, [userId, `User ${suffix}`, `+1${suffix.padStart(10, '0')}`]);
-  await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', $2, 'SA')`, [orgId, `Org ${suffix}`]);
+  await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', $2, 'SA', 'VERIFIED')`, [orgId, `Org ${suffix}`]);
   await pool.query(
     `INSERT INTO organization_members (id, org_id, user_id, role_id, status) VALUES ($1, $2, $3, $4, 'ACTIVE')`,
     [randomUUID(), orgId, userId, roleById.get('MERCHANT_OWNER')],

@@ -237,8 +237,8 @@ describe('M7.3-B.5 — RTS + Reconciliation (PostgreSQL)', () => {
     }
 
     // Orgs
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`, [orgB]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`, [orgB]);
 
     // Memberships
     await pool.query(

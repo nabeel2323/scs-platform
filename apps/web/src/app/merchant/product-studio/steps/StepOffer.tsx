@@ -12,6 +12,7 @@ interface StepOfferProps {
   setState: React.Dispatch<React.SetStateAction<StudioState>>;
   existingVariants?: ProductVariant[];
   stores?: Array<{ id: string; displayName: string; currency?: string }>;
+  canWriteOffers?: boolean;
 }
 
 export default function StepOffer({
@@ -19,6 +20,7 @@ export default function StepOffer({
   setState,
   existingVariants = [],
   stores = [],
+  canWriteOffers = true,
 }: StepOfferProps) {
   const selectedVariant = existingVariants.find(
     (variant) => variant.id === state.selectedExistingVariantId,
@@ -29,7 +31,7 @@ export default function StepOffer({
   const [warehouseError, setWarehouseError] = useState('');
 
   useEffect(() => {
-    if (!state.storeId) {
+    if (!canWriteOffers || !state.storeId) {
       setWarehouses([]);
       setWarehousesLoading(false);
       setWarehouseError('');
@@ -58,9 +60,19 @@ export default function StepOffer({
     return () => {
       active = false;
     };
-  }, [state.storeId]);
+  }, [state.storeId, canWriteOffers]);
 
   const activeWarehouses = warehouses.filter((warehouse) => warehouse.status === 'ACTIVE');
+  if (!canWriteOffers) {
+    return (
+      <StepCard title="Merchant Offer" subtitle="Offer creation is a separate permission from product management">
+        <p role="status" style={{ margin: 0, padding: 12, borderRadius: 6, background: '#fef3c7', color: '#78350f', fontSize: 13 }}>
+          Your account can create and manage products, but it does not have <strong>catalog:offers:write</strong>. You can save the product without an offer; ask an administrator to grant offer-write access when you need to publish pricing.
+        </p>
+      </StepCard>
+    );
+  }
+
   const selectedWarehouseUnavailable =
     Boolean(state.warehouseId) &&
     !activeWarehouses.some((warehouse) => warehouse.id === state.warehouseId);

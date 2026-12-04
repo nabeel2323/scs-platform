@@ -127,11 +127,11 @@ describe('M7.2.3-C — Carrier Operations PostgreSQL', () => {
     const roleById = new Map(rolesRes.rows.map((r: any) => [r.key, r.id] as const));
 
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`,
       [orgA],
     );
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`,
       [orgB],
     );
     await pool.query(

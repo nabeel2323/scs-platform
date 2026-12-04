@@ -75,8 +75,8 @@ beforeAll(async () => {
   );
 
   orgX = randomUUID(); orgY = randomUUID();
-  await pool.query(`INSERT INTO organizations (id, name, type, country) VALUES ($1, 'OrgX', 'WHOLESALER', 'SA')`, [orgX]);
-  await pool.query(`INSERT INTO organizations (id, name, type, country) VALUES ($1, 'OrgY', 'WHOLESALER', 'SA')`, [orgY]);
+  await pool.query(`INSERT INTO organizations (id, name, type, country, verification_status) VALUES ($1, 'OrgX', 'WHOLESALER', 'SA', 'VERIFIED')`, [orgX]);
+  await pool.query(`INSERT INTO organizations (id, name, type, country, verification_status) VALUES ($1, 'OrgY', 'WHOLESALER', 'SA', 'VERIFIED')`, [orgY]);
 
   // These callers now need UUID-backed users and active organization memberships.
   const merchantAId = randomUUID();

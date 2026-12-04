@@ -39,16 +39,20 @@ function makeDb(options?: {
 
   return {
     db: {
-      select: vi.fn(() => ({
-        from: vi.fn(() => ({
+      select: vi.fn(() => {
+        const builder: any = {
+          from: vi.fn(() => builder),
+          innerJoin: vi.fn(() => builder),
           where: vi.fn(() => ({
             limit: vi.fn(async () => {
+              if (options?.status === 'ACTIVE') return [{ id: 'store-a' }];
               const membership = await membershipsFindFirst();
               return membership ? [membership] : [];
             }),
           })),
-        })),
-      })),
+        };
+        return builder;
+      }),
       query: {
         products: { findFirst: productsFindFirst },
         stores: { findFirst: storesFindFirst },
@@ -154,16 +158,16 @@ function makeCatalogController(options?: {
     {} as any,
     {
       db: {
-        select: vi.fn(() => ({
-          from: vi.fn(() => ({
+        select: vi.fn(() => {
+          const builder: any = {
+            from: vi.fn(() => builder),
+            innerJoin: vi.fn(() => builder),
             where: vi.fn(() => ({
-              limit: vi.fn(async () => {
-                const membership = await membershipFindFirst();
-                return membership ? [membership] : [];
-              }),
+              limit: vi.fn(async () => [{ id: 'store-a' }]),
             })),
-          })),
-        })),
+          };
+          return builder;
+        }),
         query: {
           products: { findFirst: productFindFirst },
           stores: { findFirst: storeFindFirst },

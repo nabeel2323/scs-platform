@@ -392,7 +392,7 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
       [adminA],
     );
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org Fin', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org Fin', 'SA', 'VERIFIED')`,
       [orgA],
     );
     await pool.query(
@@ -2601,8 +2601,7 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
     const periodEnd = '2098-04-30';
     const orgB = randomUUID();
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country)
-       VALUES ($1, 'WHOLESALER', 'Reconciliation Org B', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Reconciliation Org B', 'SA', 'VERIFIED')`,
       [orgB],
     );
     const [firstA, secondA, firstB] = await Promise.all([

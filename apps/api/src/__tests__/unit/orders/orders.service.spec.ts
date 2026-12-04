@@ -438,6 +438,14 @@ describe('OrdersService.previewCheckout', () => {
         products: { findFirst: vi.fn(async () => ({ id: 'product-1', title: 'Widget', moq: 1 })) },
         stores: { findMany: vi.fn(async () => [{ id: 'store-1', currency: 'SAR' }]) },
       },
+      select: vi.fn(() => {
+        const query: any = {
+          from: vi.fn(() => query),
+          innerJoin: vi.fn(() => query),
+          where: vi.fn().mockResolvedValue([{ id: 'store-1' }]),
+        };
+        return query;
+      }),
     };
     const service = new OrdersService({ db, withActorContext: vi.fn(async (_actor: unknown, operation: () => Promise<unknown>) => operation()) } as any, {} as any, {} as any);
     const preview = await service.previewCheckout({
@@ -570,6 +578,8 @@ describe('OrdersService.checkout authoritative offer lock', () => {
       initialIncrement: 1,
       lockedMoq: 5,
       lockedIncrement: 1,
+      eligibleStoreRows: [{ id: 'store-1' }],
+      expectedError: 'Widget:',
     },
     {
       name: 'orderIncrement changes after the cart was created',
@@ -578,10 +588,22 @@ describe('OrdersService.checkout authoritative offer lock', () => {
       initialIncrement: 1,
       lockedMoq: 2,
       lockedIncrement: 2,
+      eligibleStoreRows: [{ id: 'store-1' }],
+      expectedError: 'Widget:',
+    },
+    {
+      name: 'organization is no longer active and verified',
+      quantity: 2,
+      initialMoq: 2,
+      initialIncrement: 1,
+      lockedMoq: 2,
+      lockedIncrement: 1,
+      eligibleStoreRows: [],
+      expectedError: 'A seller is no longer available to buyers',
     },
   ])(
     'rejects when $name',
-    async ({ quantity, initialMoq, initialIncrement, lockedMoq, lockedIncrement }) => {
+    async ({ quantity, initialMoq, initialIncrement, lockedMoq, lockedIncrement, eligibleStoreRows, expectedError }) => {
       const initialOffer = {
         id: 'offer-1',
         storeId: 'store-1',
@@ -619,19 +641,24 @@ describe('OrdersService.checkout authoritative offer lock', () => {
             ]),
           },
         },
-        select: vi.fn(() => ({
-          from: vi.fn(() => ({
+        select: vi.fn(() => {
+          const query = {
+            from: vi.fn(() => query),
+            innerJoin: vi.fn(() => query),
             where: vi.fn(() => ({
               for: vi.fn(async (mode: string) => {
                 lockModes.push(mode);
                 lockRead += 1;
-                return lockRead === 1
-                  ? [{ id: 'product-1', storeId: null, status: 'ACTIVE', deletedAt: null, title: 'Widget', moq: 1 }]
-                  : [lockedOffer];
+                if (lockRead === 1) {
+                  return [{ id: 'product-1', storeId: null, status: 'ACTIVE', deletedAt: null, title: 'Widget', moq: 1 }];
+                }
+                if (lockRead === 2) return [lockedOffer];
+                return eligibleStoreRows ?? [{ id: 'store-1' }];
               }),
             })),
-          })),
-        })),
+          };
+          return query;
+        }),
         insert: vi.fn(),
       };
       const db = {
@@ -705,11 +732,11 @@ describe('OrdersService.checkout authoritative offer lock', () => {
             },
           ],
         }, CHECKOUT_ACTOR),
-      ).rejects.toThrow('Widget:');
+      ).rejects.toThrow(expectedError);
 
       expect(db.transaction).toHaveBeenCalledTimes(1);
-      expect(tx.select).toHaveBeenCalledTimes(2);
-      expect(lockModes).toEqual(['update', 'update']);
+      expect(tx.select).toHaveBeenCalledTimes(3);
+      expect(lockModes).toEqual(['update', 'update', 'update']);
       expect(tx.insert).not.toHaveBeenCalled();
     },
   );

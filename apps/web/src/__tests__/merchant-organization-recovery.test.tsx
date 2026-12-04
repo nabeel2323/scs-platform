@@ -16,6 +16,7 @@ const { api } = vi.hoisted(() => ({
     presignDocumentUpload: vi.fn(),
     registerDocument: vi.fn(),
     fetchOrgVerifications: vi.fn(),
+    submitVerification: vi.fn(),
     submitOrgUpdateRequest: vi.fn(),
     fetchOrgUpdateRequests: vi.fn(),
     fetchMyStores: vi.fn(),
@@ -31,7 +32,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('../components/AuthProvider', () => ({
-  useAuth: () => ({ user: { perms: [] }, loading: false }),
+  useAuth: () => ({ user: { perms: ['merchant:stores:write'] }, loading: false }),
 }));
 vi.mock('../lib/api', () =>
   Object.fromEntries(
@@ -103,6 +104,7 @@ describe('merchant organization auxiliary read recovery', () => {
     api.fetchOrgMembers.mockResolvedValue([]);
     api.fetchOrgDocuments.mockResolvedValue([]);
     api.fetchOrgVerifications.mockResolvedValue([]);
+    api.submitVerification.mockResolvedValue({ id: 'new-request' });
     api.fetchOrgUpdateRequests.mockResolvedValue([]);
     api.fetchMyStores.mockResolvedValue([]);
     api.fetchRoles.mockResolvedValue([]);
@@ -125,6 +127,37 @@ describe('merchant organization auxiliary read recovery', () => {
     expect(await screen.findByText('Example Organization')).toBeTruthy();
     expect(api.fetchOrgVerifications).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Verification history unavailable')).toBeNull();
+  });
+
+  it('lets a merchant resubmit the same store after an admin requests corrections', async () => {
+    const store = {
+      id: 'store-1', orgId: 'org-1', displayName: 'Example Store',
+      description: null, currency: 'SAR', locale: 'en', address: {},
+    };
+    api.fetchMyStores.mockResolvedValue([{ id: 'store-1' }]);
+    api.fetchStore.mockResolvedValue(store);
+    api.fetchWarehouses.mockResolvedValue([]);
+    api.fetchOrgVerifications
+      .mockResolvedValueOnce([{
+        id: 'request-1', storeId: 'store-1', orgId: 'org-1',
+        status: 'REJECTED', decisionNotes: 'Please upload the current registration certificate.',
+        rejectionReasons: ['Expired commercial registration'], submittedAt: '2026-12-01T10:00:00Z', reviewedAt: '2026-12-01T11:00:00Z',
+      }])
+      .mockResolvedValueOnce([{
+        id: 'request-2', storeId: 'store-1', orgId: 'org-1',
+        status: 'SUBMITTED', decisionNotes: null, rejectionReasons: [],
+        submittedAt: '2026-12-02T10:00:00Z', reviewedAt: null,
+      }]);
+    api.fetchOrganization.mockResolvedValue({ ...organization, verificationStatus: 'PENDING' });
+
+    render(<MerchantOrganizationPage />);
+    expect(await screen.findByText('Expired commercial registration')).toBeTruthy();
+    expect(screen.getAllByText('Expired commercial registration')).toHaveLength(1);
+    fireEvent.click(await screen.findByRole('button', { name: 'Resubmit for verification' }));
+
+    expect(await screen.findByText('Your updated verification request has been submitted.')).toBeTruthy();
+    expect(api.submitVerification).toHaveBeenCalledWith('store-1');
+    expect(api.fetchOrgVerifications).toHaveBeenCalledTimes(2);
   });
 
   it('does not silently treat a failed update-request read as an empty history', async () => {

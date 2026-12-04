@@ -74,6 +74,21 @@ export interface Warehouse {
   updatedAt: string;
 }
 
+export type OnboardingFlowType = 'REGISTER' | 'ONBOARD';
+
+export interface OnboardingCheckpoint {
+  id: string;
+  actorId: string;
+  flowType: OnboardingFlowType;
+  orgId: string | null;
+  stage: string;
+  resourceIds: { organizationId?: string; storeId?: string; warehouseId?: string };
+  operationKeys: { organization?: string; store?: string; warehouse?: string };
+  expiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface BusinessDocument {
   id: string;
   orgId: string;
@@ -85,6 +100,42 @@ export interface BusinessDocument {
   storageKey: string;
   verificationStatus: string;
   createdAt: string;
+}
+
+// ── Server-backed merchant onboarding recovery ────────────────
+
+export async function fetchOnboardingCheckpoint(
+  flowType: OnboardingFlowType,
+): Promise<OnboardingCheckpoint> {
+  const res = await authFetch(
+    `${API_URL}/v1/organizations/onboarding-checkpoint?flow=${flowType}`,
+  );
+  if (!res.ok) throw new Error(`Failed to load onboarding checkpoint: ${res.status}`);
+  return res.json();
+}
+
+export async function saveOnboardingCheckpoint(input: {
+  flowType: OnboardingFlowType;
+  stage: string;
+  orgId?: string | null;
+  resourceIds?: { organizationId?: string; storeId?: string; warehouseId?: string };
+  operationKeys?: { organization?: string; store?: string; warehouse?: string };
+}): Promise<OnboardingCheckpoint> {
+  const res = await authFetch(`${API_URL}/v1/organizations/onboarding-checkpoint`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error(`Failed to save onboarding checkpoint: ${res.status}`);
+  return res.json();
+}
+
+export async function clearOnboardingCheckpoint(flowType: OnboardingFlowType): Promise<void> {
+  const res = await authFetch(
+    `${API_URL}/v1/organizations/onboarding-checkpoint?flow=${flowType}`,
+    { method: 'DELETE' },
+  );
+  if (!res.ok) throw new Error(`Failed to clear onboarding checkpoint: ${res.status}`);
 }
 
 // ── Profile & Organizations ──────────────────────────────────
@@ -115,10 +166,13 @@ export async function createOrganization(data: {
   country: string;
   legalName?: string;
   taxId?: string;
-}): Promise<Organization> {
+}, idempotencyKey?: string): Promise<Organization> {
   const res = await authFetch(`${API_URL}/v1/organizations`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(data),
   });
   if (!res.ok) throw new Error(`Failed to create organization: ${res.status}`);
@@ -240,10 +294,13 @@ export async function createStore(input: {
   locale?: string;
   timezone?: string;
   address?: Record<string, unknown>;
-}): Promise<Store> {
+}, idempotencyKey?: string): Promise<Store> {
   const res = await authFetch(`${API_URL}/v1/stores`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error(`Failed to create store: ${res.status}`);
@@ -282,10 +339,14 @@ export async function createWarehouse(
     managerName?: string;
     managerPhone?: string;
   },
+  idempotencyKey?: string,
 ): Promise<Warehouse> {
   const res = await authFetch(`${API_URL}/v1/stores/${storeId}/warehouses`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error(`Failed to create warehouse: ${res.status}`);
@@ -366,13 +427,63 @@ export async function fetchOrgUpdateRequests(orgId: string): Promise<OrgUpdateRe
   return res.json();
 }
 
+export function resolveDocumentMimeType(file: { name: string; type: string }): string {
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+  const mimeByExtension: Record<string, string> = {
+    pdf: 'application/pdf',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  };
+  const expectedMime = mimeByExtension[extension];
+  if (!expectedMime) throw new Error('Unsupported document format. Use PDF, JPG, PNG, DOC or DOCX.');
+  if (file.type && file.type !== 'application/octet-stream' && file.type !== expectedMime) {
+    throw new Error('The selected file type does not match its file extension.');
+  }
+  return expectedMime;
+}
+
+export const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
+
+/** Stable per-file key derived from the file bytes and non-secret document scope.
+ * The digest is never persisted in the checkpoint; reselecting the same file recreates the key.
+ */
+export async function createDocumentUploadIdempotencyKey(input: {
+  file: File;
+  docType: string;
+  orgId: string;
+  storeId?: string;
+}): Promise<string> {
+  if (!globalThis.crypto?.subtle) throw new Error('Secure document fingerprinting is unavailable in this browser.');
+  const fileDigest = await crypto.subtle.digest('SHA-256', await input.file.arrayBuffer());
+  const fileHash = Array.from(new Uint8Array(fileDigest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const identity = [input.orgId, input.storeId || 'org', input.docType, input.file.name, input.file.type, input.file.size, fileHash].join(':');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('').slice(0, 32).split('');
+  hex[12] = '4';
+  hex[16] = ((parseInt(hex[16] || '0', 16) & 0x3) | 0x8).toString(16);
+  const value = hex.join('');
+  return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
+}
+
 export async function presignDocumentUpload(input: {
+  orgId: string;
+  storeId?: string;
   fileName: string;
   mimeType: string;
-}): Promise<{ uploadUrl: string; storageKey: string }> {
+  fileSize: number;
+}, idempotencyKey?: string): Promise<{ uploadUrl: string | null; storageKey: string; uploadId?: string; alreadyFinalized?: boolean }> {
+  if (!Number.isInteger(input.fileSize) || input.fileSize < 1 || input.fileSize > MAX_DOCUMENT_SIZE_BYTES) {
+    throw new Error('Each document must be between 1 byte and 10 MiB.');
+  }
   const res = await authFetch(`${API_URL}/v1/documents/presign-upload`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error(`Failed to presign document upload: ${res.status}`);
@@ -384,9 +495,9 @@ export async function registerDocument(input: {
   storeId?: string;
   docType: string;
   fileName: string;
-  mimeType?: string;
-  fileSize?: number;
-  storageKey?: string;
+  mimeType: string;
+  fileSize: number;
+  storageKey: string;
 }): Promise<BusinessDocument> {
   const res = await authFetch(`${API_URL}/v1/documents`, {
     method: 'POST',

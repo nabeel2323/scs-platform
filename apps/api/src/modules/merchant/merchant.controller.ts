@@ -1,23 +1,23 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
   Post,
   Patch,
   Param,
   Body,
   Query,
+  Headers,
   HttpCode,
   HttpStatus,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import {
-  MerchantService,
-  CreateStoreInput,
-  UpdateStoreInput,
-  CreateWarehouseInput,
-  UploadDocumentInput,
-} from './merchant.service';
+import { MerchantService, CreateWarehouseInput, UpdateStoreInput } from './merchant.service';
+import { CreateStoreDto } from './dto/create-store.dto';
+import { CreateWarehouseDto } from './dto/create-warehouse.dto';
+import { UploadDocumentDto } from './dto/upload-document.dto';
+import { PresignDocumentUploadDto } from './dto/presign-document-upload.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { StorageService } from '../../common/storage/storage.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -28,7 +28,6 @@ import {
   JwtPayload,
   RequirePermission,
 } from '../../common/guards/current-user.decorator';
-import crypto from 'node:crypto';
 import { DatabaseService } from '../../common/database/database.service';
 import { TenantDatabaseContextInterceptor } from '../../common/database/tenant-database-context.interceptor';
 import { assertStoreInOrg, assertStoreMember, type CallerContext } from '../../common/tenant-scope';
@@ -78,8 +77,17 @@ export class MerchantController {
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
-  async createStore(@CurrentUser() user: JwtPayload, @Body() input: CreateStoreInput) {
-    return this.merchantService.createStore(input, user.sub);
+  async createStore(
+    @CurrentUser() user: JwtPayload,
+    @Body() input: CreateStoreDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    if (!user.activeOrg || input.orgId !== user.activeOrg) {
+      throw new ForbiddenException('Store must be created under the active organization');
+    }
+    return idempotencyKey
+      ? this.merchantService.createStore(input, user.sub, idempotencyKey)
+      : this.merchantService.createStore(input, user.sub);
   }
 
   @Get('stores')
@@ -115,7 +123,9 @@ export class MerchantController {
 
     // Buyers/public: show verified stores only
     return this.merchantService.listStores({
+      publicOnly: true,
       verificationStatus: 'VERIFIED',
+      status: 'ACTIVE',
       limit: limit ? parseInt(limit, 10) : 50,
       offset: offset ? parseInt(offset, 10) : 0,
     });
@@ -172,10 +182,13 @@ export class MerchantController {
   async createWarehouse(
     @CurrentUser() user: JwtPayload,
     @Param('storeId') storeId: string,
-    @Body() input: CreateWarehouseInput,
+    @Body() input: CreateWarehouseDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     await this.assertMerchantStoreAccess(user, storeId);
-    return this.merchantService.createWarehouse(storeId, input);
+    return idempotencyKey
+      ? this.merchantService.createWarehouse(storeId, input, idempotencyKey)
+      : this.merchantService.createWarehouse(storeId, input);
   }
 
   @Get('stores/:storeId/warehouses')
@@ -204,10 +217,9 @@ export class MerchantController {
   // ── Documents ──────────────────────────────────────────────────
 
   @Post('documents')
-  @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
-  async uploadDocument(@CurrentUser() user: JwtPayload, @Body() input: UploadDocumentInput) {
+  async uploadDocument(@CurrentUser() user: JwtPayload, @Body() input: UploadDocumentDto) {
     return this.merchantService.uploadDocument(
       {
         ...input,
@@ -224,24 +236,31 @@ export class MerchantController {
   @Post('documents/presign-upload')
   @UseGuards(PermissionsGuard, ActiveOrgGuard)
   @RequirePermission('merchant:stores:write')
-  async presignDocumentUpload(@Body() body: { fileName: string; mimeType: string }) {
-    // Sanitize the client-supplied filename before embedding it in the object
-    // key (strip path separators / traversal). The exact key returned here is
-    // sent back by the client on POST /documents and persisted as storageKey,
-    // so the upload and download keys always match.
-    const safeName =
-      (body.fileName || 'document')
-        .replace(/\.\./g, '_')
-        .replace(/[\\/]+/g, '_')
-        .trim() || 'document';
-    const key = `docs/${crypto.randomUUID()}/${safeName}`;
+  async presignDocumentUpload(
+    @CurrentUser() user: JwtPayload,
+    @Body() body: PresignDocumentUploadDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    if (!user.activeOrg || body.orgId !== user.activeOrg) {
+      throw new ForbiddenException('Document organization must match the active organization');
+    }
+    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    const intent = await (idempotencyKey
+      ? this.merchantService.createDocumentUploadIntent(
+          { orgId: body.orgId, storeId: body.storeId, fileName: body.fileName, mimeType: body.mimeType, fileSize: body.fileSize },
+          caller,
+          idempotencyKey,
+        )
+      : this.merchantService.createDocumentUploadIntent(
+          { orgId: body.orgId, storeId: body.storeId, fileName: body.fileName, mimeType: body.mimeType, fileSize: body.fileSize },
+          caller,
+        ));
+    if (intent.alreadyFinalized) {
+      return { uploadUrl: null, storageKey: intent.storageKey, uploadId: intent.id, alreadyFinalized: true };
+    }
     const bucket = process.env['S3_UPLOADS_BUCKET'] || 'scs-uploads';
-    const uploadUrl = await this.storage.createPresignedPutUrl(
-      bucket,
-      key,
-      body.mimeType || 'application/pdf',
-    );
-    return { uploadUrl, storageKey: key };
+    const uploadUrl = await this.storage.createPresignedPutUrl(bucket, intent.storageKey, body.mimeType, 900, body.fileSize);
+    return { uploadUrl, storageKey: intent.storageKey, uploadId: intent.id };
   }
 
   @Get('documents/org/:orgId')
@@ -270,7 +289,7 @@ export class MerchantController {
   /** Merchant-accessible document download (org-members only). */
   @Post('documents/:id/merchant-presign')
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:stores:write')
+  @RequirePermission('merchant:stores:read')
   async presignMerchantDocument(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.merchantService.presignForMerchant(id, user.sub, {
       sub: user.sub,
@@ -293,7 +312,7 @@ export class MerchantController {
   @Get('verification/queue')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:verification:review')
+  @RequirePermission('admin:merchants:read')
   async getVerificationQueue(
     @Query('status') status?: string,
     @Query('limit') limit?: string,
@@ -316,10 +335,18 @@ export class MerchantController {
     return this.merchantService.listVerificationsForOrg(orgId, user.sub);
   }
 
+  @Get('verification/:id/documents')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('admin:merchants:read')
+  async getVerificationDocuments(@Param('id') id: string) {
+    return this.merchantService.listVerificationDocuments(id);
+  }
+
   @Get('verification/:id')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard)
-  @RequirePermission('merchant:verification:review')
+  @RequirePermission('admin:merchants:read')
   async getVerificationRequest(@Param('id') id: string) {
     return this.merchantService.getVerificationRequest(id);
   }

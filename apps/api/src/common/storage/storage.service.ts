@@ -1,4 +1,5 @@
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -116,6 +117,29 @@ export class StorageService {
     );
   }
 
+  async readObjectBuffer(bucket: string, key: string, maxBytes: number): Promise<Buffer> {
+    this.assertBucketAllowed(bucket);
+    const response = await this.client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    const body = response.Body as AsyncIterable<Uint8Array> | undefined;
+    if (!body || typeof body[Symbol.asyncIterator] !== 'function') throw new Error('Storage object body is not a readable stream');
+    const chunks: Buffer[] = []; let total = 0;
+    for await (const chunk of body) {
+      const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk); total += part.length;
+      if (total > maxBytes) throw new Error('Storage object exceeds the validation size limit');
+      chunks.push(part);
+    }
+    return Buffer.concat(chunks, total);
+  }
+
+  async copyObject(sourceBucket: string, sourceKey: string, destinationBucket: string, destinationKey: string, contentType: string): Promise<void> {
+    this.assertBucketAllowed(sourceBucket); this.assertBucketAllowed(destinationBucket);
+    const encodedKey = sourceKey.split('/').map((part) => encodeURIComponent(part)).join('/');
+    await this.client.send(new CopyObjectCommand({
+      Bucket: destinationBucket, Key: destinationKey,
+      CopySource: `/${sourceBucket}/${encodedKey}`, MetadataDirective: 'REPLACE', ContentType: contentType,
+    }));
+  }
+
   async exists(bucket: string, key: string): Promise<boolean> {
     try {
       await this.headObject(bucket, key);
@@ -169,6 +193,7 @@ export class StorageService {
     key: string,
     contentType: string,
     expiresInSeconds = 900,
+    contentLength?: number,
   ) {
     this.assertBucketAllowed(bucket);
     const safeExpiry = Math.min(expiresInSeconds, StorageService.MAX_PRESIGN_EXPIRY);
@@ -178,8 +203,14 @@ export class StorageService {
         Bucket: bucket,
         Key: key,
         ContentType: contentType,
+        ...(contentLength !== undefined ? { ContentLength: contentLength } : {}),
       }),
-      { expiresIn: safeExpiry },
+      {
+        expiresIn: safeExpiry,
+        // The SDK excludes Content-Length from signing by default. Explicitly
+        // include it so the browser cannot change the declared upload size.
+        ...(contentLength !== undefined ? { signableHeaders: new Set(['content-length']) } : {}),
+      },
     );
   }
 }

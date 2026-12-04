@@ -33,7 +33,7 @@ export const managementTables: Record<ManagementEntity, ManagementConfig> = {
   products: {
     title: 'Product Moderation', endpoint: 'products', permission: 'admin:merchants:read',
     columns: [...productSorts, 'publishedAt', ...dates], sorts: productSorts, dates: [...dates, 'publishedAt'],
-    filters: [select('status', ['DRAFT', 'ACTIVE', 'REJECTED']), ...text('storeId', 'categoryId'),
+    filters: [select('status', ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'PUBLISHED', 'REJECTED', 'ACTIVE']), ...text('storeId', 'categoryId'),
       select('condition', ['NEW', 'USED', 'REFURBISHED']), boolean('hasImages')],
   },
   users: {
@@ -53,7 +53,7 @@ export const managementTables: Record<ManagementEntity, ManagementConfig> = {
       ...text('storeId', 'buyerId', 'fulfillmentMethod', 'currency'), number('totalMin'), number('totalMax')],
   },
   verification: {
-    title: 'Verification Queue', endpoint: 'verification-queue', permission: 'merchant:verification:review',
+    title: 'Verification Queue', endpoint: 'verification-queue', permission: 'admin:merchants:read',
     columns: ['storeName', 'orgName', 'status', 'autoVerified', 'submittedAt', 'reviewedAt', 'resolvedAt'],
     sorts: ['storeName', 'orgName', 'status', 'autoVerified'], dates: ['submittedAt', 'reviewedAt', 'resolvedAt'], defaultSort: 'submittedAt',
     filters: [select('status', ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'REVISION']), ...text('storeId', 'orgId', 'reviewedBy'), boolean('autoVerified')],

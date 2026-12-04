@@ -13,9 +13,12 @@ import StepOffer from './steps/StepOffer';
 import StepMedia from './steps/StepMedia';
 import StepReview from './steps/StepReview';
 import { continueProductStudioStep } from '../../../lib/product-studio-flow';
+import { useAuth } from '../../../components/AuthProvider';
 
 export default function ProductStudioPage() {
   const router = useRouter();
+  const { user } = useAuth();
+  const canWriteOffers = !!user?.perms?.includes('catalog:offers:write');
   const studio = useProductStudio();
   const {
     step,
@@ -161,6 +164,7 @@ export default function ProductStudioPage() {
             setState={setState}
             existingVariants={existingVariants}
             stores={stores}
+            canWriteOffers={canWriteOffers}
           />
         )}
 
@@ -200,7 +204,7 @@ export default function ProductStudioPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  const pid = await handleSaveProduct();
+                  const pid = await handleSaveProduct({ includeOffer: canWriteOffers, offerUnavailable: !canWriteOffers });
                   if (pid) router.push('/merchant/catalog');
                 }}
                 disabled={saving || Boolean(success)}

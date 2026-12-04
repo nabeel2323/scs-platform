@@ -49,6 +49,7 @@ import {
   assertStoreMember,
   assertStoreInOrg,
   assertProductReadable,
+  assertPublicStoreEligible,
   canManageStoreCatalog,
   canManageProductCatalog,
 } from '../../common/tenant-scope';
@@ -289,6 +290,7 @@ export class CatalogController {
   ) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
     const canManage = await canManageStoreCatalog(this.db, caller, storeId);
+    if (!canManage) await assertPublicStoreEligible(this.db, storeId);
     return this.catalogService.listProductsByStore(storeId, {
       // Never trust a buyer-supplied status filter to expose unpublished rows.
       status: canManage ? status : 'ACTIVE',

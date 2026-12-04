@@ -7,13 +7,12 @@ import { getUser } from '../../../lib/auth';
 import Link from 'next/link';
 import {
   fetchVerificationRequest,
-  fetchStore,
-  fetchStoreDocuments,
+  fetchVerificationDocuments,
   reviewVerification,
   presignDocumentDownload,
   deactivateAdminOrganization,
   type VerificationRequest,
-  type Store,
+  type VerificationStore,
   type BusinessDocument,
 } from '../../../lib/api';
 import {
@@ -40,7 +39,8 @@ const DOC_TYPE_LABELS: Record<string, string> = {
 export default function VerificationReviewPage() {
   const params = useParams();
   const requestId = params['id'] as string;
-  const { hasAccess, missingPerms } = useRequirePerms(['merchant:verification:review']);
+  const { hasAccess, missingPerms } = useRequirePerms(['admin:merchants:read']);
+  const { hasAccess: canReview } = useRequirePerms(['merchant:verification:review']);
   const [ready, setReady] = useState(false);
   const [revision, setRevision] = useState(0);
   const [success, setSuccess] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export default function VerificationReviewPage() {
   const active = useRef(0);
 
   const [request, setRequest] = useState<VerificationRequest | null>(null);
-  const [store, setStore] = useState<Store | null>(null);
+  const [store, setStore] = useState<VerificationStore | null>(null);
   const [documents, setDocuments] = useState<BusinessDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,13 +76,10 @@ export default function VerificationReviewPage() {
     setRequest(null);
     fetchVerificationRequest(requestId)
       .then(async (req) => {
-        const [storeData, docs] = await Promise.all([
-          fetchStore(req.storeId),
-          fetchStoreDocuments(req.storeId),
-        ]);
+        const docs = await fetchVerificationDocuments(req.id);
         if (current) {
           setRequest(req);
-          setStore(storeData);
+          setStore(req.store ?? null);
           setDocuments(docs);
           // Hydrate the real org status so the toggle reflects the database (G11).
           if (req.org) {
@@ -105,14 +102,14 @@ export default function VerificationReviewPage() {
   }, [requestId, ready, hasAccess, revision]);
 
   async function handleSubmit() {
-    if (!request || pending.current || !hasAccess) return;
+    if (!request || pending.current || !canReview) return;
     pending.current = true;
     const generation = active.current;
     setSubmitting(true);
     setError(null);
     setSuccess(null);
     try {
-      const reasons = decision === 'REJECTED' && rejectionReason ? [rejectionReason] : undefined;
+      const reasons = decision === 'REJECTED' && rejectionReason.trim() ? [rejectionReason.trim()] : undefined;
 
       const updated = await reviewVerification(request.id, decision, notes || undefined, reasons);
       if (generation !== active.current) return;
@@ -165,6 +162,7 @@ export default function VerificationReviewPage() {
   }
 
   async function handleDownloadDoc(docId: string) {
+    if (!canReview) return;
     setDownloadingDocId(docId);
     try {
       const url = await presignDocumentDownload(docId);
@@ -178,7 +176,7 @@ export default function VerificationReviewPage() {
 
   if (ready && !hasAccess)
     return (
-      <AccessDenied requiredPerms={['merchant:verification:review']} missingPerms={missingPerms} />
+      <AccessDenied requiredPerms={['admin:merchants:read']} missingPerms={missingPerms} />
     );
   if (!ready || loading) {
     return (
@@ -336,6 +334,21 @@ export default function VerificationReviewPage() {
           </section>
         )}
 
+        {request?.org && (
+          <section style={{ marginBottom: 24 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f3340', marginBottom: 12 }}>Legal Organization Details</h2>
+            <div style={{ background: '#f8fafb', borderRadius: 10, padding: 20, border: '1px solid #e0e7eb', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <InfoRow label="Organization Name" value={request.org.name} />
+              <InfoRow label="Legal Name" value={request.org.legalName || 'Not provided'} />
+              <InfoRow label="Business Type" value={request.org.type} />
+              <InfoRow label="Country" value={request.org.country} />
+              <InfoRow label="Tax ID / VAT" value={request.org.taxId || 'Not provided'} />
+              <InfoRow label="Organization Verification" value={request.org.verificationStatus} />
+              <InfoRow label="Organization Status" value={request.org.isActive ? 'ACTIVE' : 'DEACTIVATED'} />
+            </div>
+          </section>
+        )}
+
         {/* Documents */}
         <section style={{ marginBottom: 24 }}>
           <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f3340', marginBottom: 12 }}>
@@ -366,6 +379,13 @@ export default function VerificationReviewPage() {
                     <div style={{ fontSize: 12, color: '#8a9ba5' }}>
                       {doc.fileName} &middot; {(doc.fileSize / 1024).toFixed(1)} KB
                     </div>
+                    <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+                      {doc.storeId === null
+                        ? 'Organization-wide document'
+                        : doc.storeId === request?.storeId
+                          ? 'Document for this store'
+                          : `Document for another store · ${doc.storeId}`}
+                    </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span
@@ -390,7 +410,7 @@ export default function VerificationReviewPage() {
                     >
                       {doc.verificationStatus}
                     </span>
-                    <button
+                    {canReview && <button
                       onClick={() => handleDownloadDoc(doc.id)}
                       disabled={downloadingDocId === doc.id}
                       style={{
@@ -407,7 +427,7 @@ export default function VerificationReviewPage() {
                       }}
                     >
                       {downloadingDocId === doc.id ? 'Preparing…' : 'Download'}
-                    </button>
+                    </button>}
                   </div>
                 </div>
               ))}
@@ -416,7 +436,7 @@ export default function VerificationReviewPage() {
         </section>
 
         {/* Review Form */}
-        {isReviewable && (
+        {isReviewable && canReview && (
           <section style={{ marginBottom: 24 }}>
             <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f3340', marginBottom: 12 }}>
               Decision
@@ -479,7 +499,7 @@ export default function VerificationReviewPage() {
                 <label
                   style={{ display: 'block', fontSize: 13, color: '#5b6b74', marginBottom: 4 }}
                 >
-                  Reviewer Notes
+                  Reviewer Notes {decision === 'REVISION' ? '(required)' : '(optional)'}
                 </label>
                 <textarea
                   value={notes}
@@ -527,7 +547,7 @@ export default function VerificationReviewPage() {
 
               <button
                 onClick={handleSubmit}
-                disabled={submitting || (decision === 'REJECTED' && !rejectionReason)}
+                disabled={submitting || (decision === 'REJECTED' && !rejectionReason.trim()) || (decision === 'REVISION' && !notes.trim())}
                 style={{
                   padding: '10px 28px',
                   borderRadius: 6,
@@ -561,6 +581,7 @@ export default function VerificationReviewPage() {
             >
               <InfoRow label="Status" value={request.status} />
               {request.decisionNotes && <InfoRow label="Notes" value={request.decisionNotes} />}
+              {request.rejectionReasons?.length ? <InfoRow label="Rejection Reasons" value={request.rejectionReasons.join('; ')} /> : null}
               {request.resolvedAt && (
                 <InfoRow label="Resolved" value={new Date(request.resolvedAt).toLocaleString()} />
               )}

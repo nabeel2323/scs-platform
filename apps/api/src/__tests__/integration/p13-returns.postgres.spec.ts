@@ -309,7 +309,7 @@ describe('P13 — Returns, Refunds & Disputes (PostgreSQL)', () => {
       [buyerA],
     );
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`,
       [orgA],
     );
     await pool.query(
@@ -394,7 +394,7 @@ describe('P13 — Returns, Refunds & Disputes (PostgreSQL)', () => {
       [buyerB],
     );
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`,
       [orgB],
     );
     await pool.query(

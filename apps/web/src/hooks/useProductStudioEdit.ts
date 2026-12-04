@@ -85,6 +85,8 @@ export function useProductStudioEdit(productId: string) {
 
         const p = product as Product & {
           updatedAt?: string;
+          status?: string;
+          rejectionReason?: string | null;
           gtin?: string | null;
           ean?: string | null;
           mpn?: string | null;
@@ -119,6 +121,8 @@ export function useProductStudioEdit(productId: string) {
           mediaItems: [],
           productId: p.id,
           productUpdatedAt: p.updatedAt ?? null,
+          status: p.status || 'DRAFT',
+          rejectionReason: p.rejectionReason ?? (p as any).rejection_reason ?? null,
         };
 
         setState(initialState);
@@ -271,6 +275,8 @@ export function useProductStudioEdit(productId: string) {
 
       const p = product as Product & {
         updatedAt?: string;
+        status?: string;
+        rejectionReason?: string | null;
         gtin?: string | null;
         ean?: string | null;
         mpn?: string | null;
@@ -322,6 +328,8 @@ export function useProductStudioEdit(productId: string) {
         mediaItems,
         productId: p.id,
         productUpdatedAt: p.updatedAt ?? null,
+        status: p.status || 'DRAFT',
+        rejectionReason: p.rejectionReason ?? (p as any).rejection_reason ?? null,
       };
 
       setState(reloaded);
@@ -373,8 +381,14 @@ export function useProductStudioEdit(productId: string) {
       };
 
       const updated = await updateProduct(pid, updateInput);
-      const updatedProduct = updated as Product & { updatedAt?: string };
+      const updatedProduct = updated as Product & { updatedAt?: string; status?: string; rejectionReason?: string | null };
       productUpdatedAtRef.current = updatedProduct.updatedAt || '';
+      setState((prev) => prev ? ({
+        ...prev,
+        productUpdatedAt: updatedProduct.updatedAt ?? prev.productUpdatedAt,
+        status: updatedProduct.status ?? prev.status,
+        rejectionReason: updatedProduct.rejectionReason ?? prev.rejectionReason,
+      }) : prev);
 
       // Step 2: Save product attribute values
       if (state.productTypeSchema && Object.keys(state.attributeValues).length > 0) {

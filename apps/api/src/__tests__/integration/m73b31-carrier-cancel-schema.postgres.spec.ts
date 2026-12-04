@@ -99,7 +99,7 @@ describe('M7.3-B.3.1 — Carrier-Cancel State Foundation (PostgreSQL)', () => {
     }
     const rolesRes = await pool.query(`SELECT id, key FROM roles`);
     const roleById = new Map(rolesRes.rows.map((r: any) => [r.key, r.id] as const));
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant A', '+966500000001')`, [merchantA]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Buyer A', '+966500000099')`, [buyerA]);
     await pool.query(

@@ -84,7 +84,7 @@ describe('admin HTTP permission contracts', () => {
     ['getMerchantDetail', 'admin:merchants:read'],
     ['getAuditLogs', 'admin:audit:read'],
     ['listVerifications', 'admin:merchants:read'],
-    ['verificationQueue', 'merchant:verification:review'],
+    ['verificationQueue', 'admin:merchants:read'],
     ['listUsers', 'admin:users:read'],
     ['listProductsModeration', 'admin:merchants:read'],
     ['listCategories', 'catalog:categories:write'],

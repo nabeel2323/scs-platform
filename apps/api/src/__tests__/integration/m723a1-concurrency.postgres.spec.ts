@@ -114,7 +114,7 @@ describe('M7.2.3-A.1 — PostgreSQL Concurrency & Security', () => {
 
     // Create test org, users, store
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`,
       [orgA],
     );
     await pool.query(
@@ -785,7 +785,7 @@ describe('M7.2.3-A.1 — PostgreSQL Concurrency & Security', () => {
     it('cross-org credential access is blocked', async () => {
       const orgB = randomUUID();
       await pool.query(
-        `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`,
+        `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`,
         [orgB],
       );
 

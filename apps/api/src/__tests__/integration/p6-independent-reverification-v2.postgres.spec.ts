@@ -124,8 +124,8 @@ beforeAll(async () => {
 
   // ── Seed orgs ───────────────────────────────────────────────────
   orgX = randomUUID(); orgY = randomUUID();
-  await pool.query(`INSERT INTO organizations (id, name, type, country) VALUES ($1, 'OrgX', 'WHOLESALER', 'SA')`, [orgX]);
-  await pool.query(`INSERT INTO organizations (id, name, type, country) VALUES ($1, 'OrgY', 'WHOLESALER', 'SA')`, [orgY]);
+  await pool.query(`INSERT INTO organizations (id, name, type, country, verification_status) VALUES ($1, 'OrgX', 'WHOLESALER', 'SA', 'VERIFIED')`, [orgX]);
+  await pool.query(`INSERT INTO organizations (id, name, type, country, verification_status) VALUES ($1, 'OrgY', 'WHOLESALER', 'SA', 'VERIFIED')`, [orgY]);
 
   // ── Seed stores ─────────────────────────────────────────────────
   storeA = randomUUID(); storeB = randomUUID(); storeY = randomUUID();

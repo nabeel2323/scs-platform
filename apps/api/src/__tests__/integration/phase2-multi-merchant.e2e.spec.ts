@@ -229,8 +229,8 @@ describe('Phase 2 — Multi-Merchant Commerce + Order Lifecycle', () => {
     buyerRoleId = buyerRoleRes.rows[0].id;
 
     await db.insert(organizations).values([
-      { id: orgA, name: 'Org Alpha', type: 'WHOLESALER', country: 'SA' },
-      { id: orgB, name: 'Org Beta', type: 'WHOLESALER', country: 'SA' },
+      { id: orgA, name: 'Org Alpha', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
+      { id: orgB, name: 'Org Beta', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' },
     ]);
     await db.insert(users).values([
       { id: adminUser, fullName: 'Admin', phone: '+10000000001' },

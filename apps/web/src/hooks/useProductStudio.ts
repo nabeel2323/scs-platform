@@ -79,6 +79,9 @@ export interface StudioState {
   // Created product ID and optimistic-lock timestamp (after first save)
   productId: string | null;
   productUpdatedAt: string | null;
+  /** Product Governance state, loaded from the API in edit mode. */
+  status?: string;
+  rejectionReason?: string | null;
 }
 
 const INITIAL: StudioState = {
@@ -109,6 +112,8 @@ const INITIAL: StudioState = {
   mediaItems: [],
   productId: null,
   productUpdatedAt: null,
+  status: 'DRAFT',
+  rejectionReason: null,
 };
 
 export function useProductStudio() {
@@ -253,7 +258,7 @@ export function useProductStudio() {
 
   // Save product (creates or updates)
   const handleSaveProduct = useCallback(
-    async (options: { includeOffer?: boolean } = {}): Promise<string | null> => {
+    async (options: { includeOffer?: boolean; offerUnavailable?: boolean } = {}): Promise<string | null> => {
       const includeOffer = options.includeOffer ?? true;
       setSaving(true);
       setError('');
@@ -291,7 +296,7 @@ export function useProductStudio() {
           });
           productId = product.id;
           productUpdatedAt = product.updatedAt ?? null;
-          setState((prev) => ({ ...prev, productId, productUpdatedAt }));
+          setState((prev) => ({ ...prev, productId, productUpdatedAt, status: product.status ?? prev.status ?? 'DRAFT' }));
         } else if (!isExistingCanonical) {
           const updatedProduct = await updateProduct(productId, {
             title: state.title,
@@ -309,7 +314,7 @@ export function useProductStudio() {
             updatedAt: productUpdatedAt || undefined,
           });
           productUpdatedAt = updatedProduct.updatedAt ?? productUpdatedAt;
-          setState((prev) => ({ ...prev, productUpdatedAt }));
+          setState((prev) => ({ ...prev, productUpdatedAt, status: updatedProduct.status ?? prev.status }));
         }
 
         // Persist uploaded/linked media only for merchant-owned products.
@@ -418,6 +423,8 @@ export function useProductStudio() {
             ? 'Product and offer saved successfully!'
             : includeOffer
               ? 'Product saved successfully!'
+              : options.offerUnavailable
+              ? 'Product saved successfully. Your role does not allow offer creation.'
               : 'Product details saved. Continue to review to create the offer.',
         );
         // P7 Phase 5: reset dirty state after successful save
