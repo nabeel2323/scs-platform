@@ -84,10 +84,10 @@ describe('P11 Independent Runtime Re-Verification', () => {
     governance = new ProductGovernanceService(database, outbox, audit);
 
     // Seed Tenant A
-    await q(pool, `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
+    await q(pool, `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
     await q(pool, `INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-a', 'Store A', 'APPROVED')`, [storeA, orgA]);
     // Seed Tenant B
-    await q(pool, `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`, [orgB]);
+    await q(pool, `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`, [orgB]);
     await q(pool, `INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-b', 'Store B', 'APPROVED')`, [storeB, orgB]);
     // Seed users
     await q(pool, `INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant A', '+1000000001')`, [merchantA]);

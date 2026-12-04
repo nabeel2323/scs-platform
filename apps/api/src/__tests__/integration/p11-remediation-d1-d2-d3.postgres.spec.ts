@@ -72,7 +72,7 @@ describe('P11 Remediation — D-1 / D-2 / D-3', () => {
     governance = new ProductGovernanceService(database, outbox, audit);
 
     // Seed orgs/stores/users
-    await q(pool, `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
+    await q(pool, `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
     await q(pool, `INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-a', 'Store A', 'APPROVED')`, [storeA, orgA]);
     await q(pool, `INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-b', 'Store B', 'APPROVED')`, [storeB, orgA]);
     await q(pool, `INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant A', '+1000000001')`, [merchantA]);

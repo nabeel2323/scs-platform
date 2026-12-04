@@ -62,7 +62,7 @@ describe('P3-19 Remediation — Moderation concurrency race', () => {
     catalog = new CatalogService(database, {} as any, { publish: vi.fn() } as any, storage as any, { record: vi.fn() } as any, { evaluate: () => ({ effects: new Map(), errors: [] }) } as any, taxonomyService, {} as any, {} as any, {} as any);
     admin = new AdminService(database, storage as any, { send: vi.fn().mockResolvedValue(undefined) } as any, {} as any, catalog, taxonomyService, {} as any);
 
-    await db.insert(organizations).values({ id: orgId, name: 'Race Org', type: 'WHOLESALER', country: 'SA' });
+    await db.insert(organizations).values({ id: orgId, name: 'Race Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
     await db.insert(users).values([
       { id: actorId, fullName: 'Race Admin', phone: '+19990000088' },
       { id: merchantId, fullName: 'Race Merchant', phone: '+19990000089' },

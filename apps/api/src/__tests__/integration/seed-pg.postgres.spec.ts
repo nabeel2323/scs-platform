@@ -105,7 +105,7 @@ describe('seedPlatformRbac on PostgreSQL', () => {
       [userId, '+1999000111', 'Pre-existing User'],
     );
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, $2, $3, $4)`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, $2, $3, $4, 'VERIFIED')`,
       [orgId, 'WHOLESALER', 'Pre-existing Org', 'SA'],
     );
 

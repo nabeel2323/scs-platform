@@ -65,12 +65,52 @@ export class SearchService {
     );
   }
 
+  /** Offer-derived public data requires an eligible store and owning organization. */
+  private eligibleOfferStoreSql(alias = 'mo') {
+    return sql`EXISTS (
+      SELECT 1
+      FROM stores seller_store
+      INNER JOIN organizations seller_org ON seller_org.id = seller_store.org_id
+      WHERE seller_store.id = ${sql.raw(alias + '.store_id')}
+        AND seller_store.status = 'ACTIVE'
+        AND seller_store.verification_status = 'VERIFIED'
+        AND seller_org.is_active = true
+        AND seller_org.verification_status = 'VERIFIED'
+    )`;
+  }
+
+  /** Canonical products remain platform-visible; merchant products require an eligible store + org. */
+  private publicStoreEligibilitySql(productAlias: 'products' | 'p' = 'products') {
+    if (productAlias === 'p') {
+      return sql`(p.store_id IS NULL OR EXISTS (
+        SELECT 1
+        FROM stores s
+        INNER JOIN organizations o ON o.id = s.org_id
+        WHERE s.id = p.store_id
+          AND s.status = 'ACTIVE'
+          AND s.verification_status = 'VERIFIED'
+          AND o.is_active = true
+          AND o.verification_status = 'VERIFIED'
+      ))`;
+    }
+    return sql`(${products.storeId} IS NULL OR EXISTS (
+      SELECT 1
+      FROM stores s
+      INNER JOIN organizations o ON o.id = s.org_id
+      WHERE s.id = ${products.storeId}
+        AND s.status = 'ACTIVE'
+        AND s.verification_status = 'VERIFIED'
+        AND o.is_active = true
+        AND o.verification_status = 'VERIFIED'
+    ))`;
+  }
+
   async search(query: string, options?: SearchOptions) {
     // Handle missing or empty query — return paginated active products
     if (!query || !query.trim()) {
       const limit = options?.limit || 20;
       const offset = options?.offset || 0;
-      const conditions = [isNull(products.deletedAt), eq(products.status, 'ACTIVE')];
+      const conditions = [isNull(products.deletedAt), eq(products.status, 'ACTIVE'), this.publicStoreEligibilitySql()];
       if (options?.storeId) conditions.push(eq(products.storeId, options.storeId));
       if (options?.categoryId) conditions.push(eq(products.categoryId, options.categoryId));
       if (options?.brandId) conditions.push(eq(products.brandId, options.brandId));
@@ -80,6 +120,7 @@ export class SearchService {
           WHERE mo.product_id = ${products.id}
             AND mo.status = 'ACTIVE'
             AND mo.is_available = true
+            AND ${this.eligibleOfferStoreSql()}
         )`);
       }
 
@@ -93,6 +134,7 @@ export class SearchService {
           sql`mo.product_id = ${products.id}`,
           sql`mo.status = 'ACTIVE'`,
           sql`mo.base_price_minor IS NOT NULL`,
+          this.eligibleOfferStoreSql(),
         ];
         if (options?.priceMin != null)
           priceConditions.push(sql`mo.base_price_minor >= ${options.priceMin}`);
@@ -115,6 +157,7 @@ export class SearchService {
           WHERE mo.product_id = ${products.id}
             AND mo.status = 'ACTIVE'
             AND ii.qty_on_hand > 0
+            AND ${this.eligibleOfferStoreSql()}
         )`);
       }
 
@@ -123,10 +166,10 @@ export class SearchService {
       let orderByExpr: ReturnType<typeof sql>;
       switch (options?.sort) {
         case 'price_asc':
-          orderByExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = ${products.id} AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL) ASC NULLS LAST, ${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
+          orderByExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = ${products.id} AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}) ASC NULLS LAST, ${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
           break;
         case 'price_desc':
-          orderByExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = ${products.id} AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL) DESC NULLS LAST, ${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
+          orderByExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = ${products.id} AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}) DESC NULLS LAST, ${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
           break;
         case 'newest':
           orderByExpr = sql`${desc(products.createdAt)}, ${sql`${products.id} ASC`}`;
@@ -211,6 +254,7 @@ export class SearchService {
         eq(products.id, skuMatch['productId']),
         isNull(products.deletedAt),
         eq(products.status, 'ACTIVE'),
+        this.publicStoreEligibilitySql(),
       ];
       if (options?.storeId) productConditions.push(eq(products.storeId, options.storeId));
       if (options?.categoryId) productConditions.push(eq(products.categoryId, options.categoryId));
@@ -230,6 +274,7 @@ export class SearchService {
                 eq(merchantOffers.productId, product.id),
                 eq(merchantOffers.status, 'ACTIVE'),
                 eq(merchantOffers.isAvailable, true),
+                this.eligibleOfferStoreSql(),
               ),
               columns: { id: true },
             }),
@@ -285,6 +330,7 @@ export class SearchService {
     }
     // Buyer search is always publication-gated; client status cannot widen it.
     conditions.push(eq(products.status, 'ACTIVE'));
+    conditions.push(this.publicStoreEligibilitySql());
 
     // Use raw SQL for trigram similarity + FTS
     const attrFilterSql = this.buildRawAttrFilter(options?.attributeFilters);
@@ -292,7 +338,7 @@ export class SearchService {
     // P9: build additional filter fragments for the raw SQL path
     const extraFilters: ReturnType<typeof sql>[] = [];
     if (options?.priceMin != null || options?.priceMax != null) {
-      let priceSql = sql`AND EXISTS (SELECT 1 FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL`;
+      let priceSql = sql`AND EXISTS (SELECT 1 FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}`;
       if (options?.priceMin != null)
         priceSql = sql`${priceSql} AND mo.base_price_minor >= ${options.priceMin}`;
       if (options?.priceMax != null)
@@ -306,6 +352,7 @@ export class SearchService {
         WHERE mo.product_id = p.id
           AND mo.status = 'ACTIVE'
           AND mo.is_available = true
+          AND ${this.eligibleOfferStoreSql()}
       )`);
     }
     if (options?.availability === 'inStock') {
@@ -315,6 +362,7 @@ export class SearchService {
         JOIN inventory_items ii ON ii.variant_id = pv.id
         JOIN warehouses w ON w.id = ii.warehouse_id AND w.store_id = mo.store_id
         WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND ii.qty_on_hand > 0
+          AND ${this.eligibleOfferStoreSql()}
       )`);
     }
     const extraFiltersSql = extraFilters.length > 0 ? sql.join(extraFilters, sql` `) : sql``;
@@ -324,10 +372,10 @@ export class SearchService {
     let textSortExpr: ReturnType<typeof sql>;
     switch (options?.sort) {
       case 'price_asc':
-        textSortExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL) ASC NULLS LAST, p.created_at DESC, p.id ASC`;
+        textSortExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}) ASC NULLS LAST, p.created_at DESC, p.id ASC`;
         break;
       case 'price_desc':
-        textSortExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL) DESC NULLS LAST, p.created_at DESC, p.id ASC`;
+        textSortExpr = sql`(SELECT MIN(mo.base_price_minor) FROM merchant_offers mo WHERE mo.product_id = p.id AND mo.status = 'ACTIVE' AND mo.base_price_minor IS NOT NULL AND ${this.eligibleOfferStoreSql()}) DESC NULLS LAST, p.created_at DESC, p.id ASC`;
         break;
       case 'newest':
         textSortExpr = sql`p.created_at DESC, p.id ASC`;
@@ -349,6 +397,7 @@ export class SearchService {
         FROM products p
         WHERE p.deleted_at IS NULL
           AND p.status = 'ACTIVE'
+          AND ${this.publicStoreEligibilitySql('p')}
           ${options?.storeId ? sql`AND p.store_id = ${options.storeId}` : sql``}
           ${options?.categoryId ? sql`AND p.category_id = ${options.categoryId}` : sql``}
           ${options?.brandId ? sql`AND p.brand_id = ${options.brandId}` : sql``}
@@ -368,6 +417,7 @@ export class SearchService {
         FROM products p
         WHERE p.deleted_at IS NULL
           AND p.status = 'ACTIVE'
+          AND ${this.publicStoreEligibilitySql('p')}
           ${options?.storeId ? sql`AND p.store_id = ${options.storeId}` : sql``}
           ${options?.categoryId ? sql`AND p.category_id = ${options.categoryId}` : sql``}
           ${attrFilterSql}
@@ -615,6 +665,7 @@ export class SearchService {
           inArray(products.productTypeId, typeIds),
           eq(products.status, 'ACTIVE'),
           isNull(products.deletedAt),
+          this.publicStoreEligibilitySql(),
         ];
         if (categoryId) valueConditions.push(eq(products.categoryId, categoryId));
 

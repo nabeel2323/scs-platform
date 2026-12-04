@@ -73,8 +73,7 @@ export async function seedTwoTenantIdentityFixture(
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO organizations (id, type, name, country)
-       VALUES ($1, 'WHOLESALER', $2, $5), ($3, 'WHOLESALER', $4, $5)`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', $2, $5, 'VERIFIED'), ($3, 'WHOLESALER', $4, $5, 'VERIFIED')`,
       [
         orgA,
         options.organizationNames?.a ?? `${options.prefix} Org A`,

@@ -75,8 +75,8 @@ describe('M7.2.2 — Shipping CRUD & Tenant Isolation', () => {
     const rolesRes = await pool.query(`SELECT id, key FROM roles`);
     const roleById = new Map(rolesRes.rows.map((r: any) => [r.key, r.id] as const));
 
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`, [orgA]);
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`, [orgB]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`, [orgB]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant A', '+966500000011')`, [merchantA]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Merchant B', '+966500000012')`, [merchantB]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Driver A', '+966500000013')`, [driverUserA]);

@@ -100,8 +100,8 @@ beforeAll(async () => {
   // ── Seed orgs + stores ──────────────────────────────────────────
   orgA = randomUUID(); orgB = randomUUID();
   storeA = randomUUID(); storeB = randomUUID();
-  await pool.query(`INSERT INTO organizations (id, name, type, country) VALUES ($1, 'OrgA', 'WHOLESALER', 'SA')`, [orgA]);
-  await pool.query(`INSERT INTO organizations (id, name, type, country) VALUES ($1, 'OrgB', 'WHOLESALER', 'SA')`, [orgB]);
+  await pool.query(`INSERT INTO organizations (id, name, type, country, verification_status) VALUES ($1, 'OrgA', 'WHOLESALER', 'SA', 'VERIFIED')`, [orgA]);
+  await pool.query(`INSERT INTO organizations (id, name, type, country, verification_status) VALUES ($1, 'OrgB', 'WHOLESALER', 'SA', 'VERIFIED')`, [orgB]);
   await pool.query(`INSERT INTO stores (id, org_id, slug, display_name) VALUES ($1, $2, 'store-a', 'Store A')`, [storeA, orgA]);
   await pool.query(`INSERT INTO stores (id, org_id, slug, display_name) VALUES ($1, $2, 'store-b', 'Store B')`, [storeB, orgB]);
 

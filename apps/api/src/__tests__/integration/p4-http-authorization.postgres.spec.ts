@@ -366,7 +366,7 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
 
   async function seedBusinessFixture(): Promise<void> {
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1,'WHOLESALER','P4 HTTP Org A','SY'),($2,'WHOLESALER','P4 HTTP Org B','SY')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1,'WHOLESALER','P4 HTTP Org A','SY', 'VERIFIED'),($2,'WHOLESALER','P4 HTTP Org B','SY', 'VERIFIED')`,
       [orgA, orgB],
     );
     await pool.query(

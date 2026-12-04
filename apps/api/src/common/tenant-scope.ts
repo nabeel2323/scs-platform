@@ -395,6 +395,33 @@ export async function canManageStoreCatalog(
 }
 
 /**
+ * Buyer eligibility is deliberately stricter than merchant tenant access:
+ * both the store and its owning legal organization must be active and verified.
+ */
+export async function isPublicStoreEligible(db: DatabaseService, storeId: string): Promise<boolean> {
+  const rows = await db.db
+    .select({ id: stores.id })
+    .from(stores)
+    .innerJoin(organizations, eq(stores.orgId, organizations.id))
+    .where(and(
+      eq(stores.id, storeId),
+      eq(stores.status, 'ACTIVE'),
+      eq(stores.verificationStatus, 'VERIFIED'),
+      eq(organizations.isActive, true),
+      eq(organizations.verificationStatus, 'VERIFIED'),
+    ))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Fail closed for public storefront/product collection routes. */
+export async function assertPublicStoreEligible(db: DatabaseService, storeId: string): Promise<void> {
+  if (!(await isPublicStoreEligible(db, storeId))) {
+    throw new ForbiddenException('This store is not currently available to buyers');
+  }
+}
+
+/**
  * Product detail/variant/media read boundary. Public callers may read ACTIVE
  * products; drafts, rejected, archived and other non-ACTIVE states are
  * restricted to active members of the owning store and platform staff.
@@ -409,7 +436,10 @@ export async function assertProductReadable(
     columns: { storeId: true, status: true },
   });
   if (!product) throw new ForbiddenException('You do not have access to this product');
-  if (product.status === 'ACTIVE' || isTenantPrivileged(caller)) return;
+  if (isTenantPrivileged(caller)) return;
+  if (product.status === 'ACTIVE') {
+    if (!product.storeId || (await isPublicStoreEligible(db, product.storeId))) return;
+  }
   await assertProductEditableByMerchant(db, caller, productId);
 }
 

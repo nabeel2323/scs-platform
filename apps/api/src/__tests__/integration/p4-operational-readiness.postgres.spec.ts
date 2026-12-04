@@ -240,7 +240,7 @@ describe('P13 Phase 4 — Operational Readiness (PostgreSQL)', () => {
 
     // ── Two-organization fixture with the P13 FK chain ──
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1,'WHOLESALER','P4 Org A','SY'),($2,'WHOLESALER','P4 Org B','SY')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1,'WHOLESALER','P4 Org A','SY', 'VERIFIED'),($2,'WHOLESALER','P4 Org B','SY', 'VERIFIED')`,
       [orgA, orgB],
     );
     await pool.query(

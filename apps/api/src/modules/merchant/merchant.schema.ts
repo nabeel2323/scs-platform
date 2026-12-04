@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, char, text, boolean, bigint, jsonb, timestamp, uniqueIndex, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, char, text, boolean, bigint, integer, jsonb, timestamp, uniqueIndex, index } from 'drizzle-orm/pg-core';
 import { organizations, users } from '../identity/identity.schema';
 
 /**
@@ -55,6 +55,10 @@ export const businessDocuments = pgTable('business_documents', {
   fileSize: bigint('file_size', { mode: 'number' }).notNull().default(0),
   storageKey: text('storage_key').notNull(),
   storageUrl: text('storage_url'),
+  contentSha256: char('content_sha256', { length: 64 }),
+  scanEngine: varchar('scan_engine', { length: 40 }),
+  scanVersion: varchar('scan_version', { length: 100 }),
+  scannedAt: timestamp('scanned_at', { withTimezone: true }),
   verificationStatus: varchar('verification_status', { length: 16 }).notNull().default('PENDING'),
   uploadedBy: uuid('uploaded_by').notNull().references(() => users.id),
   reviewedBy: uuid('reviewed_by').references(() => users.id),
@@ -63,6 +67,31 @@ export const businessDocuments = pgTable('business_documents', {
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const documentUploadIntents = pgTable('business_document_upload_intents', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  storeId: uuid('store_id').references(() => stores.id, { onDelete: 'cascade' }),
+  uploadedBy: uuid('uploaded_by').notNull().references(() => users.id),
+  stagingKey: varchar('staging_key', { length: 512 }).notNull().unique(),
+  finalStorageKey: varchar('final_storage_key', { length: 512 }).notNull().unique(),
+  fileName: varchar('file_name', { length: 260 }).notNull(),
+  mimeType: varchar('mime_type', { length: 100 }).notNull(),
+  fileSize: bigint('file_size', { mode: 'number' }).notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('UPLOADING'),
+  attemptCount: integer('attempt_count').notNull().default(0),
+  leaseOwner: varchar('lease_owner', { length: 160 }),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+  cleanedAt: timestamp('cleaned_at', { withTimezone: true }),
+  documentId: uuid('document_id').references(() => businessDocuments.id, { onDelete: 'set null' }),
+  lastErrorCode: varchar('last_error_code', { length: 80 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  idxDocumentUploadIntentOwner: index('idx_business_document_upload_intents_owner').on(table.uploadedBy, table.orgId, table.status),
+  idxDocumentUploadIntentRecovery: index('idx_business_document_upload_intents_recovery').on(table.status, table.updatedAt, table.nextAttemptAt, table.leaseExpiresAt),
+}));
 
 export const verificationRequests = pgTable('verification_requests', {
   id: uuid('id').primaryKey(),

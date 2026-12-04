@@ -42,14 +42,20 @@ function createMocks() {
 }
 
 describe('MerchantService.reviewVerification', () => {
-  function setup(status = 'SUBMITTED', missing?: 'request' | 'store', mismatch = false) {
+  function setup(
+    status = 'SUBMITTED',
+    missing?: 'request' | 'store',
+    mismatch = false,
+    orgVerificationStatus = 'PENDING',
+  ) {
     const request = { id: 'request', storeId: 'store', orgId: 'org', status };
     const lock = vi
       .fn()
       .mockResolvedValueOnce(missing === 'request' ? [] : [request])
       .mockResolvedValueOnce(
         missing === 'store' ? [] : [{ id: 'store', orgId: mismatch ? 'wrong' : 'org' }],
-      );
+      )
+      .mockResolvedValueOnce([{ verificationStatus: orgVerificationStatus }]);
     const updates: { table: unknown; values: any; predicate: any }[] = [];
     const insert = vi.fn().mockResolvedValue(undefined);
     const tx = {
@@ -80,7 +86,7 @@ describe('MerchantService.reviewVerification', () => {
       'APPROVED',
       'Reviewed',
     );
-    expect(test.lock.mock.calls).toEqual([['update'], ['update']]);
+    expect(test.lock.mock.calls).toEqual([['update'], ['update'], ['update']]);
     expect(result.autoActivatedProductCount).toBe(1);
     const productUpdate = test.updates.find((update) => update.table === products)!;
     expect(productUpdate.values).toMatchObject({
@@ -106,16 +112,44 @@ describe('MerchantService.reviewVerification', () => {
   });
   it.each(['REJECTED', 'REVISION'] as const)('%s does not activate products', async (decision) => {
     const test = setup();
-    const result = await test.service.reviewVerification('request', 'reviewer', decision);
+    const result = await test.service.reviewVerification(
+      'request', 'reviewer', decision,
+      decision === 'REVISION' ? 'Please provide an updated document' : undefined,
+      decision === 'REJECTED' ? ['The submitted certificate is expired'] : undefined,
+    );
     expect(result.autoActivatedProductCount).toBe(0);
+    const organizationUpdate = test.updates.find((update) => update.table === organizations);
+    expect(organizationUpdate?.values.verificationStatus).toBe(
+      decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
+    );
     expect(test.updates.some((update) => update.table === products)).toBe(false);
-    expect(result.resolvedAt === null).toBe(decision === 'REVISION');
+    expect(result.resolvedAt).toBeTruthy();
   });
-  it.each(['APPROVED', 'REJECTED'])('refuses already %s requests', async (status) => {
+  it.each([
+    ['APPROVED', 'VERIFIED'],
+    ['REJECTED', 'REJECTED'],
+    ['REVISION', 'IN_REVIEW'],
+  ] as const)(
+    'applies the %s review decision to the shared organization status even if it was previously VERIFIED',
+    async (decision, expectedStatus) => {
+      const test = setup('SUBMITTED', undefined, false, 'VERIFIED');
+      await test.service.reviewVerification(
+        'request',
+        'reviewer',
+        decision,
+        decision === 'REVISION' ? 'Please update the organization/store documents' : undefined,
+        decision === 'REJECTED' ? ['Submitted verification documents are invalid'] : undefined,
+      );
+      expect(test.lock.mock.calls).toEqual([['update'], ['update'], ['update']]);
+      expect(test.updates.find((update) => update.table === organizations)?.values.verificationStatus)
+        .toBe(expectedStatus);
+    },
+  );
+  it.each(['APPROVED', 'REJECTED', 'REVISION'])('refuses non-open %s requests', async (status) => {
     const test = setup(status);
     await expect(
       test.service.reviewVerification('request', 'reviewer', 'APPROVED'),
-    ).rejects.toThrow('already resolved');
+    ).rejects.toThrow('not open for review');
     expect(test.updates).toHaveLength(0);
   });
   it.each(['request', 'store'] as const)('rejects missing %s without writes', async (missing) => {
@@ -305,49 +339,13 @@ describe('MerchantService.getCustomersByOrg', () => {
 });
 
 describe('MerchantService.uploadDocument', () => {
-  function mockUploadDb() {
-    const values = vi.fn().mockResolvedValue(undefined);
-    const insert = vi.fn(() => ({ values }));
-    const findFirst = vi.fn().mockResolvedValue({ id: 'doc-1' });
-    const db = { db: { insert, query: { businessDocuments: { findFirst } } } };
-    return { db, values };
-  }
-
-  it('persists the client-supplied storageKey so downloads presign the uploaded object', async () => {
-    const { db, values } = mockUploadDb();
-    const storage = { createPresignedGetUrl: vi.fn(), createPresignedPutUrl: vi.fn() };
-    const service = new MerchantService(db as any, { publish: vi.fn() } as any, storage as any);
-
-    await service.uploadDocument({
-      orgId: 'org-1',
-      docType: 'COMMERCIAL_REG',
-      fileName: 'cr.pdf',
-      uploadedBy: 'user-1',
-      storageKey: 'docs/presigned-uuid/cr.pdf',
-    });
-
-    expect(values).toHaveBeenCalledWith(
-      expect.objectContaining({
-        fileName: 'cr.pdf',
-        storageKey: 'docs/presigned-uuid/cr.pdf',
-      }),
-    );
-  });
-
-  it('falls back to a deterministic docs/{orgId}/{docId}/{fileName} key when none is supplied', async () => {
-    const { db, values } = mockUploadDb();
-    const storage = { createPresignedGetUrl: vi.fn(), createPresignedPutUrl: vi.fn() };
-    const service = new MerchantService(db as any, { publish: vi.fn() } as any, storage as any);
-
-    await service.uploadDocument({
-      orgId: 'org-1',
-      docType: 'COMMERCIAL_REG',
-      fileName: 'cr.pdf',
-      uploadedBy: 'user-1',
-    });
-
-    const inserted = values.mock.calls.at(-1)?.[0] as { storageKey: string };
-    expect(inserted.storageKey).toMatch(/^docs\/org-1\/[^/]+\/cr\.pdf$/);
+  it('rejects direct final-key registration without a server-created quarantine intent', async () => {
+    const service = new MerchantService({} as any, {} as any, {} as any);
+    await expect(service.uploadDocument({
+      orgId: 'org-1', storeId: 'store-1', docType: 'COMMERCIAL_REG',
+      fileName: 'cr.pdf', mimeType: 'application/pdf', fileSize: 123,
+      uploadedBy: 'user-1', storageKey: 'docs/org-1/store-1/arbitrary/cr.pdf',
+    })).rejects.toThrow('A valid upload intent is required');
   });
 });
 
@@ -502,5 +500,157 @@ describe('MerchantService.createStore', () => {
     ).rejects.toThrow('outbox unavailable');
     expect(inserted).toHaveLength(2);
     expect(outbox.publish).toHaveBeenCalledOnce();
+  });
+});
+
+describe('MerchantService onboarding create idempotency', () => {
+  it('replays store creation only for the same owner and matching payload', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c02';
+    const existingStore = {
+      id: key, orgId: 'org-1', displayName: 'Example Store', description: null,
+      logoUrl: null, coverUrl: null, currency: 'SAR', timezone: 'Asia/Riyadh',
+      locale: 'ar', address: {},
+    };
+    const transaction = vi.fn();
+    const db = { db: {
+      transaction,
+      query: {
+        organizations: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1' }) },
+        organizationMembers: { findFirst: vi.fn().mockResolvedValue({ status: 'ACTIVE' }) },
+        stores: { findFirst: vi.fn().mockResolvedValue(existingStore) },
+        storeMembers: { findFirst: vi.fn().mockResolvedValue({ status: 'ACTIVE', role: 'OWNER' }) },
+      },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    await expect(service.createStore({ orgId: 'org-1', displayName: 'Example Store' }, 'user-1', key))
+      .resolves.toEqual(existingStore);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('replays warehouse creation only for the same store and matching payload', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c03';
+    const existingStore = { id: 'store-1', orgId: 'org-1' };
+    const existingWarehouse = {
+      id: key, storeId: 'store-1', name: 'Main Warehouse', address: {},
+      managerName: null, managerPhone: null, status: 'ACTIVE',
+    };
+    const transaction = vi.fn();
+    const db = { db: {
+      transaction,
+      query: {
+        stores: { findFirst: vi.fn().mockResolvedValue(existingStore) },
+        warehouses: { findFirst: vi.fn().mockResolvedValue(existingWarehouse) },
+      },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    await expect(service.createWarehouse('store-1', { name: 'Main Warehouse' }, key))
+      .resolves.toEqual(existingWarehouse);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('MerchantService document upload intent idempotency', () => {
+  it('reuses the same actor-scoped staging intent for an identical file retry', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c05';
+    const input = {
+      orgId: 'org-1', storeId: 'store-1', fileName: 'certificate.pdf',
+      mimeType: 'application/pdf', fileSize: 1024,
+    };
+    const existing = {
+      id: key, ...input, uploadedBy: 'user-1',
+      stagingKey: 'quarantine/docs/org-1/store-1/upload-key',
+      status: 'UPLOADING', documentId: null,
+    };
+    const insert = vi.fn();
+    const db = { db: {
+      insert,
+      query: { documentUploadIntents: { findFirst: vi.fn().mockResolvedValue(existing) } },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    (service as any).runWithDocumentActor = (_caller: unknown, operation: () => Promise<unknown>) => operation();
+    (service as any).assertDocumentUploadScope = vi.fn().mockResolvedValue(undefined);
+
+    await expect(service.createDocumentUploadIntent(input, { sub: 'user-1', role: 'MERCHANT_OWNER', activeOrg: 'org-1' }, key))
+      .resolves.toEqual({ id: key, storageKey: existing.stagingKey });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a document idempotency key reused across actors or file metadata', async () => {
+    const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c05';
+    const existing = {
+      id: key, orgId: 'org-1', storeId: 'store-1', fileName: 'other.pdf',
+      mimeType: 'application/pdf', fileSize: 1024, uploadedBy: 'user-2',
+      stagingKey: 'quarantine/docs/org-1/store-1/upload-key', status: 'UPLOADING', documentId: null,
+    };
+    const db = { db: {
+      insert: vi.fn(),
+      query: { documentUploadIntents: { findFirst: vi.fn().mockResolvedValue(existing) } },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    (service as any).runWithDocumentActor = (_caller: unknown, operation: () => Promise<unknown>) => operation();
+    (service as any).assertDocumentUploadScope = vi.fn().mockResolvedValue(undefined);
+
+    await expect(service.createDocumentUploadIntent({
+      orgId: 'org-1', storeId: 'store-1', fileName: 'certificate.pdf',
+      mimeType: 'application/pdf', fileSize: 1024,
+    }, { sub: 'user-1', role: 'MERCHANT_OWNER', activeOrg: 'org-1' }, key))
+      .rejects.toThrow('Idempotency key was reused with different document details');
+  });
+});
+
+
+describe('MerchantService cleaned document upload intent recovery', () => {
+  const key = '8b7b6f1a-34f0-4b79-9d8b-1e5b7d4a9c06';
+  const input = {
+    orgId: 'org-1', storeId: 'store-1', fileName: 'certificate.pdf',
+    mimeType: 'application/pdf', fileSize: 1024,
+  };
+  const caller = { sub: 'user-1', role: 'MERCHANT_OWNER', activeOrg: 'org-1' };
+
+  it('reopens a fully cleaned, unregistered intent with the same deterministic key', async () => {
+    const existing = {
+      id: key, ...input, uploadedBy: caller.sub, stagingKey: 'quarantine/docs/org-1/store-1/retry',
+      finalStorageKey: 'docs/org-1/store-1/retry/certificate.pdf', status: 'CLEANED',
+      documentId: null, attemptCount: 4,
+    };
+    const returning = vi.fn().mockResolvedValue([{ id: key }]);
+    const where = vi.fn().mockReturnValue({ returning });
+    const set = vi.fn().mockReturnValue({ where });
+    const update = vi.fn().mockReturnValue({ set });
+    const db = { db: {
+      update,
+      query: { documentUploadIntents: { findFirst: vi.fn().mockResolvedValue(existing) } },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    (service as any).runWithDocumentActor = (_caller: unknown, operation: () => Promise<unknown>) => operation();
+    (service as any).assertDocumentUploadScope = vi.fn().mockResolvedValue(undefined);
+
+    await expect(service.createDocumentUploadIntent(input, caller, key))
+      .resolves.toEqual({ id: key, storageKey: existing.stagingKey });
+    expect(update).toHaveBeenCalledOnce();
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'UPLOADING', attemptCount: 0, leaseOwner: null, leaseExpiresAt: null,
+      nextAttemptAt: null, cleanedAt: null, lastErrorCode: null,
+    }));
+  });
+
+  it('does not hand out a staging key while cleanup still owns the intent', async () => {
+    const existing = {
+      id: key, ...input, uploadedBy: caller.sub, stagingKey: 'quarantine/docs/org-1/store-1/retry',
+      finalStorageKey: 'docs/org-1/store-1/retry/certificate.pdf', status: 'CLEANING',
+      documentId: null,
+    };
+    const update = vi.fn();
+    const db = { db: {
+      update,
+      query: { documentUploadIntents: { findFirst: vi.fn().mockResolvedValue(existing) } },
+    }};
+    const service = new MerchantService(db as any, { publish: vi.fn() } as any, {} as any);
+    (service as any).runWithDocumentActor = (_caller: unknown, operation: () => Promise<unknown>) => operation();
+    (service as any).assertDocumentUploadScope = vi.fn().mockResolvedValue(undefined);
+
+    await expect(service.createDocumentUploadIntent(input, caller, key))
+      .rejects.toThrow('Document upload intent is being finalized or cleaned');
+    expect(update).not.toHaveBeenCalled();
   });
 });

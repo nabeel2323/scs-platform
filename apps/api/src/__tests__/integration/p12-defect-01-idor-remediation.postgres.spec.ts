@@ -109,7 +109,7 @@ describe('P12 DEFECT-01 — GET /v1/payments/:id IDOR Regression', () => {
     try {
       // Organizations (type + country are NOT NULL)
       await q(pool,
-        `INSERT INTO organizations (id, type, name, country) VALUES ($1,'WHOLESALER','Org A - DEFECT-01','SY'),($2,'WHOLESALER','Org B - DEFECT-01','SY')`,
+        `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1,'WHOLESALER','Org A - DEFECT-01','SY', 'VERIFIED'),($2,'WHOLESALER','Org B - DEFECT-01','SY', 'VERIFIED')`,
         [orgAId, orgBId],
       );
 

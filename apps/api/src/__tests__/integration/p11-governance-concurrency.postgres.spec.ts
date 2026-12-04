@@ -79,7 +79,7 @@ describe('P11 — Product Governance Concurrency', () => {
     governance = new ProductGovernanceService(database, outbox, audit);
 
     // Seed org, store, admin user
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Test Org', 'SA')`, [orgId]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Test Org', 'SA', 'VERIFIED')`, [orgId]);
     await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'test-store', 'Test Store', 'APPROVED')`, [storeId, orgId]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Admin User', '+11000000099')`, [adminUser]);
   }, 120_000);

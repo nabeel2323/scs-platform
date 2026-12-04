@@ -89,18 +89,28 @@ const mockOffers = [
 function createMocks() {
   const insertValues = vi.fn().mockResolvedValue(undefined);
   const forUpdateRows: unknown[][] = [[mockProduct], mockOffers];
-  const forUpdate = vi.fn().mockImplementation(async () => forUpdateRows.shift() ?? []);
+  const db: any = {};
+  const forUpdate = vi.fn().mockImplementation(async () => {
+    const queued = forUpdateRows.shift();
+    if (queued) return queued;
+    const cartLines = await db.query.cartItems.findMany();
+    return [...new Set(cartLines.map((item: any) => item.storeId))].map((id) => ({
+      id,
+      orgId: 'org-1',
+    }));
+  });
   const updateWhere = vi.fn().mockImplementation(() => Object.assign(
     Promise.resolve(undefined),
     { returning: vi.fn().mockResolvedValue([{ id: 'updated-row' }]) },
   ));
   const updateSet = vi.fn().mockReturnValue({ where: updateWhere });
 
-  const db = {
+  Object.assign(db, {
     insert: vi.fn().mockReturnValue({ values: insertValues }),
     update: vi.fn().mockReturnValue({ set: updateSet }),
     select: vi.fn().mockReturnValue({
       from: vi.fn().mockReturnValue({
+        innerJoin: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnValue({
           for: forUpdate,
           orderBy: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([]) }),
@@ -137,7 +147,7 @@ function createMocks() {
       // A4-4: transitions now consult the stock ledger before writing the status.
       stockMovements: { findMany: vi.fn().mockResolvedValue([]) },
     },
-  };
+  });
 
   const mockDbService = {
     db,
@@ -260,7 +270,7 @@ describe('Checkout Integration', () => {
         checkoutAsBuyer(service, { buyerId: BUYER_ID, deliveryAddress: { city: 'Riyadh' } }),
       ).rejects.toThrow('increments of 4');
 
-      expect(mocks.forUpdate).toHaveBeenCalledTimes(2);
+      expect(mocks.forUpdate).toHaveBeenCalledTimes(3);
       expect(mocks.db.insert).not.toHaveBeenCalled();
     });
 

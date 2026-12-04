@@ -102,8 +102,9 @@ export interface VerificationRequest {
   storeSlug?: string | null;
   orgName?: string | null;
   orgType?: string | null;
-  /** Owning organization (attached by GET /v1/verification/:id). */
-  org?: { id: string; name: string; isActive: boolean } | null;
+  /** Owning organization and safe store projection (attached by GET /v1/verification/:id). */
+  org?: { id: string; name: string; legalName: string | null; taxId: string | null; country: string; type: string; verificationStatus: string; isActive: boolean } | null;
+  store?: VerificationStore | null;
 }
 
 export interface Store {
@@ -125,6 +126,8 @@ export interface Store {
   updatedAt: string;
 }
 
+export type VerificationStore = Pick<Store, 'id' | 'orgId' | 'slug' | 'displayName' | 'description' | 'currency' | 'timezone' | 'locale' | 'status' | 'verificationStatus' | 'address' | 'createdAt'>;
+
 export interface BusinessDocument {
   id: string;
   orgId: string;
@@ -133,8 +136,8 @@ export interface BusinessDocument {
   fileName: string;
   mimeType: string;
   fileSize: number;
-  storageKey: string;
-  storageUrl: string | null;
+  storageKey?: string;
+  storageUrl?: string | null;
   verificationStatus: string;
   uploadedBy: string;
   reviewedBy: string | null;
@@ -160,6 +163,12 @@ export async function fetchVerificationQueue(params?: {
   const url = `${API_URL}/v1/verification/queue${qs ? `?${qs}` : ''}`;
   const res = await authFetch(url);
   if (!res.ok) throw new Error(`Failed to fetch verification queue: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchVerificationDocuments(id: string): Promise<BusinessDocument[]> {
+  const res = await authFetch(`${API_URL}/v1/verification/${id}/documents`);
+  if (!res.ok) throw new Error(`Failed to fetch verification evidence: ${res.status}`);
   return res.json();
 }
 
@@ -590,6 +599,8 @@ export interface AdminOrgDetail extends AdminOrg {
     currency: string;
     locale: string;
     verificationStatus: string;
+    verificationRequestId: string | null;
+    verificationRequestStatus: string | null;
     address: Record<string, unknown>;
     createdAt: string;
   }[];

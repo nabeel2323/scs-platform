@@ -78,7 +78,7 @@ function createService(mocks: ReturnType<typeof createMocks>) {
   );
 }
 
-const activeOrg = { id: 'org-1', name: 'Test Org', isActive: true };
+const activeOrg = { id: 'org-1', name: 'Test Org', isActive: true, verificationStatus: 'VERIFIED' };
 const membership = { id: 'm-1', orgId: 'org-1', userId: 'user-1', status: 'ACTIVE' };
 
 describe('IdentityService.requestOrgUpdate', () => {
@@ -108,6 +108,7 @@ describe('IdentityService.requestOrgUpdate', () => {
 
     await expect(service.requestOrgUpdate('org-1', 'outsider', { name: 'X' }))
       .rejects.toThrow(ForbiddenException);
+    expect(mocks.findFirstOrg).not.toHaveBeenCalled();
     expect(mocks.db.insert).not.toHaveBeenCalled();
   });
 

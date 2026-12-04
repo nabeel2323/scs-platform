@@ -29,6 +29,7 @@ import {
 
 function OrgDetailContent({ id }: { id: string }) {
   const { hasAccess } = useRequirePerms(['admin:users:read']);
+  const { hasAccess: canReadMerchants } = useRequirePerms(['admin:merchants:read']);
   const [ready, setReady] = useState(false);
   const [org, setOrg] = useState<AdminOrgDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -143,7 +144,32 @@ function OrgDetailContent({ id }: { id: string }) {
       key: 'displayName',
       label: 'Store Name',
       sortable: true,
-      render: (val) => String(val || '—'),
+      render: (_val, row) =>
+        canReadMerchants && typeof row['id'] === 'string' ? (
+          <AdminEntityLink
+            type="merchant"
+            id={row['id']}
+            name={String(row['displayName'] || 'Store')}
+            showIcon
+          />
+        ) : (
+          String(row['displayName'] || '—')
+        ),
+    },
+    {
+      key: 'verificationRequestId',
+      label: 'Verification Request',
+      render: (_val, row) =>
+        canReadMerchants && typeof row['verificationRequestId'] === 'string' ? (
+          <AdminEntityLink
+            type="verification"
+            id={row['verificationRequestId']}
+            name={String(row['verificationRequestStatus'] || 'Open review')}
+            showIcon
+          />
+        ) : (
+          row['verificationRequestId'] ? 'Review access required' : 'No request'
+        ),
     },
     {
       key: 'slug',

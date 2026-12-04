@@ -298,7 +298,7 @@ describe('Phase 4 — Import → Catalog → Offer → Commerce', () => {
 
     await db
       .insert(organizations)
-      .values([{ id: orgA, name: 'Org P4', type: 'WHOLESALER', country: 'SA' }]);
+      .values([{ id: orgA, name: 'Org P4', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' }]);
     await db.insert(users).values([
       { id: adminUser, fullName: 'Admin P4', phone: '+10400000001' },
       { id: merchantOwnerA, fullName: 'Merchant Owner P4', phone: '+10400000002' },

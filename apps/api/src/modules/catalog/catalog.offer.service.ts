@@ -297,10 +297,16 @@ export class CatalogOfferService {
    * and unavailable inventory must remain inside merchant/admin workflows.
    */
   private activeStoreVisibilityPredicate() {
-    return inArray(
-      merchantOffers.storeId,
-      this.db.db.select({ id: stores.id }).from(stores).where(eq(stores.status, 'ACTIVE')),
-    );
+    return sql`EXISTS (
+      SELECT 1
+      FROM stores eligible_store
+      INNER JOIN organizations eligible_org ON eligible_org.id = eligible_store.org_id
+      WHERE eligible_store.id = ${merchantOffers.storeId}
+        AND eligible_store.status = 'ACTIVE'
+        AND eligible_store.verification_status = 'VERIFIED'
+        AND eligible_org.is_active = true
+        AND eligible_org.verification_status = 'VERIFIED'
+    )`;
   }
 
   async listOffersForProduct(productId: string) {

@@ -102,7 +102,7 @@ async function createOrgStoreShipment(pool: Pool, opts: {
 
   // Ensure org + store exist
   await pool.query(
-    `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'TestOrg', 'SA')
+    `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'TestOrg', 'SA', 'VERIFIED')
      ON CONFLICT (id) DO NOTHING`, [orgId],
   );
   await pool.query(

@@ -115,7 +115,7 @@ describe('P13 Phase 3.1.1 — Concurrency Verification', () => {
     adjustmentA = crypto.randomUUID();
     adjustmentB = crypto.randomUUID();
 
-    await pool.query(`INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SY')`, [orgA]);
+    await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SY', 'VERIFIED')`, [orgA]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Admin A', '+966500000001')`, [adminA]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Admin B', '+966500000002')`, [adminB]);
     await pool.query(`INSERT INTO users (id, full_name, phone) VALUES ($1, 'Admin C', '+966500000003')`, [adminC]);

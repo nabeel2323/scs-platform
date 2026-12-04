@@ -95,7 +95,7 @@ beforeAll(async () => {
   // Seed org/store
   orgId = randomUUID();
   storeId = randomUUID();
-  await db.insert(organizations).values({ id: orgId, name: 'Test Org', type: 'WHOLESALER', country: 'SA' });
+  await db.insert(organizations).values({ id: orgId, name: 'Test Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
   await db.insert(stores).values({ id: storeId, orgId, slug: 'opt-lock-store', displayName: 'OptLock Store' });
 
   merchantUserId = randomUUID();

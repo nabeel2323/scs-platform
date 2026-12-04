@@ -23,6 +23,7 @@ import {
   credentialAuditLog,
   accountLinkLog,
   deviceCredentials,
+  onboardingCheckpoints,
 } from './identity.schema';
 import { eq, and, desc, inArray, isNull, sql } from 'drizzle-orm';
 import crypto from 'node:crypto';
@@ -1207,6 +1208,49 @@ export class IdentityService {
     return this.getProfile(userId);
   }
 
+
+  // Actor-scoped, metadata-only onboarding checkpoint API.
+  async getOnboardingCheckpoint(actorId: string, flowType: 'REGISTER' | 'ONBOARD') {
+    const now = new Date();
+    const where = and(eq(onboardingCheckpoints.actorId, actorId), eq(onboardingCheckpoints.flowType, flowType));
+    const row = await this.db.db.query.onboardingCheckpoints.findFirst({ where });
+    if (row && row.expiresAt > now) return row;
+    const expiresAt = new Date(now.getTime() + 30 * 86400000);
+    await this.db.db.insert(onboardingCheckpoints).values({
+      actorId, flowType, stage: 'PROFILE', resourceIds: {}, operationKeys: {}, expiresAt,
+    }).onConflictDoUpdate({ target: [onboardingCheckpoints.actorId, onboardingCheckpoints.flowType],
+      set: { orgId: null, stage: 'PROFILE', resourceIds: {}, operationKeys: {}, expiresAt, updatedAt: now } });
+    return this.db.db.query.onboardingCheckpoints.findFirst({ where });
+  }
+
+  async saveOnboardingCheckpoint(actorId: string, input: {
+    flowType: 'REGISTER' | 'ONBOARD'; stage: string; orgId?: string | null;
+    resourceIds?: { organizationId?: string; storeId?: string; warehouseId?: string };
+    operationKeys?: { organization?: string; store?: string; warehouse?: string };
+  }) {
+    const stages = ['PROFILE','BUSINESS','STORE','WAREHOUSE','DOCUMENTS','REVIEW','SUBMITTED'];
+    if (!['REGISTER','ONBOARD'].includes(input.flowType) || !stages.includes(input.stage)) throw new BadRequestException('Invalid checkpoint flow or stage');
+    if (input.flowType === 'ONBOARD' && !input.orgId) throw new BadRequestException('Organization is required');
+    if (input.orgId) {
+      const m = await this.db.db.query.organizationMembers.findFirst({ where: and(eq(organizationMembers.orgId,input.orgId),eq(organizationMembers.userId,actorId)) });
+      if (!m || m.status !== 'ACTIVE') throw new ForbiddenException('Organization is not accessible');
+    }
+    const ids = input.resourceIds ?? {}, keys = input.operationKeys ?? {};
+    const resourceIds = Object.fromEntries(Object.entries(ids).filter(([k,v]) => ['organizationId','storeId','warehouseId'].includes(k) && typeof v === 'string' && v.length <= 64));
+    const operationKeys = Object.fromEntries(Object.entries(keys).filter(([k,v]) => ['organization','store','warehouse'].includes(k) && typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v)));
+    const now = new Date(), expiresAt = new Date(now.getTime() + 30 * 86400000);
+    await this.db.db.insert(onboardingCheckpoints).values({ actorId, flowType: input.flowType, orgId: input.orgId ?? null,
+      stage: input.stage, resourceIds, operationKeys, expiresAt, updatedAt: now })
+      .onConflictDoUpdate({ target: [onboardingCheckpoints.actorId,onboardingCheckpoints.flowType],
+        set: { orgId: input.orgId ?? null, stage: input.stage, resourceIds, operationKeys, expiresAt, updatedAt: now } });
+    return this.getOnboardingCheckpoint(actorId,input.flowType);
+  }
+
+  async clearOnboardingCheckpoint(actorId: string, flowType: 'REGISTER' | 'ONBOARD') {
+    await this.db.db.delete(onboardingCheckpoints).where(and(eq(onboardingCheckpoints.actorId,actorId),eq(onboardingCheckpoints.flowType,flowType)));
+    return { cleared: true };
+  }
+
   // ── Organizations ──────────────────────────────────────────
 
   /**
@@ -1216,37 +1260,59 @@ export class IdentityService {
   async createOrg(
     data: { name: string; type: string; country: string; legalName?: string; taxId?: string },
     creatorId: string,
+    idempotencyKey?: string,
   ) {
-    const orgId = crypto.randomUUID();
-    const inviteCode = await this.generateInviteCode();
-    await this.db.db.insert(organizations).values({
-      id: orgId,
-      type: data.type,
-      name: data.name,
-      legalName: data.legalName ?? null,
-      taxId: data.taxId ?? null,
-      country: data.country,
-      verificationStatus: 'PENDING',
-      inviteCode,
-    });
+    const key = idempotencyKey?.trim();
+    if (key && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+      throw new BadRequestException('Idempotency-Key must be a UUID');
+    }
+    const orgId = key || crypto.randomUUID();
+    const ownerRole = await this.db.db.query.roles.findFirst({ where: eq(roles.key, 'MERCHANT_OWNER') });
+    if (!ownerRole) throw new NotFoundException('Merchant owner role is not configured');
 
-    // Add the creator as the organization owner (MERCHANT_OWNER role).
-    const ownerRole = await this.db.db.query.roles.findFirst({
-      where: eq(roles.key, 'MERCHANT_OWNER'),
-    });
-
-    if (ownerRole) {
-      await this.db.db.transaction(async (tx) => {
-        await tx.insert(organizationMembers).values({
-          id: crypto.randomUUID(),
-          orgId,
-          userId: creatorId,
-          roleId: ownerRole.id,
-          status: 'ACTIVE',
-        });
-        await tx.update(sessions).set({ revokedAt: new Date() })
-          .where(and(eq(sessions.userId, creatorId), isNull(sessions.revokedAt)));
+    const replay = async () => {
+      const existing = await this.db.db.query.organizations.findFirst({ where: eq(organizations.id, orgId) });
+      if (!existing) return null;
+      const membership = await this.db.db.query.organizationMembers.findFirst({
+        where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, creatorId)),
       });
+      if (!membership || membership.status !== 'ACTIVE' || membership.roleId !== ownerRole.id) {
+        throw new ConflictException('Idempotency key is already associated with another organization operation');
+      }
+      if (existing.name !== data.name || existing.type !== data.type || existing.country !== data.country ||
+          existing.legalName !== (data.legalName ?? null) || existing.taxId !== (data.taxId ?? null)) {
+        throw new ConflictException('Idempotency key was reused with different organization details');
+      }
+      return existing;
+    };
+
+    if (key) {
+      const existing = await replay();
+      if (existing) return existing;
+    }
+
+    const inviteCode = await this.generateInviteCode();
+    try {
+      // The resource ID is derived from the caller's persisted operation key.
+      // The organization and owner membership still commit atomically.
+      await this.db.db.transaction(async (tx) => {
+        await tx.insert(organizations).values({
+          id: orgId, type: data.type, name: data.name,
+          legalName: data.legalName ?? null, taxId: data.taxId ?? null,
+          country: data.country, verificationStatus: 'PENDING', inviteCode,
+        });
+        await tx.insert(organizationMembers).values({
+          id: crypto.randomUUID(), orgId, userId: creatorId,
+          roleId: ownerRole.id, status: 'ACTIVE',
+        });
+      });
+    } catch (error) {
+      // A concurrent request with the same key may have committed first.
+      if (key) {
+        const existing = await replay();
+        if (existing) return existing;
+      }
+      throw error;
     }
 
     return this.getOrg(orgId);
@@ -1281,6 +1347,7 @@ export class IdentityService {
       where: eq(organizations.inviteCode, normalized),
     });
     if (!org) throw new BadRequestException('Invalid or expired invite code');
+    if (!org.isActive) throw new ForbiddenException('Organization is not active');
 
     // Prevent duplicate membership
     const existing = await this.db.db.query.organizationMembers.findFirst({
@@ -1295,15 +1362,11 @@ export class IdentityService {
 
     await this.db.db.transaction(async (tx) => {
       await tx.insert(organizationMembers).values({
-        id: crypto.randomUUID(),
-        orgId: org.id,
-        userId,
-        roleId: memberRole.id,
-        status: 'ACTIVE',
+        id: crypto.randomUUID(), orgId: org.id, userId,
+        roleId: memberRole.id, status: 'ACTIVE',
       });
-      await tx.update(sessions).set({ revokedAt: new Date() })
-        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
     });
+    // switchOrg performs the access-token rotation and prior-JTI invalidation.
 
     return this.getOrg(org.id);
   }
@@ -1333,19 +1396,30 @@ export class IdentityService {
    * Deactivated organizations cannot be edited (G7) — reactivate first.
    */
   async updateOrg(orgId: string, data: { name?: string; legalName?: string; taxId?: string }) {
-    const org = await this.getOrg(orgId);
-    if (org.isActive === false) {
-      throw new ForbiddenException('Organization is deactivated and cannot be edited. Contact support for assistance.');
-    }
-    const updates: Record<string, string | Date> = {};
-    if (data['name']) updates['name'] = data['name'];
-    if (data['legalName'] !== undefined) updates['legalName'] = data['legalName'] ?? '';
-    if (data['taxId'] !== undefined) updates['taxId'] = data['taxId'] ?? '';
-    updates['updatedAt'] = new Date();
+    // Serialize the verification-state check with reviewer decisions. A plain
+    // read followed by an update would allow a direct edit to race the moment
+    // an organization becomes VERIFIED.
+    return this.db.db.transaction(async (tx) => {
+      const [org] = await tx.select().from(organizations)
+        .where(eq(organizations.id, orgId)).for('update');
+      if (!org) throw new NotFoundException('Organization not found');
+      if (org.isActive === false) {
+        throw new ForbiddenException('Organization is deactivated and cannot be edited. Contact support for assistance.');
+      }
+      if (org.verificationStatus === 'VERIFIED') {
+        throw new ConflictException(
+          'Verified organization details must be changed through an admin-approved update request',
+        );
+      }
+      const updates: Record<string, string | Date> = {};
+      if (data['name']) updates['name'] = data['name'];
+      if (data['legalName'] !== undefined) updates['legalName'] = data['legalName'] ?? '';
+      if (data['taxId'] !== undefined) updates['taxId'] = data['taxId'] ?? '';
+      updates['updatedAt'] = new Date();
 
-    await this.db.db.update(organizations).set(updates).where(eq(organizations.id, orgId));
-
-    return this.getOrg(orgId);
+      await tx.update(organizations).set(updates).where(eq(organizations.id, orgId));
+      return { ...org, ...updates };
+    });
   }
 
   /**
@@ -1370,14 +1444,21 @@ export class IdentityService {
     userId: string,
     data: { name?: string; legalName?: string; taxId?: string },
   ) {
-    const org = await this.getOrg(orgId);
-    if (org.isActive === false) {
-      throw new ForbiddenException('Organization is deactivated and cannot be edited. Contact support for assistance.');
-    }
+    // Authorize membership before reading organization state to prevent state probing.
     const membership = await this.db.db.query.organizationMembers.findFirst({
       where: and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)),
     });
     if (!membership) throw new ForbiddenException('Not authorized for this organization');
+
+    const org = await this.getOrg(orgId);
+    if (org.isActive === false) {
+      throw new ForbiddenException('Organization is deactivated and cannot be edited. Contact support for assistance.');
+    }
+    if (org.verificationStatus !== 'VERIFIED') {
+      throw new ConflictException(
+        'Organization must be verified before submitting a legal-details update request',
+      );
+    }
 
     const payload: Record<string, string> = {};
     if (data.name !== undefined) payload['name'] = data.name;

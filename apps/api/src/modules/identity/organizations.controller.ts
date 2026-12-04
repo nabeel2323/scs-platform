@@ -1,9 +1,10 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, UseInterceptors, Req, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, UseInterceptors, Req, Headers, ParseUUIDPipe } from '@nestjs/common';
 import { IdentityService } from './identity.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { CurrentUser, JwtPayload, RequirePermission } from '../../common/guards/current-user.decorator';
 import { OrgUpdateRequestDto } from './dto/org-update-request.dto';
+import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { TenantDatabaseContextInterceptor } from '../../common/database/tenant-database-context.interceptor';
 import { DatabaseService } from '../../common/database/database.service';
 import { assertActiveOrgMembership } from '../../common/tenant-scope';
@@ -42,14 +43,33 @@ export class OrganizationsController {
     );
   }
 
+
+  @Get('onboarding-checkpoint')
+  async getOnboardingCheckpoint(@CurrentUser() user: JwtPayload, @Req() req: any) {
+    return this.identityService.getOnboardingCheckpoint(user.sub, req.query.flow === 'ONBOARD' ? 'ONBOARD' : 'REGISTER');
+  }
+  @Post('onboarding-checkpoint')
+  async saveOnboardingCheckpoint(@CurrentUser() user: JwtPayload, @Body() body: {
+    flowType: 'REGISTER' | 'ONBOARD'; stage: string; orgId?: string | null;
+    resourceIds?: { organizationId?: string; storeId?: string; warehouseId?: string };
+    operationKeys?: { organization?: string; store?: string; warehouse?: string };
+  }) { return this.identityService.saveOnboardingCheckpoint(user.sub, body); }
+  @Delete('onboarding-checkpoint')
+  async clearOnboardingCheckpoint(@CurrentUser() user: JwtPayload, @Req() req: any) {
+    return this.identityService.clearOnboardingCheckpoint(user.sub, req.query.flow === 'ONBOARD' ? 'ONBOARD' : 'REGISTER');
+  }
+
   @Post()
   @UseGuards(PermissionsGuard)
   @RequirePermission('identity:organizations:create')
   async createOrg(
     @CurrentUser() user: JwtPayload,
-    @Body() body: { name: string; type: string; country: string; legalName?: string; taxId?: string },
+    @Body() body: CreateOrganizationDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.identityService.createOrg(body, user.sub);
+    return idempotencyKey
+      ? this.identityService.createOrg(body, user.sub, idempotencyKey)
+      : this.identityService.createOrg(body, user.sub);
   }
 
   @Post('join')

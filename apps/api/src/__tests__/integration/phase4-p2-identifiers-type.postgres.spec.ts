@@ -105,9 +105,9 @@ beforeAll(async () => {
   storeId = randomUUID();
   orgId2 = randomUUID();
   storeId2 = randomUUID();
-  await db.insert(organizations).values({ id: orgId, name: 'Test Org', type: 'WHOLESALER', country: 'SA' });
+  await db.insert(organizations).values({ id: orgId, name: 'Test Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
   await db.insert(stores).values({ id: storeId, orgId, slug: 'p2-store', displayName: 'P2 Store' });
-  await db.insert(organizations).values({ id: orgId2, name: 'Other Org', type: 'WHOLESALER', country: 'SA' });
+  await db.insert(organizations).values({ id: orgId2, name: 'Other Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
   await db.insert(stores).values({ id: storeId2, orgId: orgId2, slug: 'p2-store-2', displayName: 'P2 Store 2' });
 
   // Both stores receive real merchant principals. The opposite-store user is

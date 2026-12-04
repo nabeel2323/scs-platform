@@ -94,6 +94,7 @@ function createMocks(
         selectedTable = table;
         return builder;
       });
+      builder['innerJoin'] = vi.fn(() => builder);
       builder['where'] = vi.fn(() => builder);
       builder['orderBy'] = vi.fn(() => builder);
       builder['limit'] = vi.fn().mockResolvedValue([]);
@@ -104,7 +105,7 @@ function createMocks(
             .filter((item) => item.offerId)
             .map((item) => ({ ...resolvedOffer, id: item.offerId }));
         }
-        return [];
+        return [{ id: STORE_1, orgId: 'org-1' }];
       });
       return builder;
     }),

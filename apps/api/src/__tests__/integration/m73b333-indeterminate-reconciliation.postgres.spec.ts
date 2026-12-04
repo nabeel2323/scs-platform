@@ -230,11 +230,11 @@ describe('M7.3-B.3.3.3 — Indeterminate Outcome Reconciliation (PostgreSQL)', (
     const roleById = new Map(rolesRes.rows.map((r: any) => [r.key, r.id] as const));
 
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org A', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`,
       [orgA],
     );
     await pool.query(
-      `INSERT INTO organizations (id, type, name, country) VALUES ($1, 'WHOLESALER', 'Org B', 'SA')`,
+      `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org B', 'SA', 'VERIFIED')`,
       [orgB],
     );
     await pool.query(

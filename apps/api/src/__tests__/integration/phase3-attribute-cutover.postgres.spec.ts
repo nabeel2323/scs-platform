@@ -111,7 +111,7 @@ async function seedAttributeTaxonomy(db: ReturnType<typeof drizzle>) {
 async function seedOrgAndStore(db: ReturnType<typeof drizzle>) {
   const orgId = randomUUID();
   const storeId = randomUUID();
-  await db.insert(organizations).values({ id: orgId, name: 'Test Org', type: 'WHOLESALER', country: 'SA' });
+  await db.insert(organizations).values({ id: orgId, name: 'Test Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
   await db.insert(stores).values({ id: storeId, orgId, slug: 'test-store', displayName: 'Test Store' });
   return { orgId, storeId };
 }
@@ -181,7 +181,7 @@ beforeAll(async () => {
   // Seed org/store once
   orgId = randomUUID();
   storeId = randomUUID();
-  await db.insert(organizations).values({ id: orgId, name: 'Test Org', type: 'WHOLESALER', country: 'SA' });
+  await db.insert(organizations).values({ id: orgId, name: 'Test Org', type: 'WHOLESALER', country: 'SA' , verificationStatus: 'VERIFIED' });
   await db.insert(stores).values({ id: storeId, orgId, slug: 'test-store', displayName: 'Test Store' });
 }, 120_000);
 

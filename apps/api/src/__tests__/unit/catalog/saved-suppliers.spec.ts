@@ -24,11 +24,12 @@ function createMocks() {
     // Product-read authorization uses where().limit(1), while the batched
     // saved-supplier projection awaits where() directly.
     const result: any = Promise.resolve([]);
-    result.limit = vi.fn().mockResolvedValue([]);
+    result.limit = vi.fn().mockResolvedValue([{ id: 'store-A' }]);
     return result;
   });
   const selectChain = {
     from: vi.fn().mockReturnThis(),
+    innerJoin: vi.fn().mockReturnThis(),
     where,
   };
 
@@ -123,7 +124,11 @@ describe('CatalogService — Saved Suppliers (§21.3)', () => {
 
   describe('saveSupplier', () => {
     it('throws NotFoundException when the store does not exist', async () => {
-      mocks.db.query.stores.findFirst.mockResolvedValue(undefined);
+      mocks.selectChain.where.mockImplementation(() => {
+        const result: any = Promise.resolve([]);
+        result.limit = vi.fn().mockResolvedValue([]);
+        return result;
+      });
       await expect(service.saveSupplier('user-1', 'store-ghost', actor)).rejects.toThrow(
         /Store not found/,
       );
@@ -131,21 +136,28 @@ describe('CatalogService — Saved Suppliers (§21.3)', () => {
     });
 
     it('requires an active verified public store before saving it', async () => {
-      mocks.db.query.stores.findFirst.mockResolvedValue({ id: 'store-A' });
+      mocks.selectChain.where.mockImplementation(() => {
+        const result: any = Promise.resolve([{ id: 'store-A' }]);
+        result.limit = vi.fn().mockResolvedValue([{ id: 'store-A' }]);
+        return result;
+      });
       mocks.db.query.savedSuppliers.findFirst.mockResolvedValue(undefined);
 
       await service.saveSupplier('user-1', 'store-A', actor);
 
-      const storeQuery = mocks.db.query.stores.findFirst.mock.calls[0]?.[0];
+      const storeQuery = mocks.selectChain.where.mock.calls[0]?.[0];
       expect(storeQuery).toBeDefined();
-      expect(storeQuery?.where).toBeDefined();
-      const compiled = new PgDialect().sqlToQuery(storeQuery!.where as SQL);
+      const compiled = new PgDialect().sqlToQuery(storeQuery as SQL);
       expect(compiled.params).toContain('ACTIVE');
       expect(compiled.params).toContain('VERIFIED');
     });
 
     it('is idempotent: re-saving returns the existing row without inserting', async () => {
-      mocks.db.query.stores.findFirst.mockResolvedValue({ id: 'store-A', name: 'Supplier A' });
+      mocks.selectChain.where.mockImplementation(() => {
+        const result: any = Promise.resolve([{ id: 'store-A' }]);
+        result.limit = vi.fn().mockResolvedValue([{ id: 'store-A' }]);
+        return result;
+      });
       const existing = { id: 'ss-1', userId: 'user-1', storeId: 'store-A', createdAt: new Date() };
       mocks.db.query.savedSuppliers.findFirst.mockResolvedValue(existing);
 
@@ -155,7 +167,11 @@ describe('CatalogService — Saved Suppliers (§21.3)', () => {
     });
 
     it('inserts a new save when the store exists and is not yet saved', async () => {
-      mocks.db.query.stores.findFirst.mockResolvedValue({ id: 'store-A', name: 'Supplier A' });
+      mocks.selectChain.where.mockImplementation(() => {
+        const result: any = Promise.resolve([{ id: 'store-A' }]);
+        result.limit = vi.fn().mockResolvedValue([{ id: 'store-A' }]);
+        return result;
+      });
       mocks.db.query.savedSuppliers.findFirst.mockResolvedValue(undefined);
 
       const result = await service.saveSupplier('user-1', 'store-A', actor);
@@ -196,6 +212,7 @@ describe('CatalogService — Saved Suppliers (§21.3)', () => {
     const compiled = new PgDialect().sqlToQuery(storePredicate as SQL);
     expect(compiled.params).toContain('ACTIVE');
     expect(compiled.params).toContain('VERIFIED');
+    expect(mocks.selectChain.innerJoin).toHaveBeenCalledOnce();
   });
 
   describe('Favorites caller visibility', () => {
@@ -215,6 +232,11 @@ describe('CatalogService — Saved Suppliers (§21.3)', () => {
     });
 
     it('allows favoriting a product only after the caller-readable check succeeds', async () => {
+      mocks.selectChain.where.mockImplementation(() => {
+        const result: any = Promise.resolve([]);
+        result.limit = vi.fn().mockResolvedValue([{ id: 'store-A' }]);
+        return result;
+      });
       mocks.db.query.products.findFirst.mockResolvedValue({
         id: 'product-active',
         storeId: 'store-A',

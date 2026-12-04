@@ -39,6 +39,7 @@ function makeHarness(options?: {
   const createPresignedGetUrl = vi.fn().mockResolvedValue('https://storage.example/signed');
 
   const db = {
+    withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
     db: {
       insert,
       query: {
@@ -115,87 +116,43 @@ describe('MerchantService — current organization membership', () => {
 });
 
 describe('MerchantService — document upload ownership', () => {
-  it('rejects a document for an organization other than the caller active organization', async () => {
+  const intentInput = {
+    orgId: 'org-a', storeId: 'store-a', fileName: 'store.pdf',
+    mimeType: 'application/pdf', fileSize: 1024,
+  };
+
+  it('rejects a document intent for an organization other than the caller active organization', async () => {
     const h = makeHarness();
-
-    await expect(
-      h.service.uploadDocument(
-        {
-          orgId: 'org-b',
-          docType: 'COMMERCIAL_REG',
-          fileName: 'foreign.pdf',
-          uploadedBy: caller.sub,
-        },
-        caller,
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-
+    await expect(h.service.createDocumentUploadIntent({ ...intentInput, orgId: 'org-b' }, caller))
+      .rejects.toBeInstanceOf(ForbiddenException);
     expect(h.organizationFindFirst).not.toHaveBeenCalled();
     expect(h.insert).not.toHaveBeenCalled();
   });
 
   it('rejects a store reference that belongs to a different organization', async () => {
     const h = makeHarness({ store: null });
-
-    await expect(
-      h.service.uploadDocument(
-        {
-          orgId: 'org-a',
-          storeId: 'store-foreign',
-          docType: 'COMMERCIAL_REG',
-          fileName: 'foreign.pdf',
-          uploadedBy: caller.sub,
-        },
-        caller,
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-
+    await expect(h.service.createDocumentUploadIntent(intentInput, caller))
+      .rejects.toBeInstanceOf(ForbiddenException);
     expect(h.storeFindFirst).toHaveBeenCalled();
     expect(h.insert).not.toHaveBeenCalled();
   });
 
-  it('requires active store membership for a store-scoped upload', async () => {
+  it('requires active store membership before creating a store-scoped intent', async () => {
     const h = makeHarness({ storeMembership: null });
-
-    await expect(
-      h.service.uploadDocument(
-        {
-          orgId: 'org-a',
-          storeId: 'store-a',
-          docType: 'COMMERCIAL_REG',
-          fileName: 'store.pdf',
-          uploadedBy: caller.sub,
-        },
-        caller,
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-
+    await expect(h.service.createDocumentUploadIntent(intentInput, caller))
+      .rejects.toBeInstanceOf(ForbiddenException);
     expect(queryParams(h.storeMemberFindFirst.mock.calls[0]?.[0].where)).toContain('ACTIVE');
     expect(h.insert).not.toHaveBeenCalled();
   });
 
-  it('accepts an upload for the caller active organization and active store', async () => {
+  it('creates a quarantine-only intent for the caller active organization and store', async () => {
     const h = makeHarness();
-
-    await expect(
-      h.service.uploadDocument(
-        {
-          orgId: 'org-a',
-          storeId: 'store-a',
-          docType: 'COMMERCIAL_REG',
-          fileName: 'store.pdf',
-          uploadedBy: caller.sub,
-        },
-        caller,
-      ),
-    ).resolves.toMatchObject({ id: 'doc-a' });
-
-    expect(h.insertValues).toHaveBeenCalledWith(
-      expect.objectContaining({
-        orgId: 'org-a',
-        storeId: 'store-a',
-        uploadedBy: caller.sub,
-      }),
-    );
+    const result = await h.service.createDocumentUploadIntent(intentInput, caller);
+    expect(result.id).toBeTruthy();
+    expect(result.storageKey.startsWith('quarantine/docs/org-a/store-a/')).toBe(true);
+    expect(h.insertValues).toHaveBeenCalledWith(expect.objectContaining({
+      orgId: 'org-a', storeId: 'store-a', uploadedBy: caller.sub,
+      stagingKey: result.storageKey, status: 'UPLOADING',
+    }));
   });
 });
