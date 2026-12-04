@@ -2085,3 +2085,9 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Admin verification detail now uses the request-scoped endpoint. Exact-head CI is pending; no DB/schema changes or live environment operations were performed.
 
 - Added focused service regression tests for request-scoped evidence filtering and safe projection; tests assert the query contains organization + current-store scope (including org-wide rows) and omits storage credentials. Exact-head CI remains pending.
+
+
+## 4 December 2026 — exact-head CI typecheck correction
+- Exact PR #201 workflow run #2159 (run ID 47231489454) failed in `Lint & Typecheck` at API typecheck: `apps/api/src/__tests__/unit/merchant/merchant.verification-evidence.spec.ts(22,19): TS2532 Object is possibly 'undefined'`. The remaining dependent jobs were skipped; Mobile passed. Do not treat this run as full CI validation.
+- Corrected the test's unchecked `findMany.mock.calls[0][0]` access with an optional call lookup and an explicit failure guard. Source commit: `2e5dc965e81129ddcc72dc09ca28da3f79d86643`.
+- No exact-head Actions run is yet discoverable for the correction. REG-010, verification state-machine hardening and request-scoped evidence isolation remain pending exact-head mandatory CI and further regression review. PR #201 remains open/unmerged. Do not merge or deploy; no DB, migration, scanner, storage, worker, staging or production operation was performed.
