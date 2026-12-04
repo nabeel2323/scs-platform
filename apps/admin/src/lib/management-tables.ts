@@ -33,7 +33,7 @@ export const managementTables: Record<ManagementEntity, ManagementConfig> = {
   products: {
     title: 'Product Moderation', endpoint: 'products', permission: 'admin:merchants:read',
     columns: [...productSorts, 'publishedAt', ...dates], sorts: productSorts, dates: [...dates, 'publishedAt'],
-    filters: [select('status', ['DRAFT', 'ACTIVE', 'REJECTED']), ...text('storeId', 'categoryId'),
+    filters: [select('status', ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'PUBLISHED', 'REJECTED', 'ACTIVE']), ...text('storeId', 'categoryId'),
       select('condition', ['NEW', 'USED', 'REFURBISHED']), boolean('hasImages')],
   },
   users: {

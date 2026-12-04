@@ -33,6 +33,7 @@ export default function ProductStudioEditPage() {
     variantAttributeValues,
     goNext, goPrev,
     handleSaveProduct,
+    handleReload,
     completeness,
   } = studio;
 
@@ -133,8 +134,8 @@ export default function ProductStudioEditPage() {
   if (!state) return null;
 
   // P11: Governance status banner
-  const productStatus = (state as any).status || 'DRAFT';
-  const rejectionReason = (state as any).rejectionReason;
+  const productStatus = state.status || 'DRAFT';
+  const rejectionReason = state.rejectionReason;
   const isReadOnly = productStatus === 'SUBMITTED' || productStatus === 'UNDER_REVIEW';
 
   const statusConfig: Record<string, { label: string; color: string; bg: string; icon: string; message: string }> = {
@@ -182,35 +183,35 @@ export default function ProductStudioEditPage() {
         <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
           {productStatus === 'DRAFT' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('submit'); setError(''); try { await submitProductForReview(productId); router.refresh(); } catch (e: any) { setError(e?.message || 'Submit failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('submit'); setError(''); try { await submitProductForReview(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Submit failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'submit' ? 'Submitting…' : 'Submit for Review'}
             </button>
           )}
           {productStatus === 'SUBMITTED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('withdraw'); setError(''); try { await withdrawProductFromReview(productId); router.refresh(); } catch (e: any) { setError(e?.message || 'Withdraw failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('withdraw'); setError(''); try { await withdrawProductFromReview(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Withdraw failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: '1px solid #d9e2e6', cursor: 'pointer', background: '#fff', color: '#5b6b74', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'withdraw' ? 'Withdrawing…' : 'Withdraw'}
             </button>
           )}
           {productStatus === 'REJECTED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('resubmit'); setError(''); try { await submitProductForReview(productId); router.refresh(); } catch (e: any) { setError(e?.message || 'Resubmit failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('resubmit'); setError(''); try { await submitProductForReview(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Resubmit failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'resubmit' ? 'Resubmitting…' : 'Resubmit for Review'}
             </button>
           )}
           {productStatus === 'APPROVED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('publish'); setError(''); try { await publishProduct(productId); router.refresh(); } catch (e: any) { setError(e?.message || 'Publish failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('publish'); setError(''); try { await publishProduct(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Publish failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#22c55e', color: '#fff', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'publish' ? 'Publishing…' : 'Publish Now'}
             </button>
           )}
           {productStatus === 'PUBLISHED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('unpublish'); setError(''); try { await unpublishProduct(productId); router.refresh(); } catch (e: any) { setError(e?.message || 'Unpublish failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('unpublish'); setError(''); try { await unpublishProduct(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Unpublish failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: '1px solid #d9e2e6', cursor: 'pointer', background: '#fff', color: '#5b6b74', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'unpublish' ? 'Unpublishing…' : 'Unpublish'}
             </button>
@@ -239,7 +240,7 @@ export default function ProductStudioEditPage() {
       )}
 
       {/* Progress Indicator */}
-      <ProgressIndicator currentStep={step} onStepClick={isReadOnly ? (/* istanbul ignore next */ (_s: Step) => {}) : setStep} stepIndex={editStepIndex} />
+      <ProgressIndicator currentStep={step} onStepClick={isReadOnly ? (/* istanbul ignore next */ (_s: Step) => {}) : setStep} stepIndex={editStepIndex} disabled={isReadOnly} />
 
       {/* Step Content */}
       <div style={{ maxWidth: 900, margin: '0 auto', padding: '24px 16px' }}>
@@ -277,6 +278,7 @@ export default function ProductStudioEditPage() {
           <div style={{ padding: 12, background: '#eaf5ef', color: '#1b7a4b', borderRadius: 6, marginBottom: 16 }}>{success}</div>
         )}
 
+        <fieldset disabled={isReadOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, pointerEvents: isReadOnly ? 'none' : 'auto' }}>
         {/* Step 1: Identity (edit mode — store/productType disabled) */}
         {step === 'identity' && (
           <StepIdentity
@@ -335,6 +337,7 @@ export default function ProductStudioEditPage() {
           />
         )}
 
+        </fieldset>
         {/* Navigation */}
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24, gap: 12 }}>
           <button type="button" onClick={editGoPrev} disabled={editStepIndex === 0 || isReadOnly}

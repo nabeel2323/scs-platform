@@ -63,108 +63,99 @@ export function ProductModerationActions({
   const pending = useRef(false);
   const [error, setError] = useState('');
 
-  async function moderate(decision: 'APPROVED' | 'REJECTED' | 'ARCHIVED') {
+  async function currentUpdatedAt(): Promise<string> {
+    if (updatedAt) return updatedAt;
+    const product = await adminRequest<{ updatedAt?: string | Date }>(`products/${encodeURIComponent(id)}`);
+    if (!product.updatedAt) throw new Error('The product timestamp is unavailable. Refresh and try again.');
+    return product.updatedAt instanceof Date ? product.updatedAt.toISOString() : String(product.updatedAt);
+  }
+
+  async function runAction(action: () => Promise<void>, decision: string) {
     if (!hasAccess || pending.current) return;
-    if (
-      decision === 'ARCHIVED' &&
-      !window.confirm('Archive this product? It will no longer appear in the moderation list.')
-    )
-      return;
     pending.current = true;
     setBusy(true);
     setError('');
     try {
-      await moderateAdminProduct(id, decision, updatedAt);
+      await action();
       onDone(decision);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Moderation failed');
+      setError(err instanceof Error ? err.message : 'Moderation action failed');
     } finally {
       pending.current = false;
       setBusy(false);
     }
   }
 
-  if (!hasAccess || status === 'ARCHIVED') return null;
+  function startReview() {
+    return runAction(async () => {
+      const stamp = await currentUpdatedAt();
+      await adminRequest(`admin/products/${encodeURIComponent(id)}/start-review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updatedAt: stamp }),
+      });
+    }, 'UNDER_REVIEW');
+  }
 
+  function moderate(decision: 'APPROVED' | 'REJECTED') {
+    let reason: string | undefined;
+    if (decision === 'REJECTED') {
+      const entered = window.prompt('Enter the reason for rejecting this product:');
+      if (entered === null) return;
+      reason = entered.trim();
+      if (!reason) {
+        setError('A rejection reason is required.');
+        return;
+      }
+    }
+    return runAction(async () => {
+      const stamp = await currentUpdatedAt();
+      await adminRequest(`admin/products/${encodeURIComponent(id)}/p11-moderate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, reason, updatedAt: stamp }),
+      });
+    }, decision);
+  }
+
+  function archiveLegacyProduct() {
+    if (!window.confirm('Archive this legacy ACTIVE product? It will no longer be visible.')) return;
+    return runAction(async () => {
+      const stamp = await currentUpdatedAt();
+      await moderateAdminProduct(id, 'ARCHIVED', stamp);
+    }, 'ARCHIVED');
+  }
+
+  if (!hasAccess || status === 'ARCHIVED') return null;
   return (
     <div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {status !== 'ACTIVE' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => moderate('APPROVED')}
-            style={{
-              padding: '6px 14px',
-              fontSize: 13,
-              fontWeight: 600,
-              background: '#1b7a4b',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 6,
-              cursor: busy ? 'not-allowed' : 'pointer',
-              opacity: busy ? 0.6 : 1,
-              fontFamily: 'inherit',
-            }}
-          >
-            Approve
+        {status === 'SUBMITTED' && (
+          <button type="button" disabled={busy} onClick={startReview}
+            style={{ padding: '6px 14px', fontSize: 13, fontWeight: 600, background: '#1e6178', color: '#fff', border: 'none', borderRadius: 6, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' }}>
+            {busy ? 'Starting…' : 'Start review'}
           </button>
         )}
-        {status !== 'REJECTED' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => moderate('REJECTED')}
-            style={{
-              padding: '6px 14px',
-              fontSize: 13,
-              fontWeight: 600,
-              background: '#fff',
-              color: '#b3372f',
-              border: '1px solid #b3372f',
-              borderRadius: 6,
-              cursor: busy ? 'not-allowed' : 'pointer',
-              opacity: busy ? 0.6 : 1,
-              fontFamily: 'inherit',
-            }}
-          >
-            Reject
+        {status === 'UNDER_REVIEW' && (
+          <>
+            <button type="button" data-moderation="APPROVED" disabled={busy} onClick={() => moderate('APPROVED')}
+              style={{ padding: '6px 14px', fontSize: 13, fontWeight: 600, background: '#1b7a4b', color: '#fff', border: 'none', borderRadius: 6, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' }}>
+              Approve
+            </button>
+            <button type="button" data-moderation="REJECTED" disabled={busy} onClick={() => moderate('REJECTED')}
+              style={{ padding: '6px 14px', fontSize: 13, fontWeight: 600, background: '#fff', color: '#b3372f', border: '1px solid #b3372f', borderRadius: 6, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' }}>
+              Reject
+            </button>
+          </>
+        )}
+        {status === 'ACTIVE' && (
+          <button type="button" disabled={busy} onClick={archiveLegacyProduct}
+            style={{ padding: '6px 14px', fontSize: 13, fontWeight: 500, background: '#fff', color: '#5b6b74', border: '1px solid #d9e2e6', borderRadius: 6, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' }}>
+            Archive legacy product
           </button>
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => moderate('ARCHIVED')}
-          style={{
-            padding: '6px 14px',
-            fontSize: 13,
-            fontWeight: 500,
-            background: '#fff',
-            color: '#5b6b74',
-            border: '1px solid #d9e2e6',
-            borderRadius: 6,
-            cursor: busy ? 'not-allowed' : 'pointer',
-            opacity: busy ? 0.6 : 1,
-            fontFamily: 'inherit',
-          }}
-        >
-          Archive
-        </button>
       </div>
-      {error && (
-        <div
-          style={{
-            marginTop: 8,
-            padding: '8px 12px',
-            background: '#fbeeec',
-            color: '#991b1b',
-            borderRadius: 6,
-            fontSize: 13,
-          }}
-        >
-          {error}
-        </div>
-      )}
+      {error && <div role="alert" style={{ marginTop: 8, padding: '8px 12px', background: '#fbeeec', color: '#991b1b', borderRadius: 6, fontSize: 13 }}>{error}</div>}
     </div>
   );
 }

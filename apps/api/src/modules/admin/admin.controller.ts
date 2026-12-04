@@ -467,7 +467,7 @@ export class AdminController {
   @Post('products/:id/start-review')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @HttpCode(200)
-  @RequirePermission('admin:merchants:read')
+  @RequirePermission('admin:products:moderate')
   async startProductReview(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) id: string,
@@ -484,7 +484,7 @@ export class AdminController {
   @Post('products/:id/p11-moderate')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @HttpCode(200)
-  @RequirePermission('admin:merchants:read')
+  @RequirePermission('admin:products:moderate')
   async moderateProductP11(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) id: string,
