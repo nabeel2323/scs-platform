@@ -113,7 +113,6 @@ describe('IdentityService onboarding checkpoints', () => {
     expect(del).toHaveBeenCalledWith(onboardingCheckpoints);
     expect(where).toHaveBeenCalledOnce();
   });
-}
 
   it('reinitializes an expired checkpoint instead of returning stale progress', async () => {
     const expired = {
