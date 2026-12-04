@@ -1893,3 +1893,25 @@ GitHub Actions run on the pull request (run #420), and have **not** yet been exe
 **Implementation branch:** feature/automated-release-pipeline-v2.1 (PR #106 → develop; release-code head `2079eab` verified by PR CI run #420; safety-hardening code commit `d05b29e`, current PR head `87f5589` verified by PR CI run #429 — `success`, 19m 20s, https://github.com/nabeel2323/scs-platform/actions/runs/41984518789)  
 **Base commit:** b11638b22150c44e6287b89ef580374f83a8180e  
 **Supersedes:** v2.0 (Design Proposal), v1.0 (Render Pre-Deploy Architecture)
+
+
+---
+
+
+## 4 December 2026 — authoritative prerequisite correction after database-role hardening
+
+The older configuration instructions below describe the initial v2.1 design and are superseded where they conflict with the current workflow. Later database-security work (PR #189, merged around 29–30 November; commits `fde82cc95f6b217a9ad7e58556569761eac4016c` and `372343fffa13b91042bf86a4f24a7b4c142e1c8b`) intentionally hardened staging access. The current workflow requires **three distinct database principals and credentials** targeting the same explicitly approved staging database:
+
+| Purpose | GitHub environment secret | Required environment variables |
+|---|---|---|
+| Schema migrations | `STAGING_DATABASE_URL` | `SCS_STAGING_MIGRATION_DATABASE`, `SCS_STAGING_MIGRATION_ROLE`, `SCS_STAGING_MIGRATION_APPROVAL`, and where applicable `SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL` |
+| RBAC-only seed | `STAGING_RBAC_SEED_DATABASE_URL` | `SCS_STAGING_RBAC_SEED_DATABASE`, `SCS_STAGING_RBAC_SEED_ROLE`, `SCS_STAGING_RBAC_SEED_APPROVAL` |
+| Read-only migration-ledger/access audit | `STAGING_READ_ONLY_AUDIT_DATABASE_URL` | `SCS_STAGING_READ_ONLY_AUDIT_DATABASE`, `SCS_STAGING_READ_ONLY_AUDIT_ROLE`, `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL` |
+
+Common required staging secrets remain `RENDER_API_KEY` and `STAGING_PGSSLROOTCERT_PEM`; the required environment variable `RENDER_SERVICE_ID` identifies the staging Render service. All three database-purpose variables must name the same staging database, all three roles must be distinct, all three connection credentials must be distinct, and each exact approval string must match its database and role as enforced by `release.yml`. Keep credentials environment-scoped to GitHub's `staging` environment. Never place secret values in documentation or logs.
+
+The initial v2.1 guide above listing only `RENDER_API_KEY`, `STAGING_DATABASE_URL`, `STAGING_PGSSLROOTCERT_PEM`, and `RENDER_SERVICE_ID` is historically accurate for the original design but is **not a complete setup guide for the current hardened workflow**. The first enabled develop release attempt on 4 December 2026 (CI run #2176, SHA `ebe223be04fbba83bbb18a129d12d21b7d627d8a`) passed all 10 mandatory CI jobs and stopped in read-only validation because the read-only-audit and RBAC-seed credential secrets were missing. Database release, Render deploy and readiness jobs were skipped; no staging mutation occurred.
+
+Render history shows the last successful/live staging API deployment at `fde20420bbb759d2e562f9ff747c9e824ac58e25` (25 November), with subsequent listed API-triggered deploys from 26 November ending `update_failed`. Therefore the old deployed instance and the current release pipeline must be treated as separate facts. Vercel Web and Admin previews reached `READY` at the 4 December develop SHA, but this does not establish API staging readiness.
+
+**Activation remains blocked** until the repository owner configures the genuinely distinct least-privilege database credentials and all required staging environment variables/approval strings, and the release workflow validates them. Do not weaken the guards or reuse one principal for multiple purposes. No production deployment or production DB activity is authorized by this staging workflow.
