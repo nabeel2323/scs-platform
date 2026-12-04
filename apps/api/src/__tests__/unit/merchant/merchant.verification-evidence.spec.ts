@@ -19,7 +19,8 @@ describe('MerchantService.listVerificationDocuments', () => {
     const service = new MerchantService(db as any, {} as any, {} as any);
 
     await expect(service.listVerificationDocuments('request-1')).resolves.toEqual([]);
-    const query = findMany.mock.calls[0][0];
+    const query = findMany.mock.calls[0]?.[0];
+    if (!query) throw new Error('Expected verification evidence query to be issued');
     const compiled = new PgDialect().sqlToQuery(query.where);
     expect(compiled.params).toContain('org-1');
     expect(compiled.params).toContain('store-1');
