@@ -5,9 +5,10 @@ const mocks = vi.hoisted(() => ({
   perms: [] as string[],
   orgIsActive: true,
   fetchVerificationRequest: vi.fn(),
-  fetchStore: vi.fn(),
-  fetchOrgDocuments: vi.fn(),
+  fetchVerificationDocuments: vi.fn(),
   deactivateAdminOrganization: vi.fn(),
+  reviewVerification: mocks.reviewVerification,
+  presignDocumentDownload: mocks.presignDocumentDownload,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -32,8 +33,7 @@ vi.mock('../lib/auth', () => ({
 
 vi.mock('../lib/api', () => ({
   fetchVerificationRequest: mocks.fetchVerificationRequest,
-  fetchStore: mocks.fetchStore,
-  fetchOrgDocuments: mocks.fetchOrgDocuments,
+  fetchVerificationDocuments: mocks.fetchVerificationDocuments,
   deactivateAdminOrganization: mocks.deactivateAdminOrganization,
   reviewVerification: vi.fn(),
   presignDocumentDownload: vi.fn(),
@@ -87,11 +87,12 @@ vi.mock('@scs/ui-kit', () => ({
 
 import VerificationReviewPage from '../app/verification/[id]/page';
 
+const READ = 'admin:merchants:read';
 const REVIEW = 'merchant:verification:review';
 const ORG_WRITE = 'admin:users:write';
 
 beforeEach(() => {
-  mocks.perms = [REVIEW, ORG_WRITE];
+  mocks.perms = [READ, REVIEW, ORG_WRITE];
   mocks.orgIsActive = true;
   mocks.fetchVerificationRequest.mockReset().mockImplementation(async () => ({
     id: 'request-1',
@@ -104,22 +105,13 @@ beforeEach(() => {
     },
     decisionNotes: null,
     resolvedAt: null,
+    store: {
+      id: 'store-1', orgId: 'org-1', displayName: 'Example Store', slug: 'example-store',
+      status: 'ACTIVE', verificationStatus: 'PENDING', currency: 'SAR', locale: 'en',
+      timezone: 'UTC', createdAt: '2026-11-01T00:00:00.000Z', address: null, description: null,
+    },
   }));
-  mocks.fetchStore.mockReset().mockResolvedValue({
-    id: 'store-1',
-    orgId: 'org-1',
-    displayName: 'Example Store',
-    slug: 'example-store',
-    status: 'ACTIVE',
-    verificationStatus: 'PENDING',
-    currency: 'SAR',
-    locale: 'en',
-    timezone: 'UTC',
-    createdAt: '2026-11-01T00:00:00.000Z',
-    address: null,
-    description: null,
-  });
-  mocks.fetchOrgDocuments.mockReset().mockResolvedValue([
+  mocks.fetchVerificationDocuments.mockReset().mockResolvedValue([
     {
       id: 'org-doc-1',
       orgId: 'org-1',
@@ -146,19 +138,6 @@ beforeEach(() => {
       uploadedBy: 'merchant-1',
       createdAt: '2026-12-01T11:00:00.000Z',
     },
-    {
-      id: 'other-store-doc-1',
-      orgId: 'org-1',
-      storeId: 'store-2',
-      docType: 'BANK_LETTER',
-      fileName: 'other-store-bank.pdf',
-      mimeType: 'application/pdf',
-      fileSize: 1024,
-      storageKey: 'docs/org-1/store-2/other-store-bank.pdf',
-      verificationStatus: 'PENDING',
-      uploadedBy: 'merchant-1',
-      createdAt: '2026-12-01T12:00:00.000Z',
-    },
   ]);
   mocks.deactivateAdminOrganization.mockReset().mockResolvedValue({});
 });
@@ -177,9 +156,21 @@ describe('Verification organization status action permissions', () => {
     expect(screen.getByText('legal-registration.pdf')).toBeTruthy();
     expect(screen.getByText('Organization-wide document')).toBeTruthy();
     expect(screen.getByText('Document for this store')).toBeTruthy();
-    expect(screen.getByText('Document for another store · store-2')).toBeTruthy();
+    expect(screen.queryByText('Document for another store · store-2')).toBeNull();
     expect(screen.getByText('WHOLESALER')).toBeTruthy();
     expect(screen.getByText('SA')).toBeTruthy();
+  });
+
+
+  it('keeps request details read-only for users with queue-read permission only', async () => {
+    mocks.perms = [READ];
+    render(<VerificationReviewPage />);
+
+    expect(await screen.findByText('Legal Organization Details')).toBeTruthy();
+    expect(screen.getByText('Example Trading LLC')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Decision' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Submit Decision' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
   });
 
   it('rechecks admin:users:write before deactivating after permission loss', async () => {
@@ -187,7 +178,7 @@ describe('Verification organization status action permissions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Deactivate Merchant' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
 
-    mocks.perms = [REVIEW];
+    mocks.perms = [READ, REVIEW];
     rerender(<VerificationReviewPage />);
 
     fireEvent.click(screen.getByRole('button', { name: /^Deactivate$/ }));

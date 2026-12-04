@@ -235,6 +235,7 @@ jobs:
           src/__tests__/admin-nav-permissions.test.ts
           src/__tests__/admin-role-permission-editor.test.tsx
           src/__tests__/rbac-role-assignment.test.ts
+          src/__tests__/verification-org-status-permissions.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:
