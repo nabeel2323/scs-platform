@@ -18,3 +18,6 @@ CREATE TABLE IF NOT EXISTS catalog_product_idempotency (
 );
 CREATE INDEX IF NOT EXISTS idx_catalog_product_idempotency_product
   ON catalog_product_idempotency(product_id);
+
+ALTER TABLE catalog_product_idempotency
+  ADD COLUMN IF NOT EXISTS was_deduplicated BOOLEAN NOT NULL DEFAULT FALSE;
