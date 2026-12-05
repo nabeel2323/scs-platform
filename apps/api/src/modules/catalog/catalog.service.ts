@@ -879,7 +879,20 @@ export class CatalogService {
 
   // ── Products ─────────────────────────────────────────────────
 
-  async createProduct(input: CreateProductInput, _userId: string) {
+  async createProduct(input: CreateProductInput, _userId: string, idempotencyKey?: string) {
+    if (idempotencyKey) {
+      if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) throw new BadRequestException('Idempotency-Key must be 8–128 safe characters');
+      const fingerprint = fingerprintCreateProductRequest(input);
+      const claim = await this.db.db.execute(sql`INSERT INTO catalog_product_idempotency (actor_id, store_id, idempotency_key, request_fingerprint) VALUES (\${_userId}::uuid, \${input.storeId}::uuid, \${idempotencyKey}, \${fingerprint}) ON CONFLICT (actor_id, store_id, idempotency_key) DO NOTHING RETURNING id`);
+      if (!claim.rows?.length) {
+        const existing = await this.db.db.execute(sql`SELECT request_fingerprint, product_id FROM catalog_product_idempotency WHERE actor_id = \${_userId}::uuid AND store_id = \${input.storeId}::uuid AND idempotency_key = \${idempotencyKey} FOR UPDATE`);
+        const row = existing.rows?.[0] as { request_fingerprint: string; product_id: string | null } | undefined;
+        if (!row) throw new ConflictException('Product creation retry could not be resolved; retry with the same idempotency key');
+        if (row.request_fingerprint !== fingerprint) throw new ConflictException('Idempotency-Key was already used with a different product request');
+        if (!row.product_id) throw new ConflictException('Product creation with this key is still being finalized; retry shortly');
+        return this.getProduct(row.product_id);
+      }
+    }
     // PHASE 7: Check for existing canonical product with same identifiers
     if (input.gtin || input.ean || input.mpn) {
       const existing = await this.findProductByIdentifiers({
@@ -888,7 +901,7 @@ export class CatalogService {
         mpn: input.mpn,
       });
       if (existing) {
-        // Return the match so the caller can attach an offer to it
+        if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = \${existing.id}::uuid WHERE actor_id = \${_userId}::uuid AND store_id = \${input.storeId}::uuid AND idempotency_key = \${idempotencyKey}`);
         return { ...existing, _dedup: true } as any;
       }
     }
@@ -927,6 +940,8 @@ export class CatalogService {
       // PHASE 4 P1: Explicit ms-precision updatedAt for optimistic locking round-trip fidelity.
       updatedAt: new Date(),
     });
+
+    if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = \${id}::uuid WHERE actor_id = \${_userId}::uuid AND store_id = \${input.storeId}::uuid AND idempotency_key = \${idempotencyKey}`);
 
     // PHASE 9: Audit — product created
     await this.audit.record({
@@ -4610,6 +4625,18 @@ export interface CreateBrandInput {
   slug?: string;
   logoUrl?: string;
   description?: string;
+}
+
+/** Server-side fingerprint for a product-create request; property order is explicit and stable. */
+export function fingerprintCreateProductRequest(input: CreateProductInput): string {
+  const canonical = {
+    storeId: input.storeId ?? null, title: input.title, titleAr: input.titleAr ?? null,
+    slug: input.slug ?? null, description: input.description ?? null, descriptionAr: input.descriptionAr ?? null,
+    categoryId: input.categoryId ?? null, brandId: input.brandId ?? null, condition: input.condition ?? null,
+    images: input.images ?? [], gtin: input.gtin ?? null, ean: input.ean ?? null, mpn: input.mpn ?? null,
+    productTypeId: input.productTypeId ?? null,
+  };
+  return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
 export interface CreateProductInput {
