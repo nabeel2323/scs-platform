@@ -131,9 +131,9 @@ export function useProductStudioEdit(productId: string) {
 
         // Load attributes, variants, media in parallel
         const [attrValues, variants, media] = await Promise.all([
-          fetchProductAttributeValues(productId).catch(() => [] as TypedAttributeValue[]),
-          listVariants(productId).catch(() => [] as ProductVariant[]),
-          listMedia(productId).catch(() => [] as MediaItem[]),
+          fetchProductAttributeValues(productId),
+          listVariants(productId),
+          listMedia(productId),
         ]);
         if (cancelled) return;
 
@@ -175,8 +175,7 @@ export function useProductStudioEdit(productId: string) {
         const varAttrMap: Record<string, Record<string, string>> = {};
         await Promise.all(
           variants.map(async (v) => {
-            try {
-              const vAttrs = await fetchVariantAttributeValues(productId, v.id);
+            const vAttrs = await fetchVariantAttributeValues(productId, v.id);
               const vAttrMap: Record<string, string> = {};
               for (const va of vAttrs) {
                 const val =
@@ -188,9 +187,6 @@ export function useProductStudioEdit(productId: string) {
                 vAttrMap[va.attributeDefinitionId] = val;
               }
               varAttrMap[v.id] = vAttrMap;
-            } catch {
-              /* variant attrs may not exist */
-            }
           }),
         );
         if (!cancelled) {
@@ -218,13 +214,26 @@ export function useProductStudioEdit(productId: string) {
   // Load product type schema when productTypeId is available
   useEffect(() => {
     if (!state?.productTypeId) return;
+    let cancelled = false;
     fetchProductTypeSchema(state.productTypeId)
-      .then((schema: ProductTypeSchemaDetail) =>
-        setState((prev) => (prev ? { ...prev, productTypeSchema: schema } : prev)),
-      )
-      .catch(() => {
-        /* schema may not exist */
+      .then((schema: ProductTypeSchemaDetail) => {
+        if (!cancelled) {
+          setState((prev) => (prev ? { ...prev, productTypeSchema: schema } : prev));
+        }
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        const err = e as { status?: number };
+        // A missing schema is a supported legacy-product case; transport and
+        // authorization failures are not equivalent to an empty schema.
+        if (err?.status === 404) {
+          setState((prev) => (prev ? { ...prev, productTypeSchema: null } : prev));
+          return;
+        }
+        setLoadStatus('error');
+        setLoadError(e instanceof Error ? e.message : 'Failed to load product type schema');
       });
+    return () => { cancelled = true; };
   }, [state?.productTypeId]);
 
   // Track dirty state
@@ -268,9 +277,9 @@ export function useProductStudioEdit(productId: string) {
 
       const [product, attrValues, variants, media] = await Promise.all([
         fetchProduct(productId),
-        fetchProductAttributeValues(productId).catch(() => [] as TypedAttributeValue[]),
-        listVariants(productId).catch(() => [] as ProductVariant[]),
-        listMedia(productId).catch(() => [] as MediaItem[]),
+        fetchProductAttributeValues(productId),
+        listVariants(productId),
+        listMedia(productId),
       ]);
 
       const p = product as Product & {

@@ -2137,3 +2137,10 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - CI checkpoint: develop commit `be4c23f139258e588a6b7bf8e27b19605e7a48a7` passed all 10 mandatory jobs in run `47372553642`; k6 was skipped by its main-only condition and staging release was skipped because the former explicit `false &&` gate disabled it. This confirms CI only, not staging DB/app deployment.
 - PR #201 is merged into develop (merge commit `be4c23f139258e588a6b7bf8e27b19605e7a48a7`). Earlier entries describing PR #201 as open/unmerged are historical checkpoints superseded by this state. PR #202 remains open pending current exact-head validation and promotion.
 - Operational rule: keep production `main` and production DB separate. Never run staging credentials or migrations against production. Report CI validation, staging database update, and application deployment as three separate checkpoints. Only resume user-facing feature testing after the exact deployed SHA and readiness endpoint are verified.
+
+
+## 5 December 2026 — CATA-008 fail-closed Product Studio edit loading
+- Removed silent empty-array fallbacks for required product attribute, variant, and media reads in initial edit hydration and conflict reload. A failed request now follows the existing load-error path rather than presenting incomplete data as a valid empty collection.
+- Per-variant attribute reads now fail the aggregate load instead of being silently omitted. Product-type schema 404 is explicitly treated as a supported no-schema/legacy case; other schema failures set the editor load error.
+- This is a client-side safety remediation only. No database/API data was changed and no staging or production deployment occurred. Exact-head CI is pending. CATA-005 (persistent media edit wiring), CATA-006 (product-scoped validated media uploads), and CATA-007 (durable create idempotency) remain open.
+- Continue batching related source, regression tests, audit register, and project-memory updates; do not claim the broader catalog workflow complete.
