@@ -942,7 +942,7 @@ export class CatalogService {
       updatedAt: new Date(),
     });
 
-    if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = ${id}::uuid WHERE actor_id = ${_userId}::uuid AND store_id = ${input.storeId}::uuid AND idempotency_key = ${idempotencyKey}`);
+    if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = ${id}::uuid WHERE actor_id = ${_userId}::uuid AND store_id IS NOT DISTINCT FROM ${input.storeId ?? null}::uuid AND idempotency_key = ${idempotencyKey}`);
 
     // PHASE 9: Audit — product created
     await this.audit.record({
