@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import StepMedia from '../app/merchant/product-studio/steps/StepMedia';
 import { type StudioState } from '../hooks/useProductStudio';
 
@@ -30,6 +30,8 @@ function Harness(props: {
     />
   );
 }
+
+afterEach(() => cleanup());
 
 describe('Product Studio edit media persistence', () => {
   const callbacks = () => ({

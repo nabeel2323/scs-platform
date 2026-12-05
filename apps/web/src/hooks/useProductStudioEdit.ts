@@ -305,6 +305,7 @@ export function useProductStudioEdit(productId: string) {
       }
 
       const mediaItems = media.map((m) => ({
+        id: m.id,
         storageKey: m.url || '',
         url: m.displayUrl || m.url || '',
         altText: m.altText || '',

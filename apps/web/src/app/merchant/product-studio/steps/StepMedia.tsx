@@ -209,8 +209,10 @@ export default function StepMedia({
   const removeImage = async (index: number) => {
     const item = state.mediaItems[index];
     setConfirmDelete(null);
-    if (editMode && item?.id) {
-      await onRemoveMedia?.(item.id);
+    if (editMode) {
+      // Never silently remove a persisted row from local state when its API identity is missing.
+      if (!item?.id || !onRemoveMedia) return;
+      await onRemoveMedia(item.id);
       return;
     }
     setState((prev) => {
@@ -242,10 +244,10 @@ export default function StepMedia({
     }));
   };
 
-  const persistAlt = async (index: number) => {
+  const persistAlt = async (index: number, altText: string) => {
     const item = state.mediaItems[index];
     if (editMode && item?.id && onUpdateMedia) {
-      await onUpdateMedia(item.id, { altText: item.altText });
+      await onUpdateMedia(item.id, { altText });
     }
   };
 
@@ -489,7 +491,7 @@ export default function StepMedia({
                     placeholder="Alt text"
                     value={item.altText}
                     onChange={(e) => updateAlt(i, e.target.value)}
-                    onBlur={() => void persistAlt(i)}
+                    onBlur={(e) => void persistAlt(i, e.currentTarget.value)}
                     style={{
                       padding: '4px 6px',
                       fontSize: 11,
