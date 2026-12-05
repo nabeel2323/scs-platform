@@ -2203,3 +2203,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Added migration `0081_catalog_product_create_idempotency.sql` with a unique actor+store+idempotency-key claim, server-computed SHA-256 request fingerprint, and product result reference. API validates `Idempotency-Key`, claims the key before canonical matching/creation, and completes the claim with the resolved product in the request actor transaction. Same key + same request replays the original product; same key + changed request returns 409. Calls without a key preserve legacy behavior.
 - Product Studio creates one key per mounted product-create intent and reuses it across retries; buyer-api sends the header. Added fingerprint tests for property-order stability and changed payloads. CATA-007 remains OPEN pending exact-head CI and remediation of any failures.
 - Audit register updated at `docs/audits/UI-API-WORKFLOW-REMEDIATION-REGISTER.html`.
+
+
+## 6 December 2026 — CATA-007 merged
+- PR #211 squash-merged to develop as `27c737cbe04732496666eaecbad28d55ded4b264`.
+- Exact-head CI #47579870023 passed all 10 mandatory gates: Mobile, Lint & Typecheck, Unit/Coverage, Boundary Lint, Integration, Web/Admin, Migration Full Apply, Build, Container Build/Smoke, Contract Spec/Codegen. Optional k6 and staging release trigger were skipped.
+- Migration 0081 adds durable unique actor+store+idempotency-key claims, server-computed SHA-256 request fingerprint, product reference, and canonical-match replay marker. API supports same-key/same-payload replay and rejects changed-payload key reuse with 409. Product Studio generates and reuses a key across retries. The request-scoped actor transaction makes claim and product resolution/creation atomic.
+- CATA-007 CLOSED at source/CI level. This does not establish that the staging release ran or that staging DB migration was applied. Verify develop push CI and actual staging release/health separately.
+- Audit register updated at `docs/audits/UI-API-WORKFLOW-REMEDIATION-REGISTER.html`.
