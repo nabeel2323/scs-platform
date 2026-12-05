@@ -818,7 +818,7 @@ export class CatalogController {
     @Body() body: { fileName: string; mimeType: string; fileSize: number },
   ) {
     const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
-    if (!allowedMimeTypes.has(body.mimeType)) {
+    if (!body || !allowedMimeTypes.has(body.mimeType)) {
       throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
     }
     if (!Number.isSafeInteger(body.fileSize) || body.fileSize < 1 || body.fileSize > 5 * 1024 * 1024) {
