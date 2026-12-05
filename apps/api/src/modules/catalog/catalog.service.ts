@@ -4633,7 +4633,7 @@ export function fingerprintCreateProductRequest(input: CreateProductInput): stri
   const canonical = {
     storeId: input.storeId ?? null, title: input.title, titleAr: input.titleAr ?? null,
     slug: input.slug ?? null, description: input.description ?? null, descriptionAr: input.descriptionAr ?? null,
-    categoryId: input.categoryId ?? null, brandId: input.brandId ?? null, condition: input.condition ?? null,
+    categoryId: input.categoryId ?? null, brandId: input.brandId ?? null, condition: input.condition ?? 'NEW',
     images: input.images ?? [], gtin: input.gtin ?? null, ean: input.ean ?? null, mpn: input.mpn ?? null,
     productTypeId: input.productTypeId ?? null,
   };
