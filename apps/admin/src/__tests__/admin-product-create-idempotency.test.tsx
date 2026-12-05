@@ -62,6 +62,7 @@ describe('Admin ProductForm create idempotency', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Create Product' }));
     await waitFor(() => expect(mocks.adminCreateProduct).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Network response was lost')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Create Product' }));
     await waitFor(() => expect(mocks.adminCreateProduct).toHaveBeenCalledTimes(2));
