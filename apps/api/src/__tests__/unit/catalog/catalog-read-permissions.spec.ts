@@ -13,6 +13,12 @@ const merchantReadMethods = [
   'getImportJob',
   'getImportChunks',
   'getImportErrors',
+  'listProducts',
+  'getProduct',
+  'getVariantMatrix',
+  'listVariants',
+  'listStoreVariants',
+  'listMedia',
 ] as const;
 
 type Handler = (...args: never[]) => unknown;
@@ -39,7 +45,7 @@ describe('CatalogController merchant read permission alignment', () => {
 
   it('uses a permission present in the canonical seed and merchant roles', () => {
     expect(PERMISSIONS).toContain('catalog:products:read');
-    for (const roleKey of ['MERCHANT_OWNER', 'MERCHANT_STAFF']) {
+    for (const roleKey of ['ADMIN', 'MODERATOR', 'MERCHANT_OWNER', 'MERCHANT_STAFF', 'BUYER']) {
       const role = ROLES.find((candidate) => candidate.key === roleKey);
       expect(role?.permissions).toContain('catalog:products:read');
     }
