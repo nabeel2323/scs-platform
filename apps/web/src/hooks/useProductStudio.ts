@@ -135,6 +135,8 @@ export function useProductStudio() {
   // P7 Phase 5 — dirty-state tracking for beforeunload protection
   const initialRef = useRef<string>(JSON.stringify(INITIAL));
   const offerTargetSelectionRef = useRef<string | null>(null);
+  // Reuse this key when a create request is retried after a network/response failure.
+  const productCreateIdempotencyKeyRef = useRef<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
 
   useEffect(() => {
@@ -279,6 +281,9 @@ export function useProductStudio() {
         // Step 1: Create the product once, then update that same product on
         // subsequent saves so edits made after navigating back are persisted.
         if (!productId) {
+          if (!productCreateIdempotencyKeyRef.current) {
+            productCreateIdempotencyKeyRef.current = globalThis.crypto.randomUUID();
+          }
           const product = await createProduct({
             storeId: state.storeId,
             title: state.title,
@@ -293,7 +298,7 @@ export function useProductStudio() {
             ean: state.ean || undefined,
             mpn: state.mpn || undefined,
             productTypeId: state.productTypeId || undefined,
-          });
+          }, productCreateIdempotencyKeyRef.current);
           productId = product.id;
           productUpdatedAt = product.updatedAt ?? null;
           setState((prev) => ({ ...prev, productId, productUpdatedAt, status: product.status ?? prev.status ?? 'DRAFT' }));
