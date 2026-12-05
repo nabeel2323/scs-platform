@@ -1236,10 +1236,13 @@ export interface UpdateCategoryInput {
   isActive?: boolean;
 }
 
-export async function createProduct(input: CreateProductInput): Promise<Product> {
+export async function createProduct(input: CreateProductInput, idempotencyKey?: string): Promise<Product> {
   const res = await authFetch(`${API_URL}/v1/products`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw await ApiError.from(res, `Create product failed (${res.status})`);
