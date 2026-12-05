@@ -286,6 +286,8 @@ export class CatalogController {
   }
 
   @Get('stores/:storeId/products')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async listProducts(
     @Param('storeId') storeId: string,
@@ -310,6 +312,8 @@ export class CatalogController {
   }
 
   @Get('products/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   async getProduct(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
     const includeInactiveVariants = await this.db.withActorContext(
@@ -547,6 +551,8 @@ export class CatalogController {
 
   // PHASE 7: literal path declared before parameterized :variantId siblings
   @Get('products/:productId/variant-matrix')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async getVariantMatrix(@Param('productId') productId: string, @CurrentUser() user: JwtPayload) {
     await assertProductReadable(
@@ -575,6 +581,8 @@ export class CatalogController {
   }
 
   @Get('products/:productId/variants')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async listVariants(@Param('productId') productId: string, @CurrentUser() user: JwtPayload) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
@@ -724,6 +732,8 @@ export class CatalogController {
   }
 
   @Get('stores/:storeId/variants')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async listStoreVariants(@Param('storeId') storeId: string, @CurrentUser() user: JwtPayload) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
@@ -772,6 +782,8 @@ export class CatalogController {
   }
 
   @Get('products/:productId/media')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   async listMedia(@Param('productId') productId: string, @CurrentUser() user: JwtPayload) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
     await this.db.withActorContext(
