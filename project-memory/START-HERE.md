@@ -2144,3 +2144,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Per-variant attribute reads now fail the aggregate load instead of being silently omitted. Product-type schema 404 is explicitly treated as a supported no-schema/legacy case; other schema failures set the editor load error.
 - This is a client-side safety remediation only. No database/API data was changed and no staging or production deployment occurred. Exact-head CI is pending. CATA-005 (persistent media edit wiring), CATA-006 (product-scoped validated media uploads), and CATA-007 (durable create idempotency) remain open.
 - Continue batching related source, regression tests, audit register, and project-memory updates; do not claim the broader catalog workflow complete.
+
+
+## 5 December 2026 — CATA-008 merged; media workflow re-audit
+- PR #206 CATA-008 was marked ready and squash-merged into develop as `040c77d24ac687b44df35f7de9c7afe9bd49cf9c`. Exact-head PR CI passed.
+- Develop push CI #2185 (`47499381050`) passed all 10 mandatory application/validation jobs. k6 skipped. Release validation failed; database migration/seed, Render deploy and health check skipped. Do not claim staging is updated.
+- CATA-005 rechecked: StepMedia accepts editMode/productId/existingMedia props but destructures only state/setState. Edit page passes existingMedia but no callbacks. Hook's media handlers are not wired; local media items lack DB media IDs; remove handler compares DB ID to storage key/display URL; no alt-text PATCH endpoint exists. CATA-005 remains OPEN.
+- CATA-006 rechecked: generic POST /v1/media/presign accepts only filename/MIME, not productId; no product ownership check, server-side MIME/5 MB policy, or uploaded-byte verification before DB attachment. StorageService supports headObject/readObjectBuffer and content-length signing but endpoint does not apply them. CATA-006 remains OPEN.
+- CATA-007 durable create idempotency and CATA-009 merchant read-permission alignment remain OPEN. CATA-010 storage-key persistence is merged but does not close media edit lifecycle.
+- Next implementation must include persistent media identity, PATCH alt-text endpoint, validated full-order reorder (reject duplicates/foreign/omitted IDs), product-scoped presign and object verification before DB attachment, regression tests, audit register and memory updates in a grouped commit. No main promotion, staging DB mutation or deployment was confirmed.
