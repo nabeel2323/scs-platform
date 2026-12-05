@@ -30,6 +30,10 @@ export default function ProductStudioEditPage() {
     isDirty,
     existingVariants,
     existingMedia,
+    handleAddMedia,
+    handleUpdateMedia,
+    handleRemoveMedia,
+    handleReorderMedia,
     variantAttributeValues,
     goNext, goPrev,
     handleSaveProduct,
@@ -321,6 +325,10 @@ export default function ProductStudioEditPage() {
             editMode
             productId={productId}
             existingMedia={existingMedia}
+            onAddMedia={handleAddMedia}
+            onUpdateMedia={handleUpdateMedia}
+            onRemoveMedia={handleRemoveMedia}
+            onReorderMedia={handleReorderMedia}
           />
         )}
 

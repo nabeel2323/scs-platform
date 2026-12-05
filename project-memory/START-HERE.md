@@ -2153,3 +2153,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - CATA-006 rechecked: generic POST /v1/media/presign accepts only filename/MIME, not productId; no product ownership check, server-side MIME/5 MB policy, or uploaded-byte verification before DB attachment. StorageService supports headObject/readObjectBuffer and content-length signing but endpoint does not apply them. CATA-006 remains OPEN.
 - CATA-007 durable create idempotency and CATA-009 merchant read-permission alignment remain OPEN. CATA-010 storage-key persistence is merged but does not close media edit lifecycle.
 - Next implementation must include persistent media identity, PATCH alt-text endpoint, validated full-order reorder (reject duplicates/foreign/omitted IDs), product-scoped presign and object verification before DB attachment, regression tests, audit register and memory updates in a grouped commit. No main promotion, staging DB mutation or deployment was confirmed.
+
+
+## 5 December 2026 — CATA-005 persistent media edit UI follow-up
+- PR #208 was squash-merged into develop as `e8790274b1e2d47978f1b736552e51e385aa99d7`; exact-head CI #2188 passed all 10 mandatory jobs.
+- Follow-up branch `fix/catalog-media-edit-ui-20261205-batch` retains database media IDs in edit state and wires StepMedia add/update/remove/reorder controls to the persistent API handlers. Alt text persists on blur; remove uses the media row ID; ordering and primary selection submit the full ordered ID list.
+- Focused StepMedia component regression tests were added. This branch is pending exact-head CI and must not be described as complete before it passes.
+- CATA-006 remains open: edit uploads still use the generic presign route. Product-scoped authorization, server-enforced MIME/size policy, and uploaded-object verification are required. No database, storage-object, staging or production mutation was performed.
+- Latest develop CI #2187 passed all 10 application jobs but release validation failed before database/deployment jobs. Project investigation identifies missing distinct read-only-audit and RBAC-seed credentials; do not bypass the three-principal database security model or claim staging is deployed.
