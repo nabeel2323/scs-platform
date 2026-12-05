@@ -13,6 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
   ParseUUIDPipe,
+  Headers,
   ForbiddenException,
   BadRequestException,
   NotFoundException,
@@ -264,7 +265,11 @@ export class CatalogController {
   @UseGuards(PermissionsGuard)
   @RequirePermission('merchant:products:write')
   @UseInterceptors(TenantDatabaseContextInterceptor)
-  async createProduct(@CurrentUser() user: JwtPayload, @Body() input: CreateProductInput) {
+  async createProduct(
+    @CurrentUser() user: JwtPayload,
+    @Body() input: CreateProductInput,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
     // P6 remediation: verify store membership before creating product.
     // Merchants must specify a valid storeId and be ACTIVE members of that store.
     const storeId = input.storeId;
@@ -274,7 +279,10 @@ export class CatalogController {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
     await assertStoreInOrg(this.db, caller, storeId);
     await assertStoreMember(this.db, caller, storeId);
-    return this.catalogService.createProduct(input, user.sub);
+    if (idempotencyKey && !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+      throw new BadRequestException('Idempotency-Key must be 8–128 safe characters');
+    }
+    return this.catalogService.createProduct(input, user.sub, idempotencyKey);
   }
 
   @Get('stores/:storeId/products')
