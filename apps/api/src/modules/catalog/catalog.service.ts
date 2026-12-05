@@ -883,9 +883,9 @@ export class CatalogService {
     if (idempotencyKey) {
       if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) throw new BadRequestException('Idempotency-Key must be 8–128 safe characters');
       const fingerprint = fingerprintCreateProductRequest(input);
-      const claim = await this.db.db.execute(sql`INSERT INTO catalog_product_idempotency (actor_id, store_id, idempotency_key, request_fingerprint) VALUES (\${_userId}::uuid, \${input.storeId}::uuid, \${idempotencyKey}, \${fingerprint}) ON CONFLICT (actor_id, store_id, idempotency_key) DO NOTHING RETURNING id`);
+      const claim = await this.db.db.execute(sql`INSERT INTO catalog_product_idempotency (actor_id, store_id, idempotency_key, request_fingerprint) VALUES (${_userId}::uuid, ${input.storeId}::uuid, ${idempotencyKey}, ${fingerprint}) ON CONFLICT (actor_id, store_id, idempotency_key) DO NOTHING RETURNING id`);
       if (!claim.rows?.length) {
-        const existing = await this.db.db.execute(sql`SELECT request_fingerprint, product_id FROM catalog_product_idempotency WHERE actor_id = \${_userId}::uuid AND store_id = \${input.storeId}::uuid AND idempotency_key = \${idempotencyKey} FOR UPDATE`);
+        const existing = await this.db.db.execute(sql`SELECT request_fingerprint, product_id FROM catalog_product_idempotency WHERE actor_id = ${_userId}::uuid AND store_id = ${input.storeId}::uuid AND idempotency_key = ${idempotencyKey} FOR UPDATE`);
         const row = existing.rows?.[0] as { request_fingerprint: string; product_id: string | null } | undefined;
         if (!row) throw new ConflictException('Product creation retry could not be resolved; retry with the same idempotency key');
         if (row.request_fingerprint !== fingerprint) throw new ConflictException('Idempotency-Key was already used with a different product request');
@@ -901,7 +901,7 @@ export class CatalogService {
         mpn: input.mpn,
       });
       if (existing) {
-        if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = \${existing.id}::uuid WHERE actor_id = \${_userId}::uuid AND store_id = \${input.storeId}::uuid AND idempotency_key = \${idempotencyKey}`);
+        if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = ${existing.id}::uuid WHERE actor_id = ${_userId}::uuid AND store_id = ${input.storeId}::uuid AND idempotency_key = ${idempotencyKey}`);
         return { ...existing, _dedup: true } as any;
       }
     }
@@ -941,7 +941,7 @@ export class CatalogService {
       updatedAt: new Date(),
     });
 
-    if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = \${id}::uuid WHERE actor_id = \${_userId}::uuid AND store_id = \${input.storeId}::uuid AND idempotency_key = \${idempotencyKey}`);
+    if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = ${id}::uuid WHERE actor_id = ${_userId}::uuid AND store_id = ${input.storeId}::uuid AND idempotency_key = ${idempotencyKey}`);
 
     // PHASE 9: Audit — product created
     await this.audit.record({
