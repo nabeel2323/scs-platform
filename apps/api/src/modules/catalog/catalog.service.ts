@@ -885,12 +885,13 @@ export class CatalogService {
       const fingerprint = fingerprintCreateProductRequest(input);
       const claim = await this.db.db.execute(sql`INSERT INTO catalog_product_idempotency (actor_id, store_id, idempotency_key, request_fingerprint) VALUES (${_userId}::uuid, ${input.storeId}::uuid, ${idempotencyKey}, ${fingerprint}) ON CONFLICT (actor_id, store_id, idempotency_key) DO NOTHING RETURNING id`);
       if (!claim.rows?.length) {
-        const existing = await this.db.db.execute(sql`SELECT request_fingerprint, product_id FROM catalog_product_idempotency WHERE actor_id = ${_userId}::uuid AND store_id = ${input.storeId}::uuid AND idempotency_key = ${idempotencyKey} FOR UPDATE`);
-        const row = existing.rows?.[0] as { request_fingerprint: string; product_id: string | null } | undefined;
+        const existing = await this.db.db.execute(sql`SELECT request_fingerprint, product_id, was_deduplicated FROM catalog_product_idempotency WHERE actor_id = ${_userId}::uuid AND store_id = ${input.storeId}::uuid AND idempotency_key = ${idempotencyKey} FOR UPDATE`);
+        const row = existing.rows?.[0] as { request_fingerprint: string; product_id: string | null; was_deduplicated: boolean } | undefined;
         if (!row) throw new ConflictException('Product creation retry could not be resolved; retry with the same idempotency key');
         if (row.request_fingerprint !== fingerprint) throw new ConflictException('Idempotency-Key was already used with a different product request');
         if (!row.product_id) throw new ConflictException('Product creation with this key is still being finalized; retry shortly');
-        return this.getProduct(row.product_id);
+        const replayedProduct = await this.getProduct(row.product_id);
+        return row.was_deduplicated ? { ...replayedProduct, _dedup: true } : replayedProduct;
       }
     }
     // PHASE 7: Check for existing canonical product with same identifiers
@@ -901,7 +902,7 @@ export class CatalogService {
         mpn: input.mpn,
       });
       if (existing) {
-        if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = ${existing.id}::uuid WHERE actor_id = ${_userId}::uuid AND store_id = ${input.storeId}::uuid AND idempotency_key = ${idempotencyKey}`);
+        if (idempotencyKey) await this.db.db.execute(sql`UPDATE catalog_product_idempotency SET product_id = ${existing.id}::uuid, was_deduplicated = TRUE WHERE actor_id = ${_userId}::uuid AND store_id = ${input.storeId}::uuid AND idempotency_key = ${idempotencyKey}`);
         return { ...existing, _dedup: true } as any;
       }
     }
