@@ -2166,7 +2166,7 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 ## 5 December 2026 — PR #209 exact-head CI failure and correction
 - PR #209 exact head `e5135c8664d4acdb4e7a4458778b25371a77daa4` CI #2190 failed only the Web & Admin App Tests job. In the web suite, 41 files / 237 tests passed; the new Product Studio media edit test file had 3 failing tests. All other mandatory jobs passed (lint/typecheck, mobile, migration full apply, unit/coverage, boundary lint, integration, contract/codegen, container build, build).
 - Failure diagnosis: rendered React components leaked between test cases because explicit cleanup was missing; the alt-text test queried an earlier mounted component. Correction: add afterEach(cleanup), pass the live input value to alt-text persistence on blur, fail closed for edit-mode removal without a persistent media ID, and preserve media IDs during conflict reload.
-- These corrections are committed to the existing PR #209 branch with the audit register updated. Do not merge until exact-head CI passes.
+- These corrections were committed to PR #209; the corrected exact-head CI passed all 10 mandatory jobs and the PR was squash-merged into develop as `e2a1a19a2621f39b938ac2105a8c4234f11f935c`.
 - No database or staging mutation is performed by this source-only correction. Develop run #2189 application gates passed, while its staging release validation remains waiting for environment/release approval; do not claim staging is deployed until the release workflow completes its own gates and verifies deployed SHA/readiness.
 
 
@@ -2177,3 +2177,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Media attachment verifies exact product/actor key scope, storage HEAD size/content type, image bytes/signature, copies to canonical product key, inserts DB media metadata, and best-effort deletes the temporary object. External URLs are restricted to HTTP(S), and unscoped object keys are rejected. Product Studio passes the saved product ID and file size to the API.
 - Added tests for scoped upload keys, image signatures, presign authorization, MIME/size rejection and signed content length. CATA-006 remains OPEN pending exact-head CI and complete add-media storage lifecycle test coverage. No staging DB/storage object mutation has been performed.
 - Continue with CATA-007 product-create idempotency, CATA-009 merchant read-permission alignment, then variants and catalog import workflow completeness. Group related implementation/tests/docs into a single PR and squash merge after all gates pass.
+
+
+## 6 December 2026 — CATA-006 implementation update
+- The active branch is `fix/catalog-media-upload-security-20261206`.
+- Product Studio now requires the persisted product ID before upload and calls the product-scoped presign endpoint with filename, MIME and exact file size. The endpoint authorizes product editing in actor context; validates JPEG/PNG/WebP, 1 byte–5 MB and filename length; and signs Content-Length against a random key scoped to product and actor.
+- The attach service verifies the temporary key belongs to the exact product and actor, checks storage metadata and actual image signature, copies to a canonical product key, attaches the DB row under a fresh actor scope, cleans up the temporary object, and removes the canonical copy if DB attachment fails. Arbitrary object keys are rejected; external media URLs must be HTTP(S).
+- Added API tests for presign authorization/policy, scoped keys, image signatures, successful promotion, metadata/signature rejection and cleanup after DB failure. CATA-006 remains OPEN until exact-head CI passes.
+- CATA-005 PR #209 is merged to develop as `e2a1a19a2621f39b938ac2105a8c4234f11f935c` after 10/10 exact-head CI.
+- Staging is already configured. Develop CI #47572852909 passed all 10 application gates, but its release validation job did not receive the read-only-audit and RBAC-seed database URL secrets; deployment, DB migration/seed and health checks were skipped. No staging deployment or database mutation is confirmed.
