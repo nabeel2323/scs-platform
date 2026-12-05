@@ -1791,10 +1791,10 @@ export class AdminService {
    * Delegates to CatalogService.createProduct() — no assertProductInOrg
    * since admins operate cross-organization by design.
    */
-  async adminCreateProduct(input: CreateProductInput, userId: string) {
+  async adminCreateProduct(input: CreateProductInput, userId: string, idempotencyKey?: string) {
     // Force DRAFT status regardless of input (BD-14)
     const draftInput: CreateProductInput = { ...input };
-    return this.catalogService.createProduct(draftInput, userId);
+    return this.catalogService.createProduct(draftInput, userId, idempotencyKey);
   }
 
   /**
