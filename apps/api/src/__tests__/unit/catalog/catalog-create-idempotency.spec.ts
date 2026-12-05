@@ -30,12 +30,13 @@ describe('product-create idempotency fingerprint', () => {
     );
   });
 
-  it('normalizes omitted optional fields consistently with explicit null/default values', () => {
+  it('normalizes omitted optional fields to the effective product defaults', () => {
     expect(fingerprintCreateProductRequest(base)).toBe(
       fingerprintCreateProductRequest({
         ...base,
         titleAr: 'منتج',
-        slug: null as unknown as undefined,
+        condition: undefined,
+        images: undefined,
         description: undefined,
         descriptionAr: undefined,
         categoryId: undefined,
