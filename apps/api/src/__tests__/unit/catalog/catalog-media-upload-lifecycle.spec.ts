@@ -12,7 +12,7 @@ vi.mock('../../../common/tenant-scope', async (importOriginal) => {
 import { CatalogService } from '../../../modules/catalog/catalog.service';
 
 const actor = { sub: 'user-a', role: 'MERCHANT_OWNER', activeOrg: 'org-a' };
-const tempKey = 'uploads/products/product-a/user-a/123e4567-e89b-12d3-a456-426614174000';
+const tempKey = 'uploads/products/product-a/user-a/123e4567-e89b-42d3-a456-426614174000';
 
 function setup(options?: { insertFails?: boolean; contentType?: string; bytes?: Buffer }) {
   const values = vi.fn().mockImplementation(async () => {
@@ -79,7 +79,7 @@ describe('CatalogService.addMedia verified upload lifecycle', () => {
     const { service, storage } = setup();
 
     await expect(service.addMedia('product-a', {
-      url: 'uploads/products/product-b/user-a/123e4567-e89b-12d3-a456-426614174000',
+      url: 'uploads/products/product-b/user-a/123e4567-e89b-42d3-a456-426614174000',
     }, actor)).rejects.toBeInstanceOf(ForbiddenException);
 
     expect(storage.headObject).not.toHaveBeenCalled();
