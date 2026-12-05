@@ -90,7 +90,6 @@
 <li>CATA-007 (durable product-create idempotency) and CATA-009 (private merchant read permission alignment) remain open. CATA-010 storage-key persistence fix is merged in develop via PR #205; it is a bounded helper correction and does not close CATA-005.</li>
 <li>Branch checkpoint: develop <code>040c77d24ac687b44df35f7de9c7afe9bd49cf9c</code>. No main promotion. No staging database mutation or deployment confirmed. Continue grouped implementation/tests/register/memory changes; preserve fail-closed upload and tenant-ownership rules.</li>
 </ul></section>
-</body></html>
 <section id="cata-005-media-edit-ui-20261205"><h2>5 December 2026 — CATA-005 persistent edit UI wiring</h2>
 <p><strong>API checkpoint:</strong> PR #208 was squash-merged into develop as <code>e8790274b1e2d47978f1b736552e51e385aa99d7</code>. Exact-head CI #2188 passed all 10 mandatory jobs.</p>
 <p><strong>UI remediation branch:</strong> <code>fix/catalog-media-edit-ui-20261205-batch</code> carries the edit UI follow-up: media IDs are retained in edit state; StepMedia calls persistent add/update/remove/reorder operations; alt text saves on blur; remove uses the database media ID; primary selection and ordering persist through the complete media ID list. Focused component regression tests were added. Exact-head CI is pending.</p>
@@ -98,3 +97,14 @@
 
 <section id="cata-005-pr209-ci-remediation"><h2>5 December 2026 — PR #209 CI correction</h2>
 <p>Exact-head CI run #2190 on <code>e5135c8664d4acdb4e7a4458778b25371a77daa4</code> failed only in the new Product Studio media UI test file: 41 web test files passed and 3 of 4 new tests failed. Root cause was test isolation: the test file did not clean up rendered React trees between tests, so later queries selected controls from earlier cases. The alt-text blur assertion also read state from the stale first render. The follow-up explicitly cleans up after each case, passes the current input value to the persistence callback, fails closed if edit-mode removal lacks a database media ID, and retains media IDs during conflict reload. Other mandatory CI jobs passed. PR #209 remains open pending exact-head CI after this correction.</p></section>
+
+
+
+<section id="cata-005-006-checkpoint-20261206">
+<h2>6 December 2026 — CATA-005 merged; CATA-006 secure upload implementation</h2>
+<p><strong>CATA-005:</strong> PR #209 was squash-merged into <code>develop</code> as <code>e2a1a19a2621f39b938ac2105a8c4234f11f935c</code> after all 10 mandatory exact-head CI jobs passed on <code>0c45b7e0ca3db0cee760ddfe6be8dfb23a991448</code>. Persistent edit-mode media identity, alt-text update, removal, reorder and primary-image ordering are now integrated.</p>
+<p><strong>Develop CI:</strong> run <a href="https://github.com/nabeel2323/scs-platform/actions/runs/47572852909">#47572852909</a> passed all 10 application gates (mobile, lint/typecheck, web/admin tests, unit/coverage, integration, migration full apply, boundary lint, build, container smoke, contract/codegen). Release validation stopped before Render deployment, database migration/seed and health-check jobs because the workflow execution did not receive <code>STAGING_READ_ONLY_AUDIT_DATABASE_URL</code> and <code>STAGING_RBAC_SEED_DATABASE_URL</code>. This records a workflow secret-delivery/configuration gap, not absence of the already-configured staging service. No staging deployment or database mutation is confirmed.</p>
+<p><strong>CATA-006 implementation branch:</strong> <code>fix/catalog-media-upload-security-20261206</code>. Product Studio now requests a product-scoped presign route. The API checks merchant product edit access inside actor context, enforces JPEG/PNG/WebP and 1 byte–5 MB limits, signs the exact content length, and creates a random upload key scoped to product and actor. Media attachment validates that scope, checks stored size/content type, reads and verifies the image signature, copies to a canonical <code>products/{productId}/...</code> key, inserts the media row, and cleans up the temporary object. Arbitrary object keys are rejected; external media URLs must be HTTP(S).</p>
+<p><strong>Regression coverage added:</strong> upload-key ownership, JPEG/PNG/WebP signatures, presign authorization context, MIME/size rejection, signed content length, verified storage promotion, rejection of foreign product/actor keys, metadata/signature mismatch, and cleanup when DB attachment fails. CATA-006 remains OPEN pending exact-head CI and any fixes it identifies.
+</section>
+</body></html>

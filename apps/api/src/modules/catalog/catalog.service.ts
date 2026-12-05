@@ -2850,7 +2850,7 @@ export class CatalogService {
     input: AddMediaInput,
     actor: CatalogUserActor,
   ) {
-    const created = await this.withUserActorContext(actor, async () => {
+    await this.withUserActorContext(actor, async () => {
       await assertProductEditableByMerchant(this.db, actor, productId);
       await this.getProduct(productId);
       if (input.variantId) {
@@ -2861,41 +2861,145 @@ export class CatalogService {
           ),
           columns: { id: true },
         });
-        if (!variant) {
-          throw new BadRequestException('Variant does not belong to this product');
+        if (!variant) throw new BadRequestException('Variant does not belong to this product');
+      }
+    });
+
+    if (input.mediaType && input.mediaType !== 'IMAGE') {
+      throw new BadRequestException('Product Studio media uploads must be images');
+    }
+    let mediaUrl = typeof input.url === 'string' ? input.url.trim() : '';
+    let fileSize = 0;
+    let mimeType: string | null = null;
+    let temporaryKey: string | null = null;
+    let canonicalKey: string | null = null;
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+    if (mediaUrl.startsWith('uploads/')) {
+      if (!isScopedProductMediaUploadKey(mediaUrl, productId, actor.sub)) {
+        throw new ForbiddenException('Uploaded media does not belong to this product and actor');
+      }
+      temporaryKey = mediaUrl;
+      const bucket = process.env['S3_MEDIA_BUCKET'] || 'scs-media';
+      let metadata: { ContentLength?: number; ContentType?: string };
+      try {
+        metadata = await this.storage.headObject(bucket, temporaryKey);
+      } catch {
+        throw new BadRequestException('Uploaded image was not found in storage');
+      }
+      const actualSize = metadata.ContentLength ?? 0;
+      const actualMime = (metadata.ContentType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+      if (!Number.isSafeInteger(actualSize) || actualSize < 1 || actualSize > 5 * 1024 * 1024) {
+        throw new BadRequestException('Uploaded image must be between 1 byte and 5 MB');
+      }
+      if (!allowedMimeTypes.has(actualMime)) {
+        throw new BadRequestException('Uploaded image has an unsupported content type');
+      }
+      if (input.fileSize !== undefined && input.fileSize !== actualSize) {
+        throw new BadRequestException('Uploaded image size does not match the signed upload size');
+      }
+      if (input.mimeType && input.mimeType.toLowerCase() !== actualMime) {
+        throw new BadRequestException('Uploaded image content type does not match the upload request');
+      }
+
+      let bytes: Buffer;
+      try {
+        bytes = await this.storage.readObjectBuffer(bucket, temporaryKey, 5 * 1024 * 1024);
+      } catch {
+        throw new BadRequestException('Uploaded image could not be verified');
+      }
+      if (!matchesCatalogImageSignature(bytes, actualMime)) {
+        throw new BadRequestException('Uploaded file bytes do not match its declared image type');
+      }
+
+      const extension = actualMime === 'image/jpeg' ? 'jpg' : actualMime === 'image/png' ? 'png' : 'webp';
+      canonicalKey = `products/${productId}/${crypto.randomUUID()}.${extension}`;
+      try {
+        await this.storage.copyObject(bucket, temporaryKey, bucket, canonicalKey, actualMime);
+      } catch {
+        throw new BadRequestException('Verified image could not be attached to the product');
+      }
+      mediaUrl = canonicalKey;
+      fileSize = actualSize;
+      mimeType = actualMime;
+    } else {
+      let externalUrl: URL;
+      try {
+        externalUrl = new URL(mediaUrl);
+      } catch {
+        throw new BadRequestException('Media must be a verified upload or an HTTP(S) URL');
+      }
+      if (externalUrl.protocol !== 'https:' && externalUrl.protocol !== 'http:') {
+        throw new BadRequestException('Media URL must use HTTP or HTTPS');
+      }
+      fileSize = input.fileSize ?? 0;
+      mimeType = input.mimeType ?? null;
+    }
+
+    const id = crypto.randomUUID();
+    let created: {
+      id: string;
+      productId: string;
+      variantId: string | null;
+      mediaType: string;
+      url: string;
+      thumbUrl: string | null;
+      blurhash: string | null;
+      altText: string | null;
+      altTextAr: string | null;
+      sortOrder: number;
+      fileSize: number;
+      mimeType: string | null;
+    };
+    try {
+      created = await this.withUserActorContext(actor, async () => {
+        await assertProductEditableByMerchant(this.db, actor, productId);
+        await this.db.db.insert(productMedia).values({
+          id,
+          productId,
+          variantId: input.variantId || null,
+          mediaType: input.mediaType || 'IMAGE',
+          url: mediaUrl,
+          thumbUrl: input.thumbUrl || null,
+          blurhash: input.blurhash || null,
+          altText: input.altText || null,
+          altTextAr: input.altTextAr || null,
+          sortOrder: input.sortOrder || 0,
+          fileSize,
+          mimeType,
+        });
+        return {
+          id,
+          productId,
+          variantId: input.variantId || null,
+          mediaType: input.mediaType || 'IMAGE',
+          url: mediaUrl,
+          thumbUrl: input.thumbUrl || null,
+          blurhash: input.blurhash || null,
+          altText: input.altText || null,
+          altTextAr: input.altTextAr || null,
+          sortOrder: input.sortOrder || 0,
+          fileSize,
+          mimeType,
+        };
+      });
+    } catch (error) {
+      if (canonicalKey) {
+        try {
+          await this.storage.deleteObject(process.env['S3_MEDIA_BUCKET'] || 'scs-media', canonicalKey);
+        } catch {
+          // Preserve the original database error; orphan cleanup can be retried operationally.
         }
       }
-      const id = crypto.randomUUID();
-      await this.db.db.insert(productMedia).values({
-        id,
-        productId,
-        variantId: input.variantId || null,
-        mediaType: input.mediaType || 'IMAGE',
-        url: input.url,
-        thumbUrl: input.thumbUrl || null,
-        blurhash: input.blurhash || null,
-        altText: input.altText || null,
-        altTextAr: input.altTextAr || null,
-        sortOrder: input.sortOrder || 0,
-        fileSize: input.fileSize || 0,
-        mimeType: input.mimeType || null,
-      });
-      return {
-        id,
-        productId,
-        variantId: input.variantId || null,
-        mediaType: input.mediaType || 'IMAGE',
-        url: input.url,
-        thumbUrl: input.thumbUrl || null,
-        blurhash: input.blurhash || null,
-        altText: input.altText || null,
-        altTextAr: input.altTextAr || null,
-        sortOrder: input.sortOrder || 0,
-        fileSize: input.fileSize || 0,
-        mimeType: input.mimeType || null,
-      };
-    });
-    // URL resolution may call external storage; keep it outside the transaction.
+      throw error;
+    }
+    if (temporaryKey) {
+      try {
+        await this.storage.deleteObject(process.env['S3_MEDIA_BUCKET'] || 'scs-media', temporaryKey);
+      } catch {
+        // A verified, attached canonical copy is safe to retain if temp cleanup fails.
+      }
+    }
     return this.resolveMediaRow(created);
   }
 
@@ -4574,6 +4678,25 @@ export interface AddMediaInput {
   sortOrder?: number;
   fileSize?: number;
   mimeType?: string;
+}
+
+export function isScopedProductMediaUploadKey(key: string, productId: string, actorId: string): boolean {
+  const prefix = `uploads/products/${productId}/${actorId}/`;
+  return key.startsWith(prefix)
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key.slice(prefix.length));
+}
+
+export function matchesCatalogImageSignature(bytes: Buffer, mimeType: string): boolean {
+  if (mimeType === 'image/jpeg') {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (mimeType === 'image/png') {
+    return bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (mimeType === 'image/webp') {
+    return bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+  }
+  return false;
 }
 
 export interface CreateImportJobInput {

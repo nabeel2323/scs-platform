@@ -1362,11 +1362,12 @@ export async function reorderProductMedia(
   return res.json();
 }
 
-export async function presignMedia(input: {
+export async function presignMedia(productId: string, input: {
   fileName: string;
   mimeType: string;
+  fileSize: number;
 }): Promise<{ uploadUrl: string; storageKey: string }> {
-  const res = await authFetch(`${API_URL}/v1/media/presign`, {
+  const res = await authFetch(`${API_URL}/v1/products/${encodeURIComponent(productId)}/media/presign`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),

@@ -809,23 +809,49 @@ export class CatalogController {
     return this.catalogService.removeMedia(productId, mediaId);
   }
 
-  @Post('media/presign')
+  @Post('products/:productId/media/presign')
   @UseGuards(PermissionsGuard)
   @RequirePermission('merchant:products:write')
-  async presignMedia(@Body() body: { fileName: string; mimeType: string }) {
-    const key = `products/${crypto.randomUUID()}/${body.fileName}`;
-    const bucket = process.env['S3_MEDIA_BUCKET'] || 'scs-media';
+  async presignMedia(
+    @CurrentUser() user: JwtPayload,
+    @Param('productId') productId: string,
+    @Body() body: { fileName: string; mimeType: string; fileSize: number },
+  ) {
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (!body || !allowedMimeTypes.has(body.mimeType)) {
+      throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
+    }
+    if (!Number.isSafeInteger(body.fileSize) || body.fileSize < 1 || body.fileSize > 5 * 1024 * 1024) {
+      throw new BadRequestException('Image size must be between 1 byte and 5 MB');
+    }
+    if (typeof body.fileName !== 'string' || body.fileName.length < 1 || body.fileName.length > 255) {
+      throw new BadRequestException('A valid image filename is required');
+    }
 
+    const actor = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    await this.db.withActorContext(
+      {
+        actorKind: 'user',
+        actorId: actor.sub,
+        actorRole: actor.role,
+        activeOrgId: actor.activeOrg ?? null,
+      },
+      () => assertProductEditableByMerchant(this.db, actor, productId),
+    );
+
+    // The object key is scoped to the product and authenticated actor. Never use
+    // the client filename as a storage path component.
+    const key = `uploads/products/${productId}/${actor.sub}/${crypto.randomUUID()}`;
+    const bucket = process.env['S3_MEDIA_BUCKET'] || 'scs-media';
     const uploadUrl = await this.storageService.createPresignedPutUrl(
       bucket,
       key,
-      body.mimeType || 'application/octet-stream',
+      body.mimeType,
+      900,
+      body.fileSize,
     );
 
-    return {
-      uploadUrl,
-      storageKey: key,
-    };
+    return { uploadUrl, storageKey: key };
   }
 
   // ── Import Jobs ──────────────────────────────────────────────
