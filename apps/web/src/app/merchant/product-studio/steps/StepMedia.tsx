@@ -30,9 +30,21 @@ interface StepMediaProps {
     sortOrder: number;
     mediaType: string;
   }>;
+  onAddMedia?: (url: string, altText?: string) => Promise<boolean>;
+  onUpdateMedia?: (mediaId: string, input: { altText?: string | null; altTextAr?: string | null }) => Promise<boolean>;
+  onRemoveMedia?: (mediaId: string) => Promise<boolean>;
+  onReorderMedia?: (order: string[]) => Promise<boolean>;
 }
 
-export default function StepMedia({ state, setState }: StepMediaProps) {
+export default function StepMedia({
+  state,
+  setState,
+  editMode = false,
+  onAddMedia,
+  onUpdateMedia,
+  onRemoveMedia,
+  onReorderMedia,
+}: StepMediaProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<UploadState[]>([]);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
@@ -48,9 +60,12 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
     );
   }
 
-  const addImageUrl = (url: string) => {
-    if (!url.trim()) return;
-    if (state.mediaItems.length >= MAX_IMAGES) return;
+  const addImageUrl = async (url: string) => {
+    if (!url.trim() || state.mediaItems.length >= MAX_IMAGES) return;
+    if (editMode) {
+      await onAddMedia?.(url.trim(), '');
+      return;
+    }
     setState((prev) => ({
       ...prev,
       mediaItems: [
@@ -142,23 +157,27 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
         xhr.send(file);
       });
 
-      // Step 3: Build public URL from storage key
-      const apiUrl = process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3001';
-      const publicUrl = `${apiUrl}/v1/media/${storageKey}`;
-
-      // Step 4: Add to media items
-      setState((prev) => ({
-        ...prev,
-        mediaItems: [
-          ...prev.mediaItems,
-          {
-            storageKey,
-            url: publicUrl,
-            altText: '',
-            isPrimary: prev.mediaItems.length === 0,
-          },
-        ],
-      }));
+      // Persist edit-mode uploads immediately so every visible media item has a DB ID.
+      // The generic presign endpoint remains a separate CATA-006 security finding.
+      if (editMode) {
+        const added = await onAddMedia?.(storageKey, '');
+        if (!added) throw new Error('The uploaded image could not be attached to this product.');
+      } else {
+        const apiUrl = process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3001';
+        const publicUrl = `${apiUrl}/v1/media/${storageKey}`;
+        setState((prev) => ({
+          ...prev,
+          mediaItems: [
+            ...prev.mediaItems,
+            {
+              storageKey,
+              url: publicUrl,
+              altText: '',
+              isPrimary: prev.mediaItems.length === 0,
+            },
+          ],
+        }));
+      }
 
       setUploads((prev) =>
         prev.map((u, i) => (i === uploadIdx ? { ...u, progress: 100, status: 'success' } : u)),
@@ -187,26 +206,35 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
     await uploadFile(file);
   };
 
-  const removeImage = (index: number) => {
+  const removeImage = async (index: number) => {
+    const item = state.mediaItems[index];
     setConfirmDelete(null);
+    if (editMode) {
+      // Never silently remove a persisted row from local state when its API identity is missing.
+      if (!item?.id || !onRemoveMedia) return;
+      await onRemoveMedia(item.id);
+      return;
+    }
     setState((prev) => {
       const items = prev.mediaItems.filter((_, j) => j !== index);
-      // Ensure at least one is primary (lowest sort_order = first item)
-      if (items.length > 0 && !items.some((m) => m.isPrimary)) {
-        items[0]!.isPrimary = true;
-      }
+      if (items.length > 0) items.forEach((mediaItem, itemIndex) => { mediaItem.isPrimary = itemIndex === 0; });
       return { ...prev, mediaItems: items };
     });
   };
 
-  const setPrimary = (index: number) => {
-    setState((prev) => ({
-      ...prev,
-      mediaItems: prev.mediaItems.map((item, j) => ({
-        ...item,
-        isPrimary: j === index,
-      })),
-    }));
+  const setPrimary = async (index: number) => {
+    const items = [...state.mediaItems];
+    if (index < 0 || index >= items.length) return;
+    const [selected] = items.splice(index, 1);
+    if (!selected) return;
+    items.unshift(selected);
+    const updated = items.map((item, itemIndex) => ({ ...item, isPrimary: itemIndex === 0 }));
+    if (editMode) {
+      const order = updated.map((item) => item.id);
+      if (order.some((id) => !id) || !onReorderMedia) return;
+      if (!(await onReorderMedia(order as string[]))) return;
+    }
+    setState((prev) => ({ ...prev, mediaItems: updated }));
   };
 
   const updateAlt = (index: number, altText: string) => {
@@ -216,18 +244,27 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
     }));
   };
 
-  const moveImage = (from: number, direction: -1 | 1) => {
+  const persistAlt = async (index: number, altText: string) => {
+    const item = state.mediaItems[index];
+    if (editMode && item?.id && onUpdateMedia) {
+      await onUpdateMedia(item.id, { altText });
+    }
+  };
+
+  const moveImage = async (from: number, direction: -1 | 1) => {
     const to = from + direction;
-    setState((prev) => {
-      const items = [...prev.mediaItems];
-      if (to < 0 || to >= items.length) return prev;
-      const tmp = items[from]!;
-      items[from] = items[to]!;
-      items[to] = tmp;
-      // Update primary: first item is primary
-      const updated = items.map((item, j) => ({ ...item, isPrimary: j === 0 }));
-      return { ...prev, mediaItems: updated };
-    });
+    const items = [...state.mediaItems];
+    if (to < 0 || to >= items.length) return;
+    const tmp = items[from]!;
+    items[from] = items[to]!;
+    items[to] = tmp;
+    const updated = items.map((item, index) => ({ ...item, isPrimary: index === 0 }));
+    if (editMode) {
+      const order = updated.map((item) => item.id);
+      if (order.some((id) => !id) || !onReorderMedia) return;
+      if (!(await onReorderMedia(order as string[]))) return;
+    }
+    setState((prev) => ({ ...prev, mediaItems: updated }));
   };
 
   return (
@@ -323,7 +360,7 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
           placeholder="https://example.com/image.jpg"
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
-              addImageUrl((e.target as HTMLInputElement).value);
+              void addImageUrl((e.target as HTMLInputElement).value);
               (e.target as HTMLInputElement).value = '';
             }
           }}
@@ -395,7 +432,7 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
                     <div style={{ display: 'flex', gap: 4 }}>
                       <button
                         type="button"
-                        onClick={() => removeImage(i)}
+                        onClick={() => void removeImage(i)}
                         style={{
                           padding: '2px 8px',
                           fontSize: 10,
@@ -454,6 +491,7 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
                     placeholder="Alt text"
                     value={item.altText}
                     onChange={(e) => updateAlt(i, e.target.value)}
+                    onBlur={(e) => void persistAlt(i, e.currentTarget.value)}
                     style={{
                       padding: '4px 6px',
                       fontSize: 11,
@@ -466,7 +504,7 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
                     {!item.isPrimary && (
                       <button
                         type="button"
-                        onClick={() => setPrimary(i)}
+                        onClick={() => void setPrimary(i)}
                         style={{
                           flex: 1,
                           padding: '3px 6px',
@@ -482,7 +520,8 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
                     )}
                     <button
                       type="button"
-                      onClick={() => moveImage(i, -1)}
+                      onClick={() => void moveImage(i, -1)}
+                      aria-label={`Move image ${i + 1} up`}
                       disabled={i === 0}
                       style={{
                         padding: '3px 6px',
@@ -498,7 +537,8 @@ export default function StepMedia({ state, setState }: StepMediaProps) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => moveImage(i, 1)}
+                      onClick={() => void moveImage(i, 1)}
+                      aria-label={`Move image ${i + 1} down`}
                       disabled={i === state.mediaItems.length - 1}
                       style={{
                         padding: '3px 6px',

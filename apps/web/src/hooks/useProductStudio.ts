@@ -75,7 +75,7 @@ export interface StudioState {
   leadTimeDays: number;
   warehouseId: string;
   // Step 5: Media
-  mediaItems: Array<{ storageKey: string; url: string; altText: string; isPrimary: boolean }>;
+  mediaItems: Array<{ id?: string; storageKey: string; url: string; altText: string; isPrimary: boolean }>;
   // Created product ID and optimistic-lock timestamp (after first save)
   productId: string | null;
   productUpdatedAt: string | null;

@@ -152,6 +152,7 @@ export function useProductStudioEdit(productId: string) {
 
         // Map media items
         const mediaItems = media.map((m) => ({
+          id: m.id,
           storageKey: m.url || '',
           url: m.displayUrl || m.url || '',
           altText: m.altText || '',
@@ -304,6 +305,7 @@ export function useProductStudioEdit(productId: string) {
       }
 
       const mediaItems = media.map((m) => ({
+        id: m.id,
         storageKey: m.url || '',
         url: m.displayUrl || m.url || '',
         altText: m.altText || '',
@@ -510,6 +512,7 @@ export function useProductStudioEdit(productId: string) {
           const items = [
             ...prev.mediaItems,
             {
+              id: media.id,
               storageKey: media.url || '',
               url: media.displayUrl || media.url || '',
               altText: media.altText || altText || '',
@@ -533,6 +536,14 @@ export function useProductStudioEdit(productId: string) {
       try {
         const updated = await updateProductMedia(state.productId, mediaId, input);
         setExistingMedia((prev) => prev.map((item) => item.id === mediaId ? { ...item, ...updated } : item));
+        if (input.altText !== undefined) {
+          setState((prev) => prev ? {
+            ...prev,
+            mediaItems: prev.mediaItems.map((item) => item.id === mediaId
+              ? { ...item, altText: input.altText ?? '' }
+              : item),
+          } : prev);
+        }
         return true;
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : 'Update media failed');
@@ -550,9 +561,10 @@ export function useProductStudioEdit(productId: string) {
         setExistingMedia((prev) => prev.filter((m) => m.id !== mediaId));
         setState((prev) => {
           if (!prev) return prev;
-          const items = prev.mediaItems.filter(
-            (m) => m.storageKey !== mediaId && m.url !== mediaId,
-          );
+          const items = prev.mediaItems.filter((m) => m.id !== mediaId);
+          if (items.length > 0) {
+            items.forEach((item, index) => { item.isPrimary = index === 0; });
+          }
           return { ...prev, mediaItems: items };
         });
         return true;
@@ -569,6 +581,17 @@ export function useProductStudioEdit(productId: string) {
       if (!state?.productId) return false;
       try {
         await reorderProductMedia(state.productId, order);
+        const positions = new Map(order.map((id, index) => [id, index]));
+        setExistingMedia((prev) => prev
+          .map((item) => ({ ...item, sortOrder: positions.get(item.id) ?? item.sortOrder }))
+          .sort((a, b) => a.sortOrder - b.sortOrder));
+        setState((prev) => {
+          if (!prev) return prev;
+          const items = [...prev.mediaItems].sort((a, b) =>
+            (positions.get(a.id ?? '') ?? Number.MAX_SAFE_INTEGER) -
+            (positions.get(b.id ?? '') ?? Number.MAX_SAFE_INTEGER));
+          return { ...prev, mediaItems: items.map((item, index) => ({ ...item, isPrimary: index === 0 })) };
+        });
         return true;
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : 'Reorder media failed');
