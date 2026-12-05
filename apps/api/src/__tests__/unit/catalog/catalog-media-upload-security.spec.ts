@@ -1,4 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../common/tenant-scope', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../common/tenant-scope')>();
+  return {
+    ...actual,
+    assertProductEditableByMerchant: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
 import { CatalogController } from '../../../modules/catalog/catalog.controller';
 import {
   isScopedProductMediaUploadKey,
