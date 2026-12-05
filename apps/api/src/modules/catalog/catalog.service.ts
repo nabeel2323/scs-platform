@@ -2461,9 +2461,19 @@ export class CatalogService {
    */
   async reorderMedia(productId: string, order: string[]) {
     await this.getProduct(productId);
+    if (!Array.isArray(order) || order.some((id) => typeof id !== 'string' || !id) || new Set(order).size !== order.length) {
+      throw new BadRequestException('Media order must contain unique media IDs');
+    }
+    const current = await this.db.db.query.productMedia.findMany({
+      where: eq(productMedia.productId, productId),
+      columns: { id: true },
+    });
+    const currentIds = new Set(current.map((item) => item.id));
+    if (order.length !== currentIds.size || order.some((id) => !currentIds.has(id))) {
+      throw new BadRequestException('Media order must include every media item exactly once');
+    }
     for (let i = 0; i < order.length; i++) {
-      await this.db.db
-        .update(productMedia)
+      await this.db.db.update(productMedia)
         .set({ sortOrder: i })
         .where(and(eq(productMedia.id, order[i]!), eq(productMedia.productId, productId)));
     }
@@ -2887,6 +2897,38 @@ export class CatalogService {
     });
     // URL resolution may call external storage; keep it outside the transaction.
     return this.resolveMediaRow(created);
+  }
+
+  async updateMedia(
+    productId: string,
+    mediaId: string,
+    input: { altText?: string | null; altTextAr?: string | null },
+    actor: CatalogUserActor,
+  ) {
+    return this.withUserActorContext(actor, async () => {
+      await assertProductEditableByMerchant(this.db, actor, productId);
+      const item = await this.db.db.query.productMedia.findFirst({
+        where: and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)),
+      });
+      if (!item) throw new NotFoundException('Media not found');
+      const update: { altText?: string | null; altTextAr?: string | null } = {};
+      if (Object.prototype.hasOwnProperty.call(input, 'altText')) {
+        if (input.altText !== null && (typeof input.altText !== 'string' || input.altText.length > 300)) {
+          throw new BadRequestException('altText must be a string of at most 300 characters');
+        }
+        update.altText = input.altText ?? null;
+      }
+      if (Object.prototype.hasOwnProperty.call(input, 'altTextAr')) {
+        if (input.altTextAr !== null && (typeof input.altTextAr !== 'string' || input.altTextAr.length > 300)) {
+          throw new BadRequestException('altTextAr must be a string of at most 300 characters');
+        }
+        update.altTextAr = input.altTextAr ?? null;
+      }
+      if (Object.keys(update).length === 0) throw new BadRequestException('At least one alt-text field is required');
+      await this.db.db.update(productMedia).set(update)
+        .where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)));
+      return { ...item, ...update };
+    });
   }
 
   async listMediaByProduct(productId: string, actor: CatalogUserActor) {
