@@ -131,9 +131,13 @@ export default function StepMedia({
 
     try {
       // Step 1: Get presigned URL
-      const { uploadUrl, storageKey } = await presignMedia({
+      if (!state.productId) {
+        throw new Error('Save the product details before uploading images.');
+      }
+      const { uploadUrl, storageKey } = await presignMedia(state.productId, {
         fileName: file.name,
         mimeType: file.type,
+        fileSize: file.size,
       });
 
       // Step 2: Upload file via PUT
@@ -158,7 +162,6 @@ export default function StepMedia({
       });
 
       // Persist edit-mode uploads immediately so every visible media item has a DB ID.
-      // The generic presign endpoint remains a separate CATA-006 security finding.
       if (editMode) {
         const added = await onAddMedia?.(storageKey, '');
         if (!added) throw new Error('The uploaded image could not be attached to this product.');
