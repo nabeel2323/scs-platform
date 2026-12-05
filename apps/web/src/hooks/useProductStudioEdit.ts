@@ -25,6 +25,7 @@ import {
   addMedia,
   removeMedia,
   reorderProductMedia,
+  updateProductMedia,
   TypedAttributeValue,
   TypedVariantAttributeValue,
 } from '../lib/buyer-api';
@@ -526,6 +527,21 @@ export function useProductStudioEdit(productId: string) {
     [state?.productId],
   );
 
+  const handleUpdateMedia = useCallback(
+    async (mediaId: string, input: { altText?: string | null; altTextAr?: string | null }): Promise<boolean> => {
+      if (!state?.productId) return false;
+      try {
+        const updated = await updateProductMedia(state.productId, mediaId, input);
+        setExistingMedia((prev) => prev.map((item) => item.id === mediaId ? { ...item, ...updated } : item));
+        return true;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : 'Update media failed');
+        return false;
+      }
+    },
+    [state?.productId],
+  );
+
   const handleRemoveMedia = useCallback(
     async (mediaId: string): Promise<boolean> => {
       if (!state?.productId) return false;
@@ -623,6 +639,7 @@ export function useProductStudioEdit(productId: string) {
     handleSaveVariant,
     handleSaveVariantAttributes,
     handleAddMedia,
+    handleUpdateMedia,
     handleRemoveMedia,
     handleReorderMedia,
     completeness,

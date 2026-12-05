@@ -1311,6 +1311,20 @@ export async function addMedia(productId: string, input: AddMediaInput): Promise
   return res.json();
 }
 
+export async function updateProductMedia(
+  productId: string,
+  mediaId: string,
+  input: { altText?: string | null; altTextAr?: string | null },
+): Promise<MediaItem> {
+  const res = await authFetch(`${API_URL}/v1/products/${productId}/media/${mediaId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw await ApiError.from(res, `Update media failed (${res.status})`);
+  return res.json();
+}
+
 export async function removeMedia(productId: string, mediaId: string): Promise<void> {
   const res = await authFetch(`${API_URL}/v1/products/${productId}/media/${mediaId}`, {
     method: 'DELETE',

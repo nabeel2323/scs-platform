@@ -778,6 +778,20 @@ export class CatalogController {
     return this.catalogService.listMediaByProduct(productId, caller);
   }
 
+  @Patch('products/:productId/media/:mediaId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('merchant:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async updateMedia(
+    @CurrentUser() user: JwtPayload,
+    @Param('productId') productId: string,
+    @Param('mediaId') mediaId: string,
+    @Body() input: { altText?: string | null; altTextAr?: string | null },
+  ) {
+    const actor = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    return this.catalogService.updateMedia(productId, mediaId, input, actor);
+  }
+
   @Delete('products/:productId/media/:mediaId')
   @UseGuards(PermissionsGuard)
   @RequirePermission('merchant:products:write')
