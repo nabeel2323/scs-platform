@@ -1603,7 +1603,7 @@ export class CatalogService {
     clientUpdatedAt: string | undefined,
     actor: CatalogUserActor,
   ) {
-    await this.withUserActorContext(actor, async () => {
+    const product = await this.withUserActorContext(actor, async () => {
       await assertProductEditableByMerchant(this.db, actor, id);
       return this.getProduct(id);
     });
