@@ -2850,9 +2850,9 @@ export class CatalogService {
     input: AddMediaInput,
     actor: CatalogUserActor,
   ) {
-    const product = await this.withUserActorContext(actor, async () => {
+    await this.withUserActorContext(actor, async () => {
       await assertProductEditableByMerchant(this.db, actor, productId);
-      const current = await this.getProduct(productId);
+      await this.getProduct(productId);
       if (input.variantId) {
         const variant = await this.db.db.query.productVariants.findFirst({
           where: and(
@@ -2863,7 +2863,6 @@ export class CatalogService {
         });
         if (!variant) throw new BadRequestException('Variant does not belong to this product');
       }
-      return current;
     });
 
     let mediaUrl = typeof input.url === 'string' ? input.url.trim() : '';
@@ -2935,8 +2934,22 @@ export class CatalogService {
     }
 
     const id = crypto.randomUUID();
+    let created: {
+      id: string;
+      productId: string;
+      variantId: string | null;
+      mediaType: string;
+      url: string;
+      thumbUrl: string | null;
+      blurhash: string | null;
+      altText: string | null;
+      altTextAr: string | null;
+      sortOrder: number;
+      fileSize: number;
+      mimeType: string | null;
+    };
     try {
-      const created = await this.withUserActorContext(actor, async () => {
+      created = await this.withUserActorContext(actor, async () => {
         await assertProductEditableByMerchant(this.db, actor, productId);
         await this.db.db.insert(productMedia).values({
           id,
@@ -2967,14 +2980,6 @@ export class CatalogService {
           mimeType,
         };
       });
-      if (temporaryKey) {
-        try {
-          await this.storage.deleteObject(process.env['S3_MEDIA_BUCKET'] || 'scs-media', temporaryKey);
-        } catch {
-          // A verified, attached canonical copy is safe to retain if temp cleanup fails.
-        }
-      }
-      return this.resolveMediaRow(created);
     } catch (error) {
       if (canonicalKey) {
         try {
@@ -2985,6 +2990,14 @@ export class CatalogService {
       }
       throw error;
     }
+    if (temporaryKey) {
+      try {
+        await this.storage.deleteObject(process.env['S3_MEDIA_BUCKET'] || 'scs-media', temporaryKey);
+      } catch {
+        // A verified, attached canonical copy is safe to retain if temp cleanup fails.
+      }
+    }
+    return this.resolveMediaRow(created);
   }
 
   async updateMedia(
