@@ -2865,6 +2865,9 @@ export class CatalogService {
       }
     });
 
+    if (input.mediaType && input.mediaType !== 'IMAGE') {
+      throw new BadRequestException('Product Studio media uploads must be images');
+    }
     let mediaUrl = typeof input.url === 'string' ? input.url.trim() : '';
     let fileSize = 0;
     let mimeType: string | null = null;
@@ -4679,7 +4682,8 @@ export interface AddMediaInput {
 
 export function isScopedProductMediaUploadKey(key: string, productId: string, actorId: string): boolean {
   const prefix = `uploads/products/${productId}/${actorId}/`;
-  return key.startsWith(prefix) && /^[0-9a-f-]{36}$/i.test(key.slice(prefix.length));
+  return key.startsWith(prefix)
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key.slice(prefix.length));
 }
 
 export function matchesCatalogImageSignature(bytes: Buffer, mimeType: string): boolean {
