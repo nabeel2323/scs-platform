@@ -36,7 +36,6 @@ describe('product-create idempotency fingerprint', () => {
         ...base,
         titleAr: 'منتج',
         condition: undefined,
-        images: undefined,
         description: undefined,
         descriptionAr: undefined,
         categoryId: undefined,
