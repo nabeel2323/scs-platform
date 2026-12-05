@@ -16,3 +16,9 @@
 - Develop CI #47572852909 passed all 10 application gates. Release validation skipped deployment/database/health checks because the run did not receive the read-only-audit and RBAC-seed database URL secrets. Staging is configured; this is the specific workflow secret-delivery failure observed in that run. No deployment or database mutation is confirmed.
 
 - Additional CATA-006 tests now exercise the API service's complete promotion path: successful metadata/signature verification and canonical-key persistence, cross-product rejection before storage access, MIME/signature mismatch rejection, and canonical object cleanup when the DB insert fails. Exact-head CI is still required.
+
+
+## 6 December 2026 — CATA-006 merged
+- PR #210 merged to develop as `9c2864a9fcec8bfcb4958f886a1a7fe28934f240` after exact-head CI run #47576219182 passed all 10 mandatory jobs. CATA-006 is CLOSED at source/CI level.
+- Product-scoped presign, actor/product key scoping, JPEG/PNG/WebP metadata and signature verification, canonical object promotion, database attachment and cleanup paths are merged.
+- Develop push CI #47577769540 is in progress. No staging deployment or database mutation is confirmed.

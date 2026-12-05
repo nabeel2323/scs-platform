@@ -2186,3 +2186,20 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Added API tests for presign authorization/policy, scoped keys, image signatures, successful promotion, metadata/signature rejection and cleanup after DB failure. CATA-006 remains OPEN until exact-head CI passes.
 - CATA-005 PR #209 is merged to develop as `e2a1a19a2621f39b938ac2105a8c4234f11f935c` after 10/10 exact-head CI.
 - Staging is already configured. Develop CI #47572852909 passed all 10 application gates, but its release validation job did not receive the read-only-audit and RBAC-seed database URL secrets; deployment, DB migration/seed and health checks were skipped. No staging deployment or database mutation is confirmed.
+
+
+## 6 December 2026 — CATA-006 closed; CATA-007 product-create idempotency
+- CATA-006 PR #210 merged to develop as `9c2864a9fcec8bfcb4958f886a1a7fe28934f240`. Exact-head run #47576219182 on `877ddcd3ae2775e9526ca740dbb3e9958ee98260` passed all 10 mandatory jobs (mobile, lint/typecheck, API unit/coverage, integration, boundary lint, Web/Admin, migration full apply, build, container smoke, contract/codegen). CATA-006 is CLOSED at source/CI level.
+- Develop push CI #47577769540 is in progress on the merge SHA; do not claim staging deployment or database mutation.
+- CATA-007 source finding: `CatalogService.createProduct` canonical identifier matching is not a request-idempotency mechanism. Product creation has no idempotency key/fingerprint; the existing migration 0033 fingerprint applies to master orders only. The Web `createProduct` helper sends JSON without an idempotency header. A retry after a lost response can create another merchant product.
+- Active branch: `fix/catalog-product-create-idempotency-20261206`. Required design: server-computed canonical request fingerprint, idempotency key scoped to authenticated actor and store, same-key/same-payload replay returns original product, same-key/different-payload returns conflict, concurrent requests protected by a database uniqueness constraint, and atomic product/idempotency persistence under the user actor transaction. Preserve backward compatibility for clients that do not send a key until rollout is complete. CATA-007 remains OPEN until implementation, API/client tests and exact-head CI pass.
+- CATA-009 read-permission alignment remains in audit; current merchant read-role seed includes `catalog:products:read` for MERCHANT_OWNER and MERCHANT_STAFF, and the existing catalog read-permission tests cover moderation history and import-job read routes. Continue checking every read route and UI permission use before closure.
+- Continue variants and catalog import workflow audits after CATA-007/CATA-009. Group source, tests, audit register and memory into one PR and squash-merge after all mandatory gates pass.
+
+
+## 6 December 2026 — CATA-007 implementation checkpoint
+- Develop push CI #47577769540 completed with all 10 mandatory application checks successful. The separate staging release validation job is waiting; do not claim a staging deployment. No staging database mutation was performed.
+- CATA-007 branch: `fix/catalog-product-create-idempotency-20261206`.
+- Added migration `0081_catalog_product_create_idempotency.sql` with a unique actor+store+idempotency-key claim, server-computed SHA-256 request fingerprint, and product result reference. API validates `Idempotency-Key`, claims the key before canonical matching/creation, and completes the claim with the resolved product in the request actor transaction. Same key + same request replays the original product; same key + changed request returns 409. Calls without a key preserve legacy behavior.
+- Product Studio creates one key per mounted product-create intent and reuses it across retries; buyer-api sends the header. Added fingerprint tests for property-order stability and changed payloads. CATA-007 remains OPEN pending exact-head CI and remediation of any failures.
+- Audit register updated at `docs/audits/UI-API-WORKFLOW-REMEDIATION-REGISTER.html`.
