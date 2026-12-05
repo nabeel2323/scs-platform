@@ -16,7 +16,7 @@ import {
 
 describe('catalog media upload security policy', () => {
   it('accepts only a UUID upload key scoped to the exact product and actor', () => {
-    const key = 'uploads/products/product-a/user-a/123e4567-e89b-12d3-a456-426614174000';
+    const key = 'uploads/products/product-a/user-a/123e4567-e89b-42d3-a456-426614174000';
     expect(isScopedProductMediaUploadKey(key, 'product-a', 'user-a')).toBe(true);
     expect(isScopedProductMediaUploadKey(key, 'product-b', 'user-a')).toBe(false);
     expect(isScopedProductMediaUploadKey(key, 'product-a', 'user-b')).toBe(false);
