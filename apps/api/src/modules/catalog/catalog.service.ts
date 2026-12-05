@@ -1603,7 +1603,7 @@ export class CatalogService {
     clientUpdatedAt: string | undefined,
     actor: CatalogUserActor,
   ) {
-    const product = await this.withUserActorContext(actor, async () => {
+    await this.withUserActorContext(actor, async () => {
       await assertProductEditableByMerchant(this.db, actor, id);
       return this.getProduct(id);
     });
@@ -2874,9 +2874,7 @@ export class CatalogService {
     const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
     if (mediaUrl.startsWith('uploads/')) {
-      const expectedPrefix = `uploads/products/${productId}/${actor.sub}/`;
-      const objectId = mediaUrl.startsWith(expectedPrefix) ? mediaUrl.slice(expectedPrefix.length) : '';
-      if (!/^[0-9a-f-]{36}$/i.test(objectId)) {
+      if (!isScopedProductMediaUploadKey(mediaUrl, productId, actor.sub)) {
         throw new ForbiddenException('Uploaded media does not belong to this product and actor');
       }
       temporaryKey = mediaUrl;
@@ -2908,14 +2906,7 @@ export class CatalogService {
       } catch {
         throw new BadRequestException('Uploaded image could not be verified');
       }
-      const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-      const isPng = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-      const isWebp = bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
-      if (
-        (actualMime === 'image/jpeg' && !isJpeg) ||
-        (actualMime === 'image/png' && !isPng) ||
-        (actualMime === 'image/webp' && !isWebp)
-      ) {
+      if (!matchesCatalogImageSignature(bytes, actualMime)) {
         throw new BadRequestException('Uploaded file bytes do not match its declared image type');
       }
 
@@ -4671,6 +4662,24 @@ export interface AddMediaInput {
   sortOrder?: number;
   fileSize?: number;
   mimeType?: string;
+}
+
+export function isScopedProductMediaUploadKey(key: string, productId: string, actorId: string): boolean {
+  const prefix = `uploads/products/${productId}/${actorId}/`;
+  return key.startsWith(prefix) && /^[0-9a-f-]{36}$/i.test(key.slice(prefix.length));
+}
+
+export function matchesCatalogImageSignature(bytes: Buffer, mimeType: string): boolean {
+  if (mimeType === 'image/jpeg') {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (mimeType === 'image/png') {
+    return bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (mimeType === 'image/webp') {
+    return bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+  }
+  return false;
 }
 
 export interface CreateImportJobInput {
