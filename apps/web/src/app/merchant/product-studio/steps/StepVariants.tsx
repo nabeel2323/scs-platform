@@ -55,15 +55,16 @@ export default function StepVariants({ state, setState, existingVariants = [], o
     setSaving(true);
     setEditError('');
     try {
-      const scalarSaved = await onSaveVariant(variant.id, {
+      const updates: Partial<{ sku: string; title: string; titleAr: string; barcode: string; unit: string; weightGrams: number; isActive: boolean }> = {
         sku: draft.sku.trim(),
         title: draft.title.trim(),
         titleAr: draft.titleAr.trim(),
         barcode: draft.barcode.trim(),
         unit: draft.unit.trim(),
-        weightGrams: weight,
         isActive: draft.isActive,
-      }, variant.updatedAt);
+      };
+      if (weight !== undefined) updates.weightGrams = weight;
+      const scalarSaved = await onSaveVariant(variant.id, updates, variant.updatedAt);
       if (!scalarSaved) return;
       const attributesSaved = await onSaveVariantAttributes(variant.id, attributeDraft);
       if (!attributesSaved) {
