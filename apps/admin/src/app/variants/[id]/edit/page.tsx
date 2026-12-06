@@ -149,9 +149,11 @@ export default function VariantEditPage() {
     setSuccessMsg('');
     setConflict(null);
 
-    let scalarSaveCompleted = false;
     try {
-      // Update variant scalar fields
+      // Scalar fields and typed attributes are submitted together. The API
+      // locks the variant, checks updatedAt once, and commits both parts in
+      // one database transaction so a failed attribute write cannot leave a
+      // half-saved variant.
       const payload: Record<string, unknown> = {
         sku: form.sku,
         title: form.title || undefined,
@@ -159,7 +161,11 @@ export default function VariantEditPage() {
         barcode: form.barcode || undefined,
         unit: form.unit,
         weightGrams: form.weightGrams ? parseFloat(form.weightGrams) : undefined,
-        updatedAt, // P1 optimistic locking
+        updatedAt,
+        attributeValues: attrValues.map(attribute => ({
+          attributeDefinitionId: attribute.attributeDefinitionId,
+          value: attribute.value,
+        })),
       };
 
       await adminRequest(
@@ -171,48 +177,13 @@ export default function VariantEditPage() {
         }
       );
 
-      scalarSaveCompleted = true;
-
-      // Update typed attributes if changed
-      if (JSON.stringify(attrValues) !== JSON.stringify(initialAttrValues)) {
-        await adminRequest(
-          `admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/attribute-values`,
-          {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              values: attrValues.map(a => ({ attributeDefinitionId: a.attributeDefinitionId, value: a.value })),
-            }),
-          }
-        );
-      }
-
       setSuccessMsg('Variant updated successfully.');
       await loadVariant();
     } catch (err) {
       if (err instanceof AdminApiError && err.status === 409) {
         setConflict({ currentUpdatedAt: err.body['currentUpdatedAt'] as string });
-      } else if (scalarSaveCompleted) {
-        // The scalar PATCH committed but the separate attribute PUT failed.
-        // Refresh only the server version and scalar baseline while preserving
-        // the user's unsaved typed-attribute edits for a safe retry.
-        try {
-          const latest = await adminRequest<AdminRecord>(`admin/variants/${encodeURIComponent(variantId)}`);
-          setVariant(latest);
-          setInitialForm({
-            sku: (latest['sku'] as string) || '',
-            title: (latest['title'] as string) || '',
-            titleAr: (latest['titleAr'] as string) || '',
-            barcode: (latest['barcode'] as string) || '',
-            unit: (latest['unit'] as string) || 'PCS',
-            weightGrams: latest['weightGrams'] != null ? String(latest['weightGrams']) : '',
-          });
-          setError('Variant details were saved, but typed attributes were not. Your attribute edits are still available; retry Save Changes to persist them.');
-        } catch {
-          setError('Variant details were saved, but typed attributes were not. The latest version could not be refreshed; reload before retrying to avoid a version conflict.');
-        }
       } else {
-        setError(err instanceof Error ? err.message : 'Failed to save variant');
+        setError(err instanceof Error ? err.message : 'Failed to save variant. No changes were committed.');
       }
     } finally {
       setSaving(false);
