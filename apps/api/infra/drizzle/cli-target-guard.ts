@@ -12,6 +12,7 @@ export interface DatabaseCliTargetPolicy {
   caFile?: string;
   catalogProfile?: 'production' | 'demo';
   elevatedMigrationApproval?: string;
+  sharedStagingCredential?: boolean;
 }
 
 type QueryClient = Pick<PoolClient, 'query'>;
@@ -136,7 +137,23 @@ export function resolveDatabaseCliTarget(
     catalogProfile = profile;
   }
 
-  if (environment === 'staging') {
+  let sharedStagingCredential = false;
+  if (environment === 'staging' && env['SCS_STAGING_SHARED_DATABASE_MODE'] === 'true') {
+    if (purpose === 'catalog-seed') {
+      throw new Error('Shared staging credentials are not permitted for catalog-seed operations.');
+    }
+    expectedDatabase = required(env, 'SCS_STAGING_SHARED_DATABASE');
+    expectedRole = required(env, 'SCS_STAGING_SHARED_DATABASE_ROLE');
+    const approval = required(env, 'SCS_STAGING_SHARED_DATABASE_APPROVAL');
+    if (approval !== 'I_APPROVE_STAGING_SHARED_DATABASE:' + expectedDatabase + ':' + expectedRole) {
+      throw new Error('SCS_STAGING_SHARED_DATABASE_APPROVAL must exactly name the approved staging database and role.');
+    }
+    caFile = required(env, 'PGSSLROOTCERT');
+    if (!fs.existsSync(caFile) || !fs.readFileSync(caFile, 'utf8').trim()) {
+      throw new Error('PGSSLROOTCERT must point to a non-empty CA certificate for staging.');
+    }
+    sharedStagingCredential = true;
+  } else if (environment === 'staging') {
     const config = STAGING_PURPOSE_CONFIG[purpose];
     expectedDatabase = required(env, config.database);
     expectedRole = required(env, config.role);
@@ -178,6 +195,7 @@ export function resolveDatabaseCliTarget(
     caFile,
     catalogProfile,
     elevatedMigrationApproval: env['SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL']?.trim(),
+    sharedStagingCredential,
   };
 }
 
@@ -378,6 +396,7 @@ export async function assertConnectedDatabaseCliTarget(
   }
 
   if (policy.environment === 'staging' && policy.purpose === 'rbac-seed') {
+    if (policy.sharedStagingCredential) return;
     const unsafe: string[] = [];
     if (identity.is_superuser) unsafe.push('superuser');
     if (identity.bypass_rls) unsafe.push('BYPASSRLS');
