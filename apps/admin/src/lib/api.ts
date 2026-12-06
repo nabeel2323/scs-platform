@@ -1315,7 +1315,7 @@ export interface ProductTypeSchema extends ProductType {
     displayOrder: number;
     isRequired: boolean;
     required?: boolean;
-    scope: AttributeScope;
+    scope?: AttributeScope;
     isFilterable: boolean;
     isSearchable: boolean;
     isComparable: boolean;
