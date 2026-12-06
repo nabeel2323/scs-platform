@@ -101,7 +101,7 @@ export default function StepVariants({ state, setState, existingVariants = [], o
   };
 
   const saveEdit = async (variant: ProductVariant) => {
-    if (!draft || !onSaveVariant || !onSaveVariantAttributes) return;
+    if (!draft || !onSaveVariant) return;
     if (!variant.updatedAt) {
       setEditError('This variant is missing its version timestamp. Reload the product before editing.');
       return;
