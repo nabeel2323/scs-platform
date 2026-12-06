@@ -75,12 +75,13 @@ describe('Product Studio merchant variant editing', () => {
       'variant-1',
       expect.objectContaining({ title: 'Blue XL', isActive: true }),
       variant.updatedAt,
+      { 'attribute-color': 'navy' },
     ));
-    expect(onSaveVariantAttributes).toHaveBeenCalledWith('variant-1', { 'attribute-color': 'navy' });
+    expect(onSaveVariantAttributes).not.toHaveBeenCalled();
   });
 
-  it('keeps the editor open when typed attribute persistence fails after scalar save', async () => {
-    onSaveVariantAttributes.mockResolvedValue(false);
+  it('keeps the editor open when the atomic variant update fails', async () => {
+    onSaveVariant.mockResolvedValue(false);
     render(
       <StepVariants
         state={variantSchemaState}
@@ -96,7 +97,8 @@ describe('Product Studio merchant variant editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save variant' }));
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Variant details were saved, but attributes were not');
+    expect((await screen.findByRole('alert')).textContent).toContain('Variant details and typed attributes were not saved');
     expect(screen.getByRole('button', { name: 'Save variant' })).toBeTruthy();
+    expect(onSaveVariantAttributes).not.toHaveBeenCalled();
   });
 });
