@@ -83,18 +83,16 @@ export default function VariantEditPage() {
       setForm(formData);
       setInitialForm(formData);
 
-      // Load typed attributes
+      // Typed attribute state is required for a safe edit. Do not silently
+      // present an empty form when the API read fails: saving that state could
+      // erase values the user never saw.
       const productId = data['productId'] as string;
-      try {
-        const attrData = await adminRequest<Array<{ attributeDefinitionId: string; value: string }>>(
-          `admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/attribute-values`
-        );
-        const attrs = attrData.map(a => ({ attributeDefinitionId: a.attributeDefinitionId, value: a.value }));
-        setAttrValues(attrs);
-        setInitialAttrValues(attrs);
-      } catch {
-        // Attributes may not exist yet
-      }
+      const attrData = await adminRequest<Array<{ attributeDefinitionId: string; value: string }>>(
+        `admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/attribute-values`
+      );
+      const attrs = attrData.map(a => ({ attributeDefinitionId: a.attributeDefinitionId, value: a.value }));
+      setAttrValues(attrs);
+      setInitialAttrValues(attrs);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load variant');
     } finally {
