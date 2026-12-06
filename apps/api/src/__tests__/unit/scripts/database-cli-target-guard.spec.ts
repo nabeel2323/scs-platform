@@ -146,6 +146,7 @@ describe('purpose-specific database CLI target guard', () => {
       SCS_STAGING_SHARED_DATABASE: 'postgres',
       SCS_STAGING_SHARED_DATABASE_ROLE: 'postgres',
       SCS_STAGING_SHARED_DATABASE_APPROVAL: 'I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres',
+      SCS_STAGING_SHARED_RBAC_SEED_APPROVAL: 'I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres',
       SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL:
         'I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres',
       PGSSLROOTCERT: '/etc/ssl/certs/ca-certificates.crt',
@@ -165,6 +166,12 @@ describe('purpose-specific database CLI target guard', () => {
       expectedRole: 'postgres',
       sharedStagingCredential: true,
     });
+    expect(() => resolveDatabaseCliTarget('migration', url, {
+      ...env,
+      SCS_STAGING_SHARED_DATABASE: 'other_database',
+      SCS_STAGING_SHARED_DATABASE_ROLE: 'other_role',
+      SCS_STAGING_SHARED_DATABASE_APPROVAL: 'I_APPROVE_STAGING_SHARED_DATABASE:other_database:other_role',
+    })).toThrow('pinned to the confirmed postgres database and role');
     expect(() => resolveDatabaseCliTarget('catalog-seed', url, {
       ...env,
       CATALOG_SEED_PROFILE: 'production',
@@ -182,6 +189,10 @@ describe('purpose-specific database CLI target guard', () => {
       clientWith([[elevatedIdentity]]),
       seed,
     )).resolves.toBeUndefined();
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[elevatedIdentity]]),
+      { ...seed, sharedRbacSeedApproval: undefined },
+    )).rejects.toThrow('explicit elevated-seed approval');
     await expect(assertConnectedDatabaseCliTarget(
       clientWith([[elevatedIdentity]]),
       { ...migration, elevatedMigrationApproval: undefined },
