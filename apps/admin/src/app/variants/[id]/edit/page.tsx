@@ -98,7 +98,7 @@ export default function VariantEditPage() {
       }
       const schema = productTypeId ? await fetchProductTypeSchema(productTypeId) : null;
       const definitions = (schema?.attributes ?? [])
-        .filter(attribute => attribute.definition?.scope === 'VARIANT')
+        .filter(attribute => attribute.scope === 'VARIANT')
         .map(attribute => ({
           id: attribute.attributeDefinitionId,
           label: attribute.definition?.name || attribute.definition?.code || attribute.attributeDefinitionId,
