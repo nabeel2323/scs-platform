@@ -559,9 +559,24 @@ export class AdminController {
   async adminUpdateVariant(
     @Param('productId', ParseUUIDPipe) productId: string,
     @Param('variantId', ParseUUIDPipe) variantId: string,
-    @Body() input: Partial<CreateVariantInput> & { updatedAt?: string },
+    @Body() input: Partial<CreateVariantInput> & {
+      updatedAt?: string;
+      attributeValues?: AttributeValueInput[];
+    },
   ) {
-    const { updatedAt: clientUpdatedAt, ...rest } = input;
+    const { updatedAt: clientUpdatedAt, attributeValues, ...rest } = input;
+    if (attributeValues !== undefined) {
+      if (!clientUpdatedAt) {
+        throw new BadRequestException('A valid updatedAt timestamp is required for atomic variant edits');
+      }
+      return this.adminService.adminUpdateVariantWithAttributes(
+        productId,
+        variantId,
+        rest,
+        clientUpdatedAt,
+        attributeValues,
+      );
+    }
     return this.adminService.adminUpdateVariant(productId, variantId, rest, clientUpdatedAt);
   }
 
