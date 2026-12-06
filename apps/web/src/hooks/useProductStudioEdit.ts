@@ -471,14 +471,20 @@ export function useProductStudioEdit(productId: string) {
         isActive: boolean;
       }>,
       variantUpdatedAt: string,
+      attrs: Record<string, string>,
     ): Promise<boolean> => {
       if (!state?.productId) return false;
       try {
+        const attributeValues = Object.entries(attrs)
+          .filter(([, value]) => value !== '')
+          .map(([attributeDefinitionId, value]) => ({ attributeDefinitionId, value }));
         const updated = await updateVariant(state.productId, variantId, {
           ...updates,
           updatedAt: variantUpdatedAt,
-        } as any);
+          attributeValues,
+        });
         setExistingVariants((prev) => prev.map((variant) => variant.id === variantId ? { ...variant, ...updated } : variant));
+        setVariantAttributeValues((prev) => ({ ...prev, [variantId]: attrs }));
         return true;
       } catch (e: unknown) {
         const err = e as { status?: number; currentUpdatedAt?: string };
