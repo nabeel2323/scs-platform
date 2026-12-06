@@ -37,6 +37,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { DatabaseService } from '../../common/database/database.service';
 import { CatalogImportService } from '../../modules/catalog-import/catalog-import.service';
+import { CatalogTaxonomyService } from '../../modules/catalog/catalog.taxonomy.service';
 import { OutboxDispatcher } from '../../common/outbox/outbox-dispatcher.service';
 import { seedPlatformRbac } from '../../../infra/drizzle/seed-pg';
 import * as fs from 'node:fs';
@@ -1092,6 +1093,75 @@ describe('P8 — Import/Export Production Hardening (PostgreSQL)', () => {
 
     const finalState = await pool.query('SELECT status FROM catalog_imports WHERE id = $1', [importId]);
     expect(finalState.rows[0]?.status).toBe('COMPLETED');
+  });
+
+  it('CATA-011: commits variant scalar and typed attribute edits atomically with optimistic locking', async () => {
+    const productId = randomUUID();
+    const variantId = randomUUID();
+    const attributeId = randomUUID();
+    await pool.query(
+      `INSERT INTO products (id, store_id, slug, title, status) VALUES ($1, $2, $3, 'Atomic edit', 'DRAFT')`,
+      [productId, storeA, `atomic-edit-${randomUUID().slice(0, 8)}`],
+    );
+    await pool.query(
+      `INSERT INTO product_variants (id, product_id, sku) VALUES ($1, $2, 'ATOMIC-OLD')`,
+      [variantId, productId],
+    );
+    await pool.query(
+      `INSERT INTO attribute_definitions (id, code, name, type, scope) VALUES ($1, $2, 'Color', 'TEXT', 'VARIANT')`,
+      [attributeId, `atomic-color-${randomUUID().slice(0, 8)}`],
+    );
+    const before = await pool.query(
+      'SELECT updated_at FROM product_variants WHERE id = $1',
+      [variantId],
+    );
+    const initialUpdatedAt = new Date(before.rows[0].updated_at).toISOString();
+    const taxonomy = new CatalogTaxonomyService(database);
+
+    const saved = await taxonomy.updateVariantWithAttributes(
+      productId,
+      variantId,
+      { sku: 'ATOMIC-NEW', title: 'Navy variant', isActive: false },
+      initialUpdatedAt,
+      [{ attributeDefinitionId: attributeId, value: 'navy' }],
+    );
+    expect(saved.variant.sku).toBe('ATOMIC-NEW');
+    expect(saved.variant.title).toBe('Navy variant');
+    expect(saved.variant.isActive).toBe(false);
+    expect(saved.attributes).toHaveLength(1);
+    expect(saved.attributes[0]?.valueText).toBe('navy');
+
+    await expect(taxonomy.updateVariantWithAttributes(
+      productId,
+      variantId,
+      { sku: 'MUST-ROLL-BACK' },
+      new Date(saved.variant.updatedAt).toISOString(),
+      [{ attributeDefinitionId: randomUUID(), value: 'invalid' }],
+    )).rejects.toThrow('VARIANT-scope');
+
+    const persisted = await pool.query(
+      `SELECT pv.sku, pv.title, pv.is_active, vav.value_text
+       FROM product_variants pv
+       LEFT JOIN variant_attribute_values vav ON vav.variant_id = pv.id
+       WHERE pv.id = $1`,
+      [variantId],
+    );
+    expect(persisted.rows[0]).toMatchObject({
+      sku: 'ATOMIC-NEW',
+      title: 'Navy variant',
+      is_active: false,
+      value_text: 'navy',
+    });
+
+    await expect(taxonomy.updateVariantWithAttributes(
+      productId,
+      variantId,
+      { sku: 'STALE-WRITE' },
+      initialUpdatedAt,
+      [{ attributeDefinitionId: attributeId, value: 'red' }],
+    )).rejects.toThrow('CONFLICT');
+    const afterStale = await pool.query('SELECT sku FROM product_variants WHERE id = $1', [variantId]);
+    expect(afterStale.rows[0]?.sku).toBe('ATOMIC-NEW');
   });
 
 });
