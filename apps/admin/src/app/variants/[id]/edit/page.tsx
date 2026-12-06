@@ -71,7 +71,6 @@ export default function VariantEditPage() {
     setError('');
     try {
       const data = await adminRequest<AdminRecord>(`admin/variants/${encodeURIComponent(variantId)}`);
-      setVariant(data);
       const formData: VariantForm = {
         sku: (data['sku'] as string) || '',
         title: (data['title'] as string) || '',
@@ -93,6 +92,7 @@ export default function VariantEditPage() {
       const attrs = attrData.map(a => ({ attributeDefinitionId: a.attributeDefinitionId, value: a.value }));
       setAttrValues(attrs);
       setInitialAttrValues(attrs);
+      setVariant(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load variant');
     } finally {
