@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-const { adminRequest, push } = vi.hoisted(() => ({
+const { adminRequest, fetchProductTypeSchema, push } = vi.hoisted(() => ({
   adminRequest: vi.fn(),
+  fetchProductTypeSchema: vi.fn(),
   push: vi.fn(),
 }));
 
@@ -15,6 +16,7 @@ vi.mock('next/link', () => ({
 }));
 vi.mock('../lib/api', () => ({
   adminRequest: (...args: unknown[]) => adminRequest(...args),
+  fetchProductTypeSchema: (...args: unknown[]) => fetchProductTypeSchema(...args),
   AdminApiError: class AdminApiError extends Error {
     status = 500;
     body = {};
@@ -30,6 +32,7 @@ describe('Admin variant editor hydration safety', () => {
   beforeEach(() => {
     adminRequest.mockReset();
     push.mockReset();
+    fetchProductTypeSchema.mockReset();
   });
 
   afterEach(() => cleanup());
@@ -47,6 +50,7 @@ describe('Admin variant editor hydration safety', () => {
         weightGrams: 250,
         updatedAt: '2026-12-06T00:00:00.000Z',
       })
+      .mockResolvedValueOnce({ productTypeId: 'type-1' })
       .mockRejectedValueOnce(new Error('Attribute service unavailable'));
 
     render(<VariantEditPage />);
@@ -55,4 +59,54 @@ describe('Admin variant editor hydration safety', () => {
     expect(screen.queryByRole('button', { name: 'Save Changes' })).toBeNull();
     expect(screen.queryByLabelText('SKU')).toBeNull();
   });
+
+  it('renders typed variant attributes and preserves them after a partial save', async () => {
+    adminRequest
+      .mockResolvedValueOnce({
+        id: 'variant-1',
+        productId: 'product-1',
+        sku: 'SKU-001',
+        title: 'Blue Large',
+        titleAr: null,
+        barcode: null,
+        unit: 'PCS',
+        weightGrams: 250,
+        updatedAt: '2026-12-06T00:00:00.000Z',
+      })
+      .mockResolvedValueOnce({ productTypeId: 'type-1' })
+      .mockResolvedValueOnce([{ attributeDefinitionId: 'color-id', value: 'blue' }])
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error('Attribute write failed'))
+      .mockResolvedValueOnce({
+        id: 'variant-1',
+        productId: 'product-1',
+        sku: 'SKU-001',
+        title: 'Blue Large',
+        titleAr: null,
+        barcode: null,
+        unit: 'PCS',
+        weightGrams: 250,
+        updatedAt: '2026-12-06T00:01:00.000Z',
+      });
+    fetchProductTypeSchema.mockResolvedValue({
+      attributes: [{
+        attributeDefinitionId: 'color-id',
+        isRequired: false,
+        definition: { id: 'color-id', code: 'color', name: 'Color', type: 'SELECT', scope: 'VARIANT' },
+        options: [{ id: 'blue', value: 'blue', label: 'Blue' }, { id: 'navy', value: 'navy', label: 'Navy' }],
+      }],
+    });
+
+    render(<VariantEditPage />);
+
+    const color = await screen.findByLabelText('Color');
+    expect((color as HTMLSelectElement).value).toBe('blue');
+    fireEvent.change(color, { target: { value: 'navy' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(await screen.findByText(/Variant details were saved, but typed attributes were not/)).toBeTruthy();
+    expect((screen.getByLabelText('Color') as HTMLSelectElement).value).toBe('navy');
+    expect((screen.getByRole('button', { name: 'Save Changes' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
 });
