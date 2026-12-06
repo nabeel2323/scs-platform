@@ -441,6 +441,22 @@ export function useProductStudioEdit(productId: string) {
     }
   }, [state, productId]);
 
+  // Create a variant from the merchant Product Studio editor.
+  const handleCreateVariant = useCallback(
+    async (input: { sku: string; title?: string; titleAr?: string; barcode?: string; unit?: string; weightGrams?: number; isActive?: boolean }): Promise<ProductVariant | null> => {
+      if (!state?.productId) return null;
+      try {
+        const created = await createVariant(state.productId, input);
+        setExistingVariants((prev) => [...prev, created]);
+        return created;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : 'Variant creation failed');
+        return null;
+      }
+    },
+    [state?.productId],
+  );
+
   // Save variant updates
   const handleSaveVariant = useCallback(
     async (
@@ -660,6 +676,7 @@ export function useProductStudioEdit(productId: string) {
     goNext,
     goPrev,
     handleSaveProduct,
+    handleCreateVariant,
     handleSaveVariant,
     handleSaveVariantAttributes,
     handleAddMedia,
