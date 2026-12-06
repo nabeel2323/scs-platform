@@ -13,6 +13,7 @@ export interface DatabaseCliTargetPolicy {
   catalogProfile?: 'production' | 'demo';
   elevatedMigrationApproval?: string;
   sharedStagingCredential?: boolean;
+  sharedRbacSeedApproval?: string;
 }
 
 type QueryClient = Pick<PoolClient, 'query'>;
@@ -144,6 +145,9 @@ export function resolveDatabaseCliTarget(
     }
     expectedDatabase = required(env, 'SCS_STAGING_SHARED_DATABASE');
     expectedRole = required(env, 'SCS_STAGING_SHARED_DATABASE_ROLE');
+    if (expectedDatabase !== 'postgres' || expectedRole !== 'postgres') {
+      throw new Error('Shared staging compatibility is pinned to the confirmed postgres database and role.');
+    }
     const approval = required(env, 'SCS_STAGING_SHARED_DATABASE_APPROVAL');
     if (approval !== 'I_APPROVE_STAGING_SHARED_DATABASE:' + expectedDatabase + ':' + expectedRole) {
       throw new Error('SCS_STAGING_SHARED_DATABASE_APPROVAL must exactly name the approved staging database and role.');
@@ -196,6 +200,7 @@ export function resolveDatabaseCliTarget(
     catalogProfile,
     elevatedMigrationApproval: env['SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL']?.trim(),
     sharedStagingCredential,
+    sharedRbacSeedApproval: env['SCS_STAGING_SHARED_RBAC_SEED_APPROVAL']?.trim(),
   };
 }
 
@@ -396,7 +401,14 @@ export async function assertConnectedDatabaseCliTarget(
   }
 
   if (policy.environment === 'staging' && policy.purpose === 'rbac-seed') {
-    if (policy.sharedStagingCredential) return;
+    if (policy.sharedStagingCredential) {
+      const expectedApproval = 'I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres';
+      if (policy.expectedDatabase !== 'postgres' || policy.expectedRole !== 'postgres' ||
+          policy.sharedRbacSeedApproval !== expectedApproval) {
+        throw new Error('Shared staging RBAC seed requires the exact postgres target and explicit elevated-seed approval.');
+      }
+      return;
+    }
     const unsafe: string[] = [];
     if (identity.is_superuser) unsafe.push('superuser');
     if (identity.bypass_rls) unsafe.push('BYPASSRLS');
