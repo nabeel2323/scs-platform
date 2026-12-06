@@ -35,6 +35,7 @@ export default function ProductStudioEditPage() {
     handleRemoveMedia,
     handleReorderMedia,
     variantAttributeValues,
+    handleCreateVariant,
     handleSaveVariant,
     handleSaveVariantAttributes,
     goNext, goPrev,
@@ -318,6 +319,7 @@ export default function ProductStudioEditPage() {
             variantAttributeValues={variantAttributeValues}
             onSaveVariant={handleSaveVariant}
             onSaveVariantAttributes={handleSaveVariantAttributes}
+            onCreateVariant={handleCreateVariant}
           />
         )}
 
