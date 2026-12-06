@@ -126,6 +126,7 @@ export default function VariantEditPage() {
     setSuccessMsg('');
     setConflict(null);
 
+    let scalarSaveCompleted = false;
     try {
       // Update variant scalar fields
       const payload: Record<string, unknown> = {
@@ -147,6 +148,8 @@ export default function VariantEditPage() {
         }
       );
 
+      scalarSaveCompleted = true;
+
       // Update typed attributes if changed
       if (JSON.stringify(attrValues) !== JSON.stringify(initialAttrValues)) {
         await adminRequest(
@@ -166,6 +169,25 @@ export default function VariantEditPage() {
     } catch (err) {
       if (err instanceof AdminApiError && err.status === 409) {
         setConflict({ currentUpdatedAt: err.body['currentUpdatedAt'] as string });
+      } else if (scalarSaveCompleted) {
+        // The scalar PATCH committed but the separate attribute PUT failed.
+        // Refresh only the server version and scalar baseline while preserving
+        // the user's unsaved typed-attribute edits for a safe retry.
+        try {
+          const latest = await adminRequest<AdminRecord>(`admin/variants/${encodeURIComponent(variantId)}`);
+          setVariant(latest);
+          setInitialForm({
+            sku: (latest['sku'] as string) || '',
+            title: (latest['title'] as string) || '',
+            titleAr: (latest['titleAr'] as string) || '',
+            barcode: (latest['barcode'] as string) || '',
+            unit: (latest['unit'] as string) || 'PCS',
+            weightGrams: latest['weightGrams'] != null ? String(latest['weightGrams']) : '',
+          });
+          setError('Variant details were saved, but typed attributes were not. Your attribute edits are still available; retry Save Changes to persist them.');
+        } catch {
+          setError('Variant details were saved, but typed attributes were not. The latest version could not be refreshed; reload before retrying to avoid a version conflict.');
+        }
       } else {
         setError(err instanceof Error ? err.message : 'Failed to save variant');
       }
