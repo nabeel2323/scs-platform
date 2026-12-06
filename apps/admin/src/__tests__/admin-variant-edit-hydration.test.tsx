@@ -42,6 +42,7 @@ describe('Admin variant editor hydration safety', () => {
       .mockResolvedValueOnce({
         id: 'variant-1',
         productId: 'product-1',
+        productTypeId: 'type-1',
         sku: 'SKU-001',
         title: 'Blue Large',
         titleAr: null,
@@ -50,7 +51,6 @@ describe('Admin variant editor hydration safety', () => {
         weightGrams: 250,
         updatedAt: '2026-12-06T00:00:00.000Z',
       })
-      .mockResolvedValueOnce({ productTypeId: 'type-1' })
       .mockRejectedValueOnce(new Error('Attribute service unavailable'));
 
     render(<VariantEditPage />);
