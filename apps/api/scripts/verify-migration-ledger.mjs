@@ -25,7 +25,7 @@ function fail(message, exitCode = 2) {
 }
 
 
-async function assertStagingLedgerIdentity(client, expectedDatabase, expectedRole) {
+async function assertStagingLedgerIdentity(client, expectedDatabase, expectedRole, sharedCredential = false) {
   const result = await client.query(`
     SELECT
       session_user::text AS session_user,
@@ -66,11 +66,13 @@ async function assertStagingLedgerIdentity(client, expectedDatabase, expectedRol
   }
   const unsafe = [];
   if (identity.session_user !== identity.current_user) unsafe.push('session/effective role mismatch');
-  if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
-  if (identity.session_role_bypassrls || identity.effective_role_bypassrls) unsafe.push('BYPASSRLS');
-  if (identity.session_role_createrole || identity.effective_role_createrole) unsafe.push('CREATEROLE');
-  if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
-  if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
+  if (!sharedCredential) {
+    if (identity.session_role_superuser || identity.effective_role_superuser) unsafe.push('superuser');
+    if (identity.session_role_bypassrls || identity.effective_role_bypassrls) unsafe.push('BYPASSRLS');
+    if (identity.session_role_createrole || identity.effective_role_createrole) unsafe.push('CREATEROLE');
+    if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
+    if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
+  }
   if (identity.ssl !== true) unsafe.push('TLS disabled or unverified');
   if (unsafe.length) fail('Read-only staging audit role is unsafe: ' + unsafe.join(', ') + '.');
 }
@@ -93,25 +95,27 @@ function validatePreConnectConfiguration(connectionString) {
   if (!environment) fail('SCS_ENVIRONMENT must be explicitly set to staging or test.');
 
   if (environment === 'staging') {
-    const expectedDatabase = process.env['SCS_STAGING_READ_ONLY_AUDIT_DATABASE']?.trim();
-    if (!expectedDatabase) {
-      fail('SCS_STAGING_READ_ONLY_AUDIT_DATABASE must name the exact target database.');
-    }
-    const expectedRole = process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE']?.trim();
-    if (!expectedRole) {
-      fail('SCS_STAGING_READ_ONLY_AUDIT_ROLE must name the exact read-only database role.');
-    }
-    if (
-      process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'] !==
-      'I_APPROVE_STAGING_READ_ONLY_AUDIT:' + expectedDatabase
-    ) {
-      fail('SCS_STAGING_READ_ONLY_AUDIT_APPROVAL must match the exact target database.');
-    }
+    const sharedCredential = process.env['SCS_STAGING_SHARED_DATABASE_MODE'] === 'true';
+    const expectedDatabase = sharedCredential
+      ? process.env['SCS_STAGING_SHARED_DATABASE']?.trim()
+      : process.env['SCS_STAGING_READ_ONLY_AUDIT_DATABASE']?.trim();
+    const expectedRole = sharedCredential
+      ? process.env['SCS_STAGING_SHARED_DATABASE_ROLE']?.trim()
+      : process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE']?.trim();
+    if (!expectedDatabase) fail('The exact staging audit database must be configured.');
+    if (!expectedRole) fail('The exact staging audit database role must be configured.');
+    const approval = sharedCredential
+      ? process.env['SCS_STAGING_SHARED_DATABASE_APPROVAL']
+      : process.env['SCS_STAGING_READ_ONLY_AUDIT_APPROVAL'];
+    const expectedApproval = sharedCredential
+      ? 'I_APPROVE_STAGING_SHARED_DATABASE:' + expectedDatabase + ':' + expectedRole
+      : 'I_APPROVE_STAGING_READ_ONLY_AUDIT:' + expectedDatabase;
+    if (approval !== expectedApproval) fail('Staging audit approval does not match the exact target database and role.');
     const caFile = process.env['PGSSLROOTCERT'];
     if (!caFile || !fs.existsSync(caFile) || !fs.readFileSync(caFile, 'utf8').trim()) {
       fail('PGSSLROOTCERT must point to a non-empty verified CA certificate for staging.');
     }
-    return { environment, expectedDatabase, expectedRole };
+    return { environment, expectedDatabase, expectedRole, sharedCredential };
   }
 
   if (environment === 'test') {
@@ -168,7 +172,7 @@ async function main() {
     transactionOpen = true;
 
     if (target.environment === 'staging') {
-      await assertStagingLedgerIdentity(client, target.expectedDatabase, target.expectedRole);
+      await assertStagingLedgerIdentity(client, target.expectedDatabase, target.expectedRole, target.sharedCredential);
       await setLedgerAuditActor(client, 'audit-cli:migration-ledger-verifier');
     } else {
       const identity = await client.query(
