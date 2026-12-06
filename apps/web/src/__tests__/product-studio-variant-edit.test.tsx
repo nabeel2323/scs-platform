@@ -77,7 +77,7 @@ describe('Product Studio merchant variant editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save variant' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Variant details were saved, but attributes were not');
+    expect((await screen.findByRole('alert')).textContent).toContain('Variant details were saved, but attributes were not');
     expect(screen.getByRole('button', { name: 'Save variant' })).toBeTruthy();
   });
 });
