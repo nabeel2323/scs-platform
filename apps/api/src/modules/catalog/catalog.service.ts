@@ -2591,6 +2591,7 @@ export class CatalogService {
     input: Partial<CreateVariantInput>,
     clientUpdatedAt: string,
     values: import('./catalog.taxonomy.service').AttributeValueInput[],
+    actorType: 'ADMIN' | 'MERCHANT' = 'ADMIN',
   ) {
     if (input['attributes'] !== undefined) {
       throw new BadRequestException(
@@ -2613,7 +2614,7 @@ export class CatalogService {
       values,
     );
     await this.audit.record({
-      actorType: 'ADMIN',
+      actorType,
       action: 'variant.updated',
       resource: 'variant',
       resourceId: variantId,
