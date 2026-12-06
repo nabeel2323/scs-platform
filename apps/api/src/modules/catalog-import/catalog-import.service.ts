@@ -3,6 +3,7 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { DatabaseService } from '../../common/database/database.service';
@@ -12,7 +13,7 @@ import { catalogImports, catalogImportErrors } from './catalog-import.schema';
 import { brands, categories, products, productVariants, productSources } from '../catalog/catalog.schema';
 import { attributeDefinitions, attributeOptions, productTypes } from '../catalog/catalog.taxonomy.schema';
 import ExcelJS from 'exceljs';
-import { eq, isNull, desc } from 'drizzle-orm';
+import { and, eq, isNull, desc } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { ExcelParserService, type ParsedWorkbook } from './excel-parser.service';
 import { ExcelValidatorService, type ExistingDataSnapshot, type ImportError } from './excel-validator.service';
@@ -223,13 +224,14 @@ export class CatalogImportService {
 
     await this.withUserActor(caller, async () => {
       await this.db.db.update(catalogImports).set({
-        status: hardErrors.length > 0 ? 'READY' : 'READY',
+        status: 'READY',
         totalRows,
         errorCount: hardErrors.length,
         warningCount: errors.length - hardErrors.length,
         stats: {
           summary: plan.summary,
           sheets: [...workbook.sheets.keys()],
+          previewPublishability,
         } as any,
         updatedAt: new Date(),
       }).where(eq(catalogImports.id, importId));
@@ -251,11 +253,7 @@ export class CatalogImportService {
     overrides?: Record<string, Record<string, Record<string, string>>>,
   ): Promise<ImportExecutionResult> {
     this.assertCaller(caller);
-    const cached = this.planCache.get(importId);
-    if (!cached) {
-      throw new BadRequestException('No validated plan found. Please validate the import first.');
-    }
-
+    const cached = await this.loadPlanSnapshot(importId, caller);
     const { plan, refs } = cached;
 
     // Apply interactive corrections (if any) before executing
@@ -270,13 +268,19 @@ export class CatalogImportService {
       this.logger.log(`Applied ${applied} override(s) to import ${importId}`);
     }
 
-    await this.updateStatus(importId, 'IMPORTING', caller);
-    await this.withUserActor(caller, async () => {
-      await this.db.db.update(catalogImports).set({
+    // Claim execution with a single conditional transition. Two API instances
+    // racing on the same READY import cannot both enter the executor.
+    const claimed = await this.withUserActor(caller, async () =>
+      this.db.db.update(catalogImports).set({
+        status: 'IMPORTING',
         startedAt: new Date(),
         updatedAt: new Date(),
-      }).where(eq(catalogImports.id, importId));
-    });
+      }).where(and(eq(catalogImports.id, importId), eq(catalogImports.status, 'READY')))
+        .returning({ id: catalogImports.id }),
+    );
+    if (claimed.length === 0) {
+      throw new ConflictException('Import is not READY or is already being executed');
+    }
 
     try {
       const result = await this.executor.execute(plan, refs, caller);
@@ -442,11 +446,9 @@ export class CatalogImportService {
     return job;
   }
 
-  async getPreview(importId: string) {
-    const cached = this.planCache.get(importId);
-    if (!cached) {
-      throw new NotFoundException('No preview available. Please validate the import first.');
-    }
+  async getPreview(importId: string, caller: CatalogImportCaller) {
+    this.assertCaller(caller);
+    const cached = await this.loadPlanSnapshot(importId, caller);
     return {
       plan: cached.plan,
       errors: cached.errors,
@@ -531,6 +533,66 @@ export class CatalogImportService {
   }
 
   // ── Helpers ────────────────────────────────────────────────────
+
+  /**
+   * Rehydrate the executable plan from JSONB when this request lands on a
+   * different API instance or the process-local cache has been lost.
+   */
+  private async loadPlanSnapshot(
+    importId: string,
+    caller: CatalogImportCaller,
+  ): Promise<{ plan: ImportPlan; refs: ResolvedReferences; errors: ImportError[]; previewPublishability?: PreviewPublishability }> {
+    const cached = this.planCache.get(importId);
+    if (cached) return cached;
+
+    const { job, errorRows } = await this.withUserActor(caller, async () => ({
+      job: await this.getJobOrThrow(importId),
+      errorRows: await this.db.db.select().from(catalogImportErrors)
+        .where(eq(catalogImportErrors.importId, importId))
+        .orderBy(catalogImportErrors.rowNumber),
+    }));
+    if (!job.planSnapshot || !job.refsSnapshot) {
+      throw new BadRequestException('No durable validated plan is available. Validate the import again.');
+    }
+
+    const rawRefs = job.refsSnapshot as Record<string, unknown>;
+    const toMap = (key: string) => new Map(
+      Object.entries((rawRefs[key] || {}) as Record<string, string>),
+    );
+    const rawOptions = (rawRefs['attributeOptions'] || {}) as Record<string, Record<string, string>>;
+    const refs: ResolvedReferences = {
+      brandIds: toMap('brandIds'),
+      categoryIds: toMap('categoryIds'),
+      attributeGroupIds: toMap('attributeGroupIds'),
+      attributeIds: toMap('attributeIds'),
+      attributeOptions: new Map(Object.entries(rawOptions).map(([code, values]) => [code, new Map(Object.entries(values))])),
+      productTypeIds: toMap('productTypeIds'),
+      productIds: toMap('productIds'),
+      variantIds: toMap('variantIds'),
+      attributeTypes: toMap('attributeTypes'),
+    };
+    const errors: ImportError[] = errorRows.map((row) => ({
+      sheet: row.sheet || '',
+      rowNumber: row.rowNumber || 0,
+      entityType: row.entityType || '',
+      externalKey: row.externalKey,
+      field: row.field,
+      errorCode: row.errorCode || '',
+      errorMessage: row.errorMessage || '',
+      rawValue: row.rawValue,
+      suggestedFix: row.suggestedFix,
+      severity: row.severity as ImportError['severity'],
+    }));
+    const stats = (job.stats || {}) as Record<string, unknown>;
+    const restored = {
+      plan: job.planSnapshot as ImportPlan,
+      refs,
+      errors,
+      previewPublishability: stats['previewPublishability'] as PreviewPublishability | undefined,
+    };
+    this.planCache.set(importId, restored);
+    return restored;
+  }
 
   private async getJobOrThrow(importId: string) {
     const rows = await this.db.db.select().from(catalogImports).where(eq(catalogImports.id, importId)).limit(1);
