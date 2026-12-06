@@ -39,7 +39,13 @@ export default function StepVariants({ state, setState, existingVariants = [], o
       weightGrams: variant.weightGrams == null ? '' : String(variant.weightGrams),
       isActive: variant.isActive,
     });
-    setAttributeDraft({ ...(variantAttributeValues[variant.id] || {}) });
+    const currentValues = variantAttributeValues[variant.id] || {};
+    const schemaAttrs = state.productTypeSchema?.attributes || [];
+    setAttributeDraft(Object.fromEntries(
+      schemaAttrs
+        .filter((attr) => attr.definition?.scope === 'VARIANT')
+        .map((attr) => [attr.attributeDefinitionId, currentValues[attr.attributeDefinitionId] || '']),
+    ));
     setEditError('');
   };
 
@@ -50,8 +56,8 @@ export default function StepVariants({ state, setState, existingVariants = [], o
     const schemaAttrs = state.productTypeSchema?.attributes || [];
     setAttributeDraft(Object.fromEntries(
       schemaAttrs
-        .filter((attr: any) => attr.definition?.scope === 'VARIANT')
-        .map((attr: any) => [attr.attributeDefinitionId, '']),
+        .filter((attr) => attr.definition?.scope === 'VARIANT')
+        .map((attr) => [attr.attributeDefinitionId, '']),
     ));
     setEditError('');
   };
@@ -152,11 +158,14 @@ export default function StepVariants({ state, setState, existingVariants = [], o
             <label>Barcode<input value={draft.barcode} onChange={e => setDraft({ ...draft, barcode: e.target.value })} /></label>
             <label>Unit<input value={draft.unit} onChange={e => setDraft({ ...draft, unit: e.target.value })} /></label>
             <label>Weight (grams)<input type="number" min="0.01" step="any" value={draft.weightGrams} onChange={e => setDraft({ ...draft, weightGrams: e.target.value })} /></label>
-            {Object.entries(attributeDraft).map(([attributeId, value]) => (
-              <label key={attributeId}>Attribute {attributeId}
-                <input value={value} onChange={e => setAttributeDraft(prev => ({ ...prev, [attributeId]: e.target.value }))} />
-              </label>
-            ))}
+            {Object.entries(attributeDraft).map(([attributeId, value]) => {
+              const definition = state.productTypeSchema?.attributes.find((attr) => attr.attributeDefinitionId === attributeId)?.definition;
+              return (
+                <label key={attributeId}>{definition?.name || definition?.code || `Attribute ${attributeId}`}
+                  <input value={value} onChange={e => setAttributeDraft(prev => ({ ...prev, [attributeId]: e.target.value }))} />
+                </label>
+              );
+            })}
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" disabled={saving} onClick={saveCreate}>{saving ? 'Saving…' : 'Create variant'}</button>
               <button type="button" disabled={saving} onClick={() => { setCreating(false); setDraft(null); setEditError(''); }}>Cancel</button>
@@ -183,11 +192,14 @@ export default function StepVariants({ state, setState, existingVariants = [], o
                       <input type="checkbox" checked={draft.isActive} onChange={e => setDraft({ ...draft, isActive: e.target.checked })} />
                       Active
                     </label>
-                    {Object.entries(attributeDraft).map(([attributeId, value]) => (
-                      <label key={attributeId}>Attribute {attributeId}
-                        <input value={value} onChange={e => setAttributeDraft(prev => ({ ...prev, [attributeId]: e.target.value }))} />
-                      </label>
-                    ))}
+                    {Object.entries(attributeDraft).map(([attributeId, value]) => {
+                      const definition = state.productTypeSchema?.attributes.find((attr) => attr.attributeDefinitionId === attributeId)?.definition;
+                      return (
+                        <label key={attributeId}>{definition?.name || definition?.code || `Attribute ${attributeId}`}
+                          <input value={value} onChange={e => setAttributeDraft(prev => ({ ...prev, [attributeId]: e.target.value }))} />
+                        </label>
+                      );
+                    })}
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button type="button" disabled={saving} onClick={() => saveEdit(v)}>{saving ? 'Saving…' : 'Save variant'}</button>
                       <button type="button" disabled={saving} onClick={() => { setEditingId(null); setDraft(null); setEditError(''); }}>Cancel</button>
