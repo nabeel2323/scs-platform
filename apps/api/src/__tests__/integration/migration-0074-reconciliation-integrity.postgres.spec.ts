@@ -22,7 +22,7 @@ describe('Migration 0074 — reconciliation history integrity', () => {
   beforeAll(async () => {
     // This suite explicitly stops its container in afterAll; disabling Ryuk avoids
     // Reaper socket failures on hosted CI runners while retaining deterministic cleanup.
-    process.env.TESTCONTAINERS_RYUK_DISABLED ??= 'true';
+    process.env['TESTCONTAINERS_RYUK_DISABLED'] ??= 'true';
     container = await new PostgreSqlContainer('postgres:16-alpine').start();
     pool = new Pool({ connectionString: container.getConnectionUri() });
   }, 120_000);
