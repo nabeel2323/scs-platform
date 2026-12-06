@@ -253,7 +253,11 @@ export class CatalogImportService {
   ): Promise<ImportExecutionResult> {
     this.assertCaller(caller);
     const cached = await this.loadPlanSnapshot(importId, caller);
-    const { plan, refs } = cached;
+    // Never apply request-specific overrides to the instance-shared cache object.
+    // Concurrent requests on this API instance can receive the same cached plan;
+    // a request that later loses the READY claim must not mutate the winner's plan.
+    const plan: ImportPlan = structuredClone(cached.plan);
+    const refs: ResolvedReferences = structuredClone(cached.refs);
 
     // Apply interactive corrections (if any) before executing
     if (overrides && Object.keys(overrides).length > 0) {
