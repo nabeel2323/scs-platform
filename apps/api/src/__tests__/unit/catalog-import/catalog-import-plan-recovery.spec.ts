@@ -118,7 +118,7 @@ describe('CatalogImportService durable plan recovery', () => {
       .rejects.toThrow('No durable validated plan is available');
   });
   it('isolates request overrides when concurrent executions share one instance cache', async () => {
-    const sharedPlan = emptyPlan();
+    const sharedPlan: any = emptyPlan();
     sharedPlan.brands.push({
       entityType: 'brands',
       externalKey: 'brand',
