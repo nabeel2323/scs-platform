@@ -15,7 +15,7 @@ interface StepVariantsProps {
   editMode?: boolean;
   productId?: string;
   variantAttributeValues?: Record<string, Record<string, string>>;
-  onSaveVariant?: (variantId: string, updates: Partial<{ sku: string; title: string; titleAr: string; barcode: string; unit: string; weightGrams: number; isActive: boolean }>, updatedAt: string) => Promise<boolean>;
+  onSaveVariant?: (variantId: string, updates: Partial<{ sku: string; title: string; titleAr: string; barcode: string; unit: string; weightGrams: number; isActive: boolean }>, updatedAt: string, attrs: Record<string, string>) => Promise<boolean>;
   onSaveVariantAttributes?: (variantId: string, attrs: Record<string, string>) => Promise<boolean>;
   onCreateVariant?: (input: { sku: string; title?: string; titleAr?: string; barcode?: string; unit?: string; weightGrams?: number; isActive?: boolean }) => Promise<ProductVariant | null>;
 }
@@ -123,11 +123,9 @@ export default function StepVariants({ state, setState, existingVariants = [], o
         isActive: draft.isActive,
       };
       if (weight !== undefined) updates.weightGrams = weight;
-      const scalarSaved = await onSaveVariant(variant.id, updates, variant.updatedAt);
-      if (!scalarSaved) return;
-      const attributesSaved = await onSaveVariantAttributes(variant.id, attributeDraft);
-      if (!attributesSaved) {
-        setEditError('Variant details were saved, but attributes were not. Retry saving attributes; do not close this editor.');
+      const saved = await onSaveVariant(variant.id, updates, variant.updatedAt, attributeDraft);
+      if (!saved) {
+        setEditError('Variant details and typed attributes were not saved. Your changes remain here; retry after resolving the error.');
         return;
       }
       setEditingId(null);
