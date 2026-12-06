@@ -247,11 +247,12 @@ describe('Stale release detection helper (real script)', () => {
     const dispatchField = runHelper('m.ORDER_FIELD_DISPATCH') as string;
     expect(automatedField).toBe('runNumber');
     expect(dispatchField).toBe('databaseId');
-    expect(automatedBranch).toContain(`ORDER_FIELD='${automatedField}'`);
+    // GitHub CLI calls this JSON field `number`; the helper normalizes it to runNumber.
+    expect(automatedBranch).toContain("ORDER_FIELD='number'");
     expect(dispatchBranch).toContain(`ORDER_FIELD='${dispatchField}'`);
 
     // Both files select the same JSON fields, and neither uses wall-clock ordering.
-    expect(relRaw).toMatch(/--json databaseId,runNumber/);
+    expect(relRaw).toMatch(/--json databaseId,number/);
     expect(relRaw).not.toMatch(/select\(\.createdAt/);
     expect(relRaw).toMatch(/Allow current migration to complete/);
   });

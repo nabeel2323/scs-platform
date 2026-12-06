@@ -311,7 +311,7 @@ export function validateWorkflowStructure(repoRootIn) {
   );
   push(
     'stale-detection-automated-orders-by-run-number',
-    /ORDER_FIELD='runNumber'/.test(stalePaths.automated) &&
+    /ORDER_FIELD='number'/.test(stalePaths.automated) &&
       /COMPARISON_BASIS="\$CURRENT_RUN_NUMBER"/.test(stalePaths.automated),
     `automated branch: ${stalePaths.automated.trim().split('\n').join(' | ')}`,
   );

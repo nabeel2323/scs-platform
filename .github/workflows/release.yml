@@ -434,7 +434,7 @@ jobs:
               OUT=$(gh run list \
                 --workflow="$WF" \
                 --status=queued \
-                --json databaseId,runNumber \
+                --json databaseId,number \
                 --limit 10) || OUT=''
             fi
             if [ -z "$OUT" ]; then

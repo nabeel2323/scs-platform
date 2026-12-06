@@ -137,13 +137,14 @@ export function getQueuedRuns(workflowFile = CALLER_WORKFLOW_FILE, ghToken, bran
   const branchArg = branch ? ` --branch=${branch}` : '';
   try {
     const output = execSync(
-      `gh run list --workflow=${workflowFile}${branchArg} --status=queued --json databaseId,runNumber --limit 10`,
+      `gh run list --workflow=${workflowFile}${branchArg} --status=queued --json databaseId,number --limit 10`,
       {
         encoding: 'utf8',
         env: { ...process.env, GH_TOKEN: ghToken },
       },
     );
-    return JSON.parse(output);
+    // gh exposes the workflow-local run number as `number`; normalize it for helper fixtures.
+    return JSON.parse(output).map((run) => ({ databaseId: run.databaseId, runNumber: run.number }));
   } catch (error) {
     // Detection is informational: an unreadable run list must not block a release.
     console.error(`Failed to query queued runs: ${error.message}`);
