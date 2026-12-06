@@ -17,10 +17,12 @@ interface StepVariantsProps {
   variantAttributeValues?: Record<string, Record<string, string>>;
   onSaveVariant?: (variantId: string, updates: Partial<{ sku: string; title: string; titleAr: string; barcode: string; unit: string; weightGrams: number; isActive: boolean }>, updatedAt: string) => Promise<boolean>;
   onSaveVariantAttributes?: (variantId: string, attrs: Record<string, string>) => Promise<boolean>;
+  onCreateVariant?: (input: { sku: string; title?: string; titleAr?: string; barcode?: string; unit?: string; weightGrams?: number; isActive?: boolean }) => Promise<ProductVariant | null>;
 }
 
-export default function StepVariants({ state, setState, existingVariants = [], onLoadExistingVariants, editMode, variantAttributeValues = {}, onSaveVariant, onSaveVariantAttributes }: StepVariantsProps) {
+export default function StepVariants({ state, setState, existingVariants = [], onLoadExistingVariants, editMode, variantAttributeValues = {}, onSaveVariant, onSaveVariantAttributes, onCreateVariant }: StepVariantsProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<{ sku: string; title: string; titleAr: string; barcode: string; unit: string; weightGrams: string; isActive: boolean } | null>(null);
   const [attributeDraft, setAttributeDraft] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -39,6 +41,57 @@ export default function StepVariants({ state, setState, existingVariants = [], o
     });
     setAttributeDraft({ ...(variantAttributeValues[variant.id] || {}) });
     setEditError('');
+  };
+
+  const beginCreate = () => {
+    setCreating(true);
+    setEditingId(null);
+    setDraft({ sku: '', title: '', titleAr: '', barcode: '', unit: 'PCS', weightGrams: '', isActive: true });
+    const schemaAttrs = state.productTypeSchema?.attributes || [];
+    setAttributeDraft(Object.fromEntries(
+      schemaAttrs
+        .filter((attr: any) => attr.definition?.scope === 'VARIANT')
+        .map((attr: any) => [attr.attributeDefinitionId, '']),
+    ));
+    setEditError('');
+  };
+
+  const saveCreate = async () => {
+    if (!draft || !onCreateVariant || !onSaveVariantAttributes) return;
+    if (!draft.sku.trim()) {
+      setEditError('SKU is required.');
+      return;
+    }
+    const weight = draft.weightGrams.trim() === '' ? undefined : Number(draft.weightGrams);
+    if (weight !== undefined && (!Number.isFinite(weight) || weight <= 0)) {
+      setEditError('Weight must be a positive number.');
+      return;
+    }
+    setSaving(true);
+    setEditError('');
+    try {
+      const created = await onCreateVariant({
+        sku: draft.sku.trim(),
+        title: draft.title.trim() || undefined,
+        titleAr: draft.titleAr.trim() || undefined,
+        barcode: draft.barcode.trim() || undefined,
+        unit: draft.unit.trim() || 'PCS',
+        ...(weight !== undefined ? { weightGrams: weight } : {}),
+        isActive: draft.isActive,
+      });
+      if (!created) return;
+      const attrsSaved = await onSaveVariantAttributes(created.id, attributeDraft);
+      if (!attrsSaved) {
+        setEditError('Variant was created, but its typed attributes were not saved. Edit the new variant to retry.');
+        setCreating(false);
+        setDraft(null);
+        return;
+      }
+      setCreating(false);
+      setDraft(null);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const saveEdit = async (variant: ProductVariant) => {
@@ -87,8 +140,29 @@ export default function StepVariants({ state, setState, existingVariants = [], o
   // ── Edit mode: show existing variants with details ─────────────
   if (editMode) {
     return (
-      <StepCard title="Product Variants" subtitle={`This product has ${existingVariants.length} variant(s). Edit variant details and typed attributes here.`}>
+      <StepCard title="Product Variants" subtitle={`This product has ${existingVariants.length} variant(s). Create, edit and deactivate variants here.`}>
+        {onCreateVariant && <button type="button" onClick={beginCreate} disabled={creating || editingId !== null}>Add variant</button>}
         {editError && <div role="alert" style={{ padding: 10, background: '#fef2f2', color: '#991b1b', borderRadius: 6 }}>{editError}</div>}
+        {creating && draft && (
+          <div style={{ display: 'grid', gap: 8, padding: 12, border: '1px solid #e5ecf0', borderRadius: 8, background: '#fff' }}>
+            <strong>New variant</strong>
+            <label>SKU<input value={draft.sku} onChange={e => setDraft({ ...draft, sku: e.target.value })} /></label>
+            <label>Title<input value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></label>
+            <label>Arabic title<input value={draft.titleAr} onChange={e => setDraft({ ...draft, titleAr: e.target.value })} /></label>
+            <label>Barcode<input value={draft.barcode} onChange={e => setDraft({ ...draft, barcode: e.target.value })} /></label>
+            <label>Unit<input value={draft.unit} onChange={e => setDraft({ ...draft, unit: e.target.value })} /></label>
+            <label>Weight (grams)<input type="number" min="0.01" step="any" value={draft.weightGrams} onChange={e => setDraft({ ...draft, weightGrams: e.target.value })} /></label>
+            {Object.entries(attributeDraft).map(([attributeId, value]) => (
+              <label key={attributeId}>Attribute {attributeId}
+                <input value={value} onChange={e => setAttributeDraft(prev => ({ ...prev, [attributeId]: e.target.value }))} />
+              </label>
+            ))}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" disabled={saving} onClick={saveCreate}>{saving ? 'Saving…' : 'Create variant'}</button>
+              <button type="button" disabled={saving} onClick={() => { setCreating(false); setDraft(null); setEditError(''); }}>Cancel</button>
+            </div>
+          </div>
+        )}
         {existingVariants.length === 0 ? (
           <div style={{ padding: 16, background: '#f7f9fa', borderRadius: 6, textAlign: 'center', color: '#5b6b74' }}>
             This product has no variants yet.
