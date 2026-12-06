@@ -2276,3 +2276,10 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Release workflow validation now requires only the original three secrets plus existing RENDER_SERVICE_ID; no new database URL secrets or policy variables are required. The exact staging target approvals are explicit in the workflow.
 - No staging migration, RBAC seed, Render deployment, health check, or production mutation has been run by this branch. Await PR CI, review, merge, then verify the actual staging release sequence before claiming staging is updated.
 - The previous CI failure was configuration-validation-only: 10/10 application gates passed, while release validation failed because the newer workflow expected two additional database URL secrets and policy variables. This compatibility change addresses that mismatch without changing production.
+
+
+## PR #215 CI remediation — 6 December 2026
+- First PR CI run `47692535239`: Lint & Typecheck, Mobile, Boundary Lint (E6), Web/Admin tests and Migration Full Apply passed. Unit/Coverage and Integration failed on two test-harness compatibility issues; Build, Contract Spec/Codegen, Container Build/Smoke, k6 and staging release were skipped by dependency conditions.
+- Integration failure: existing verifier test asserts the legacy error identifier `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL`. The separate-principal path now retains that identifier; shared mode reports its own approval variable.
+- Unit failure: Vitest cannot redefine ESM namespace properties `fs.existsSync`/`readFileSync`. The test now uses the runner CA bundle path and no fs spies.
+- Fixes committed to PR #215. Re-run the exact PR-head CI and inspect both failing suites before merge. Do not merge until all mandatory gates pass.
