@@ -110,7 +110,9 @@ function validatePreConnectConfiguration(connectionString) {
     const expectedApproval = sharedCredential
       ? 'I_APPROVE_STAGING_SHARED_DATABASE:' + expectedDatabase + ':' + expectedRole
       : 'I_APPROVE_STAGING_READ_ONLY_AUDIT:' + expectedDatabase;
-    if (approval !== expectedApproval) fail('Staging audit approval does not match the exact target database and role.');
+    if (approval !== expectedApproval) fail(sharedCredential
+      ? 'SCS_STAGING_SHARED_DATABASE_APPROVAL must match the exact target database and role.'
+      : 'SCS_STAGING_READ_ONLY_AUDIT_APPROVAL must match the exact target database.');
     const caFile = process.env['PGSSLROOTCERT'];
     if (!caFile || !fs.existsSync(caFile) || !fs.readFileSync(caFile, 'utf8').trim()) {
       fail('PGSSLROOTCERT must point to a non-empty verified CA certificate for staging.');
