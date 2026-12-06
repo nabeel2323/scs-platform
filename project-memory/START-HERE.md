@@ -2283,3 +2283,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Integration failure: existing verifier test asserts the legacy error identifier `SCS_STAGING_READ_ONLY_AUDIT_APPROVAL`. The separate-principal path now retains that identifier; shared mode reports its own approval variable.
 - Unit failure: Vitest cannot redefine ESM namespace properties `fs.existsSync`/`readFileSync`. The test now uses the runner CA bundle path and no fs spies.
 - Fixes committed to PR #215. Re-run the exact PR-head CI and inspect both failing suites before merge. Do not merge until all mandatory gates pass.
+
+
+## PR #215 security tightening — 6 December 2026
+- PR CI run 47697269805 completed with all 10 mandatory application/build checks successful; k6 and staging release were skipped by PR workflow dependency conditions. No staging database operation or Render deployment occurred in that run.
+- Shared staging compatibility is now pinned inside the API CLI guard and ledger verifier to database `postgres` and role `postgres`; workflow-provided target variables cannot redirect the shared-mode path to another database or role.
+- RBAC seed in shared mode now requires a distinct explicit approval token `I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres`, in addition to the general shared-target approval. Unit coverage verifies target override rejection and missing seed-approval rejection.
+- The ledger verifier remains inside `BEGIN READ ONLY`, checks exact identity and TLS, and the shared exception only suppresses least-privilege role-flag/ownership checks for the pinned compatibility identity. This remains a staging-only elevated credential compromise, not a production pattern.
+- These hardening commits changed the PR head after run 47697269805. A fresh CI run is required; do not merge or trigger staging release until it passes. Production remains untouched.
