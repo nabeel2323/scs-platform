@@ -2551,6 +2551,7 @@ export class CatalogService {
           titleAr: input.titleAr || null,
           unit: input.unit || 'PCS',
           weightGrams: input.weightGrams != null ? String(input.weightGrams) : null,
+          isActive: input.isActive ?? true,
           dimensionsMm: input.dimensionsMm || {},
           images: input.images || [],
           updatedAt: new Date(),
