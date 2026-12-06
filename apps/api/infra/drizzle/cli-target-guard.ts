@@ -204,6 +204,32 @@ export function resolveDatabaseCliTarget(
   };
 }
 
+/**
+ * pg-connection-string parses SSL query parameters from DATABASE_URL and can
+ * override the explicit `ssl` object supplied to pg.Pool. Staging must
+ * always use the verified CA bundle configured by the release workflow, so
+ * remove URL-level SSL overrides before passing the URL to node-postgres.
+ */
+function stagingConnectionStringWithVerifiedTls(connectionString: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  for (const parameter of [
+    'sslmode',
+    'sslrootcert',
+    'sslcert',
+    'sslkey',
+    'sslpassword',
+    'sslcrl',
+  ]) {
+    parsed.searchParams.delete(parameter);
+  }
+  return parsed.toString();
+}
+
 export function databaseCliPoolOptions(
   connectionString: string,
   policy: DatabaseCliTargetPolicy,
@@ -214,7 +240,9 @@ export function databaseCliPoolOptions(
   ssl?: { ca: string; rejectUnauthorized: true };
 } {
   return {
-    connectionString,
+    connectionString: policy.environment === 'staging'
+      ? stagingConnectionStringWithVerifiedTls(connectionString)
+      : connectionString,
     connectionTimeoutMillis: 10_000,
     max: 1,
     ...(policy.environment === 'staging' && policy.caFile

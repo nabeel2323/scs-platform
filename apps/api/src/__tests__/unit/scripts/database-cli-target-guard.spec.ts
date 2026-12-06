@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertConnectedDatabaseCliTarget,
+  databaseCliPoolOptions,
   resolveDatabaseCliTarget,
   type DatabaseCliTargetPolicy,
 } from '../../../../infra/drizzle/cli-target-guard';
@@ -72,6 +73,27 @@ function clientWith(resultSets: unknown[][]) {
 }
 
 describe('purpose-specific database CLI target guard', () => {
+  it('forces the verified staging CA instead of allowing URL SSL parameters to override it', () => {
+    const policy: DatabaseCliTargetPolicy = {
+      purpose: 'migration',
+      environment: 'staging',
+      expectedDatabase: 'postgres',
+      expectedRole: 'postgres',
+      caFile: '/etc/ssl/certs/ca-certificates.crt',
+    };
+    const options = databaseCliPoolOptions(
+      'postgres://postgres:pw@db.example:5432/postgres?sslmode=disable&sslrootcert=%2Ftmp%2Funtrusted.pem&sslcert=%2Ftmp%2Fclient.pem&sslkey=%2Ftmp%2Fclient.key&application_name=scs-release',
+      policy,
+    );
+    const parsed = new URL(options.connectionString);
+    for (const parameter of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey']) {
+      expect(parsed.searchParams.has(parameter)).toBe(false);
+    }
+    expect(parsed.searchParams.get('application_name')).toBe('scs-release');
+    expect(options.ssl).toMatchObject({ rejectUnauthorized: true });
+    expect(options.ssl?.ca).toContain('BEGIN CERTIFICATE');
+  });
+
   it('requires an explicit environment before creating a connection pool', () => {
     expect(() =>
       resolveDatabaseCliTarget('migration', 'postgres://scs:pw@127.0.0.1:5432/scs_test', {}),
