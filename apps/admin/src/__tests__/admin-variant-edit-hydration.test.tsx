@@ -91,7 +91,7 @@ describe('Admin variant editor hydration safety', () => {
     fetchProductTypeSchema.mockResolvedValue({
       attributes: [{
         attributeDefinitionId: 'color-id',
-        isRequired: false,
+        required: false,
         definition: { id: 'color-id', code: 'color', name: 'Color', type: 'SELECT', scope: 'VARIANT' },
         options: [{ id: 'blue', value: 'blue', label: 'Blue' }, { id: 'navy', value: 'navy', label: 'Navy' }],
       }],
