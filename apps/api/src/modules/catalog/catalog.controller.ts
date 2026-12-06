@@ -599,15 +599,30 @@ export class CatalogController {
     @CurrentUser() user: JwtPayload,
     @Param('productId') productId: string,
     @Param('variantId') variantId: string,
-    @Body() input: Partial<CreateVariantInput> & { updatedAt?: string },
+    @Body() input: Partial<CreateVariantInput> & {
+      updatedAt?: string;
+      attributeValues?: AttributeValueInput[];
+    },
   ) {
     await assertProductEditableByMerchant(
       this.db,
       { sub: user.sub, role: user.role, activeOrg: user.activeOrg },
       productId,
     );
-    // PHASE 4 P1: Extract optimistic-locking timestamp from body before passing to service.
-    const { updatedAt: clientUpdatedAt, ...rest } = input;
+    const { updatedAt: clientUpdatedAt, attributeValues, ...rest } = input;
+    if (attributeValues !== undefined) {
+      if (!clientUpdatedAt) {
+        throw new BadRequestException('A valid updatedAt timestamp is required for atomic variant edits');
+      }
+      return this.catalogService.updateVariantWithAttributes(
+        productId,
+        variantId,
+        rest,
+        clientUpdatedAt,
+        attributeValues,
+        'MERCHANT',
+      );
+    }
     return this.catalogService.updateVariant(productId, variantId, rest, clientUpdatedAt);
   }
 
