@@ -2584,6 +2584,51 @@ export class CatalogService {
    * dedicated typed endpoint PUT /v1/products/:productId/variants/:variantId/attribute-values.
    * If a client sends `attributes` here, reject with a clear redirect.
    */
+  async updateVariantWithAttributes(
+    productId: string,
+    variantId: string,
+    input: Partial<CreateVariantInput>,
+    clientUpdatedAt: string,
+    values: import('./catalog.taxonomy.service').AttributeValueInput[],
+  ) {
+    if (input['attributes'] !== undefined) {
+      throw new BadRequestException(
+        'Use attributeValues for typed variant updates; legacy JSONB attributes are not supported.',
+      );
+    }
+    const result = await this.taxonomyService.updateVariantWithAttributes(
+      productId,
+      variantId,
+      {
+        sku: input.sku,
+        title: input.title,
+        titleAr: input.titleAr,
+        barcode: input.barcode,
+        unit: input.unit,
+        weightGrams: input.weightGrams,
+        isActive: input.isActive,
+      },
+      clientUpdatedAt,
+      values,
+    );
+    await this.audit.record({
+      actorType: 'ADMIN',
+      action: 'variant.updated',
+      resource: 'variant',
+      resourceId: variantId,
+      metadata: {
+        productId,
+        fields: [...Object.keys(input), 'typedAttributes'],
+        attributeCount: values.length,
+        atomic: true,
+      },
+    });
+    return {
+      ...this.coerceVariantNumeric(result.variant),
+      attributeValues: result.attributes,
+    };
+  }
+
   async updateVariant(
     productId: string,
     variantId: string,
