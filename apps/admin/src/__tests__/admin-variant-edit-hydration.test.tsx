@@ -92,6 +92,7 @@ describe('Admin variant editor hydration safety', () => {
       attributes: [{
         attributeDefinitionId: 'color-id',
         required: false,
+        scope: 'VARIANT',
         definition: { id: 'color-id', code: 'color', name: 'Color', type: 'SELECT', scope: 'VARIANT' },
         options: [{ id: 'blue', value: 'blue', label: 'Blue' }, { id: 'navy', value: 'navy', label: 'Navy' }],
       }],
