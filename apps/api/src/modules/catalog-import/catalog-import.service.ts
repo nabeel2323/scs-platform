@@ -693,9 +693,13 @@ export class CatalogImportService {
       brandIds: Object.fromEntries(refs.brandIds),
       attributeGroupIds: Object.fromEntries(refs.attributeGroupIds),
       attributeIds: Object.fromEntries(refs.attributeIds),
+      attributeOptions: Object.fromEntries(
+        [...refs.attributeOptions].map(([code, options]) => [code, Object.fromEntries(options)]),
+      ),
       productTypeIds: Object.fromEntries(refs.productTypeIds),
       productIds: Object.fromEntries(refs.productIds),
       variantIds: Object.fromEntries(refs.variantIds),
+      attributeTypes: Object.fromEntries(refs.attributeTypes),
     };
     await this.db.db.update(catalogImports).set({
       planSnapshot: plan as any,
