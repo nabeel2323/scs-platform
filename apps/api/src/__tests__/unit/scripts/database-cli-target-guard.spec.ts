@@ -1,3 +1,4 @@
+import * as fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertConnectedDatabaseCliTarget,
@@ -137,6 +138,61 @@ describe('purpose-specific database CLI target guard', () => {
     expect(() =>
       resolveDatabaseCliTarget('migration', 'postgres://user:pw@db.example/scs_stage', env),
     ).toThrow('exactly name');
+  });
+
+  it('supports the explicitly approved shared Supabase staging credential for migration and RBAC seed', async () => {
+    vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+    vi.spyOn(fs, 'readFileSync').mockReturnValue('test-ca' as any);
+    const env = {
+      SCS_ENVIRONMENT: 'staging',
+      SCS_STAGING_SHARED_DATABASE_MODE: 'true',
+      SCS_STAGING_SHARED_DATABASE: 'postgres',
+      SCS_STAGING_SHARED_DATABASE_ROLE: 'postgres',
+      SCS_STAGING_SHARED_DATABASE_APPROVAL: 'I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres',
+      SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL:
+        'I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres',
+      PGSSLROOTCERT: '/tmp/staging-ca.pem',
+    } as NodeJS.ProcessEnv;
+    const url = 'postgres://postgres:pw@db.example:5432/postgres';
+    const migration = resolveDatabaseCliTarget('migration', url, env);
+    expect(migration).toMatchObject({
+      environment: 'staging',
+      expectedDatabase: 'postgres',
+      expectedRole: 'postgres',
+      sharedStagingCredential: true,
+    });
+    const seed = resolveDatabaseCliTarget('rbac-seed', url, env);
+    expect(seed).toMatchObject({
+      purpose: 'rbac-seed',
+      expectedDatabase: 'postgres',
+      expectedRole: 'postgres',
+      sharedStagingCredential: true,
+    });
+    expect(() => resolveDatabaseCliTarget('catalog-seed', url, {
+      ...env,
+      CATALOG_SEED_PROFILE: 'production',
+    })).toThrow('not permitted for catalog-seed');
+
+    const elevatedIdentity = {
+      ...safeIdentity,
+      session_user: 'postgres',
+      current_user: 'postgres',
+      current_database: 'postgres',
+      is_superuser: true,
+      ssl: true,
+    };
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[elevatedIdentity]]),
+      seed,
+    )).resolves.toBeUndefined();
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[elevatedIdentity]]),
+      { ...migration, elevatedMigrationApproval: undefined },
+    )).rejects.toThrow('SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL');
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[{ ...elevatedIdentity, pg_partman_installed: true }]]),
+      migration,
+    )).resolves.toBeUndefined();
   });
 
   it('denies demo catalog profile on staging and requires explicit catalog profile', () => {
