@@ -37,7 +37,7 @@ describe('Product Studio merchant variant editing', () => {
   it('saves scalar fields and typed values through the edit handlers', async () => {
     render(
       <StepVariants
-        state={{} as any}
+        state={{ productTypeSchema: { attributes: [{ attributeDefinitionId: 'attribute-color', definition: { id: 'attribute-color', code: 'color', name: 'Color', nameAr: null, type: 'TEXT', scope: 'VARIANT', unit: null, description: null }, options: [] }] } as any}
         setState={vi.fn() as any}
         existingVariants={[variant]}
         editMode
