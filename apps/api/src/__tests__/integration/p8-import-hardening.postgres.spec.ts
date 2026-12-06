@@ -1142,7 +1142,7 @@ describe('P8 — Import/Export Production Hardening (PostgreSQL)', () => {
       { sku: 'MUST-ROLL-BACK' },
       new Date(saved.variant.updatedAt).toISOString(),
       [{ attributeDefinitionId: wrongScopeAttributeId, value: 'invalid' }],
-    )).rejects.toThrow('VARIANT-scope');
+    )).rejects.toThrow('has scope PRODUCT; expected VARIANT');
 
     const persisted = await pool.query(
       `SELECT pv.sku, pv.title, pv.is_active, vav.value_text
