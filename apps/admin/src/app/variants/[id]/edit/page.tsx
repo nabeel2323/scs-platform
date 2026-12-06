@@ -86,13 +86,10 @@ export default function VariantEditPage() {
       // present an empty form when the API read fails: saving that state could
       // erase values the user never saw.
       const productId = data['productId'] as string;
-      const [product, attrData] = await Promise.all([
-        adminRequest<AdminRecord>(`products/${encodeURIComponent(productId)}`),
-        adminRequest<Array<{ attributeDefinitionId: string; value: string }>>(
-          `admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/attribute-values`
-        ),
-      ]);
-      const productTypeId = product['productTypeId'] as string | null;
+      const attrData = await adminRequest<Array<{ attributeDefinitionId: string; value: string }>>(
+        `admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/attribute-values`
+      );
+      const productTypeId = data['productTypeId'] as string | null;
       if (!productTypeId && attrData.length > 0) {
         throw new Error('Variant attributes exist but the product type could not be resolved. Editing is disabled to prevent data loss.');
       }
