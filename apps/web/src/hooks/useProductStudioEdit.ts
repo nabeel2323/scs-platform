@@ -458,10 +458,11 @@ export function useProductStudioEdit(productId: string) {
     ): Promise<boolean> => {
       if (!state?.productId) return false;
       try {
-        await updateVariant(state.productId, variantId, {
+        const updated = await updateVariant(state.productId, variantId, {
           ...updates,
           updatedAt: variantUpdatedAt,
         } as any);
+        setExistingVariants((prev) => prev.map((variant) => variant.id === variantId ? { ...variant, ...updated } : variant));
         return true;
       } catch (e: unknown) {
         const err = e as { status?: number; currentUpdatedAt?: string };
