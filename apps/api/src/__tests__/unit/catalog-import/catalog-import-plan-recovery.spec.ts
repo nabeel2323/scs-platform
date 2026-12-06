@@ -117,4 +117,97 @@ describe('CatalogImportService durable plan recovery', () => {
     await expect((service as any).loadPlanSnapshot('import-2', caller))
       .rejects.toThrow('No durable validated plan is available');
   });
+  it('isolates request overrides when concurrent executions share one instance cache', async () => {
+    const sharedPlan = emptyPlan();
+    sharedPlan.brands.push({
+      entityType: 'brands',
+      externalKey: 'brand',
+      action: 'CREATE',
+      data: { name: 'Original' },
+    } as any);
+    const sharedRefs = {
+      brandIds: new Map<string, string>(),
+      categoryIds: new Map<string, string>(),
+      attributeGroupIds: new Map<string, string>(),
+      attributeIds: new Map<string, string>(),
+      attributeOptions: new Map<string, Map<string, string>>(),
+      productTypeIds: new Map<string, string>(),
+      productIds: new Map<string, string>(),
+      variantIds: new Map<string, string>(),
+      attributeTypes: new Map<string, string>(),
+    };
+    const cached = { plan: sharedPlan, refs: sharedRefs, errors: [], previewPublishability: undefined };
+
+    let claimCount = 0;
+    const db = {
+      withActorContext: async (_actor: unknown, operation: () => Promise<unknown>) => operation(),
+      db: {
+        update: () => ({
+          set: (values: Record<string, unknown>) => ({
+            where: () => ({
+              returning: async () => {
+                if (values['status'] !== 'IMPORTING') return [];
+                claimCount++;
+                return claimCount === 1 ? [{ id: 'import-1' }] : [];
+              },
+            }),
+          }),
+        }),
+      },
+    };
+
+    let signalStarted!: () => void;
+    let finishExecution!: (value: unknown) => void;
+    const executionStarted = new Promise<void>(resolve => { signalStarted = resolve; });
+    const executionGate = new Promise<unknown>(resolve => { finishExecution = resolve; });
+    let executedPlan: any;
+    const executor = {
+      execute: vi.fn(async (plan: unknown) => {
+        executedPlan = plan;
+        signalStarted();
+        return executionGate;
+      }),
+    };
+    const service = new CatalogImportService(
+      db as any,
+      {} as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      executor as any,
+      {} as any,
+      {} as any,
+    );
+    (service as any).loadPlanSnapshot = vi.fn().mockResolvedValue(cached);
+
+    const first = service.execute('import-1', caller, {
+      brands: { brand: { name: 'First request' } },
+    });
+    await executionStarted;
+
+    const second = service.execute('import-1', caller, {
+      brands: { brand: { name: 'Losing request' } },
+    });
+    await expect(second).rejects.toThrow('Import is not READY or is already being executed');
+
+    // The losing request must not be able to mutate the plan already handed to
+    // the winning executor, nor the immutable base object retained in the cache.
+    expect(executedPlan.brands[0].data.name).toBe('First request');
+    expect(sharedPlan.brands[0].data.name).toBe('Original');
+
+    finishExecution({
+      created: 1,
+      updated: 0,
+      unchanged: 0,
+      rejected: 0,
+      skipped: 0,
+      errors: [],
+      structuredErrors: [],
+      entityOutcomes: new Map(),
+    });
+    await first;
+  });
+
 });
