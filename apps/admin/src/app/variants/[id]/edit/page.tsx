@@ -104,7 +104,7 @@ export default function VariantEditPage() {
           label: attribute.definition?.name || attribute.definition?.code || attribute.attributeDefinitionId,
           code: attribute.definition?.code || attribute.attributeDefinitionId,
           type: attribute.definition?.type || 'TEXT',
-          required: attribute.isRequired,
+          required: attribute.required,
           options: (attribute.options ?? []).map(option => ({ value: option.value, label: option.label || option.value })),
         }));
       const allowedIds = new Set(definitions.map(definition => definition.id));
@@ -438,7 +438,7 @@ export default function VariantEditPage() {
                       {definition.label}{definition.required ? ' *' : ''}
                     </label>
                     {definition.type === 'SELECT' ? (
-                      <select aria-label={definition.label} value={currentValue} onChange={event => updateValue(event.target.value)} style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14 }}>
+                      <select aria-label={definition.label} required={definition.required} value={currentValue} onChange={event => updateValue(event.target.value)} style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14 }}>
                         <option value=''>Select...</option>
                         {definition.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </select>
