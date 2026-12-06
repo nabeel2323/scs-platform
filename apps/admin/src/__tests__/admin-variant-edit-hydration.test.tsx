@@ -60,11 +60,12 @@ describe('Admin variant editor hydration safety', () => {
     expect(screen.queryByLabelText('SKU')).toBeNull();
   });
 
-  it('renders typed variant attributes and preserves them after a partial save', async () => {
+  it('submits scalar and typed values in one atomic request and preserves the draft on failure', async () => {
     adminRequest
       .mockResolvedValueOnce({
         id: 'variant-1',
         productId: 'product-1',
+        productTypeId: 'type-1',
         sku: 'SKU-001',
         title: 'Blue Large',
         titleAr: null,
@@ -73,21 +74,8 @@ describe('Admin variant editor hydration safety', () => {
         weightGrams: 250,
         updatedAt: '2026-12-06T00:00:00.000Z',
       })
-      .mockResolvedValueOnce({ productTypeId: 'type-1' })
       .mockResolvedValueOnce([{ attributeDefinitionId: 'color-id', value: 'blue' }])
-      .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(new Error('Attribute write failed'))
-      .mockResolvedValueOnce({
-        id: 'variant-1',
-        productId: 'product-1',
-        sku: 'SKU-001',
-        title: 'Blue Large',
-        titleAr: null,
-        barcode: null,
-        unit: 'PCS',
-        weightGrams: 250,
-        updatedAt: '2026-12-06T00:01:00.000Z',
-      });
+      .mockRejectedValueOnce(new Error('Atomic variant update failed'));
     fetchProductTypeSchema.mockResolvedValue({
       attributes: [{
         attributeDefinitionId: 'color-id',
@@ -103,11 +91,19 @@ describe('Admin variant editor hydration safety', () => {
     const color = await screen.findByLabelText('Color');
     expect((color as HTMLSelectElement).value).toBe('blue');
     fireEvent.change(color, { target: { value: 'navy' } });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Navy Large' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    expect(await screen.findByText(/Variant details were saved, but typed attributes were not/)).toBeTruthy();
+    expect(await screen.findByText(/Atomic variant update failed/)).toBeTruthy();
     expect((screen.getByLabelText('Color') as HTMLSelectElement).value).toBe('navy');
-    expect((screen.getByRole('button', { name: 'Save Changes' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Navy Large');
+    expect(adminRequest).toHaveBeenCalledTimes(3);
+    const [url, options] = adminRequest.mock.calls[2] as [string, RequestInit];
+    expect(url).toContain('/variants/variant-1');
+    expect(url).not.toContain('/attribute-values');
+    const payload = JSON.parse(String(options.body));
+    expect(payload.title).toBe('Navy Large');
+    expect(payload.attributeValues).toEqual([{ attributeDefinitionId: 'color-id', value: 'navy' }]);
   });
 
 });
