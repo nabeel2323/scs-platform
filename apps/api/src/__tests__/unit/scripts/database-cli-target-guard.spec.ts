@@ -1,4 +1,3 @@
-import * as fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertConnectedDatabaseCliTarget,
@@ -141,8 +140,6 @@ describe('purpose-specific database CLI target guard', () => {
   });
 
   it('supports the explicitly approved shared Supabase staging credential for migration and RBAC seed', async () => {
-    vi.spyOn(fs, 'existsSync').mockReturnValue(true);
-    vi.spyOn(fs, 'readFileSync').mockReturnValue('test-ca' as any);
     const env = {
       SCS_ENVIRONMENT: 'staging',
       SCS_STAGING_SHARED_DATABASE_MODE: 'true',
@@ -151,7 +148,7 @@ describe('purpose-specific database CLI target guard', () => {
       SCS_STAGING_SHARED_DATABASE_APPROVAL: 'I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres',
       SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL:
         'I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres',
-      PGSSLROOTCERT: '/tmp/staging-ca.pem',
+      PGSSLROOTCERT: '/etc/ssl/certs/ca-certificates.crt',
     } as NodeJS.ProcessEnv;
     const url = 'postgres://postgres:pw@db.example:5432/postgres';
     const migration = resolveDatabaseCliTarget('migration', url, env);
