@@ -2264,3 +2264,15 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Vercel preview distinction: the GitHub status contexts for `scs-platform-web` and `scs-platform-admin` failed with Vercel's build-rate-limit response. Vercel lookup found no preview deployment for exact SHA `374c4503`. This is an external preview quota issue, not a failing GitHub Actions application gate.
 - PR #214 remains OPEN / DRAFT / UNMERGED. All source CI gates are green; next action is to make the PR reviewable and merge to develop using a squash merge if branch protection permits. Do not claim Vercel preview or staging is live.
 - No staging deployment, staging database mutation, migration, seed, storage-object operation or production action occurred in run #2257. Re-check the guarded staging release independently after the merge; do not promote develop to main until staging evidence and develop-to-main CI are verified.
+
+
+## 6 December 2026 — Staging shared Supabase credential compatibility
+
+- Operator confirmed that the connected Supabase project wplsxxevoevzqbgtpctw is the exact database used by the existing GitHub staging secret STAGING_DATABASE_URL.
+- Supabase connection inspection reported current_database() = postgres, current_user = postgres, PostgreSQL 17.6, region eu-west-1. Existing staging secrets shown by the operator are STAGING_DATABASE_URL, STAGING_PGSSLROOTCERT_PEM, and RENDER_API_KEY; preserve them.
+- User prefers restoring the earlier single-URL staging workflow because this is a testing database. Do not require STAGING_READ_ONLY_AUDIT_DATABASE_URL, STAGING_RBAC_SEED_DATABASE_URL, or three separate purpose-specific roles for this explicitly confirmed staging target.
+- Branch fix/staging-shared-database-credentials-20261206 adds an explicit staging-only shared credential mode. Migration and RBAC seed use STAGING_DATABASE_URL; the guard requires exact database postgres, exact role postgres, explicit shared-mode approval, verified CA/TLS, and elevated-migration approval. Shared mode is denied for catalog-seed CLI.
+- Migration-ledger verification uses the same URL but starts BEGIN READ ONLY, verifies exact database/role and TLS, and does not permit writes. Test/development target restrictions and separate-principal staging mode remain unchanged.
+- Release workflow validation now requires only the original three secrets plus existing RENDER_SERVICE_ID; no new database URL secrets or policy variables are required. The exact staging target approvals are explicit in the workflow.
+- No staging migration, RBAC seed, Render deployment, health check, or production mutation has been run by this branch. Await PR CI, review, merge, then verify the actual staging release sequence before claiming staging is updated.
+- The previous CI failure was configuration-validation-only: 10/10 application gates passed, while release validation failed because the newer workflow expected two additional database URL secrets and policy variables. This compatibility change addresses that mismatch without changing production.
