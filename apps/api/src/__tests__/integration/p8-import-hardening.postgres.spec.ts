@@ -37,7 +37,6 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { DatabaseService } from '../../common/database/database.service';
 import { CatalogImportService } from '../../modules/catalog-import/catalog-import.service';
-import { catalogImports } from '../../modules/catalog-import/catalog-import.schema';
 import { OutboxDispatcher } from '../../common/outbox/outbox-dispatcher.service';
 import { seedPlatformRbac } from '../../../infra/drizzle/seed-pg';
 import * as fs from 'node:fs';
