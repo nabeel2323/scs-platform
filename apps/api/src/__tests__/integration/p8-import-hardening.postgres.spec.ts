@@ -1099,6 +1099,7 @@ describe('P8 — Import/Export Production Hardening (PostgreSQL)', () => {
     const productId = randomUUID();
     const variantId = randomUUID();
     const attributeId = randomUUID();
+    const wrongScopeAttributeId = randomUUID();
     await pool.query(
       `INSERT INTO products (id, store_id, slug, title, status) VALUES ($1, $2, $3, 'Atomic edit', 'DRAFT')`,
       [productId, storeA, `atomic-edit-${randomUUID().slice(0, 8)}`],
@@ -1110,6 +1111,10 @@ describe('P8 — Import/Export Production Hardening (PostgreSQL)', () => {
     await pool.query(
       `INSERT INTO attribute_definitions (id, code, name, type, scope) VALUES ($1, $2, 'Color', 'TEXT', 'VARIANT')`,
       [attributeId, `atomic-color-${randomUUID().slice(0, 8)}`],
+    );
+    await pool.query(
+      `INSERT INTO attribute_definitions (id, code, name, type, scope) VALUES ($1, $2, 'Product-only', 'TEXT', 'PRODUCT')`,
+      [wrongScopeAttributeId, `atomic-product-only-${randomUUID().slice(0, 8)}`],
     );
     const before = await pool.query(
       'SELECT updated_at FROM product_variants WHERE id = $1',
@@ -1136,7 +1141,7 @@ describe('P8 — Import/Export Production Hardening (PostgreSQL)', () => {
       variantId,
       { sku: 'MUST-ROLL-BACK' },
       new Date(saved.variant.updatedAt).toISOString(),
-      [{ attributeDefinitionId: randomUUID(), value: 'invalid' }],
+      [{ attributeDefinitionId: wrongScopeAttributeId, value: 'invalid' }],
     )).rejects.toThrow('VARIANT-scope');
 
     const persisted = await pool.query(
