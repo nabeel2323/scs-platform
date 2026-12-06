@@ -262,7 +262,8 @@ describe('Stale release detection helper (real script)', () => {
     expect(source).toMatch(/--workflow=\$\{workflowFile\}/);
     expect(source).toMatch(/--branch=\$\{branch\}/);
     expect(source).toMatch(/--status=queued/);
-    expect(source).toMatch(/--json databaseId,runNumber/);
+    // GitHub CLI exposes `number`; helper normalizes it to its internal `runNumber`.
+    expect(source).toMatch(/--json databaseId,number/);
     expect(source).not.toMatch(/--json[^\n]*createdAt/);
     // A branch-less source (dispatch runs of release.yml) must omit the flag entirely.
     expect(source).toMatch(/branch \? ` --branch=\$\{branch\}` : ''/);
