@@ -104,8 +104,12 @@ export class CatalogImportController {
   @Get(':id/preview')
   @RequirePermission('catalog:imports:manage')
   @RequireRole('ADMIN', 'SUPER_ADMIN')
-  async preview(@Param('id', ParseUUIDPipe) id: string) {
-    return this.importService.getPreview(id);
+  async preview(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
+    return this.importService.getPreview(id, {
+      sub: user.sub,
+      role: user.role,
+      activeOrg: user.activeOrg,
+    });
   }
 
   /**
