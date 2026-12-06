@@ -1853,6 +1853,22 @@ export class AdminService {
    * Preserves P1 optimistic locking via clientUpdatedAt.
    * No assertProductInOrg — admins are cross-org by design.
    */
+  async adminUpdateVariantWithAttributes(
+    productId: string,
+    variantId: string,
+    input: Partial<CreateVariantInput>,
+    clientUpdatedAt: string,
+    values: AttributeValueInput[],
+  ) {
+    return this.catalogService.updateVariantWithAttributes(
+      productId,
+      variantId,
+      input,
+      clientUpdatedAt,
+      values,
+    );
+  }
+
   async adminUpdateVariant(
     productId: string,
     variantId: string,
