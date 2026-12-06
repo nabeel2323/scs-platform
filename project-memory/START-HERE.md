@@ -2211,3 +2211,10 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Migration 0081 adds durable unique actor+store+idempotency-key claims, server-computed SHA-256 request fingerprint, product reference, and canonical-match replay marker. API supports same-key/same-payload replay and rejects changed-payload key reuse with 409. Product Studio generates and reuses a key across retries. The request-scoped actor transaction makes claim and product resolution/creation atomic.
 - CATA-007 CLOSED at source/CI level. This does not establish that the staging release ran or that staging DB migration was applied. Verify develop push CI and actual staging release/health separately.
 - Audit register updated at `docs/audits/UI-API-WORKFLOW-REMEDIATION-REGISTER.html`.
+
+
+## 6 December 2026 — CATA-009 merchant catalog read permission fix
+- CATA-009 finding confirmed: merchant UI navigation/route gating used `catalog:products:read`, and the canonical seed grants it to ADMIN, MODERATOR, MERCHANT_OWNER, MERCHANT_STAFF and BUYER, but six authenticated CatalogController read endpoints lacked an API permission guard and relied only on tenant/public visibility checks.
+- Branch: `fix/catalog-merchant-read-permission-20261206`. Added `PermissionsGuard` + `RequirePermission('catalog:products:read')` to store product list, product detail, variant matrix, product variants, store variants, and product media reads. Existing org/store membership and public visibility checks remain. Private product/variant attribute reads continue to require `merchant:products:write` as Product Studio edit data.
+- Expanded `catalog-read-permissions.spec.ts` to cover all six endpoints and the canonical read permission across ADMIN, MODERATOR, MERCHANT_OWNER, MERCHANT_STAFF and BUYER. Existing Web route tests cover merchant navigation/route gating.
+- Audit register records CATA-009 implementation; remains OPEN pending exact-head CI. No staging deployment or database changes.
