@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+vi.mock('../app/merchant/product-studio/steps/StepIdentity', () => ({
+  StepCard: ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <section><h2>{title}</h2>{children}</section>
+  ),
+}));
+vi.mock('../app/merchant/product-studio/components/VariantMatrix', () => ({ default: () => null }));
+
+import StepVariants from '../app/merchant/product-studio/steps/StepVariants';
+
+const variant = {
+  id: 'variant-1',
+  productId: 'product-1',
+  sku: 'SKU-001',
+  title: 'Blue Large',
+  titleAr: null,
+  barcode: null,
+  unit: 'PCS',
+  weightGrams: 250,
+  isActive: true,
+  updatedAt: '2026-12-06T00:00:00.000Z',
+};
+
+describe('Product Studio merchant variant editing', () => {
+  const onSaveVariant = vi.fn();
+  const onSaveVariantAttributes = vi.fn();
+
+  beforeEach(() => {
+    onSaveVariant.mockReset().mockResolvedValue(true);
+    onSaveVariantAttributes.mockReset().mockResolvedValue(true);
+  });
+
+  afterEach(() => cleanup());
+
+  it('saves scalar fields and typed values through the edit handlers', async () => {
+    render(
+      <StepVariants
+        state={{} as any}
+        setState={vi.fn() as any}
+        existingVariants={[variant]}
+        editMode
+        variantAttributeValues={{ 'variant-1': { 'attribute-color': 'blue' } }}
+        onSaveVariant={onSaveVariant}
+        onSaveVariantAttributes={onSaveVariantAttributes}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Blue XL' } });
+    fireEvent.change(screen.getByLabelText('Attribute attribute-color'), { target: { value: 'navy' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save variant' }));
+
+    await waitFor(() => expect(onSaveVariant).toHaveBeenCalledWith(
+      'variant-1',
+      expect.objectContaining({ title: 'Blue XL', isActive: true }),
+      variant.updatedAt,
+    ));
+    expect(onSaveVariantAttributes).toHaveBeenCalledWith('variant-1', { 'attribute-color': 'navy' });
+  });
+
+  it('keeps the editor open when typed attribute persistence fails after scalar save', async () => {
+    onSaveVariantAttributes.mockResolvedValue(false);
+    render(
+      <StepVariants
+        state={{} as any}
+        setState={vi.fn() as any}
+        existingVariants={[variant]}
+        editMode
+        variantAttributeValues={{ 'variant-1': { 'attribute-color': 'blue' } }}
+        onSaveVariant={onSaveVariant}
+        onSaveVariantAttributes={onSaveVariantAttributes}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save variant' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Variant details were saved, but attributes were not');
+    expect(screen.getByRole('button', { name: 'Save variant' })).toBeTruthy();
+  });
+});
