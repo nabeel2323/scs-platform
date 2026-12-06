@@ -1313,7 +1313,8 @@ export interface ProductTypeSchema extends ProductType {
   attributes: Array<{
     attributeDefinitionId: string;
     displayOrder: number;
-    required: boolean;
+    isRequired: boolean;
+    required?: boolean;
     scope: AttributeScope;
     isFilterable: boolean;
     isSearchable: boolean;
@@ -1330,7 +1331,14 @@ export interface ProductTypeSchema extends ProductType {
 export async function fetchProductTypeSchema(id: string): Promise<ProductTypeSchema> {
   const res = await authFetch(`${API_URL}/v1/product-types/${id}/schema`);
   if (!res.ok) throw new Error(`Failed to fetch product type schema: ${res.status}`);
-  return res.json();
+  const data = await res.json();
+  return {
+    ...data,
+    attributes: (data.attributes ?? []).map((attribute: Record<string, unknown>) => ({
+      ...attribute,
+      isRequired: attribute['isRequired'] ?? attribute['required'] ?? false,
+    })),
+  };
 }
 
 export async function setProductTypeAttributes(
