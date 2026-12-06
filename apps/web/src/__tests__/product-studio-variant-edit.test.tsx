@@ -23,6 +23,25 @@ const variant = {
   updatedAt: '2026-12-06T00:00:00.000Z',
 };
 
+const variantSchemaState = {
+  productTypeSchema: {
+    attributes: [{
+      attributeDefinitionId: 'attribute-color',
+      definition: {
+        id: 'attribute-color',
+        code: 'color',
+        name: 'Color',
+        nameAr: null,
+        type: 'TEXT',
+        scope: 'VARIANT',
+        unit: null,
+        description: null,
+      },
+      options: [],
+    }],
+  },
+} as any;
+
 describe('Product Studio merchant variant editing', () => {
   const onSaveVariant = vi.fn();
   const onSaveVariantAttributes = vi.fn();
@@ -37,7 +56,7 @@ describe('Product Studio merchant variant editing', () => {
   it('saves scalar fields and typed values through the edit handlers', async () => {
     render(
       <StepVariants
-        state={{ productTypeSchema: { attributes: [{ attributeDefinitionId: 'attribute-color', definition: { id: 'attribute-color', code: 'color', name: 'Color', nameAr: null, type: 'TEXT', scope: 'VARIANT', unit: null, description: null }, options: [] }] } as any}
+        state={variantSchemaState}
         setState={vi.fn() as any}
         existingVariants={[variant]}
         editMode
@@ -49,7 +68,7 @@ describe('Product Studio merchant variant editing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Blue XL' } });
-    fireEvent.change(screen.getByLabelText('Attribute attribute-color'), { target: { value: 'navy' } });
+    fireEvent.change(screen.getByLabelText('Color'), { target: { value: 'navy' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save variant' }));
 
     await waitFor(() => expect(onSaveVariant).toHaveBeenCalledWith(
@@ -64,7 +83,7 @@ describe('Product Studio merchant variant editing', () => {
     onSaveVariantAttributes.mockResolvedValue(false);
     render(
       <StepVariants
-        state={{} as any}
+        state={variantSchemaState}
         setState={vi.fn() as any}
         existingVariants={[variant]}
         editMode
