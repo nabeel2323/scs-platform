@@ -101,7 +101,7 @@ export default function VariantEditPage() {
           label: attribute.definition?.name || attribute.definition?.code || attribute.attributeDefinitionId,
           code: attribute.definition?.code || attribute.attributeDefinitionId,
           type: attribute.definition?.type || 'TEXT',
-          required: attribute.required,
+          required: attribute.required ?? attribute.isRequired,
           options: (attribute.options ?? []).map(option => ({ value: option.value, label: option.label || option.value })),
         }));
       const allowedIds = new Set(definitions.map(definition => definition.id));
