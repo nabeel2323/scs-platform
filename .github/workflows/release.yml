@@ -159,6 +159,7 @@ jobs:
       SCS_STAGING_SHARED_DATABASE: postgres
       SCS_STAGING_SHARED_DATABASE_ROLE: postgres
       SCS_STAGING_SHARED_DATABASE_APPROVAL: I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres
+      SCS_STAGING_SHARED_RBAC_SEED_APPROVAL: I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres
       SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL: I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres
     # Runs for both invocation modes:
     #   - workflow_call from CI  -> github.event_name mirrors the CALLER event ('push')
@@ -347,6 +348,7 @@ jobs:
              [ "$SCS_STAGING_SHARED_DATABASE" != "postgres" ] ||
              [ "$SCS_STAGING_SHARED_DATABASE_ROLE" != "postgres" ] ||
              [ "$SCS_STAGING_SHARED_DATABASE_APPROVAL" != "I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres" ] ||
+             [ "$SCS_STAGING_SHARED_RBAC_SEED_APPROVAL" != "I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres" ] ||
              [ "$SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL" != "I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres" ]; then
             echo "✗ Shared staging database target approval is invalid."
             exit 1
@@ -520,6 +522,7 @@ jobs:
           SCS_STAGING_SHARED_DATABASE: postgres
           SCS_STAGING_SHARED_DATABASE_ROLE: postgres
           SCS_STAGING_SHARED_DATABASE_APPROVAL: I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres
+          SCS_STAGING_SHARED_RBAC_SEED_APPROVAL: I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres
           SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL: I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres
         run: |
           set -euo pipefail
