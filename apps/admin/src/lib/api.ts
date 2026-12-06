@@ -1313,7 +1313,7 @@ export interface ProductTypeSchema extends ProductType {
   attributes: Array<{
     attributeDefinitionId: string;
     displayOrder: number;
-    isRequired: boolean;
+    required: boolean;
     isFilterable: boolean;
     isSearchable: boolean;
     isComparable: boolean;
