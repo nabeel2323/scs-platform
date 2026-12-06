@@ -1287,7 +1287,12 @@ export async function createVariant(
 export async function updateVariant(
   productId: string,
   variantId: string,
-  input: Partial<CreateVariantInput>,
+  input: Partial<CreateVariantInput> & {
+    attributeValues?: Array<{
+      attributeDefinitionId: string;
+      value: string | number | boolean | string[] | null;
+    }>;
+  },
 ): Promise<ProductVariant> {
   const res = await authFetch(`${API_URL}/v1/products/${productId}/variants/${variantId}`, {
     method: 'PATCH',
