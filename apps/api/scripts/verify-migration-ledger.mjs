@@ -102,6 +102,9 @@ function validatePreConnectConfiguration(connectionString) {
     const expectedRole = sharedCredential
       ? process.env['SCS_STAGING_SHARED_DATABASE_ROLE']?.trim()
       : process.env['SCS_STAGING_READ_ONLY_AUDIT_ROLE']?.trim();
+    if (sharedCredential && (expectedDatabase !== 'postgres' || expectedRole !== 'postgres')) {
+      fail('Shared staging ledger verification is pinned to the confirmed postgres database and role.');
+    }
     if (!expectedDatabase) fail('The exact staging audit database must be configured.');
     if (!expectedRole) fail('The exact staging audit database role must be configured.');
     const approval = sharedCredential
