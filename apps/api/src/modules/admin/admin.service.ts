@@ -1833,7 +1833,9 @@ export class AdminService {
    * Authorization occurs at the controller level (catalog:products:write).
    */
   async adminGetVariant(variantId: string) {
-    return this.catalogService.getVariant(variantId);
+    const variant = await this.catalogService.getVariant(variantId);
+    const product = await this.catalogService.getProduct(variant.productId);
+    return { ...variant, productTypeId: product.productTypeId ?? null };
   }
 
   /**
