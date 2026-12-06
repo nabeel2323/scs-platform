@@ -12,6 +12,8 @@ import {
   UseInterceptors,
   HttpCode,
   ParseUUIDPipe,
+  Headers,
+  BadRequestException,
 } from '@nestjs/common';
 import { AdminListInput } from './dto/admin-list-query.dto';
 import { AdminService } from './admin.service';
@@ -380,8 +382,15 @@ export class AdminController {
   @Post('products')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @RequirePermission('catalog:products:write')
-  async adminCreateProduct(@CurrentUser() user: JwtPayload, @Body() input: CreateProductInput) {
-    return this.adminService.adminCreateProduct(input, user.sub);
+  async adminCreateProduct(
+    @CurrentUser() user: JwtPayload,
+    @Body() input: CreateProductInput,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    if (idempotencyKey && !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+      throw new BadRequestException('Idempotency-Key must be 8–128 safe characters');
+    }
+    return this.adminService.adminCreateProduct(input, user.sub, idempotencyKey);
   }
 
   @Patch('products/:id')

@@ -1886,10 +1886,13 @@ export interface AdminProductEditInput {
 }
 
 /** PHASE 4 P3: Admin product creation (POST /v1/admin/products). */
-export async function adminCreateProduct(input: AdminProductCreateInput): Promise<AdminProduct> {
+export async function adminCreateProduct(input: AdminProductCreateInput, idempotencyKey?: string): Promise<AdminProduct> {
   return adminRequest('admin/products', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(input),
   });
 }
