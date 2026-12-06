@@ -2052,6 +2052,7 @@ export class CatalogService {
           titleAr: input.titleAr || null,
           unit: input.unit || 'PCS',
           weightGrams: input.weightGrams != null ? String(input.weightGrams) : null,
+          isActive: input.isActive ?? true,
           dimensionsMm: input.dimensionsMm || {},
           images: input.images || [],
           updatedAt: new Date(), // PHASE 4 P1: ms-precision for optimistic locking
@@ -2656,6 +2657,7 @@ export class CatalogService {
     if (input['unit'] !== undefined) updates['unit'] = input['unit'];
     if (input['weightGrams'] !== undefined)
       updates['weightGrams'] = input['weightGrams'] != null ? String(input['weightGrams']) : null;
+    if (input['isActive'] !== undefined) updates['isActive'] = input['isActive'];
 
     // PHASE 4 P1 — Optimistic locking via updatedAt comparison (BD-08).
     if (clientUpdatedAt !== undefined) {
@@ -4734,6 +4736,7 @@ export interface CreateVariantInput {
   titleAr?: string;
   unit?: string;
   weightGrams?: number;
+  isActive?: boolean;
   dimensionsMm?: Record<string, unknown>;
   /** @deprecated PHASE 3 — JSONB attributes are legacy. Accepted for backward compat but persisted into variant_attribute_values (typed), never JSONB. Prefer PUT /v1/products/:productId/variants/:variantId/attribute-values. */
   attributes?: Record<string, unknown>;
