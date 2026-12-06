@@ -14,7 +14,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { adminRequest, AdminApiError, type AdminRecord } from '../../../../lib/api';
+import { adminRequest, AdminApiError, fetchProductTypeSchema, type AdminRecord } from '../../../../lib/api';
 import { useRequirePerms } from '../../../../hooks/useRequirePerms';
 
 interface VariantForm {
@@ -56,7 +56,7 @@ export default function VariantEditPage() {
   // Typed attributes
   const [attrValues, setAttrValues] = useState<AttrValue[]>([]);
   const [initialAttrValues, setInitialAttrValues] = useState<AttrValue[]>([]);
-  const [attrDefinitions, setAttrDefinitions] = useState<Array<{ id: string; label: string; code: string; type: string }>>([]);
+  const [attrDefinitions, setAttrDefinitions] = useState<Array<{ id: string; label: string; code: string; type: string; required: boolean; options: Array<{ value: string; label: string }> }>>([]);
 
   // Dirty tracking
   const isDirty = useMemo(() => {
@@ -71,7 +71,6 @@ export default function VariantEditPage() {
     setError('');
     try {
       const data = await adminRequest<AdminRecord>(`admin/variants/${encodeURIComponent(variantId)}`);
-      setVariant(data);
       const formData: VariantForm = {
         sku: (data['sku'] as string) || '',
         title: (data['title'] as string) || '',
@@ -83,18 +82,40 @@ export default function VariantEditPage() {
       setForm(formData);
       setInitialForm(formData);
 
-      // Load typed attributes
+      // Typed attribute state is required for a safe edit. Do not silently
+      // present an empty form when the API read fails: saving that state could
+      // erase values the user never saw.
       const productId = data['productId'] as string;
-      try {
-        const attrData = await adminRequest<Array<{ attributeDefinitionId: string; value: string }>>(
-          `admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/attribute-values`
-        );
-        const attrs = attrData.map(a => ({ attributeDefinitionId: a.attributeDefinitionId, value: a.value }));
-        setAttrValues(attrs);
-        setInitialAttrValues(attrs);
-      } catch {
-        // Attributes may not exist yet
+      const attrData = await adminRequest<Array<{ attributeDefinitionId: string; value: string }>>(
+        `admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/attribute-values`
+      );
+      const productTypeId = data['productTypeId'] as string | null;
+      if (!productTypeId && attrData.length > 0) {
+        throw new Error('Variant attributes exist but the product type could not be resolved. Editing is disabled to prevent data loss.');
       }
+      const schema = productTypeId ? await fetchProductTypeSchema(productTypeId) : null;
+      const definitions = (schema?.attributes ?? [])
+        .filter(attribute => attribute.scope === 'VARIANT')
+        .map(attribute => ({
+          id: attribute.attributeDefinitionId,
+          label: attribute.definition?.name || attribute.definition?.code || attribute.attributeDefinitionId,
+          code: attribute.definition?.code || attribute.attributeDefinitionId,
+          type: attribute.definition?.type || 'TEXT',
+          required: attribute.required ?? attribute.isRequired,
+          options: (attribute.options ?? []).map(option => ({ value: option.value, label: option.label || option.value })),
+        }));
+      const allowedIds = new Set(definitions.map(definition => definition.id));
+      if (attrData.some(attribute => !allowedIds.has(attribute.attributeDefinitionId))) {
+        throw new Error('Some saved variant attributes are missing from the current product type schema. Editing is disabled to prevent data loss.');
+      }
+      const attrs = definitions.map(definition => ({
+        attributeDefinitionId: definition.id,
+        value: attrData.find(attribute => attribute.attributeDefinitionId === definition.id)?.value ?? '',
+      }));
+      setAttrDefinitions(definitions);
+      setAttrValues(attrs);
+      setInitialAttrValues(attrs);
+      setVariant(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load variant');
     } finally {
@@ -129,7 +150,10 @@ export default function VariantEditPage() {
     setConflict(null);
 
     try {
-      // Update variant scalar fields
+      // Scalar fields and typed attributes are submitted together. The API
+      // locks the variant, checks updatedAt once, and commits both parts in
+      // one database transaction so a failed attribute write cannot leave a
+      // half-saved variant.
       const payload: Record<string, unknown> = {
         sku: form.sku,
         title: form.title || undefined,
@@ -137,7 +161,11 @@ export default function VariantEditPage() {
         barcode: form.barcode || undefined,
         unit: form.unit,
         weightGrams: form.weightGrams ? parseFloat(form.weightGrams) : undefined,
-        updatedAt, // P1 optimistic locking
+        updatedAt,
+        attributeValues: attrValues.map(attribute => ({
+          attributeDefinitionId: attribute.attributeDefinitionId,
+          value: attribute.value,
+        })),
       };
 
       await adminRequest(
@@ -149,27 +177,13 @@ export default function VariantEditPage() {
         }
       );
 
-      // Update typed attributes if changed
-      if (JSON.stringify(attrValues) !== JSON.stringify(initialAttrValues)) {
-        await adminRequest(
-          `admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}/attribute-values`,
-          {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              values: attrValues.map(a => ({ attributeDefinitionId: a.attributeDefinitionId, value: a.value })),
-            }),
-          }
-        );
-      }
-
       setSuccessMsg('Variant updated successfully.');
       await loadVariant();
     } catch (err) {
       if (err instanceof AdminApiError && err.status === 409) {
         setConflict({ currentUpdatedAt: err.body['currentUpdatedAt'] as string });
       } else {
-        setError(err instanceof Error ? err.message : 'Failed to save variant');
+        setError(err instanceof Error ? err.message : 'Failed to save variant. No changes were committed.');
       }
     } finally {
       setSaving(false);
@@ -374,6 +388,41 @@ export default function VariantEditPage() {
             </div>
           </div>
         </section>
+
+        {attrDefinitions.length > 0 && (
+          <section style={{ padding: 20, background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 600, color: '#0f3340', margin: '0 0 16px' }}>
+              Variant Attributes
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              {attrDefinitions.map(definition => {
+                const currentValue = attrValues.find(value => value.attributeDefinitionId === definition.id)?.value ?? '';
+                const updateValue = (value: string) => setAttrValues(current =>
+                  current.map(item => item.attributeDefinitionId === definition.id ? { ...item, value } : item),
+                );
+                return (
+                  <div key={definition.id}>
+                    <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#374151', marginBottom: 4 }}>
+                      {definition.label}{definition.required ? ' *' : ''}
+                    </label>
+                    {definition.type === 'SELECT' ? (
+                      <select aria-label={definition.label} required={definition.required} value={currentValue} onChange={event => updateValue(event.target.value)} style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14 }}>
+                        <option value=''>Select...</option>
+                        {definition.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </select>
+                    ) : definition.type === 'BOOLEAN' ? (
+                      <select aria-label={definition.label} value={currentValue} onChange={event => updateValue(event.target.value)} style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14 }}>
+                        <option value=''>Not set</option><option value='true'>Yes</option><option value='false'>No</option>
+                      </select>
+                    ) : (
+                      <input aria-label={definition.label} type={['INTEGER', 'DECIMAL', 'MEASUREMENT', 'CURRENCY'].includes(definition.type) ? 'number' : definition.type === 'DATE' ? 'date' : 'text'} value={currentValue} onChange={event => updateValue(event.target.value)} required={definition.required} style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14 }} />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Action buttons */}
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>

@@ -1833,7 +1833,9 @@ export class AdminService {
    * Authorization occurs at the controller level (catalog:products:write).
    */
   async adminGetVariant(variantId: string) {
-    return this.catalogService.getVariant(variantId);
+    const variant = await this.catalogService.getVariant(variantId);
+    const product = await this.catalogService.getProduct(variant.productId);
+    return { ...variant, productTypeId: product.productTypeId ?? null };
   }
 
   /**
@@ -1851,6 +1853,22 @@ export class AdminService {
    * Preserves P1 optimistic locking via clientUpdatedAt.
    * No assertProductInOrg — admins are cross-org by design.
    */
+  async adminUpdateVariantWithAttributes(
+    productId: string,
+    variantId: string,
+    input: Partial<CreateVariantInput>,
+    clientUpdatedAt: string,
+    values: AttributeValueInput[],
+  ) {
+    return this.catalogService.updateVariantWithAttributes(
+      productId,
+      variantId,
+      input,
+      clientUpdatedAt,
+      values,
+    );
+  }
+
   async adminUpdateVariant(
     productId: string,
     variantId: string,

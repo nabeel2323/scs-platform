@@ -2052,6 +2052,7 @@ export class CatalogService {
           titleAr: input.titleAr || null,
           unit: input.unit || 'PCS',
           weightGrams: input.weightGrams != null ? String(input.weightGrams) : null,
+          isActive: input.isActive ?? true,
           dimensionsMm: input.dimensionsMm || {},
           images: input.images || [],
           updatedAt: new Date(), // PHASE 4 P1: ms-precision for optimistic locking
@@ -2550,6 +2551,7 @@ export class CatalogService {
           titleAr: input.titleAr || null,
           unit: input.unit || 'PCS',
           weightGrams: input.weightGrams != null ? String(input.weightGrams) : null,
+          isActive: input.isActive ?? true,
           dimensionsMm: input.dimensionsMm || {},
           images: input.images || [],
           updatedAt: new Date(),
@@ -2584,6 +2586,52 @@ export class CatalogService {
    * dedicated typed endpoint PUT /v1/products/:productId/variants/:variantId/attribute-values.
    * If a client sends `attributes` here, reject with a clear redirect.
    */
+  async updateVariantWithAttributes(
+    productId: string,
+    variantId: string,
+    input: Partial<CreateVariantInput>,
+    clientUpdatedAt: string,
+    values: import('./catalog.taxonomy.service').AttributeValueInput[],
+    actorType: 'ADMIN' | 'MERCHANT' = 'ADMIN',
+  ) {
+    if (input['attributes'] !== undefined) {
+      throw new BadRequestException(
+        'Use attributeValues for typed variant updates; legacy JSONB attributes are not supported.',
+      );
+    }
+    const result = await this.taxonomyService.updateVariantWithAttributes(
+      productId,
+      variantId,
+      {
+        sku: input.sku,
+        title: input.title,
+        titleAr: input.titleAr,
+        barcode: input.barcode,
+        unit: input.unit,
+        weightGrams: input.weightGrams,
+        isActive: input.isActive,
+      },
+      clientUpdatedAt,
+      values,
+    );
+    await this.audit.record({
+      actorType,
+      action: 'variant.updated',
+      resource: 'variant',
+      resourceId: variantId,
+      metadata: {
+        productId,
+        fields: [...Object.keys(input), 'typedAttributes'],
+        attributeCount: values.length,
+        atomic: true,
+      },
+    });
+    return {
+      ...this.coerceVariantNumeric(result.variant),
+      attributeValues: result.attributes,
+    };
+  }
+
   async updateVariant(
     productId: string,
     variantId: string,
@@ -2611,6 +2659,7 @@ export class CatalogService {
     if (input['unit'] !== undefined) updates['unit'] = input['unit'];
     if (input['weightGrams'] !== undefined)
       updates['weightGrams'] = input['weightGrams'] != null ? String(input['weightGrams']) : null;
+    if (input['isActive'] !== undefined) updates['isActive'] = input['isActive'];
 
     // PHASE 4 P1 — Optimistic locking via updatedAt comparison (BD-08).
     if (clientUpdatedAt !== undefined) {
@@ -4689,6 +4738,7 @@ export interface CreateVariantInput {
   titleAr?: string;
   unit?: string;
   weightGrams?: number;
+  isActive?: boolean;
   dimensionsMm?: Record<string, unknown>;
   /** @deprecated PHASE 3 — JSONB attributes are legacy. Accepted for backward compat but persisted into variant_attribute_values (typed), never JSONB. Prefer PUT /v1/products/:productId/variants/:variantId/attribute-values. */
   attributes?: Record<string, unknown>;

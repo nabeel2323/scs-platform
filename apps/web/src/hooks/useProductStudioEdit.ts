@@ -441,6 +441,22 @@ export function useProductStudioEdit(productId: string) {
     }
   }, [state, productId]);
 
+  // Create a variant from the merchant Product Studio editor.
+  const handleCreateVariant = useCallback(
+    async (input: { sku: string; title?: string; titleAr?: string; barcode?: string; unit?: string; weightGrams?: number; isActive?: boolean }): Promise<ProductVariant | null> => {
+      if (!state?.productId) return null;
+      try {
+        const created = await createVariant(state.productId, input);
+        setExistingVariants((prev) => [...prev, created]);
+        return created;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : 'Variant creation failed');
+        return null;
+      }
+    },
+    [state?.productId],
+  );
+
   // Save variant updates
   const handleSaveVariant = useCallback(
     async (
@@ -455,13 +471,20 @@ export function useProductStudioEdit(productId: string) {
         isActive: boolean;
       }>,
       variantUpdatedAt: string,
+      attrs: Record<string, string>,
     ): Promise<boolean> => {
       if (!state?.productId) return false;
       try {
-        await updateVariant(state.productId, variantId, {
+        const attributeValues = Object.entries(attrs)
+          .filter(([, value]) => value !== '')
+          .map(([attributeDefinitionId, value]) => ({ attributeDefinitionId, value }));
+        const updated = await updateVariant(state.productId, variantId, {
           ...updates,
           updatedAt: variantUpdatedAt,
-        } as any);
+          attributeValues,
+        });
+        setExistingVariants((prev) => prev.map((variant) => variant.id === variantId ? { ...variant, ...updated } : variant));
+        setVariantAttributeValues((prev) => ({ ...prev, [variantId]: attrs }));
         return true;
       } catch (e: unknown) {
         const err = e as { status?: number; currentUpdatedAt?: string };
@@ -659,6 +682,7 @@ export function useProductStudioEdit(productId: string) {
     goNext,
     goPrev,
     handleSaveProduct,
+    handleCreateVariant,
     handleSaveVariant,
     handleSaveVariantAttributes,
     handleAddMedia,
