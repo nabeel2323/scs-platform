@@ -1893,3 +1893,23 @@ GitHub Actions run on the pull request (run #420), and have **not** yet been exe
 **Implementation branch:** feature/automated-release-pipeline-v2.1 (PR #106 → develop; release-code head `2079eab` verified by PR CI run #420; safety-hardening code commit `d05b29e`, current PR head `87f5589` verified by PR CI run #429 — `success`, 19m 20s, https://github.com/nabeel2323/scs-platform/actions/runs/41984518789)  
 **Base commit:** b11638b22150c44e6287b89ef580374f83a8180e  
 **Supersedes:** v2.0 (Design Proposal), v1.0 (Render Pre-Deploy Architecture)
+
+
+---
+
+## 6 December 2026 — Supabase staging shared-credential compatibility
+
+The repository staging database was confirmed by the operator to be the connected Supabase project wplsxxevoevzqbgtpctw. Its connected PostgreSQL identity reports database postgres and role postgres. The staging release workflow now supports an explicitly approved shared-credential compatibility mode using the existing STAGING_DATABASE_URL and STAGING_PGSSLROOTCERT_PEM secrets. No new database URL secrets or three-principal GitHub environment variables are required for this staging project.
+
+- Migration and RBAC seed use the existing staging URL and CA bundle.
+- The CLI target guard requires the exact database (postgres), role (postgres), explicit shared-mode flag, and matching database/role approval string before connecting.
+- Elevated migration capability remains gated by the exact staging migration approval string.
+- The shared credential mode is staging-only and explicitly denies catalog-seed CLI use.
+- Migration-ledger verification uses the same URL but opens BEGIN READ ONLY, checks the exact connected database/role and verified TLS, and commits only the read-only transaction.
+- Test and development database target restrictions are unchanged.
+- Existing separate-principal mode remains available when shared mode is not explicitly enabled.
+
+This is a staging-only compatibility choice for the confirmed non-production database. It is not a recommended production credential model. The release still requires passing exact-SHA CI, deployment SHA verification, and the staging readiness check. No database mutation or deployment is implied by this code change; end-to-end staging status must be established by the release run after merge.
+
+Implementation branch: fix/staging-shared-database-credentials-20261206
+Status: implementation and regression tests added; awaiting PR CI and review.
