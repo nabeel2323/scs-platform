@@ -237,10 +237,9 @@ export class CatalogImportService {
       }).where(eq(catalogImports.id, importId));
     });
 
-    // Store errors in DB
-    if (errors.length > 0) {
-      await this.withUserActor(caller, () => this.storeErrors(importId, errors));
-    }
+    // Replace persisted errors even when the new validation result is empty;
+    // otherwise stale errors from an earlier validation survive in previews.
+    await this.withUserActor(caller, () => this.storeErrors(importId, errors));
 
     return { errors, plan };
   }
@@ -542,15 +541,17 @@ export class CatalogImportService {
     importId: string,
     caller: CatalogImportCaller,
   ): Promise<{ plan: ImportPlan; refs: ResolvedReferences; errors: ImportError[]; previewPublishability?: PreviewPublishability }> {
+    // Always perform an actor-scoped ownership/visibility read, even when
+    // this instance happens to have a cached plan.
+    const job = await this.withUserActor(caller, () => this.getJobOrThrow(importId));
     const cached = this.planCache.get(importId);
     if (cached) return cached;
 
-    const { job, errorRows } = await this.withUserActor(caller, async () => ({
-      job: await this.getJobOrThrow(importId),
-      errorRows: await this.db.db.select().from(catalogImportErrors)
+    const errorRows = await this.withUserActor(caller, () =>
+      this.db.db.select().from(catalogImportErrors)
         .where(eq(catalogImportErrors.importId, importId))
         .orderBy(catalogImportErrors.rowNumber),
-    }));
+    );
     if (!job.planSnapshot || !job.refsSnapshot) {
       throw new BadRequestException('No durable validated plan is available. Validate the import again.');
     }
