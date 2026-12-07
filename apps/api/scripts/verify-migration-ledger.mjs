@@ -51,7 +51,6 @@ async function assertStagingLedgerIdentity(client, expectedDatabase, expectedRol
         WHERE namespace.nspname = 'public'
           AND namespace.nspowner = effective_role.oid
       ) AS owns_public_schema,
-      pg_stat_ssl.ssl AS ssl
     FROM pg_roles AS session_role
     JOIN pg_roles AS effective_role ON effective_role.rolname = current_user
     LEFT JOIN pg_stat_ssl ON pg_stat_ssl.pid = pg_backend_pid()
@@ -73,7 +72,13 @@ async function assertStagingLedgerIdentity(client, expectedDatabase, expectedRol
     if (identity.session_role_createdb || identity.effective_role_createdb) unsafe.push('CREATEDB');
     if (identity.owns_public_tables || identity.owns_public_schema) unsafe.push('owns public tables/schema');
   }
-  if (identity.ssl !== true) unsafe.push('TLS disabled or unverified');
+  // pg_stat_ssl reports PostgreSQL backend TLS. Supabase's pooler may
+  // terminate client TLS, so inspect the actual node-postgres client socket.
+  // The pool below supplies the staging CA with rejectUnauthorized=true.
+  const tlsStream = client.connection?.stream;
+  if (tlsStream?.encrypted !== true || tlsStream?.authorized !== true) {
+    unsafe.push('client TLS is not encrypted and CA-verified');
+  }
   if (unsafe.length) fail('Read-only staging audit role is unsafe: ' + unsafe.join(', ') + '.');
 }
 
@@ -159,8 +164,20 @@ async function main() {
   console.log(`Found ${migrationFiles.length} migration file(s):`);
 
   const caFile = process.env['PGSSLROOTCERT'];
+  // Match the migration runner: pg-connection-string SSL query parameters
+  // can override the explicit CA-verified SSL object. Strip URL-level SSL
+  // overrides so the configured CA and rejectUnauthorized=true are authoritative.
+  let verifiedConnectionString = connectionString;
+  if (target.environment === 'staging') {
+    const parsed = new URL(connectionString);
+    for (const parameter of [
+      'sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslpassword', 'sslcrl',
+    ]) parsed.searchParams.delete(parameter);
+    verifiedConnectionString = parsed.toString();
+  }
+
   const pool = new Pool({
-    connectionString,
+    connectionString: verifiedConnectionString,
     max: 1,
     idleTimeoutMillis: 5_000,
     connectionTimeoutMillis: 10_000,
