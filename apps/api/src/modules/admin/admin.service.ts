@@ -647,6 +647,169 @@ export class AdminService {
     };
   }
 
+  /** Admin product-media list. Signed storage URLs are generated after the DB read. */
+  async adminListProductMedia(productId: string) {
+    const product = await this.db.db.query.products.findFirst({
+      where: and(eq(products.id, productId), isNull(products.deletedAt)),
+      columns: { id: true },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+
+    const rows = await this.db.db.query.productMedia.findMany({
+      where: eq(productMedia.productId, productId),
+      orderBy: [asc(productMedia.sortOrder), asc(productMedia.createdAt)],
+    });
+    return Promise.all(rows.map(async (row) => ({
+      ...row,
+      displayUrl: isProductMediaKey(row.url)
+        ? await this.storage.createPresignedGetUrl(
+            process.env['S3_MEDIA_BUCKET'] || 'scs-media',
+            row.url,
+          )
+        : row.url,
+    })));
+  }
+
+  /** Admin may attach an externally hosted HTTP(S) image to a canonical product. */
+  async adminAddProductMedia(
+    productId: string,
+    input: { url: string; altText?: string | null; altTextAr?: string | null },
+  ) {
+    const product = await this.db.db.query.products.findFirst({
+      where: and(eq(products.id, productId), isNull(products.deletedAt)),
+      columns: { id: true },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+
+    const rawUrl = typeof input?.url === 'string' ? input.url.trim() : '';
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      throw new BadRequestException('Media URL must be a valid HTTP(S) URL');
+    }
+    if (
+      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+      parsed.username ||
+      parsed.password ||
+      rawUrl.length > 2048
+    ) {
+      throw new BadRequestException('Media URL must be a valid HTTP(S) URL');
+    }
+    for (const [field, value] of [['altText', input.altText], ['altTextAr', input.altTextAr]] as const) {
+      if (value != null && (typeof value !== 'string' || value.length > 300)) {
+        throw new BadRequestException(`${field} must be at most 300 characters`);
+      }
+    }
+
+    const current = await this.db.db.query.productMedia.findMany({
+      where: eq(productMedia.productId, productId),
+      columns: { sortOrder: true },
+    });
+    if (current.length >= 20) throw new BadRequestException('A product may have at most 20 media items');
+
+    const id = crypto.randomUUID();
+    const [created] = await this.db.db.insert(productMedia).values({
+      id,
+      productId,
+      variantId: null,
+      mediaType: 'IMAGE',
+      url: rawUrl,
+      thumbUrl: null,
+      blurhash: null,
+      altText: input.altText?.trim() || null,
+      altTextAr: input.altTextAr?.trim() || null,
+      sortOrder: current.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1,
+      fileSize: 0,
+      mimeType: null,
+    }).returning();
+    return { ...created, displayUrl: rawUrl };
+  }
+
+  async adminUpdateProductMedia(
+    productId: string,
+    mediaId: string,
+    input: { altText?: string | null; altTextAr?: string | null },
+  ) {
+    const update: { altText?: string | null; altTextAr?: string | null } = {};
+    for (const field of ['altText', 'altTextAr'] as const) {
+      if (!Object.prototype.hasOwnProperty.call(input, field)) continue;
+      const value = input[field];
+      if (value != null && (typeof value !== 'string' || value.length > 300)) {
+        throw new BadRequestException(`${field} must be at most 300 characters`);
+      }
+      update[field] = value?.trim() || null;
+    }
+    if (Object.keys(update).length === 0) throw new BadRequestException('At least one alt-text field is required');
+
+    const [updated] = await this.db.db.update(productMedia)
+      .set(update)
+      .where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)))
+      .returning();
+    if (!updated) throw new NotFoundException('Media not found');
+    return {
+      ...updated,
+      displayUrl: isProductMediaKey(updated.url)
+        ? await this.storage.createPresignedGetUrl(
+            process.env['S3_MEDIA_BUCKET'] || 'scs-media',
+            updated.url,
+          )
+        : updated.url,
+    };
+  }
+
+  async adminRemoveProductMedia(productId: string, mediaId: string) {
+    return this.db.db.transaction(async (tx) => {
+      const [existing] = await tx.select({ id: productMedia.id })
+        .from(productMedia)
+        .where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)))
+        .for('update')
+        .limit(1);
+      if (!existing) throw new NotFoundException('Media not found');
+
+      await tx.delete(productMedia)
+        .where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)));
+      const remaining = await tx.select({ id: productMedia.id })
+        .from(productMedia)
+        .where(eq(productMedia.productId, productId))
+        .orderBy(asc(productMedia.sortOrder));
+      for (let index = 0; index < remaining.length; index++) {
+        const row = remaining[index]!;
+        await tx.update(productMedia)
+          .set({ sortOrder: index })
+          .where(and(eq(productMedia.id, row.id), eq(productMedia.productId, productId)));
+      }
+      // Object deletion is intentionally deferred: product/variant image references may share a key.
+      return { success: true };
+    });
+  }
+
+  async adminReorderProductMedia(productId: string, order: string[]) {
+    if (!Array.isArray(order) || order.length > 20 || new Set(order).size !== order.length) {
+      throw new BadRequestException('Media order must contain unique media IDs');
+    }
+    return this.db.db.transaction(async (tx) => {
+      const current = await tx.select({ id: productMedia.id })
+        .from(productMedia)
+        .where(eq(productMedia.productId, productId))
+        .orderBy(asc(productMedia.sortOrder))
+        .for('update');
+      const currentIds = new Set(current.map((row) => row.id));
+      if (
+        current.length !== order.length ||
+        order.some((id) => !currentIds.has(id))
+      ) {
+        throw new BadRequestException('Media order must be a complete permutation of this product media');
+      }
+      for (let index = 0; index < order.length; index++) {
+        await tx.update(productMedia)
+          .set({ sortOrder: index })
+          .where(and(eq(productMedia.id, order[index]!), eq(productMedia.productId, productId)));
+      }
+      return { success: true };
+    });
+  }
+
   async productMediaPreviews(id: string, actor: CatalogUserActor) {
     const snapshot = await this.db.withActorContext(
       {
