@@ -110,9 +110,15 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const [variants, setVariants] = useState<Array<Record<string, unknown>>>([]);
 
   // Media
-  const [media, setMedia] = useState<
-    Array<{ id: string; mediaType: string; url: string; sortOrder: number }>
-  >([]);
+  const [media, setMedia] = useState<Array<{
+    id: string; mediaType: string; url: string; displayUrl?: string | null;
+    sortOrder: number; altText?: string | null; altTextAr?: string | null;
+  }>>([]);
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaError, setMediaError] = useState('');
+  const [pendingMediaUpload, setPendingMediaUpload] = useState<{ storageKey: string; fileName: string } | null>(null);
+  const persistedMediaAlt = useRef(new Map<string, string>());
 
   // Reference data
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -187,14 +193,19 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           /* no variants */
         }
 
-        // Load media
+        // Load media through the platform-admin API. Failures are visible; never
+        // silently render an empty gallery when the media read was denied or unavailable.
         try {
-          const med = await adminRequest<
-            Array<{ id: string; mediaType: string; url: string; sortOrder: number }>
-          >(`products/${encodeURIComponent(productId)}/media`);
-          if (!cancelled) setMedia(med || []);
-        } catch {
-          /* no media */
+          const med = await adminRequest<Array<{
+            id: string; mediaType: string; url: string; displayUrl?: string | null;
+            sortOrder: number; altText?: string | null; altTextAr?: string | null;
+          }>>(`admin/products/${encodeURIComponent(productId)}/media`);
+          if (!cancelled) {
+            setMedia(med || []);
+            persistedMediaAlt.current = new Map((med || []).map((item) => [item.id, item.altText || '']));
+          }
+        } catch (mediaLoadError) {
+          if (!cancelled) setMediaError(mediaLoadError instanceof Error ? mediaLoadError.message : 'Failed to load product media');
         }
 
         // Load typed attributes
@@ -263,6 +274,171 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     },
     [],
   );
+
+  const handleUploadMedia = useCallback(async (file: File) => {
+    if (!productId || mediaBusy || pendingMediaUpload) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setMediaError('Only JPG, PNG and WebP images are allowed.');
+      return;
+    }
+    if (file.size < 1 || file.size > 5 * 1024 * 1024) {
+      setMediaError('Image size must be between 1 byte and 5 MB.');
+      return;
+    }
+
+    setMediaBusy(true);
+    setMediaError('');
+    let storageKey: string | null = null;
+    let uploadedSuccessfully = false;
+    try {
+      const signed = await adminRequest<{ uploadUrl: string; storageKey: string }>(
+        `admin/products/${encodeURIComponent(productId)}/media/presign`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileName: file.name, mimeType: file.type, fileSize: file.size }),
+        },
+      );
+      storageKey = signed.storageKey;
+      const uploaded = await fetch(signed.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      if (!uploaded.ok) throw new Error(`Image upload failed (${uploaded.status})`);
+      uploadedSuccessfully = true;
+
+      const created = await adminRequest<{
+        id: string; mediaType: string; url: string; displayUrl?: string | null;
+        sortOrder: number; altText?: string | null; altTextAr?: string | null;
+      }>(`admin/products/${encodeURIComponent(productId)}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: storageKey }),
+      });
+      setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
+    } catch (err) {
+      if (storageKey && uploadedSuccessfully) setPendingMediaUpload({ storageKey, fileName: file.name });
+      setMediaError(err instanceof Error ? err.message : 'Failed to upload product image');
+    } finally {
+      setMediaBusy(false);
+    }
+  }, [productId, mediaBusy, pendingMediaUpload]);
+
+  const handleRetryMediaAttach = useCallback(async () => {
+    if (!productId || !pendingMediaUpload || mediaBusy) return;
+    setMediaBusy(true);
+    setMediaError('');
+    try {
+      const created = await adminRequest<{
+        id: string; mediaType: string; url: string; displayUrl?: string | null;
+        sortOrder: number; altText?: string | null; altTextAr?: string | null;
+      }>(`admin/products/${encodeURIComponent(productId)}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: pendingMediaUpload.storageKey }),
+      });
+      setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
+      setPendingMediaUpload(null);
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : 'Failed to attach the uploaded image');
+    } finally {
+      setMediaBusy(false);
+    }
+  }, [productId, pendingMediaUpload, mediaBusy]);
+
+  // ── Persisted Admin product-media operations ─────────────────
+  const handleAddMedia = useCallback(async () => {
+    if (!productId || !mediaUrl.trim() || mediaBusy) return;
+    setMediaBusy(true);
+    setMediaError('');
+    try {
+      const created = await adminRequest<{
+        id: string; mediaType: string; url: string; displayUrl?: string | null;
+        sortOrder: number; altText?: string | null; altTextAr?: string | null;
+      }>(`admin/products/${encodeURIComponent(productId)}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: mediaUrl.trim() }),
+      });
+      setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
+      setMediaUrl('');
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : 'Failed to add product media');
+    } finally {
+      setMediaBusy(false);
+    }
+  }, [productId, mediaUrl, mediaBusy]);
+
+  const handleRemoveMedia = useCallback(async (mediaId: string) => {
+    if (!productId || mediaBusy) return;
+    setMediaBusy(true);
+    setMediaError('');
+    try {
+      await adminRequest<void>(`admin/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(mediaId)}`, {
+        method: 'DELETE',
+      });
+      setMedia((prev) => prev
+        .filter((item) => item.id !== mediaId)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((item, index) => ({ ...item, sortOrder: index })));
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : 'Failed to remove product media');
+    } finally {
+      setMediaBusy(false);
+    }
+  }, [productId, mediaBusy]);
+
+  const handleReorderMedia = useCallback(async (mediaId: string, direction: -1 | 1) => {
+    if (!productId || mediaBusy) return;
+    const ordered = [...media].sort((a, b) => a.sortOrder - b.sortOrder);
+    const from = ordered.findIndex((item) => item.id === mediaId);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= ordered.length) return;
+    [ordered[from], ordered[to]] = [ordered[to]!, ordered[from]!];
+    setMediaBusy(true);
+    setMediaError('');
+    try {
+      await adminRequest<{ success: boolean }>(`admin/products/${encodeURIComponent(productId)}/media/reorder`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order: ordered.map((item) => item.id) }),
+      });
+      setMedia(ordered.map((item, index) => ({ ...item, sortOrder: index })));
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : 'Failed to reorder product media');
+    } finally {
+      setMediaBusy(false);
+    }
+  }, [productId, media, mediaBusy]);
+
+  const handleUpdateMediaAlt = useCallback(async (
+    item: { id: string; altText?: string | null },
+    nextValue: string,
+  ) => {
+    if (!productId) return;
+    const previous = persistedMediaAlt.current.get(item.id) ?? item.altText ?? '';
+    try {
+      const updated = await adminRequest<{ altText?: string | null }>(
+        `admin/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(item.id)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ altText: nextValue }),
+        },
+      );
+      const savedAltText = updated.altText ?? '';
+      persistedMediaAlt.current.set(item.id, savedAltText);
+      setMedia((prev) => prev.map((mediaItem) => mediaItem.id === item.id
+        ? { ...mediaItem, altText: savedAltText }
+        : mediaItem));
+    } catch (err) {
+      setMedia((prev) => prev.map((mediaItem) => mediaItem.id === item.id
+        ? { ...mediaItem, altText: previous }
+        : mediaItem));
+      setMediaError(err instanceof Error ? err.message : 'Failed to save image alt text');
+    }
+  }, [productId]);
 
   // ── Save handler ─────────────────────────────────────────────
   const handleSave = useCallback(async () => {
@@ -756,41 +932,90 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         {/* ── Media Section (P3.7) ─────────────────────────────── */}
         <div className={s('section')}>
           <h2 className={s('sectionTitle')}>Media</h2>
+          {mediaError && <div className={s('errorBanner')} role="alert">{mediaError}</div>}
+          {mode === 'edit' && productId && (
+            <div className={s('fieldGrid')} style={{ marginBottom: 14 }}>
+              <div className={s('field')}>
+                <label htmlFor="admin-product-media-file">Upload image</label>
+                <input
+                  id="admin-product-media-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={mediaBusy || media.length >= 20 || !!pendingMediaUpload}
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = '';
+                    if (file) void handleUploadMedia(file);
+                  }}
+                />
+                <span className={s('help')}>JPG, PNG or WebP; maximum 5 MB</span>
+              </div>
+              <div className={s('field')}>
+                <label htmlFor="admin-product-media-url">Or add external image URL</label>
+                <input
+                  id="admin-product-media-url"
+                  type="url"
+                  value={mediaUrl}
+                  onChange={(e) => setMediaUrl(e.target.value)}
+                  placeholder="https://example.com/product-image.jpg"
+                  maxLength={2048}
+                />
+              </div>
+              <div className={s('field')} style={{ alignSelf: 'end' }}>
+                <button type="button" className={s('btnPrimary')}
+                  disabled={mediaBusy || !mediaUrl.trim() || media.length >= 20 || !!pendingMediaUpload}
+                  onClick={() => void handleAddMedia()}>
+                  {mediaBusy ? 'Saving…' : 'Add URL'}
+                </button>
+              </div>
+            </div>
+          )}
+          {pendingMediaUpload && (
+            <div className={s('warningBanner')} role="status" style={{ marginBottom: 12 }}>
+              {pendingMediaUpload.fileName} uploaded; attachment needs retry.
+              <button type="button" className={s('btnSecondary')} disabled={mediaBusy}
+                onClick={() => void handleRetryMediaAttach()}>Retry attachment</button>
+            </div>
+          )}
           {media.length > 0 ? (
             <div className={s('mediaGrid')}>
               {[...media]
                 .sort((a, b) => a.sortOrder - b.sortOrder)
-                .map((item) => (
+                .map((item, index, ordered) => (
                   <div key={item.id} className={s('mediaItem')}>
                     {item.mediaType === 'IMAGE' ? (
-                      <img src={item.url} alt="" loading="lazy" />
+                      <img src={item.displayUrl || item.url} alt={item.altText || ''} loading="lazy" />
                     ) : (
-                      <div
-                        style={{
-                          height: 120,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          background: '#f7f9fa',
-                          borderRadius: 4,
-                        }}
-                      >
+                      <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f7f9fa', borderRadius: 4 }}>
                         <span style={{ fontSize: 12, color: '#5b6b74' }}>{item.mediaType}</span>
                       </div>
                     )}
+                    <div className={s('field')} style={{ padding: '6px 8px' }}>
+                      <label htmlFor={`media-alt-${item.id}`}>Alt text</label>
+                      <input
+                        id={`media-alt-${item.id}`}
+                        value={item.altText || ''}
+                        maxLength={300}
+                        onChange={(e) => setMedia((prev) => prev.map((m) => m.id === item.id ? { ...m, altText: e.target.value } : m))}
+                        onBlur={(e) => void handleUpdateMediaAlt(item, e.currentTarget.value)}
+                        disabled={mediaBusy}
+                      />
+                    </div>
                     <div className={s('mediaActions')}>
-                      <button
-                        type="button"
-                        onClick={() => setMedia((prev) => prev.filter((m) => m.id !== item.id))}
-                      >
-                        Remove
-                      </button>
+                      <button type="button" disabled={mediaBusy || index === 0}
+                        onClick={() => void handleReorderMedia(item.id, -1)}>Move up</button>
+                      <button type="button" disabled={mediaBusy || index === ordered.length - 1}
+                        onClick={() => void handleReorderMedia(item.id, 1)}>Move down</button>
+                      <button type="button" disabled={mediaBusy}
+                        onClick={() => void handleRemoveMedia(item.id)}>Remove</button>
                     </div>
                   </div>
                 ))}
             </div>
           ) : (
-            <p style={{ color: '#5b6b74', fontSize: 13 }}>No media attached to this product.</p>
+            <p style={{ color: '#5b6b74', fontSize: 13 }}>
+              {mode === 'create' ? 'Save the product before attaching media.' : 'No media attached to this product.'}
+            </p>
           )}
         </div>
 
