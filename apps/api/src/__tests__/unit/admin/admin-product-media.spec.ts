@@ -118,6 +118,32 @@ describe('AdminService product media operations', () => {
     expect(result.displayUrl).toBe('https://signed.example.test/hero.jpg');
   });
 
+  it('returns an existing row when an uploaded media attach is retried after a lost response', async () => {
+    const { service, findMedia } = makeService();
+    const tempKey = 'uploads/products/product-1/admin-1/123e4567-e89b-42d3-a456-426614174000';
+    const existing = {
+      id: 'media-retried',
+      productId: 'product-1',
+      mediaType: 'IMAGE',
+      url: 'products/product-1/123e4567-e89b-42d3-a456-426614174000.jpg',
+      sortOrder: 1,
+      altText: null,
+      altTextAr: null,
+    };
+    findMedia.mockResolvedValue([existing]);
+
+    const result = await service.adminAddProductMedia('product-1', { url: tempKey }, 'admin-1');
+
+    expect(result).toMatchObject({
+      id: 'media-retried',
+      url: existing.url,
+      displayUrl: 'https://signed.example.test/hero.jpg',
+    });
+    expect(service.storage.headObject).not.toHaveBeenCalled();
+    expect(service.storage.copyObject).not.toHaveBeenCalled();
+    expect(service.db.db.insert).not.toHaveBeenCalled();
+  });
+
   it('rejects non-HTTP(S) URLs and does not create media rows', async () => {
     const { service } = makeService();
     const values = vi.fn();
