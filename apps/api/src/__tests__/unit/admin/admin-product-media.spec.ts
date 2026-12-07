@@ -79,6 +79,17 @@ describe('AdminService product media operations', () => {
     );
   });
 
+  it.each([
+    { fileName: 'bad.gif', mimeType: 'image/gif', fileSize: 100 },
+    { fileName: 'large.png', mimeType: 'image/png', fileSize: 5 * 1024 * 1024 + 1 },
+    { fileName: 'empty.png', mimeType: 'image/png', fileSize: 0 },
+  ])('rejects invalid presign metadata before generating a URL', async (input) => {
+    const { service } = makeService();
+    await expect(service.adminPresignProductMedia('product-1', 'admin-1', input))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(service.storage.createPresignedPutUrl).not.toHaveBeenCalled();
+  });
+
   it('verifies and promotes uploaded bytes before attaching Admin media', async () => {
     const { service } = makeService();
     const created = {
