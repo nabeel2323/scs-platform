@@ -857,6 +857,8 @@ export class AdminService {
     input: { altText?: string | null; altTextAr?: string | null },
     actorId: string,
   ) {
+    const product = await this.db.db.query.products.findFirst({ where: and(eq(products.id, productId), isNull(products.deletedAt)), columns: { id: true } });
+    if (!product) throw new NotFoundException('Product not found');
     if (!input || typeof input !== 'object') throw new BadRequestException('Media update body is required');
     const update: { altText?: string | null; altTextAr?: string | null } = {};
     for (const field of ['altText', 'altTextAr'] as const) {
@@ -887,6 +889,8 @@ export class AdminService {
   }
 
   async adminRemoveProductMedia(productId: string, mediaId: string, actorId: string) {
+    const product = await this.db.db.query.products.findFirst({ where: and(eq(products.id, productId), isNull(products.deletedAt)), columns: { id: true } });
+    if (!product) throw new NotFoundException('Product not found');
     const result = await this.db.db.transaction(async (tx) => {
       const [existing] = await tx.select({ id: productMedia.id })
         .from(productMedia)
@@ -915,6 +919,8 @@ export class AdminService {
   }
 
   async adminReorderProductMedia(productId: string, order: string[], actorId: string) {
+    const product = await this.db.db.query.products.findFirst({ where: and(eq(products.id, productId), isNull(products.deletedAt)), columns: { id: true } });
+    if (!product) throw new NotFoundException('Product not found');
     if (!Array.isArray(order) || order.length > 20 || new Set(order).size !== order.length) {
       throw new BadRequestException('Media order must contain unique media IDs');
     }
