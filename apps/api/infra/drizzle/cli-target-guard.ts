@@ -16,7 +16,10 @@ export interface DatabaseCliTargetPolicy {
   sharedRbacSeedApproval?: string;
 }
 
-type QueryClient = Pick<PoolClient, 'query'>;
+type QueryClient = Pick<PoolClient, 'query'> & {
+  /** The live node-postgres transport; for TLS connections this is a Node TLSSocket. */
+  connection?: { stream?: unknown };
+};
 
 const STAGING_PURPOSE_CONFIG: Record<
   DatabaseCliPurpose,
@@ -402,8 +405,18 @@ export async function assertConnectedDatabaseCliTarget(
   if (identity.session_user !== policy.expectedRole || identity.current_user !== policy.expectedRole) {
     throw new Error('Connected session/effective role does not match the exact approved purpose-specific role.');
   }
-  if (policy.environment === 'staging' && identity.ssl !== true) {
-    throw new Error('Staging database CLI requires verified TLS on the connected PostgreSQL session.');
+  // pg_stat_ssl describes the PostgreSQL server-side backend connection. When
+  // Supabase's pooler terminates client TLS, that backend can legitimately report
+  // ssl=false even though this client has a fully verified TLS connection to the
+  // pooler. Verify the actual node-postgres client transport instead: the explicit
+  // CA bundle is passed to pg.Pool above and rejectUnauthorized=true makes the TLS
+  // handshake fail unless the peer certificate chains to that CA.
+  const tlsStream = client.connection?.stream as
+    | { encrypted?: boolean; authorized?: boolean }
+    | undefined;
+  if (policy.environment === 'staging' &&
+      (tlsStream?.encrypted !== true || tlsStream.authorized !== true)) {
+    throw new Error('Staging database CLI requires an encrypted, CA-verified client TLS connection.');
   }
 
   if (policy.purpose === 'migration' && policy.environment === 'staging') {
