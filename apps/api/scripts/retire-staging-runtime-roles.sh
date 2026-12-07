@@ -68,10 +68,15 @@ WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
 \gexec
 
-SELECT format('REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM %I', rolname)
-FROM pg_roles
-WHERE left(rolname, 7) = 'scs_rt_'
-  AND rolname <> :'current_runtime_role'
+SELECT format('REVOKE EXECUTE ON FUNCTION %s FROM %I', p.oid::regprocedure, old_role.rolname)
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+CROSS JOIN pg_roles old_role
+WHERE n.nspname = 'public'
+  AND p.proowner = (SELECT oid FROM pg_roles WHERE rolname = 'postgres')
+  AND NOT p.prosecdef
+  AND left(old_role.rolname, 7) = 'scs_rt_'
+  AND old_role.rolname <> :'current_runtime_role'
 \gexec
 
 SELECT format('REVOKE USAGE ON SCHEMA public, extensions FROM %I', rolname)
