@@ -59,6 +59,18 @@ describe('Product Studio edit media persistence', () => {
     await waitFor(() => expect(cb.onUpdateMedia).toHaveBeenCalledWith('media-1', { altText: 'Updated front view' }));
   });
 
+  it('restores the last persisted alt text when the API update fails', async () => {
+    const cb = callbacks();
+    cb.onUpdateMedia.mockResolvedValue(false);
+    render(<Harness {...cb} />);
+    const input = screen.getAllByPlaceholderText('Alt text')[0] as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Unsaved alt text' } });
+    fireEvent.blur(input);
+
+    await waitFor(() => expect(input.value).toBe('Front'));
+    expect(cb.onUpdateMedia).toHaveBeenCalledWith('media-1', { altText: 'Unsaved alt text' });
+  });
+
   it('removes by persistent media ID instead of URL or storage key', async () => {
     const cb = callbacks();
     render(<Harness {...cb} />);
