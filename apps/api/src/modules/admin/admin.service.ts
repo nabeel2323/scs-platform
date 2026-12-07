@@ -731,6 +731,7 @@ export class AdminService {
     mediaId: string,
     input: { altText?: string | null; altTextAr?: string | null },
   ) {
+    if (!input || typeof input !== 'object') throw new BadRequestException('Media update body is required');
     const update: { altText?: string | null; altTextAr?: string | null } = {};
     for (const field of ['altText', 'altTextAr'] as const) {
       if (!Object.prototype.hasOwnProperty.call(input, field)) continue;
