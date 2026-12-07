@@ -720,11 +720,24 @@ export class AdminService {
 
     const current = await this.db.db.query.productMedia.findMany({
       where: eq(productMedia.productId, productId),
-      columns: { sortOrder: true },
     });
-    if (current.length >= 20) throw new BadRequestException('A product may have at most 20 media items');
 
     const rawUrl = typeof input?.url === 'string' ? input.url.trim() : '';
+    if (rawUrl.startsWith('uploads/') && isScopedProductMediaUploadKey(rawUrl, productId, actorId)) {
+      const uploadId = rawUrl.slice(rawUrl.lastIndexOf('/') + 1);
+      const existing = current.find((row) => row.url.startsWith(`products/${productId}/${uploadId}.`));
+      if (existing) {
+        return {
+          ...existing,
+          displayUrl: await this.storage.createPresignedGetUrl(
+            process.env['S3_MEDIA_BUCKET'] || 'scs-media',
+            existing.url,
+          ),
+        };
+      }
+    }
+    if (current.length >= 20) throw new BadRequestException('A product may have at most 20 media items');
+
     let mediaUrl = rawUrl;
     let fileSize = 0;
     let mimeType: string | null = null;
@@ -774,7 +787,8 @@ export class AdminService {
       }
 
       const extension = mimeType === 'image/jpeg' ? 'jpg' : mimeType === 'image/png' ? 'png' : 'webp';
-      canonicalKey = `products/${productId}/${crypto.randomUUID()}.${extension}`;
+      const uploadId = temporaryKey.slice(temporaryKey.lastIndexOf('/') + 1);
+      canonicalKey = `products/${productId}/${uploadId}.${extension}`;
       try {
         await this.storage.copyObject(bucket, temporaryKey, bucket, canonicalKey, mimeType);
       } catch {
