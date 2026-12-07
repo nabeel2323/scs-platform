@@ -375,6 +375,19 @@ export default function MerchantOnboardingPage() {
         Merchant Onboarding
       </h1>
       <p style={{ color: '#5b6b74', marginBottom: 24 }}>Set up your store on the platform</p>
+      {checkpointError && (
+        <div role="alert" style={{ border: '1px solid #c62828', padding: 12, borderRadius: 8, marginBottom: 16 }}>
+          <p>{checkpointError}</p>
+          <button type="button" onClick={async () => {
+            if (!activeOrgId) return;
+            setRetryingCheckpoint(true);
+            await restoreCheckpoint(activeOrgId);
+            setRetryingCheckpoint(false);
+          }} disabled={retryingCheckpoint}>
+            {retryingCheckpoint ? 'Restoring...' : 'Retry progress recovery'}
+          </button>
+        </div>
+      )}
 
       {/* Step indicator */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 32 }}>
