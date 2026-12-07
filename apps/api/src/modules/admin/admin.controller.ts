@@ -417,6 +417,17 @@ export class AdminController {
     return this.adminService.adminListProductMedia(id);
   }
 
+  @Post('products/:id/media/presign')
+  @RequirePermission('catalog:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async adminPresignProductMedia(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { fileName: string; mimeType: string; fileSize: number },
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.adminService.adminPresignProductMedia(id, user.sub, body);
+  }
+
   @Post('products/:id/media')
   @RequirePermission('catalog:products:write')
   @UseInterceptors(TenantDatabaseContextInterceptor)
