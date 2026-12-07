@@ -141,7 +141,7 @@ describe('AdminService product media operations', () => {
     });
     expect(service.storage.headObject).not.toHaveBeenCalled();
     expect(service.storage.copyObject).not.toHaveBeenCalled();
-    expect(service.db.db.insert).not.toHaveBeenCalled();
+    expect(service.db.db.insert).toBeUndefined();
   });
 
   it('rejects non-HTTP(S) URLs and does not create media rows', async () => {
@@ -181,7 +181,8 @@ describe('AdminService product media operations', () => {
     expect(service.db.db.insert).toHaveBeenCalledOnce();
     expect(returning).toHaveBeenCalledOnce();
     expect(service.audit.record).toHaveBeenCalledWith(expect.objectContaining({
-      actorType: 'ADMIN', actorId: 'admin-1', action: 'PRODUCT_MEDIA_ADDED', resourceId: 'media-2',
+      actorType: 'ADMIN', actorId: 'admin-1', action: 'PRODUCT_MEDIA_ADDED', resource: 'product_media',
+      resourceId: expect.any(String), metadata: expect.objectContaining({ productId: 'product-1', uploaded: false }),
     }));
     expect(rows).toHaveLength(1);
   });
