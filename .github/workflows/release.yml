@@ -410,7 +410,7 @@ jobs:
             COMPARISON_BASIS="$CURRENT_RUN_ID"
             WORKFLOW_SPECS=('release.yml:' 'ci.yml:develop')
           else
-            ORDER_FIELD='runNumber'
+            ORDER_FIELD='number'
             COMPARISON_BASIS="$CURRENT_RUN_NUMBER"
             WORKFLOW_SPECS=('ci.yml:develop')
           fi
@@ -428,13 +428,13 @@ jobs:
                 --workflow="$WF" \
                 --branch="$BRANCH_FILTER" \
                 --status=queued \
-                --json databaseId,runNumber \
+                --json databaseId,number \
                 --limit 10) || OUT=''
             else
               OUT=$(gh run list \
                 --workflow="$WF" \
                 --status=queued \
-                --json databaseId,runNumber \
+                --json databaseId,number \
                 --limit 10) || OUT=''
             fi
             if [ -z "$OUT" ]; then
