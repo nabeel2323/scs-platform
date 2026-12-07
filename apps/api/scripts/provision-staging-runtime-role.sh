@@ -81,8 +81,10 @@ SELECT format('CREATE ROLE %I LOGIN', :'runtime_role')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'runtime_role')
 \gexec
 
+-- PostgreSQL CREATEROLE cannot alter the SUPERUSER attribute, even to NOSUPERUSER.
+-- CREATE ROLE already defaults to NOSUPERUSER; the verifier below enforces that invariant.
 ALTER ROLE :"runtime_role"
-  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+  LOGIN NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
 
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'runtime_role')
 \gexec
