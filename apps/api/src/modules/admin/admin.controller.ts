@@ -423,8 +423,9 @@ export class AdminController {
   async adminAddProductMedia(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: { url: string; altText?: string | null; altTextAr?: string | null },
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.adminService.adminAddProductMedia(id, body);
+    return this.adminService.adminAddProductMedia(id, body, user.sub);
   }
 
   @Patch('products/:id/media/:mediaId')
@@ -434,8 +435,9 @@ export class AdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('mediaId', ParseUUIDPipe) mediaId: string,
     @Body() body: { altText?: string | null; altTextAr?: string | null },
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.adminService.adminUpdateProductMedia(id, mediaId, body);
+    return this.adminService.adminUpdateProductMedia(id, mediaId, body, user.sub);
   }
 
   @Delete('products/:id/media/:mediaId')
@@ -444,8 +446,9 @@ export class AdminController {
   async adminRemoveProductMedia(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('mediaId', ParseUUIDPipe) mediaId: string,
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.adminService.adminRemoveProductMedia(id, mediaId);
+    return this.adminService.adminRemoveProductMedia(id, mediaId, user.sub);
   }
 
   @Post('products/:id/media/reorder')
@@ -454,8 +457,9 @@ export class AdminController {
   async adminReorderProductMedia(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: { order: string[] },
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.adminService.adminReorderProductMedia(id, body?.order);
+    return this.adminService.adminReorderProductMedia(id, body?.order, user.sub);
   }
 
   @Get('products/:id/attribute-values')
