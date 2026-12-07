@@ -73,7 +73,7 @@ describe('AdminService product media operations', () => {
     });
 
     expect(result.uploadUrl).toBe('https://signed.example.test/upload');
-    expect(result.storageKey).toMatch(/^uploads\\/products\\/product-1\\/admin-1\\/[0-9a-f-]{36}$/i);
+    expect(result.storageKey).toMatch(/^uploads\/products\/product-1\/admin-1\/[0-9a-f-]{36}$/i);
     expect(service.storage.createPresignedPutUrl).toHaveBeenCalledWith(
       'scs-media', result.storageKey, 'image/jpeg', 900, 2048,
     );
@@ -101,7 +101,7 @@ describe('AdminService product media operations', () => {
     expect(service.storage.headObject).toHaveBeenCalledWith('scs-media', tempKey);
     expect(service.storage.readObjectBuffer).toHaveBeenCalledWith('scs-media', tempKey, 5 * 1024 * 1024);
     expect(service.storage.copyObject).toHaveBeenCalledWith(
-      'scs-media', tempKey, 'scs-media', expect.stringMatching(/^products\\/product-1\\/[0-9a-f-]{36}\\.jpg$/i), 'image/jpeg',
+      'scs-media', tempKey, 'scs-media', expect.stringMatching(/^products\/product-1\/[0-9a-f-]{36}\.jpg$/i), 'image/jpeg',
     );
     expect(service.storage.deleteObject).toHaveBeenCalledWith('scs-media', tempKey);
     expect(result.displayUrl).toBe('https://signed.example.test/hero.jpg');
