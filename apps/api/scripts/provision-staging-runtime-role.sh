@@ -148,9 +148,26 @@ ROLE_CHECK="$(
       AND NOT r.rolbypassrls
       AND NOT r.rolreplication
       AND NOT r.rolinherit
+      -- Supabase records an unavoidable, non-inheriting/non-settable ADMIN
+      -- membership from postgres to each role it creates (granted by supabase_admin).
+      -- Permit only that administrative edge; the runtime role must not itself be
+      -- a member of another role or be granted to any other principal.
       AND NOT EXISTS (
-        SELECT 1 FROM pg_auth_members m
-        WHERE m.member = r.oid OR m.roleid = r.oid
+        SELECT 1
+        FROM pg_auth_members m
+        JOIN pg_roles member_role ON member_role.oid = m.member
+        JOIN pg_roles grantor_role ON grantor_role.oid = m.grantor
+        WHERE m.member = r.oid
+          OR (
+            m.roleid = r.oid
+            AND NOT (
+              member_role.rolname = 'postgres'
+              AND grantor_role.rolname = 'supabase_admin'
+              AND m.admin_option
+              AND NOT m.inherit_option
+              AND NOT m.set_option
+            )
+          )
       )
       AND has_database_privilege(current_user, current_database(), 'CONNECT')
       AND NOT has_database_privilege(current_user, current_database(), 'CREATE')
