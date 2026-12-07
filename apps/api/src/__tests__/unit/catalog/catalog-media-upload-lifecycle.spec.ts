@@ -88,7 +88,7 @@ describe('CatalogService.addMedia verified upload lifecycle', () => {
       fileSize: 3,
       mimeType: 'image/jpeg',
     };
-    const { service, storage, insert } = setup({ existingMedia: [existing] });
+    const { service, storage, insert, db } = setup({ existingMedia: [existing] });
 
     const result = await service.addMedia('product-a', { url: tempKey }, actor);
 
