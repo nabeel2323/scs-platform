@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { type StudioState } from '../../../../hooks/useProductStudio';
 import { presignMedia } from '../../../../lib/buyer-api';
 import { StepCard, Field } from './StepIdentity';
@@ -10,10 +10,14 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const MAX_IMAGES = 20;
 
 interface UploadState {
+  id: string;
+  file: File;
   progress: number; // 0-100
   status: 'uploading' | 'success' | 'error';
   error?: string;
   fileName: string;
+  storageKey?: string;
+  uploaded?: boolean;
 }
 
 interface StepMediaProps {
@@ -48,6 +52,16 @@ export default function StepMedia({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<UploadState[]>([]);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  const nextUploadId = useRef(0);
+  const persistedAltText = useRef(new Map<string, string>());
+
+  useEffect(() => {
+    for (const item of state.mediaItems) {
+      if (item.id && !persistedAltText.current.has(item.id)) {
+        persistedAltText.current.set(item.id, item.altText || '');
+      }
+    }
+  }, [state.mediaItems]);
 
   if (state.useExistingProductId) {
     return (
@@ -85,83 +99,82 @@ export default function StepMedia({
     if (!files.length) return;
     e.target.value = ''; // reset for re-selection
 
+    let available = MAX_IMAGES - state.mediaItems.length - uploads.filter((u) => u.status === 'uploading').length;
     for (const file of files) {
-      if (
-        state.mediaItems.length + uploads.filter((u) => u.status === 'success').length >=
-        MAX_IMAGES
-      ) {
-        break;
-      }
+      if (available <= 0) break;
 
-      // Validate MIME
+      const id = `media-upload-${++nextUploadId.current}`;
       if (!ALLOWED_MIME.includes(file.type)) {
-        setUploads((prev) => [
-          ...prev,
-          {
-            progress: 0,
-            status: 'error',
-            fileName: file.name,
-            error: `Invalid type: ${file.type}. Use JPG, PNG, or WebP.`,
-          },
-        ]);
+        setUploads((prev) => [...prev, {
+          id, file, progress: 0, status: 'error', fileName: file.name,
+          error: `Invalid type: ${file.type}. Use JPG, PNG, or WebP.`,
+        }]);
+        continue;
+      }
+      if (file.size < 1 || file.size > MAX_FILE_SIZE) {
+        setUploads((prev) => [...prev, {
+          id, file, progress: 0, status: 'error', fileName: file.name,
+          error: file.size < 1 ? 'The selected file is empty.' : `File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max 5 MB.`,
+        }]);
         continue;
       }
 
-      // Validate size
-      if (file.size > MAX_FILE_SIZE) {
-        setUploads((prev) => [
-          ...prev,
-          {
-            progress: 0,
-            status: 'error',
-            fileName: file.name,
-            error: `File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max 5 MB.`,
-          },
-        ]);
-        continue;
-      }
-
-      await uploadFile(file);
+      available -= 1;
+      setUploads((prev) => [...prev, {
+        id, file, progress: 0, status: 'uploading', fileName: file.name,
+      }]);
+      await uploadFile(file, id);
     }
   };
 
-  const uploadFile = async (file: File) => {
-    const uploadIdx = uploads.length;
-    setUploads((prev) => [...prev, { progress: 0, status: 'uploading', fileName: file.name }]);
+  const uploadFile = async (
+    file: File,
+    uploadId: string,
+    previousStorageKey?: string,
+    alreadyUploaded = false,
+  ) => {
+    setUploads((prev) => prev.map((u) => u.id === uploadId
+      ? { ...u, status: 'uploading', progress: alreadyUploaded ? 100 : 0, error: undefined }
+      : u));
 
     try {
-      // Step 1: Get presigned URL
       if (!state.productId) {
         throw new Error('Save the product details before uploading images.');
       }
-      const { uploadUrl, storageKey } = await presignMedia(state.productId, {
-        fileName: file.name,
-        mimeType: file.type,
-        fileSize: file.size,
-      });
 
-      // Step 2: Upload file via PUT
-      const xhr = new XMLHttpRequest();
-      await new Promise<void>((resolve, reject) => {
-        xhr.upload.addEventListener('progress', (e) => {
-          if (e.lengthComputable) {
-            const pct = Math.round((e.loaded / e.total) * 100);
-            setUploads((prev) =>
-              prev.map((u, i) => (i === uploadIdx ? { ...u, progress: pct } : u)),
-            );
-          }
+      let storageKey = previousStorageKey;
+      if (!alreadyUploaded || !storageKey) {
+        const signed = await presignMedia(state.productId, {
+          fileName: file.name,
+          mimeType: file.type,
+          fileSize: file.size,
         });
-        xhr.addEventListener('load', () => {
-          if (xhr.status >= 200 && xhr.status < 300) resolve();
-          else reject(new Error(`Upload failed (${xhr.status})`));
-        });
-        xhr.addEventListener('error', () => reject(new Error('Upload failed')));
-        xhr.open('PUT', uploadUrl);
-        xhr.setRequestHeader('Content-Type', file.type);
-        xhr.send(file);
-      });
+        storageKey = signed.storageKey;
 
-      // Persist edit-mode uploads immediately so every visible media item has a DB ID.
+        const xhr = new XMLHttpRequest();
+        await new Promise<void>((resolve, reject) => {
+          xhr.upload.addEventListener('progress', (event) => {
+            if (event.lengthComputable) {
+              const progress = Math.round((event.loaded / event.total) * 100);
+              setUploads((prev) => prev.map((u) => u.id === uploadId ? { ...u, progress } : u));
+            }
+          });
+          xhr.addEventListener('load', () => {
+            if (xhr.status >= 200 && xhr.status < 300) resolve();
+            else reject(new Error(`Upload failed (${xhr.status})`));
+          });
+          xhr.addEventListener('error', () => reject(new Error('Upload failed')));
+          xhr.open('PUT', signed.uploadUrl);
+          xhr.setRequestHeader('Content-Type', file.type);
+          xhr.send(file);
+        });
+
+        // Keep the uploaded key so an attach retry does not upload a second object.
+        setUploads((prev) => prev.map((u) => u.id === uploadId
+          ? { ...u, storageKey, uploaded: true, progress: 100 }
+          : u));
+      }
+
       if (editMode) {
         const added = await onAddMedia?.(storageKey, '');
         if (!added) throw new Error('The uploaded image could not be attached to this product.');
@@ -182,31 +195,24 @@ export default function StepMedia({
         }));
       }
 
-      setUploads((prev) =>
-        prev.map((u, i) => (i === uploadIdx ? { ...u, progress: 100, status: 'success' } : u)),
-      );
+      setUploads((prev) => prev.map((u) => u.id === uploadId
+        ? { ...u, progress: 100, status: 'success', uploaded: true, storageKey }
+        : u));
     } catch (err) {
-      setUploads((prev) =>
-        prev.map((u, i) =>
-          i === uploadIdx
-            ? {
-                ...u,
-                status: 'error' as const,
-                error: err instanceof Error ? err.message : 'Upload failed',
-              }
-            : u,
-        ),
-      );
+      setUploads((prev) => prev.map((u) => u.id === uploadId
+        ? {
+            ...u,
+            status: 'error' as const,
+            error: err instanceof Error ? err.message : 'Upload failed',
+          }
+        : u));
     }
   };
 
-  const retryUpload = async (file: File, uploadIdx: number) => {
-    setUploads((prev) =>
-      prev.map((u, i) =>
-        i === uploadIdx ? { ...u, status: 'uploading', progress: 0, error: undefined } : u,
-      ),
-    );
-    await uploadFile(file);
+  const retryUpload = async (uploadId: string) => {
+    const upload = uploads.find((item) => item.id === uploadId);
+    if (!upload) return;
+    await uploadFile(upload.file, upload.id, upload.storageKey, upload.uploaded === true);
   };
 
   const removeImage = async (index: number) => {
@@ -250,7 +256,18 @@ export default function StepMedia({
   const persistAlt = async (index: number, altText: string) => {
     const item = state.mediaItems[index];
     if (editMode && item?.id && onUpdateMedia) {
-      await onUpdateMedia(item.id, { altText });
+      const previous = persistedAltText.current.get(item.id) ?? '';
+      const saved = await onUpdateMedia(item.id, { altText });
+      if (saved) {
+        persistedAltText.current.set(item.id, altText);
+      } else {
+        setState((prev) => ({
+          ...prev,
+          mediaItems: prev.mediaItems.map((mediaItem) => mediaItem.id === item.id
+            ? { ...mediaItem, altText: previous }
+            : mediaItem),
+        }));
+      }
     }
   };
 
@@ -288,17 +305,17 @@ export default function StepMedia({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={state.mediaItems.length >= MAX_IMAGES}
+          disabled={state.mediaItems.length + uploads.filter((u) => u.status === 'uploading').length >= MAX_IMAGES}
           style={{
             padding: '8px 16px',
             fontSize: 13,
             border: '1px solid #0f3340',
             borderRadius: 6,
-            cursor: state.mediaItems.length >= MAX_IMAGES ? 'not-allowed' : 'pointer',
+            cursor: state.mediaItems.length + uploads.filter((u) => u.status === 'uploading').length >= MAX_IMAGES ? 'not-allowed' : 'pointer',
             background: '#0f3340',
             color: '#fff',
             fontWeight: 600,
-            opacity: state.mediaItems.length >= MAX_IMAGES ? 0.5 : 1,
+            opacity: state.mediaItems.length + uploads.filter((u) => u.status === 'uploading').length >= MAX_IMAGES ? 0.5 : 1,
           }}
         >
           Upload Images
@@ -350,7 +367,15 @@ export default function StepMedia({
                       <span>{u.progress}%</span>
                     </>
                   )}
-                  {u.status === 'error' && <span style={{ color: '#c0392b' }}>{u.error}</span>}
+                  {u.status === 'error' && (
+                    <>
+                      <span style={{ color: '#c0392b' }}>{u.error}</span>
+                      <button type="button" onClick={() => void retryUpload(u.id)}
+                        style={{ padding: '2px 8px', fontSize: 10, border: '1px solid #d9e2e6', borderRadius: 4, cursor: 'pointer', background: '#fff' }}>
+                        Retry
+                      </button>
+                    </>
+                  )}
                 </div>
               ),
           )}
