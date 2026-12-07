@@ -3,6 +3,7 @@ import {
   INSECURE_DEV_SECRET,
   MIN_SECRET_LENGTH,
   isProductionLikeEnv,
+  resolveRuntimeDatabaseUrl,
   resolveDeploymentNodeEnv,
   resolveJwtAccessSecret,
   assertJwtConfig,
@@ -41,6 +42,73 @@ describe('env-gate — isProductionLikeEnv', () => {
   });
 });
 
+
+describe('env-gate — resolveRuntimeDatabaseUrl', () => {
+  const role = 'scs_rt_47827971807_1';
+  const password = 'a'.repeat(64);
+
+  it('preserves the original shared-pooler endpoint and project suffix', () => {
+    const result = new URL(resolveRuntimeDatabaseUrl({
+      nodeEnv: 'staging',
+      url: 'postgresql://postgres.wplsxxevoevzqbgtpctw:old%40password@aws-1-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require',
+      runtimeRole: role,
+      runtimePassword: password,
+    }));
+
+    expect(decodeURIComponent(result.username)).toBe(role + '.wplsxxevoevzqbgtpctw');
+    expect(decodeURIComponent(result.password)).toBe(password);
+    expect(result.hostname).toBe('aws-1-eu-west-1.pooler.supabase.com');
+    expect(result.port).toBe('5432');
+    expect(result.pathname).toBe('/postgres');
+    expect(result.searchParams.get('sslmode')).toBe('require');
+  });
+
+  it('uses the bare runtime role for direct and dedicated-pooler endpoints', () => {
+    const result = new URL(resolveRuntimeDatabaseUrl({
+      nodeEnv: 'staging',
+      url: 'postgresql://postgres:old-password@db.wplsxxevoevzqbgtpctw.supabase.co:5432/postgres',
+      runtimeRole: role,
+      runtimePassword: password,
+    }));
+
+    expect(decodeURIComponent(result.username)).toBe(role);
+    expect(decodeURIComponent(result.password)).toBe(password);
+  });
+
+  it('keeps the existing URL when no dedicated credentials are configured', () => {
+    const url = 'postgresql://postgres:old-password@localhost:5432/scs';
+    expect(resolveRuntimeDatabaseUrl({ nodeEnv: 'development', url })).toBe(url);
+  });
+
+  it('fails closed when only one dedicated credential is configured', () => {
+    expect(() => resolveRuntimeDatabaseUrl({
+      nodeEnv: 'staging',
+      url: 'postgresql://postgres:old-password@db.example.com:5432/postgres',
+      runtimeRole: role,
+    })).toThrow(/must be configured together/);
+    expect(() => resolveRuntimeDatabaseUrl({
+      nodeEnv: 'staging',
+      url: 'postgresql://postgres:old-password@db.example.com:5432/postgres',
+      runtimePassword: password,
+    })).toThrow(/must be configured together/);
+  });
+
+  it('rejects invalid role names, weak passwords, and unqualified shared-pooler users', () => {
+    const base = 'postgresql://postgres:old-password@aws-1-eu-west-1.pooler.supabase.com:5432/postgres';
+    expect(() => resolveRuntimeDatabaseUrl({
+      nodeEnv: 'staging', url: base, runtimeRole: 'bad-role', runtimePassword: password,
+    })).toThrow(/valid PostgreSQL role name/);
+    expect(() => resolveRuntimeDatabaseUrl({
+      nodeEnv: 'staging', url: base, runtimeRole: role, runtimePassword: 'short',
+    })).toThrow(/at least 32 characters/);
+    expect(() => resolveRuntimeDatabaseUrl({
+      nodeEnv: 'staging',
+      url: 'postgresql://postgres:old-password@aws-1-eu-west-1.pooler.supabase.com:5432/postgres',
+      runtimeRole: role,
+      runtimePassword: password,
+    })).toThrow(/project ref suffix/);
+  });
+});
 
 describe('env-gate — resolveDeploymentNodeEnv', () => {
   it('treats Render services as production even when NODE_ENV is missing or misconfigured', () => {

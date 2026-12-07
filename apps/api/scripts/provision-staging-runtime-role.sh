@@ -90,16 +90,6 @@ GRANT USAGE ON SCHEMA public, extensions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime_role";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"runtime_role";
 
--- Existing public functions are callable only when they are not SECURITY DEFINER.
--- Privileged routines are deliberately excluded and must be granted individually
--- if a reviewed application path ever needs one.
-SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I', p.oid::regprocedure, :'runtime_role')
-FROM pg_proc p
-JOIN pg_namespace n ON n.oid = p.pronamespace
-WHERE n.nspname = 'public'
-  AND NOT p.prosecdef
-\gexec
-
 -- Migrations run as postgres. Give this runtime login the same bounded DML rights
 -- on future public objects without transferring ownership or CREATE privileges.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public

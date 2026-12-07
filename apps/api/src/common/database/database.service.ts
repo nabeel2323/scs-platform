@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as schema from '../../drizzle/schema';
-import { isProductionLikeEnv, resolveDatabaseUrl, resolveDeploymentNodeEnv } from '../../config/env-gate';
+import { isProductionLikeEnv, resolveRuntimeDatabaseUrl, resolveDeploymentNodeEnv } from '../../config/env-gate';
 import { PERMISSIONS, ROLES } from './rbac-seed.data';
 import { acquireMigrationLock, releaseMigrationLock } from './migration-lock';
 import { DEV_MIGRATION_EXCLUSIONS } from './migration-config';
@@ -276,9 +276,11 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     // has no DATABASE_URL refuses to boot instead of silently aiming at a local box.
     const nodeEnv = resolveDeploymentNodeEnv(process.env);
     const requireSecureRuntime = isProductionLikeEnv(nodeEnv);
-    const connectionString = resolveDatabaseUrl({
+    const connectionString = resolveRuntimeDatabaseUrl({
       nodeEnv,
       url: process.env['DATABASE_URL'],
+      runtimeRole: process.env['SCS_RUNTIME_DB_ROLE'],
+      runtimePassword: process.env['SCS_RUNTIME_DB_PASSWORD'],
     });
     // Development/test startup automatically applies migrations and RBAC seed data.
     // Require the same exact local database/role contract as the standalone migration
