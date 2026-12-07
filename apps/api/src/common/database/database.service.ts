@@ -324,7 +324,27 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     // diagnostics may be non-fatal in development; an unverified identity is fatal
     // in every production-like runtime.
     const identity: RuntimeDatabaseIdentity | null = await logRuntimeDatabaseIdentity(
-      () => this.pool.query<RuntimeDatabaseIdentity>(RUNTIME_DATABASE_IDENTITY_SQL),
+      async () => {
+        // Inspect the actual client-side TLS socket. Supabase poolers can
+        // terminate TLS before the PostgreSQL backend, making pg_stat_ssl.ssl
+        // false even when this API connection is CA-verified.
+        const client = await this.pool.connect();
+        try {
+          const result = await client.query<RuntimeDatabaseIdentity>(RUNTIME_DATABASE_IDENTITY_SQL);
+          const tlsStream = (
+            client as unknown as {
+              connection?: { stream?: { encrypted?: boolean; authorized?: boolean } };
+            }
+          ).connection?.stream;
+          if (result.rows[0]) {
+            result.rows[0].ssl =
+              tlsStream?.encrypted === true && tlsStream?.authorized === true;
+          }
+          return result;
+        } finally {
+          client.release();
+        }
+      },
       DatabaseService.logger,
     );
 
