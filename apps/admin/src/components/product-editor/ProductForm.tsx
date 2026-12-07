@@ -117,6 +117,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaError, setMediaError] = useState('');
+  const persistedMediaAlt = useRef(new Map<string, string>());
 
   // Reference data
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -198,7 +199,10 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
             id: string; mediaType: string; url: string; displayUrl?: string | null;
             sortOrder: number; altText?: string | null; altTextAr?: string | null;
           }>>(`admin/products/${encodeURIComponent(productId)}/media`);
-          if (!cancelled) setMedia(med || []);
+          if (!cancelled) {
+            setMedia(med || []);
+            persistedMediaAlt.current = new Map((med || []).map((item) => [item.id, item.altText || '']));
+          }
         } catch (mediaLoadError) {
           if (!cancelled) setMediaError(mediaLoadError instanceof Error ? mediaLoadError.message : 'Failed to load product media');
         }
@@ -340,6 +344,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     nextValue: string,
   ) => {
     if (!productId) return;
+    const previous = persistedMediaAlt.current.get(item.id) ?? item.altText ?? '';
     try {
       const updated = await adminRequest<{ altText?: string | null }>(
         `admin/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(item.id)}`,
@@ -349,12 +354,14 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           body: JSON.stringify({ altText: nextValue }),
         },
       );
+      const savedAltText = updated.altText ?? '';
+      persistedMediaAlt.current.set(item.id, savedAltText);
       setMedia((prev) => prev.map((mediaItem) => mediaItem.id === item.id
-        ? { ...mediaItem, altText: updated.altText ?? '' }
+        ? { ...mediaItem, altText: savedAltText }
         : mediaItem));
     } catch (err) {
       setMedia((prev) => prev.map((mediaItem) => mediaItem.id === item.id
-        ? { ...mediaItem, altText: item.altText ?? '' }
+        ? { ...mediaItem, altText: previous }
         : mediaItem));
       setMediaError(err instanceof Error ? err.message : 'Failed to save image alt text');
     }
