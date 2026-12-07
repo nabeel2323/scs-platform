@@ -815,6 +815,8 @@ export class AdminService {
       }
       return { success: true };
     });
+    await this.audit.record({ actorType: 'ADMIN', actorId, action: 'PRODUCT_MEDIA_REORDERED', resource: 'product_media', resourceId: productId, metadata: { order } });
+    return result;
   }
 
   async productMediaPreviews(id: string, actor: CatalogUserActor) {
