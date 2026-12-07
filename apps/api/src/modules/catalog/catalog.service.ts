@@ -2930,6 +2930,22 @@ export class CatalogService {
       }
     });
 
+    const requestedUrl = typeof input.url === 'string' ? input.url.trim() : '';
+    if (requestedUrl.startsWith('uploads/')) {
+      if (!isScopedProductMediaUploadKey(requestedUrl, productId, actor.sub)) {
+        throw new ForbiddenException('Uploaded media does not belong to this product and actor');
+      }
+      const uploadId = requestedUrl.slice(requestedUrl.lastIndexOf('/') + 1);
+      const existingRows = await this.withUserActorContext(actor, async () => {
+        await assertProductEditableByMerchant(this.db, actor, productId);
+        return this.db.db.query.productMedia.findMany({
+          where: eq(productMedia.productId, productId),
+        });
+      });
+      const existing = existingRows.find((row) => row.url.startsWith(`products/${productId}/${uploadId}.`));
+      if (existing) return this.resolveMediaRow(existing);
+    }
+
     if (input.mediaType && input.mediaType !== 'IMAGE') {
       throw new BadRequestException('Product Studio media uploads must be images');
     }
@@ -2978,7 +2994,8 @@ export class CatalogService {
       }
 
       const extension = actualMime === 'image/jpeg' ? 'jpg' : actualMime === 'image/png' ? 'png' : 'webp';
-      canonicalKey = `products/${productId}/${crypto.randomUUID()}.${extension}`;
+      const uploadId = temporaryKey.slice(temporaryKey.lastIndexOf('/') + 1);
+      canonicalKey = `products/${productId}/${uploadId}.${extension}`;
       try {
         await this.storage.copyObject(bucket, temporaryKey, bucket, canonicalKey, actualMime);
       } catch {
