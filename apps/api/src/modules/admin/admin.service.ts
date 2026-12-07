@@ -674,6 +674,7 @@ export class AdminService {
   async adminAddProductMedia(
     productId: string,
     input: { url: string; altText?: string | null; altTextAr?: string | null },
+    actorId: string,
   ) {
     const product = await this.db.db.query.products.findFirst({
       where: and(eq(products.id, productId), isNull(products.deletedAt)),
@@ -723,6 +724,7 @@ export class AdminService {
       fileSize: 0,
       mimeType: null,
     }).returning();
+    await this.audit.record({ actorType: 'ADMIN', actorId, action: 'PRODUCT_MEDIA_ADDED', resource: 'product_media', resourceId: id, metadata: { productId, mediaType: 'IMAGE' } });
     return { ...created, displayUrl: rawUrl };
   }
 
@@ -730,6 +732,7 @@ export class AdminService {
     productId: string,
     mediaId: string,
     input: { altText?: string | null; altTextAr?: string | null },
+    actorId: string,
   ) {
     if (!input || typeof input !== 'object') throw new BadRequestException('Media update body is required');
     const update: { altText?: string | null; altTextAr?: string | null } = {};
@@ -748,6 +751,7 @@ export class AdminService {
       .where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)))
       .returning();
     if (!updated) throw new NotFoundException('Media not found');
+    await this.audit.record({ actorType: 'ADMIN', actorId, action: 'PRODUCT_MEDIA_UPDATED', resource: 'product_media', resourceId: mediaId, metadata: { productId, fields: Object.keys(update) } });
     return {
       ...updated,
       displayUrl: isProductMediaKey(updated.url)
@@ -759,8 +763,8 @@ export class AdminService {
     };
   }
 
-  async adminRemoveProductMedia(productId: string, mediaId: string) {
-    return this.db.db.transaction(async (tx) => {
+  async adminRemoveProductMedia(productId: string, mediaId: string, actorId: string) {
+    const result = await this.db.db.transaction(async (tx) => {
       const [existing] = await tx.select({ id: productMedia.id })
         .from(productMedia)
         .where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)))
@@ -783,13 +787,15 @@ export class AdminService {
       // Object deletion is intentionally deferred: product/variant image references may share a key.
       return { success: true };
     });
+    await this.audit.record({ actorType: 'ADMIN', actorId, action: 'PRODUCT_MEDIA_REMOVED', resource: 'product_media', resourceId: mediaId, metadata: { productId } });
+    return result;
   }
 
-  async adminReorderProductMedia(productId: string, order: string[]) {
+  async adminReorderProductMedia(productId: string, order: string[], actorId: string) {
     if (!Array.isArray(order) || order.length > 20 || new Set(order).size !== order.length) {
       throw new BadRequestException('Media order must contain unique media IDs');
     }
-    return this.db.db.transaction(async (tx) => {
+    const result = await this.db.db.transaction(async (tx) => {
       const current = await tx.select({ id: productMedia.id })
         .from(productMedia)
         .where(eq(productMedia.productId, productId))
