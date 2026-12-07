@@ -718,6 +718,12 @@ export class AdminService {
     });
     if (!product) throw new NotFoundException('Product not found');
 
+    const current = await this.db.db.query.productMedia.findMany({
+      where: eq(productMedia.productId, productId),
+      columns: { sortOrder: true },
+    });
+    if (current.length >= 20) throw new BadRequestException('A product may have at most 20 media items');
+
     const rawUrl = typeof input?.url === 'string' ? input.url.trim() : '';
     let mediaUrl = rawUrl;
     let fileSize = 0;
@@ -801,18 +807,6 @@ export class AdminService {
         }
         throw new BadRequestException(`${field} must be at most 300 characters`);
       }
-    }
-
-    const current = await this.db.db.query.productMedia.findMany({
-      where: eq(productMedia.productId, productId),
-      columns: { sortOrder: true },
-    });
-    if (current.length >= 20) {
-      await discardTemporary();
-      if (canonicalKey) {
-        try { await this.storage.deleteObject(bucket, canonicalKey); } catch { /* best effort */ }
-      }
-      throw new BadRequestException('A product may have at most 20 media items');
     }
 
     const id = crypto.randomUUID();
