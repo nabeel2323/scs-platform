@@ -163,6 +163,8 @@ jobs:
       # coverage job can be position-filtered to `src/__tests__/unit` without
       # dropping below the per-module thresholds — that would be a cleaner
       # separation between the unit-coverage and integration jobs.
+      # The PostgreSQL Testcontainers migration-0074 suite runs in the serial
+      # Integration Tests job; keep it out of the concurrent coverage worker pool.
       - run: pnpm --filter @scs/api test:coverage
       - uses: actions/upload-artifact@v4
         if: always()

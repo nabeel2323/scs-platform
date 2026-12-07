@@ -631,8 +631,29 @@ jobs:
     outputs:
       deploy_id: ${{ steps.trigger_deploy.outputs.deploy_id }}
       deploy_status: ${{ steps.poll_deploy.outputs.deploy_status }}
+      runtime_role: ${{ steps.provision_runtime.outputs.runtime_role }}
     
     steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
+          fetch-depth: 1
+
+      - name: Set up Node.js for staging role tooling
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Provision least-privilege runtime identity
+        id: provision_runtime
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_PGSSLROOTCERT_PEM: ${{ secrets.STAGING_PGSSLROOTCERT_PEM }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: bash apps/api/scripts/provision-staging-runtime-role.sh
+
       - name: Trigger Render deployment
         id: trigger_deploy
         env:
@@ -835,6 +856,17 @@ jobs:
     environment: staging
     
     steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
+          fetch-depth: 1
+
+      - name: Set up Node.js for runtime-role retirement
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Check readiness endpoint
         run: |
           HEALTH_URL="https://scs-api-staging.onrender.com/v1/readyz"
@@ -865,6 +897,15 @@ jobs:
           
           echo "✗ Health check failed after $MAX_RETRIES attempts"
           exit 1
+
+      - name: Disable previous staging runtime logins
+        if: success()
+        continue-on-error: true
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_PGSSLROOTCERT_PEM: ${{ secrets.STAGING_PGSSLROOTCERT_PEM }}
+          CURRENT_RUNTIME_ROLE: ${{ needs.deploy.outputs.runtime_role }}
+        run: bash apps/api/scripts/retire-staging-runtime-roles.sh
 
   # ── Step 12: Publish release summary ─────────────────────────────────────
   summary:
