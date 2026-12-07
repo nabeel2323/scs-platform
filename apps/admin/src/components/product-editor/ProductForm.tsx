@@ -117,6 +117,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaBusy, setMediaBusy] = useState(false);
   const [mediaError, setMediaError] = useState('');
+  const [pendingMediaUpload, setPendingMediaUpload] = useState<{ storageKey: string; fileName: string } | null>(null);
   const persistedMediaAlt = useRef(new Map<string, string>());
 
   // Reference data
@@ -273,6 +274,76 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     },
     [],
   );
+
+  const handleUploadMedia = useCallback(async (file: File) => {
+    if (!productId || mediaBusy || pendingMediaUpload) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setMediaError('Only JPG, PNG and WebP images are allowed.');
+      return;
+    }
+    if (file.size < 1 || file.size > 5 * 1024 * 1024) {
+      setMediaError('Image size must be between 1 byte and 5 MB.');
+      return;
+    }
+
+    setMediaBusy(true);
+    setMediaError('');
+    let storageKey: string | null = null;
+    try {
+      const signed = await adminRequest<{ uploadUrl: string; storageKey: string }>(
+        `admin/products/${encodeURIComponent(productId)}/media/presign`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileName: file.name, mimeType: file.type, fileSize: file.size }),
+        },
+      );
+      storageKey = signed.storageKey;
+      const uploaded = await fetch(signed.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      if (!uploaded.ok) throw new Error(`Image upload failed (${uploaded.status})`);
+
+      const created = await adminRequest<{
+        id: string; mediaType: string; url: string; displayUrl?: string | null;
+        sortOrder: number; altText?: string | null; altTextAr?: string | null;
+      }>(`admin/products/${encodeURIComponent(productId)}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: storageKey }),
+      });
+      setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
+    } catch (err) {
+      if (storageKey) setPendingMediaUpload({ storageKey, fileName: file.name });
+      setMediaError(err instanceof Error ? err.message : 'Failed to upload product image');
+    } finally {
+      setMediaBusy(false);
+    }
+  }, [productId, mediaBusy, pendingMediaUpload]);
+
+  const handleRetryMediaAttach = useCallback(async () => {
+    if (!productId || !pendingMediaUpload || mediaBusy) return;
+    setMediaBusy(true);
+    setMediaError('');
+    try {
+      const created = await adminRequest<{
+        id: string; mediaType: string; url: string; displayUrl?: string | null;
+        sortOrder: number; altText?: string | null; altTextAr?: string | null;
+      }>(`admin/products/${encodeURIComponent(productId)}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: pendingMediaUpload.storageKey }),
+      });
+      setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
+      setPendingMediaUpload(null);
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : 'Failed to attach the uploaded image');
+    } finally {
+      setMediaBusy(false);
+    }
+  }, [productId, pendingMediaUpload, mediaBusy]);
 
   // ── Persisted Admin product-media operations ─────────────────
   const handleAddMedia = useCallback(async () => {
@@ -863,7 +934,22 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           {mode === 'edit' && productId && (
             <div className={s('fieldGrid')} style={{ marginBottom: 14 }}>
               <div className={s('field')}>
-                <label htmlFor="admin-product-media-url">Add image URL</label>
+                <label htmlFor="admin-product-media-file">Upload image</label>
+                <input
+                  id="admin-product-media-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={mediaBusy || media.length >= 20 || !!pendingMediaUpload}
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = '';
+                    if (file) void handleUploadMedia(file);
+                  }}
+                />
+                <span className={s('help')}>JPG, PNG or WebP; maximum 5 MB</span>
+              </div>
+              <div className={s('field')}>
+                <label htmlFor="admin-product-media-url">Or add external image URL</label>
                 <input
                   id="admin-product-media-url"
                   type="url"
@@ -875,11 +961,18 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
               </div>
               <div className={s('field')} style={{ alignSelf: 'end' }}>
                 <button type="button" className={s('btnPrimary')}
-                  disabled={mediaBusy || !mediaUrl.trim() || media.length >= 20}
+                  disabled={mediaBusy || !mediaUrl.trim() || media.length >= 20 || !!pendingMediaUpload}
                   onClick={() => void handleAddMedia()}>
-                  {mediaBusy ? 'Saving…' : 'Add image'}
+                  {mediaBusy ? 'Saving…' : 'Add URL'}
                 </button>
               </div>
+            </div>
+          )}
+          {pendingMediaUpload && (
+            <div className={s('warningBanner')} role="status" style={{ marginBottom: 12 }}>
+              {pendingMediaUpload.fileName} uploaded; attachment needs retry.
+              <button type="button" className={s('btnSecondary')} disabled={mediaBusy}
+                onClick={() => void handleRetryMediaAttach()}>Retry attachment</button>
             </div>
           )}
           {media.length > 0 ? (
