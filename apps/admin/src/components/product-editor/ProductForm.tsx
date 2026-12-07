@@ -289,6 +289,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     setMediaBusy(true);
     setMediaError('');
     let storageKey: string | null = null;
+    let uploadedSuccessfully = false;
     try {
       const signed = await adminRequest<{ uploadUrl: string; storageKey: string }>(
         `admin/products/${encodeURIComponent(productId)}/media/presign`,
@@ -305,6 +306,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         body: file,
       });
       if (!uploaded.ok) throw new Error(`Image upload failed (${uploaded.status})`);
+      uploadedSuccessfully = true;
 
       const created = await adminRequest<{
         id: string; mediaType: string; url: string; displayUrl?: string | null;
@@ -316,7 +318,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
       });
       setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
     } catch (err) {
-      if (storageKey) setPendingMediaUpload({ storageKey, fileName: file.name });
+      if (storageKey && uploadedSuccessfully) setPendingMediaUpload({ storageKey, fileName: file.name });
       setMediaError(err instanceof Error ? err.message : 'Failed to upload product image');
     } finally {
       setMediaBusy(false);
