@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -20,6 +20,11 @@ describe('Migration 0074 — reconciliation history integrity', () => {
   let pool: Pool;
 
   beforeAll(async () => {
+    // This suite explicitly stops its container in afterAll; disabling Ryuk avoids
+    // Reaper socket failures on hosted CI runners while retaining deterministic cleanup.
+    process.env['TESTCONTAINERS_RYUK_DISABLED'] ??= 'true';
+    // Load Testcontainers only after setting the environment flag; its config is read at module load.
+    const { PostgreSqlContainer } = await import('@testcontainers/postgresql');
     container = await new PostgreSqlContainer('postgres:16-alpine').start();
     pool = new Pool({ connectionString: container.getConnectionUri() });
   }, 120_000);
@@ -45,13 +50,16 @@ describe('Migration 0074 — reconciliation history integrity', () => {
   }
 
   async function apply() {
-    await pool.query('BEGIN');
+    const client = await pool.connect();
     try {
-      await pool.query(MIGRATION);
-      await pool.query('COMMIT');
+      await client.query('BEGIN');
+      await client.query(MIGRATION);
+      await client.query('COMMIT');
     } catch (error) {
-      await pool.query('ROLLBACK');
+      await client.query('ROLLBACK').catch(() => undefined);
       throw error;
+    } finally {
+      client.release();
     }
   }
 
@@ -76,14 +84,17 @@ describe('Migration 0074 — reconciliation history integrity', () => {
     const before = await pool.query(
       'SELECT id, superseded_by FROM reconciliation_runs ORDER BY id',
     );
-    await pool.query('BEGIN');
+    const client = await pool.connect();
     let failure: unknown;
     try {
-      await pool.query(MIGRATION);
-      await pool.query('COMMIT');
+      await client.query('BEGIN');
+      await client.query(MIGRATION);
+      await client.query('COMMIT');
     } catch (error) {
       failure = error;
-      await pool.query('ROLLBACK');
+      await client.query('ROLLBACK').catch(() => undefined);
+    } finally {
+      client.release();
     }
     expect(String((failure as Error | undefined)?.message ?? failure)).toMatch(message);
     const after = await pool.query(

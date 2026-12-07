@@ -1236,10 +1236,13 @@ export interface UpdateCategoryInput {
   isActive?: boolean;
 }
 
-export async function createProduct(input: CreateProductInput): Promise<Product> {
+export async function createProduct(input: CreateProductInput, idempotencyKey?: string): Promise<Product> {
   const res = await authFetch(`${API_URL}/v1/products`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw await ApiError.from(res, `Create product failed (${res.status})`);
@@ -1284,7 +1287,12 @@ export async function createVariant(
 export async function updateVariant(
   productId: string,
   variantId: string,
-  input: Partial<CreateVariantInput>,
+  input: Partial<CreateVariantInput> & {
+    attributeValues?: Array<{
+      attributeDefinitionId: string;
+      value: string | number | boolean | string[] | null;
+    }>;
+  },
 ): Promise<ProductVariant> {
   const res = await authFetch(`${API_URL}/v1/products/${productId}/variants/${variantId}`, {
     method: 'PATCH',
@@ -1308,6 +1316,20 @@ export async function addMedia(productId: string, input: AddMediaInput): Promise
     body: JSON.stringify(input),
   });
   if (!res.ok) throw await ApiError.from(res, `Add media failed (${res.status})`);
+  return res.json();
+}
+
+export async function updateProductMedia(
+  productId: string,
+  mediaId: string,
+  input: { altText?: string | null; altTextAr?: string | null },
+): Promise<MediaItem> {
+  const res = await authFetch(`${API_URL}/v1/products/${productId}/media/${mediaId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw await ApiError.from(res, `Update media failed (${res.status})`);
   return res.json();
 }
 
@@ -1348,11 +1370,12 @@ export async function reorderProductMedia(
   return res.json();
 }
 
-export async function presignMedia(input: {
+export async function presignMedia(productId: string, input: {
   fileName: string;
   mimeType: string;
+  fileSize: number;
 }): Promise<{ uploadUrl: string; storageKey: string }> {
-  const res = await authFetch(`${API_URL}/v1/media/presign`, {
+  const res = await authFetch(`${API_URL}/v1/products/${encodeURIComponent(productId)}/media/presign`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),

@@ -93,6 +93,8 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const [loading, setLoading] = useState(mode === 'edit');
   const [saving, setSaving] = useState(false);
   const savePending = useRef(false);
+  // Reuse the same key if the Admin create request is retried after an ambiguous response.
+  const productCreateIdempotencyKeyRef = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -273,6 +275,9 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
 
     try {
       if (mode === 'create') {
+        if (!productCreateIdempotencyKeyRef.current) {
+          productCreateIdempotencyKeyRef.current = globalThis.crypto.randomUUID();
+        }
         const result = await adminCreateProduct({
           title: form.title,
           titleAr: form.titleAr || undefined,
@@ -286,7 +291,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           gtin: form.gtin || undefined,
           ean: form.ean || undefined,
           mpn: form.mpn || undefined,
-        });
+        }, productCreateIdempotencyKeyRef.current);
         const newId = (result as { id: string }).id;
         if (newId && form.productTypeId && attrValues.length > 0) {
           await adminSetProductAttributeValues(

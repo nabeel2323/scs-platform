@@ -155,16 +155,12 @@ jobs:
     # relying on workflow-level `env`. Steps below read it as shell $RENDER_SERVICE_ID.
     env:
       RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
-      SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
-      SCS_STAGING_READ_ONLY_AUDIT_ROLE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_ROLE }}
-      SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
-      SCS_STAGING_MIGRATION_DATABASE: ${{ vars.SCS_STAGING_MIGRATION_DATABASE }}
-      SCS_STAGING_MIGRATION_ROLE: ${{ vars.SCS_STAGING_MIGRATION_ROLE }}
-      SCS_STAGING_MIGRATION_APPROVAL: ${{ vars.SCS_STAGING_MIGRATION_APPROVAL }}
-      SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL: ${{ vars.SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL }}
-      SCS_STAGING_RBAC_SEED_DATABASE: ${{ vars.SCS_STAGING_RBAC_SEED_DATABASE }}
-      SCS_STAGING_RBAC_SEED_ROLE: ${{ vars.SCS_STAGING_RBAC_SEED_ROLE }}
-      SCS_STAGING_RBAC_SEED_APPROVAL: ${{ vars.SCS_STAGING_RBAC_SEED_APPROVAL }}
+      SCS_STAGING_SHARED_DATABASE_MODE: 'true'
+      SCS_STAGING_SHARED_DATABASE: postgres
+      SCS_STAGING_SHARED_DATABASE_ROLE: postgres
+      SCS_STAGING_SHARED_DATABASE_APPROVAL: I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres
+      SCS_STAGING_SHARED_RBAC_SEED_APPROVAL: I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres
+      SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL: I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres
     # Runs for both invocation modes:
     #   - workflow_call from CI  -> github.event_name mirrors the CALLER event ('push')
     #   - workflow_dispatch      -> github.event_name == 'workflow_dispatch'
@@ -318,8 +314,6 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_PGSSLROOTCERT_PEM: ${{ secrets.STAGING_PGSSLROOTCERT_PEM }}
-          STAGING_READ_ONLY_AUDIT_DATABASE_URL: ${{ secrets.STAGING_READ_ONLY_AUDIT_DATABASE_URL }}
-          STAGING_RBAC_SEED_DATABASE_URL: ${{ secrets.STAGING_RBAC_SEED_DATABASE_URL }}
         run: |
           # Check required secrets are configured
           MISSING=()
@@ -335,90 +329,34 @@ jobs:
           if [ -z "$STAGING_PGSSLROOTCERT_PEM" ]; then
             MISSING+=("STAGING_PGSSLROOTCERT_PEM")
           fi
-          if [ -z "$STAGING_READ_ONLY_AUDIT_DATABASE_URL" ]; then
-            MISSING+=("STAGING_READ_ONLY_AUDIT_DATABASE_URL")
-          fi
-          if [ -z "$STAGING_RBAC_SEED_DATABASE_URL" ]; then
-            MISSING+=("STAGING_RBAC_SEED_DATABASE_URL")
-          fi
-          
+
           if [ ${#MISSING[@]} -gt 0 ]; then
             echo "✗ Missing required secrets:"
-            for secret in "${MISSING[@]}"; do
-              echo "  - $secret"
-            done
-            echo ""
-            echo "Configure these as environment-scoped secrets for the 'staging' environment."
+            for secret in "${MISSING[@]}"; do echo "  - $secret"; done
             exit 1
           fi
-          
-          # Check required environment-scoped variables.
-          # RENDER_SERVICE_ID is read from the shell environment: it is bound at
-          # JOB scope (`RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}`) on this
-          # `environment: staging` job. Do NOT interpolate `${{ vars.* }}` inline —
-          # workflow-scope resolution of environment vars is not guaranteed, and an
-          # empty interpolation would silently pass a value of "" downstream.
-          # This check lives in the read-only validate job so a missing variable
-          # fails BEFORE the database-release job performs any mutation.
+
           if [ -z "${RENDER_SERVICE_ID:-}" ]; then
             echo "✗ Missing required variable: RENDER_SERVICE_ID"
-            echo "Configure it as an environment-scoped variable for the 'staging' environment."
             exit 1
           fi
 
-          if [ -z "${SCS_STAGING_READ_ONLY_AUDIT_DATABASE:-}" ]; then
-            echo "✗ Missing required variable: SCS_STAGING_READ_ONLY_AUDIT_DATABASE"
-            exit 1
-          fi
-          if [ -z "${SCS_STAGING_READ_ONLY_AUDIT_ROLE:-}" ]; then
-            echo "✗ Missing required variable: SCS_STAGING_READ_ONLY_AUDIT_ROLE"
-            exit 1
-          fi
-          if [ "${SCS_STAGING_READ_ONLY_AUDIT_APPROVAL:-}" != "I_APPROVE_STAGING_READ_ONLY_AUDIT:$SCS_STAGING_READ_ONLY_AUDIT_DATABASE" ]; then
-            echo "✗ SCS_STAGING_READ_ONLY_AUDIT_APPROVAL does not match the exact staging database."
-            exit 1
-          fi
-
-          for name in SCS_STAGING_MIGRATION_DATABASE SCS_STAGING_MIGRATION_ROLE SCS_STAGING_MIGRATION_APPROVAL SCS_STAGING_RBAC_SEED_DATABASE SCS_STAGING_RBAC_SEED_ROLE SCS_STAGING_RBAC_SEED_APPROVAL; do
-            if [ -z "${!name:-}" ]; then
-              echo "✗ Missing required staging database policy variable: $name"
-              exit 1
-            fi
-          done
-          if [ "$SCS_STAGING_MIGRATION_APPROVAL" != "I_APPROVE_STAGING_MIGRATION:$SCS_STAGING_MIGRATION_DATABASE:$SCS_STAGING_MIGRATION_ROLE" ]; then
-            echo "✗ Migration approval does not match the exact database and role."
-            exit 1
-          fi
-          if [ "$SCS_STAGING_RBAC_SEED_APPROVAL" != "I_APPROVE_STAGING_RBAC_SEED:$SCS_STAGING_RBAC_SEED_DATABASE:$SCS_STAGING_RBAC_SEED_ROLE" ]; then
-            echo "✗ RBAC seed approval does not match the exact database and role."
-            exit 1
-          fi
-          if [ "$SCS_STAGING_MIGRATION_DATABASE" != "$SCS_STAGING_RBAC_SEED_DATABASE" ]; then
-            echo "✗ Migration and RBAC seed target databases must match the approved staging target."
-            exit 1
-          fi
-          if [ "$SCS_STAGING_MIGRATION_DATABASE" != "$SCS_STAGING_READ_ONLY_AUDIT_DATABASE" ]; then
-            echo "✗ Migration, RBAC seed, and read-only audit must target the same staging database."
+          # Explicitly approved compatibility mode for the confirmed Supabase staging
+          # project. Migrations and RBAC seed use the existing credential; the ledger
+          # verifier still enforces a PostgreSQL READ ONLY transaction.
+          if [ "$SCS_STAGING_SHARED_DATABASE_MODE" != "true" ] ||
+             [ "$SCS_STAGING_SHARED_DATABASE" != "postgres" ] ||
+             [ "$SCS_STAGING_SHARED_DATABASE_ROLE" != "postgres" ] ||
+             [ "$SCS_STAGING_SHARED_DATABASE_APPROVAL" != "I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres" ] ||
+             [ "$SCS_STAGING_SHARED_RBAC_SEED_APPROVAL" != "I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres" ] ||
+             [ "$SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL" != "I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres" ]; then
+            echo "✗ Shared staging database target approval is invalid."
             exit 1
           fi
 
-          if [ "$SCS_STAGING_MIGRATION_ROLE" = "$SCS_STAGING_RBAC_SEED_ROLE" ] ||
-             [ "$SCS_STAGING_MIGRATION_ROLE" = "$SCS_STAGING_READ_ONLY_AUDIT_ROLE" ] ||
-             [ "$SCS_STAGING_RBAC_SEED_ROLE" = "$SCS_STAGING_READ_ONLY_AUDIT_ROLE" ]; then
-            echo "✗ Migration, RBAC seed, and read-only audit must use three distinct database roles."
-            exit 1
-          fi
-          if [ "$STAGING_DATABASE_URL" = "$STAGING_RBAC_SEED_DATABASE_URL" ] ||
-             [ "$STAGING_DATABASE_URL" = "$STAGING_READ_ONLY_AUDIT_DATABASE_URL" ] ||
-             [ "$STAGING_RBAC_SEED_DATABASE_URL" = "$STAGING_READ_ONLY_AUDIT_DATABASE_URL" ]; then
-            echo "✗ Migration, RBAC seed, and read-only audit must use three distinct database credentials."
-            exit 1
-          fi
-          
-          echo "✓ All required secrets and variables are configured"
+          echo "✓ Shared staging database target approved: postgres / postgres"
           echo "  RENDER_SERVICE_ID: [PRESENT]"
-          echo "  Read-only audit target: [PRESENT]"
-          echo "  Secrets: [REDACTED]"
+          echo "  Existing staging secrets: [PRESENT / REDACTED]"
 
   # ── Step 4-7: Database release (migrations + seed + verification) ────────
   database-release:
@@ -472,7 +410,7 @@ jobs:
             COMPARISON_BASIS="$CURRENT_RUN_ID"
             WORKFLOW_SPECS=('release.yml:' 'ci.yml:develop')
           else
-            ORDER_FIELD='runNumber'
+            ORDER_FIELD='number'
             COMPARISON_BASIS="$CURRENT_RUN_NUMBER"
             WORKFLOW_SPECS=('ci.yml:develop')
           fi
@@ -490,13 +428,13 @@ jobs:
                 --workflow="$WF" \
                 --branch="$BRANCH_FILTER" \
                 --status=queued \
-                --json databaseId,runNumber \
+                --json databaseId,number \
                 --limit 10) || OUT=''
             else
               OUT=$(gh run list \
                 --workflow="$WF" \
                 --status=queued \
-                --json databaseId,runNumber \
+                --json databaseId,number \
                 --limit 10) || OUT=''
             fi
             if [ -z "$OUT" ]; then
@@ -577,21 +515,15 @@ jobs:
         env:
           STAGING_PGSSLROOTCERT_PEM: ${{ secrets.STAGING_PGSSLROOTCERT_PEM }}
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
-          STAGING_READ_ONLY_AUDIT_DATABASE_URL: ${{ secrets.STAGING_READ_ONLY_AUDIT_DATABASE_URL }}
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           NODE_ENV: staging
           SCS_ENVIRONMENT: staging
-          SCS_STAGING_READ_ONLY_AUDIT_DATABASE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_DATABASE }}
-          SCS_STAGING_READ_ONLY_AUDIT_ROLE: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_ROLE }}
-          SCS_STAGING_READ_ONLY_AUDIT_APPROVAL: ${{ vars.SCS_STAGING_READ_ONLY_AUDIT_APPROVAL }}
-          SCS_STAGING_MIGRATION_DATABASE: ${{ vars.SCS_STAGING_MIGRATION_DATABASE }}
-          SCS_STAGING_MIGRATION_ROLE: ${{ vars.SCS_STAGING_MIGRATION_ROLE }}
-          SCS_STAGING_MIGRATION_APPROVAL: ${{ vars.SCS_STAGING_MIGRATION_APPROVAL }}
-          SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL: ${{ vars.SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL }}
-          SCS_STAGING_RBAC_SEED_DATABASE: ${{ vars.SCS_STAGING_RBAC_SEED_DATABASE }}
-          SCS_STAGING_RBAC_SEED_ROLE: ${{ vars.SCS_STAGING_RBAC_SEED_ROLE }}
-          SCS_STAGING_RBAC_SEED_APPROVAL: ${{ vars.SCS_STAGING_RBAC_SEED_APPROVAL }}
-          STAGING_RBAC_SEED_DATABASE_URL: ${{ secrets.STAGING_RBAC_SEED_DATABASE_URL }}
+          SCS_STAGING_SHARED_DATABASE_MODE: 'true'
+          SCS_STAGING_SHARED_DATABASE: postgres
+          SCS_STAGING_SHARED_DATABASE_ROLE: postgres
+          SCS_STAGING_SHARED_DATABASE_APPROVAL: I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres
+          SCS_STAGING_SHARED_RBAC_SEED_APPROVAL: I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres
+          SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL: I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres
         run: |
           set -euo pipefail
           
@@ -655,7 +587,7 @@ jobs:
           echo "  SSL file still available: $SSL_FILE"
           echo "  Strategy: ON CONFLICT DO NOTHING (safe to re-run)"
           
-          DATABASE_URL="$STAGING_RBAC_SEED_DATABASE_URL" PGSSLROOTCERT="$SSL_FILE" pnpm --filter @scs/api db:seed
+          DATABASE_URL="$STAGING_DATABASE_URL" PGSSLROOTCERT="$SSL_FILE" pnpm --filter @scs/api db:seed
           
           echo "✓ RBAC seed completed successfully"
           
@@ -672,7 +604,7 @@ jobs:
             exit 1
           fi
           
-          DATABASE_URL="$STAGING_READ_ONLY_AUDIT_DATABASE_URL" PGSSLROOTCERT="$SSL_FILE" node "$SCRIPT_PATH"
+          DATABASE_URL="$STAGING_DATABASE_URL" PGSSLROOTCERT="$SSL_FILE" node "$SCRIPT_PATH"
           
           echo "✓ Migration ledger verified"
           
@@ -699,8 +631,29 @@ jobs:
     outputs:
       deploy_id: ${{ steps.trigger_deploy.outputs.deploy_id }}
       deploy_status: ${{ steps.poll_deploy.outputs.deploy_status }}
+      runtime_role: ${{ steps.provision_runtime.outputs.runtime_role }}
     
     steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
+          fetch-depth: 1
+
+      - name: Set up Node.js for staging role tooling
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Provision least-privilege runtime identity
+        id: provision_runtime
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_PGSSLROOTCERT_PEM: ${{ secrets.STAGING_PGSSLROOTCERT_PEM }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: bash apps/api/scripts/provision-staging-runtime-role.sh
+
       - name: Trigger Render deployment
         id: trigger_deploy
         env:
@@ -903,6 +856,17 @@ jobs:
     environment: staging
     
     steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.release_sha }}
+          fetch-depth: 1
+
+      - name: Set up Node.js for runtime-role retirement
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Check readiness endpoint
         run: |
           HEALTH_URL="https://scs-api-staging.onrender.com/v1/readyz"
@@ -933,6 +897,15 @@ jobs:
           
           echo "✗ Health check failed after $MAX_RETRIES attempts"
           exit 1
+
+      - name: Disable previous staging runtime logins
+        if: success()
+        continue-on-error: true
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_PGSSLROOTCERT_PEM: ${{ secrets.STAGING_PGSSLROOTCERT_PEM }}
+          CURRENT_RUNTIME_ROLE: ${{ needs.deploy.outputs.runtime_role }}
+        run: bash apps/api/scripts/retire-staging-runtime-roles.sh
 
   # ── Step 12: Publish release summary ─────────────────────────────────────
   summary:

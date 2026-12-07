@@ -13,6 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
   ParseUUIDPipe,
+  Headers,
   ForbiddenException,
   BadRequestException,
   NotFoundException,
@@ -264,7 +265,11 @@ export class CatalogController {
   @UseGuards(PermissionsGuard)
   @RequirePermission('merchant:products:write')
   @UseInterceptors(TenantDatabaseContextInterceptor)
-  async createProduct(@CurrentUser() user: JwtPayload, @Body() input: CreateProductInput) {
+  async createProduct(
+    @CurrentUser() user: JwtPayload,
+    @Body() input: CreateProductInput,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
     // P6 remediation: verify store membership before creating product.
     // Merchants must specify a valid storeId and be ACTIVE members of that store.
     const storeId = input.storeId;
@@ -274,10 +279,15 @@ export class CatalogController {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
     await assertStoreInOrg(this.db, caller, storeId);
     await assertStoreMember(this.db, caller, storeId);
-    return this.catalogService.createProduct(input, user.sub);
+    if (idempotencyKey && !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+      throw new BadRequestException('Idempotency-Key must be 8–128 safe characters');
+    }
+    return this.catalogService.createProduct(input, user.sub, idempotencyKey);
   }
 
   @Get('stores/:storeId/products')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async listProducts(
     @Param('storeId') storeId: string,
@@ -302,6 +312,8 @@ export class CatalogController {
   }
 
   @Get('products/:id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   async getProduct(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
     const includeInactiveVariants = await this.db.withActorContext(
@@ -539,6 +551,8 @@ export class CatalogController {
 
   // PHASE 7: literal path declared before parameterized :variantId siblings
   @Get('products/:productId/variant-matrix')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async getVariantMatrix(@Param('productId') productId: string, @CurrentUser() user: JwtPayload) {
     await assertProductReadable(
@@ -567,6 +581,8 @@ export class CatalogController {
   }
 
   @Get('products/:productId/variants')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async listVariants(@Param('productId') productId: string, @CurrentUser() user: JwtPayload) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
@@ -583,15 +599,30 @@ export class CatalogController {
     @CurrentUser() user: JwtPayload,
     @Param('productId') productId: string,
     @Param('variantId') variantId: string,
-    @Body() input: Partial<CreateVariantInput> & { updatedAt?: string },
+    @Body() input: Partial<CreateVariantInput> & {
+      updatedAt?: string;
+      attributeValues?: AttributeValueInput[];
+    },
   ) {
     await assertProductEditableByMerchant(
       this.db,
       { sub: user.sub, role: user.role, activeOrg: user.activeOrg },
       productId,
     );
-    // PHASE 4 P1: Extract optimistic-locking timestamp from body before passing to service.
-    const { updatedAt: clientUpdatedAt, ...rest } = input;
+    const { updatedAt: clientUpdatedAt, attributeValues, ...rest } = input;
+    if (attributeValues !== undefined) {
+      if (!clientUpdatedAt) {
+        throw new BadRequestException('A valid updatedAt timestamp is required for atomic variant edits');
+      }
+      return this.catalogService.updateVariantWithAttributes(
+        productId,
+        variantId,
+        rest,
+        clientUpdatedAt,
+        attributeValues,
+        'MERCHANT',
+      );
+    }
     return this.catalogService.updateVariant(productId, variantId, rest, clientUpdatedAt);
   }
 
@@ -716,6 +747,8 @@ export class CatalogController {
   }
 
   @Get('stores/:storeId/variants')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   async listStoreVariants(@Param('storeId') storeId: string, @CurrentUser() user: JwtPayload) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
@@ -764,6 +797,8 @@ export class CatalogController {
   }
 
   @Get('products/:productId/media')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('catalog:products:read')
   async listMedia(@Param('productId') productId: string, @CurrentUser() user: JwtPayload) {
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
     await this.db.withActorContext(
@@ -776,6 +811,20 @@ export class CatalogController {
       () => assertProductReadable(this.db, caller, productId),
     );
     return this.catalogService.listMediaByProduct(productId, caller);
+  }
+
+  @Patch('products/:productId/media/:mediaId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('merchant:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async updateMedia(
+    @CurrentUser() user: JwtPayload,
+    @Param('productId') productId: string,
+    @Param('mediaId') mediaId: string,
+    @Body() input: { altText?: string | null; altTextAr?: string | null },
+  ) {
+    const actor = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    return this.catalogService.updateMedia(productId, mediaId, input, actor);
   }
 
   @Delete('products/:productId/media/:mediaId')
@@ -795,23 +844,49 @@ export class CatalogController {
     return this.catalogService.removeMedia(productId, mediaId);
   }
 
-  @Post('media/presign')
+  @Post('products/:productId/media/presign')
   @UseGuards(PermissionsGuard)
   @RequirePermission('merchant:products:write')
-  async presignMedia(@Body() body: { fileName: string; mimeType: string }) {
-    const key = `products/${crypto.randomUUID()}/${body.fileName}`;
-    const bucket = process.env['S3_MEDIA_BUCKET'] || 'scs-media';
+  async presignMedia(
+    @CurrentUser() user: JwtPayload,
+    @Param('productId') productId: string,
+    @Body() body: { fileName: string; mimeType: string; fileSize: number },
+  ) {
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (!body || !allowedMimeTypes.has(body.mimeType)) {
+      throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
+    }
+    if (!Number.isSafeInteger(body.fileSize) || body.fileSize < 1 || body.fileSize > 5 * 1024 * 1024) {
+      throw new BadRequestException('Image size must be between 1 byte and 5 MB');
+    }
+    if (typeof body.fileName !== 'string' || body.fileName.length < 1 || body.fileName.length > 255) {
+      throw new BadRequestException('A valid image filename is required');
+    }
 
+    const actor = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    await this.db.withActorContext(
+      {
+        actorKind: 'user',
+        actorId: actor.sub,
+        actorRole: actor.role,
+        activeOrgId: actor.activeOrg ?? null,
+      },
+      () => assertProductEditableByMerchant(this.db, actor, productId),
+    );
+
+    // The object key is scoped to the product and authenticated actor. Never use
+    // the client filename as a storage path component.
+    const key = `uploads/products/${productId}/${actor.sub}/${crypto.randomUUID()}`;
+    const bucket = process.env['S3_MEDIA_BUCKET'] || 'scs-media';
     const uploadUrl = await this.storageService.createPresignedPutUrl(
       bucket,
       key,
-      body.mimeType || 'application/octet-stream',
+      body.mimeType,
+      900,
+      body.fileSize,
     );
 
-    return {
-      uploadUrl,
-      storageKey: key,
-    };
+    return { uploadUrl, storageKey: key };
   }
 
   // ── Import Jobs ──────────────────────────────────────────────

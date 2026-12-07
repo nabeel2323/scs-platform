@@ -1075,6 +1075,100 @@ export class CatalogTaxonomyService {
    * combination key. Concurrency-safe: locks the variant row with SELECT ... FOR UPDATE
    * before DELETE+INSERT to prevent lost updates from concurrent callers.
    */
+  /**
+   * Atomically update variant scalar fields and typed attributes for Admin and
+   * Product Studio. A single row lock/version check protects the complete edit:
+   * either both scalar and typed values commit, or neither does.
+   */
+  async updateVariantWithAttributes(
+    productId: string,
+    variantId: string,
+    scalarInput: {
+      sku?: string;
+      title?: string | null;
+      titleAr?: string | null;
+      barcode?: string | null;
+      unit?: string;
+      weightGrams?: number | null;
+      isActive?: boolean;
+    },
+    clientUpdatedAt: string,
+    values: AttributeValueInput[],
+  ) {
+    const clientDate = new Date(clientUpdatedAt);
+    if (!clientUpdatedAt || Number.isNaN(clientDate.getTime())) {
+      throw new BadRequestException('A valid updatedAt timestamp is required');
+    }
+
+    return this.db.db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select()
+        .from(productVariants)
+        .where(and(eq(productVariants.id, variantId), eq(productVariants.productId, productId)))
+        .for('update')
+        .limit(1);
+      if (!locked) throw new NotFoundException('Variant not found for this product');
+
+      if (new Date(locked.updatedAt).getTime() !== clientDate.getTime()) {
+        throw new ConflictException({
+          statusCode: 409,
+          message: 'CONFLICT',
+          currentUpdatedAt: locked.updatedAt,
+        });
+      }
+
+      const attrIds = [...new Set(values.map(value => value.attributeDefinitionId))];
+      if (attrIds.length !== values.length) {
+        throw new BadRequestException('Duplicate variant attribute definitions are not allowed');
+      }
+      const defs = await this.loadDefsForScopeFrom(tx, attrIds, 'VARIANT');
+      if (defs.length !== attrIds.length) {
+        throw new BadRequestException('One or more attributes are not valid VARIANT-scope definitions');
+      }
+
+      await tx.delete(variantAttributeValues)
+        .where(eq(variantAttributeValues.variantId, variantId));
+
+      const now = new Date();
+      const rows = values.map(value => {
+        const definition = defs.find(item => item.id === value.attributeDefinitionId);
+        if (!definition) throw new BadRequestException('Invalid variant attribute definition');
+        return {
+          id: crypto.randomUUID(),
+          variantId,
+          attributeDefinitionId: value.attributeDefinitionId,
+          ...this.coerceValue(definition, value.value),
+          createdAt: now,
+          updatedAt: now,
+        };
+      });
+      if (rows.length > 0) await tx.insert(variantAttributeValues).values(rows);
+
+      const updates: Record<string, unknown> = {
+        combinationKey: this.buildCombinationKey(defs, values),
+        updatedAt: now,
+      };
+      if (scalarInput.sku !== undefined) updates['sku'] = scalarInput.sku;
+      if (scalarInput.title !== undefined) updates['title'] = scalarInput.title || null;
+      if (scalarInput.titleAr !== undefined) updates['titleAr'] = scalarInput.titleAr || null;
+      if (scalarInput.barcode !== undefined) updates['barcode'] = scalarInput.barcode || null;
+      if (scalarInput.unit !== undefined) updates['unit'] = scalarInput.unit;
+      if (scalarInput.weightGrams !== undefined) {
+        updates['weightGrams'] = scalarInput.weightGrams == null ? null : String(scalarInput.weightGrams);
+      }
+      if (scalarInput.isActive !== undefined) updates['isActive'] = scalarInput.isActive;
+
+      const [updated] = await tx
+        .update(productVariants)
+        .set(updates)
+        .where(and(eq(productVariants.id, variantId), eq(productVariants.productId, productId)))
+        .returning();
+      if (!updated) throw new NotFoundException('Variant not found for this product');
+
+      return { variant: updated, attributes: rows };
+    });
+  }
+
   async setVariantAttributeValues(
     productId: string,
     variantId: string,

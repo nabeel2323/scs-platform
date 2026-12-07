@@ -1314,6 +1314,8 @@ export interface ProductTypeSchema extends ProductType {
     attributeDefinitionId: string;
     displayOrder: number;
     isRequired: boolean;
+    required?: boolean;
+    scope?: AttributeScope;
     isFilterable: boolean;
     isSearchable: boolean;
     isComparable: boolean;
@@ -1329,7 +1331,14 @@ export interface ProductTypeSchema extends ProductType {
 export async function fetchProductTypeSchema(id: string): Promise<ProductTypeSchema> {
   const res = await authFetch(`${API_URL}/v1/product-types/${id}/schema`);
   if (!res.ok) throw new Error(`Failed to fetch product type schema: ${res.status}`);
-  return res.json();
+  const data = await res.json();
+  return {
+    ...data,
+    attributes: (data.attributes ?? []).map((attribute: Record<string, unknown>) => ({
+      ...attribute,
+      isRequired: attribute['isRequired'] ?? attribute['required'] ?? false,
+    })),
+  };
 }
 
 export async function setProductTypeAttributes(
@@ -1886,10 +1895,13 @@ export interface AdminProductEditInput {
 }
 
 /** PHASE 4 P3: Admin product creation (POST /v1/admin/products). */
-export async function adminCreateProduct(input: AdminProductCreateInput): Promise<AdminProduct> {
+export async function adminCreateProduct(input: AdminProductCreateInput, idempotencyKey?: string): Promise<AdminProduct> {
   return adminRequest('admin/products', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify(input),
   });
 }

@@ -12,9 +12,14 @@ export interface DatabaseCliTargetPolicy {
   caFile?: string;
   catalogProfile?: 'production' | 'demo';
   elevatedMigrationApproval?: string;
+  sharedStagingCredential?: boolean;
+  sharedRbacSeedApproval?: string;
 }
 
-type QueryClient = Pick<PoolClient, 'query'>;
+type QueryClient = Pick<PoolClient, 'query'> & {
+  /** The live node-postgres transport; for TLS connections this is a Node TLSSocket. */
+  connection?: { stream?: unknown };
+};
 
 const STAGING_PURPOSE_CONFIG: Record<
   DatabaseCliPurpose,
@@ -136,7 +141,26 @@ export function resolveDatabaseCliTarget(
     catalogProfile = profile;
   }
 
-  if (environment === 'staging') {
+  let sharedStagingCredential = false;
+  if (environment === 'staging' && env['SCS_STAGING_SHARED_DATABASE_MODE'] === 'true') {
+    if (purpose === 'catalog-seed') {
+      throw new Error('Shared staging credentials are not permitted for catalog-seed operations.');
+    }
+    expectedDatabase = required(env, 'SCS_STAGING_SHARED_DATABASE');
+    expectedRole = required(env, 'SCS_STAGING_SHARED_DATABASE_ROLE');
+    if (expectedDatabase !== 'postgres' || expectedRole !== 'postgres') {
+      throw new Error('Shared staging compatibility is pinned to the confirmed postgres database and role.');
+    }
+    const approval = required(env, 'SCS_STAGING_SHARED_DATABASE_APPROVAL');
+    if (approval !== 'I_APPROVE_STAGING_SHARED_DATABASE:' + expectedDatabase + ':' + expectedRole) {
+      throw new Error('SCS_STAGING_SHARED_DATABASE_APPROVAL must exactly name the approved staging database and role.');
+    }
+    caFile = required(env, 'PGSSLROOTCERT');
+    if (!fs.existsSync(caFile) || !fs.readFileSync(caFile, 'utf8').trim()) {
+      throw new Error('PGSSLROOTCERT must point to a non-empty CA certificate for staging.');
+    }
+    sharedStagingCredential = true;
+  } else if (environment === 'staging') {
     const config = STAGING_PURPOSE_CONFIG[purpose];
     expectedDatabase = required(env, config.database);
     expectedRole = required(env, config.role);
@@ -178,7 +202,35 @@ export function resolveDatabaseCliTarget(
     caFile,
     catalogProfile,
     elevatedMigrationApproval: env['SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL']?.trim(),
+    sharedStagingCredential,
+    sharedRbacSeedApproval: env['SCS_STAGING_SHARED_RBAC_SEED_APPROVAL']?.trim(),
   };
+}
+
+/**
+ * pg-connection-string parses SSL query parameters from DATABASE_URL and can
+ * override the explicit `ssl` object supplied to pg.Pool. Staging must
+ * always use the verified CA bundle configured by the release workflow, so
+ * remove URL-level SSL overrides before passing the URL to node-postgres.
+ */
+function stagingConnectionStringWithVerifiedTls(connectionString: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
+  }
+  for (const parameter of [
+    'sslmode',
+    'sslrootcert',
+    'sslcert',
+    'sslkey',
+    'sslpassword',
+    'sslcrl',
+  ]) {
+    parsed.searchParams.delete(parameter);
+  }
+  return parsed.toString();
 }
 
 export function databaseCliPoolOptions(
@@ -191,7 +243,9 @@ export function databaseCliPoolOptions(
   ssl?: { ca: string; rejectUnauthorized: true };
 } {
   return {
-    connectionString,
+    connectionString: policy.environment === 'staging'
+      ? stagingConnectionStringWithVerifiedTls(connectionString)
+      : connectionString,
     connectionTimeoutMillis: 10_000,
     max: 1,
     ...(policy.environment === 'staging' && policy.caFile
@@ -351,8 +405,18 @@ export async function assertConnectedDatabaseCliTarget(
   if (identity.session_user !== policy.expectedRole || identity.current_user !== policy.expectedRole) {
     throw new Error('Connected session/effective role does not match the exact approved purpose-specific role.');
   }
-  if (policy.environment === 'staging' && identity.ssl !== true) {
-    throw new Error('Staging database CLI requires verified TLS on the connected PostgreSQL session.');
+  // pg_stat_ssl describes the PostgreSQL server-side backend connection. When
+  // Supabase's pooler terminates client TLS, that backend can legitimately report
+  // ssl=false even though this client has a fully verified TLS connection to the
+  // pooler. Verify the actual node-postgres client transport instead: the explicit
+  // CA bundle is passed to pg.Pool above and rejectUnauthorized=true makes the TLS
+  // handshake fail unless the peer certificate chains to that CA.
+  const tlsStream = client.connection?.stream as
+    | { encrypted?: boolean; authorized?: boolean }
+    | undefined;
+  if (policy.environment === 'staging' &&
+      (tlsStream?.encrypted !== true || tlsStream.authorized !== true)) {
+    throw new Error('Staging database CLI requires an encrypted, CA-verified client TLS connection.');
   }
 
   if (policy.purpose === 'migration' && policy.environment === 'staging') {
@@ -378,6 +442,14 @@ export async function assertConnectedDatabaseCliTarget(
   }
 
   if (policy.environment === 'staging' && policy.purpose === 'rbac-seed') {
+    if (policy.sharedStagingCredential) {
+      const expectedApproval = 'I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres';
+      if (policy.expectedDatabase !== 'postgres' || policy.expectedRole !== 'postgres' ||
+          policy.sharedRbacSeedApproval !== expectedApproval) {
+        throw new Error('Shared staging RBAC seed requires the exact postgres target and explicit elevated-seed approval.');
+      }
+      return;
+    }
     const unsafe: string[] = [];
     if (identity.is_superuser) unsafe.push('superuser');
     if (identity.bypass_rls) unsafe.push('BYPASSRLS');

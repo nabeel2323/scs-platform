@@ -64,8 +64,21 @@ describe('AdminService — P3 product CRUD', () => {
     mocks.catalogService.createProduct.mockResolvedValue(fakeResult);
 
     const result = await admin.adminCreateProduct(input as any, 'user-1');
-    expect(mocks.catalogService.createProduct).toHaveBeenCalledWith(input, 'user-1');
+    expect(mocks.catalogService.createProduct).toHaveBeenCalledWith(input, 'user-1', undefined);
     expect(result).toEqual(fakeResult);
+  });
+
+  it('adminCreateProduct forwards an idempotency key to the shared catalog service', async () => {
+    const input = { title: 'Retry-safe admin product' };
+    mocks.catalogService.createProduct.mockResolvedValue({ id: 'prod-2', status: 'DRAFT' });
+
+    await admin.adminCreateProduct(input as any, 'admin-user-1', 'admin-create-0001');
+
+    expect(mocks.catalogService.createProduct).toHaveBeenCalledWith(
+      input,
+      'admin-user-1',
+      'admin-create-0001',
+    );
   });
 
   it('adminCreateProduct always produces DRAFT (BD-14)', async () => {

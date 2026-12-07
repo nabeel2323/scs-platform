@@ -30,7 +30,14 @@ export default function ProductStudioEditPage() {
     isDirty,
     existingVariants,
     existingMedia,
+    handleAddMedia,
+    handleUpdateMedia,
+    handleRemoveMedia,
+    handleReorderMedia,
     variantAttributeValues,
+    handleCreateVariant,
+    handleSaveVariant,
+    handleSaveVariantAttributes,
     goNext, goPrev,
     handleSaveProduct,
     completeness,
@@ -310,6 +317,9 @@ export default function ProductStudioEditPage() {
             editMode
             productId={productId}
             variantAttributeValues={variantAttributeValues}
+            onSaveVariant={handleSaveVariant}
+            onSaveVariantAttributes={handleSaveVariantAttributes}
+            onCreateVariant={handleCreateVariant}
           />
         )}
 
@@ -321,6 +331,10 @@ export default function ProductStudioEditPage() {
             editMode
             productId={productId}
             existingMedia={existingMedia}
+            onAddMedia={handleAddMedia}
+            onUpdateMedia={handleUpdateMedia}
+            onRemoveMedia={handleRemoveMedia}
+            onReorderMedia={handleReorderMedia}
           />
         )}
 

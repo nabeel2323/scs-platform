@@ -77,7 +77,7 @@ describe('Stale release detection (real workflow step)', () => {
   });
 
   it('automated path orders ci.yml runs by per-workflow runNumber', () => {
-    expect(branches.automated).toMatch(/ORDER_FIELD='runNumber'/);
+    expect(branches.automated).toMatch(/ORDER_FIELD='number'/);
     expect(branches.automated).toMatch(/COMPARISON_BASIS="\$CURRENT_RUN_NUMBER"/);
     // github.event_name inside a called workflow is the caller's event, never
     // 'workflow_call', so the fall-through branch is the automated path.
@@ -116,7 +116,7 @@ describe('Stale release detection (real workflow step)', () => {
     expect(staleStep).toMatch(/--workflow="\$WF"/);
     expect(staleStep).toMatch(/--branch="\$BRANCH_FILTER"/);
     expect(staleStep).toMatch(/--status=queued/);
-    expect(staleStep).toMatch(/--json databaseId,runNumber/);
+    expect(staleStep).toMatch(/--json databaseId,number/);
     // createdAt is wall-clock and must never be an ordering key.
     expect(staleStep).not.toMatch(/--json[^\n]*createdAt/);
     expect(staleStep).not.toMatch(/select\(\.createdAt/);

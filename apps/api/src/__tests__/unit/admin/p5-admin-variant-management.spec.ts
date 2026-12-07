@@ -15,6 +15,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // Mock services
 const mockCatalogService = {
   getVariant: vi.fn(),
+  getProduct: vi.fn(),
   createVariant: vi.fn(),
   updateVariant: vi.fn(),
   bulkVariantOperations: vi.fn(),
@@ -67,15 +68,17 @@ describe('P5 — Admin Variant Management', () => {
   });
 
   describe('adminGetVariant', () => {
-    it('should delegate to catalogService.getVariant', async () => {
+    it('returns variant detail with the associated product type for typed attribute editing', async () => {
       const variantId = 'variant-123';
       const mockVariant = { id: variantId, sku: 'TEST-SKU', productId: 'product-456' };
       mockCatalogService.getVariant.mockResolvedValue(mockVariant);
+      mockCatalogService.getProduct.mockResolvedValue({ id: 'product-456', productTypeId: 'type-789' });
 
       const result = await adminService.adminGetVariant(variantId);
 
       expect(mockCatalogService.getVariant).toHaveBeenCalledWith(variantId);
-      expect(result).toEqual(mockVariant);
+      expect(mockCatalogService.getProduct).toHaveBeenCalledWith('product-456');
+      expect(result).toEqual({ ...mockVariant, productTypeId: 'type-789' });
     });
 
     it('should propagate NotFoundException from catalog service', async () => {

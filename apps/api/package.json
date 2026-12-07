@@ -15,7 +15,7 @@
     "test:integration": "vitest run src/__tests__/integration --no-file-parallelism --reporter=json --outputFile=.vitest-integration-results.json && node scripts/assert-redis-suite.mjs .vitest-integration-results.json",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage --exclude src/__tests__/integration/migration-0074-reconciliation-integrity.postgres.spec.ts",
     "db:migrate": "tsx infra/drizzle/migrate-pg.ts",
     "db:migrate:ci": "tsx infra/drizzle/migrate-pg.ts",
     "db:seed": "tsx infra/drizzle/seed-pg.ts",

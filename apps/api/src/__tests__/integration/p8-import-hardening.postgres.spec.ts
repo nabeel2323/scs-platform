@@ -31,11 +31,13 @@
  *   CT-09  Negative inventory concurrent update (100 iter)
  *   CT-10  Cancel vs processing (50 iter)
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Pool } from 'pg';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { DatabaseService } from '../../common/database/database.service';
+import { CatalogImportService } from '../../modules/catalog-import/catalog-import.service';
+import { CatalogTaxonomyService } from '../../modules/catalog/catalog.taxonomy.service';
 import { OutboxDispatcher } from '../../common/outbox/outbox-dispatcher.service';
 import { seedPlatformRbac } from '../../../infra/drizzle/seed-pg';
 import * as fs from 'node:fs';
@@ -1021,4 +1023,150 @@ describe('P8 — Import/Export Production Hardening (PostgreSQL)', () => {
   }, 30_000); // S1.15: 50 iterations × 4 queries (INSERT + 2 concurrent UPDATEs + SELECT)
              // against Testcontainers PostgreSQL measured 5,160ms in S1.14. Default 5,000ms
              // timeout is insufficient; 30,000ms provides ~5.8× margin.
+  it('CATA-012: separate API instances rehydrate a durable plan and only one executes', async () => {
+    const importId = randomUUID();
+    const plan = {
+      categories: [], brands: [], attributeGroups: [], attributes: [], attributeOptions: [],
+      productTypes: [], productTypeAttributes: [], products: [], productAttributes: [],
+      variants: [], variantAttributes: [], sources: [],
+      summary: { totalCreate: 0, totalUpdate: 0, totalUnchanged: 0, byEntity: {} },
+    };
+    const refsSnapshot = {
+      brandIds: {}, categoryIds: {}, attributeGroupIds: {}, attributeIds: {},
+      attributeOptions: { color: { blue: randomUUID() } },
+      productTypeIds: {}, productIds: {}, variantIds: {}, attributeTypes: { color: 'SELECT' },
+    };
+    const previewPublishability = {
+      totalProductTypes: 1, publishable: 1, notPublishable: 0, warnings: 0, details: [],
+    };
+    await pool.query(
+      `INSERT INTO catalog_imports
+        (id, file_name, file_size, file_type, storage_key, import_type, status, uploaded_by, stats, plan_snapshot, refs_snapshot)
+       VALUES ($1, 'catalog-recovery.xlsx', 0, 'XLSX', 'catalog-imports/recovery-test', 'FULL_CATALOG', 'READY', $2, $3::jsonb, $4::jsonb, $5::jsonb)`,
+      [importId, userA, JSON.stringify({ previewPublishability }), JSON.stringify(plan), JSON.stringify(refsSnapshot)],
+    );
+
+    // Each service has its own process-local cache, while both share the same
+    // PostgreSQL database as two separately deployed API instances would.
+    const actorDatabase = {
+      db,
+      withActorContext: async (_actor: unknown, operation: () => Promise<unknown>) => operation(),
+    } as unknown as DatabaseService;
+    const result = {
+      created: 0, updated: 0, unchanged: 0, rejected: 0, skipped: 0,
+      errors: [], structuredErrors: [], entityOutcomes: new Map(),
+    };
+    const executorA = { execute: vi.fn().mockResolvedValue(result) };
+    const executorB = { execute: vi.fn().mockResolvedValue(result) };
+    const makeService = (executor: unknown) => new CatalogImportService(
+      actorDatabase,
+      {} as any,
+      { record: vi.fn().mockResolvedValue(undefined) } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      executor as any,
+      {} as any,
+      {} as any,
+    );
+    const serviceA = makeService(executorA);
+    const serviceB = makeService(executorB);
+    const caller = { sub: userA, role: 'SUPER_ADMIN', activeOrg: orgA };
+
+    const [previewA, previewB] = await Promise.all([
+      serviceA.getPreview(importId, caller),
+      serviceB.getPreview(importId, caller),
+    ]);
+    expect(previewA.plan).toEqual(plan);
+    expect(previewB.plan).toEqual(plan);
+    expect(previewA.publishability).toEqual(previewPublishability);
+    expect((previewA as any).plan.brands).toEqual([]);
+
+    const executions = await Promise.allSettled([
+      serviceA.execute(importId, caller),
+      serviceB.execute(importId, caller),
+    ]);
+    expect(executions.filter(item => item.status === 'fulfilled')).toHaveLength(1);
+    expect(executions.filter(item => item.status === 'rejected')).toHaveLength(1);
+    expect(executorA.execute.mock.calls.length + executorB.execute.mock.calls.length).toBe(1);
+
+    const finalState = await pool.query('SELECT status FROM catalog_imports WHERE id = $1', [importId]);
+    expect(finalState.rows[0]?.status).toBe('COMPLETED');
+  });
+
+  it('CATA-011: commits variant scalar and typed attribute edits atomically with optimistic locking', async () => {
+    const productId = randomUUID();
+    const variantId = randomUUID();
+    const attributeId = randomUUID();
+    const wrongScopeAttributeId = randomUUID();
+    await pool.query(
+      `INSERT INTO products (id, store_id, slug, title, status) VALUES ($1, $2, $3, 'Atomic edit', 'DRAFT')`,
+      [productId, storeA, `atomic-edit-${randomUUID().slice(0, 8)}`],
+    );
+    await pool.query(
+      `INSERT INTO product_variants (id, product_id, sku) VALUES ($1, $2, 'ATOMIC-OLD')`,
+      [variantId, productId],
+    );
+    await pool.query(
+      `INSERT INTO attribute_definitions (id, code, name, type, scope) VALUES ($1, $2, 'Color', 'TEXT', 'VARIANT')`,
+      [attributeId, `atomic-color-${randomUUID().slice(0, 8)}`],
+    );
+    await pool.query(
+      `INSERT INTO attribute_definitions (id, code, name, type, scope) VALUES ($1, $2, 'Product-only', 'TEXT', 'PRODUCT')`,
+      [wrongScopeAttributeId, `atomic-product-only-${randomUUID().slice(0, 8)}`],
+    );
+    const before = await pool.query(
+      'SELECT updated_at FROM product_variants WHERE id = $1',
+      [variantId],
+    );
+    const initialUpdatedAt = new Date(before.rows[0].updated_at).toISOString();
+    const taxonomy = new CatalogTaxonomyService(database);
+
+    const saved = await taxonomy.updateVariantWithAttributes(
+      productId,
+      variantId,
+      { sku: 'ATOMIC-NEW', title: 'Navy variant', isActive: false },
+      initialUpdatedAt,
+      [{ attributeDefinitionId: attributeId, value: 'navy' }],
+    );
+    expect(saved.variant.sku).toBe('ATOMIC-NEW');
+    expect(saved.variant.title).toBe('Navy variant');
+    expect(saved.variant.isActive).toBe(false);
+    expect(saved.attributes).toHaveLength(1);
+    expect(saved.attributes[0]?.valueText).toBe('navy');
+
+    await expect(taxonomy.updateVariantWithAttributes(
+      productId,
+      variantId,
+      { sku: 'MUST-ROLL-BACK' },
+      new Date(saved.variant.updatedAt).toISOString(),
+      [{ attributeDefinitionId: wrongScopeAttributeId, value: 'invalid' }],
+    )).rejects.toThrow('has scope PRODUCT; expected VARIANT');
+
+    const persisted = await pool.query(
+      `SELECT pv.sku, pv.title, pv.is_active, vav.value_text
+       FROM product_variants pv
+       LEFT JOIN variant_attribute_values vav ON vav.variant_id = pv.id
+       WHERE pv.id = $1`,
+      [variantId],
+    );
+    expect(persisted.rows[0]).toMatchObject({
+      sku: 'ATOMIC-NEW',
+      title: 'Navy variant',
+      is_active: false,
+      value_text: 'navy',
+    });
+
+    await expect(taxonomy.updateVariantWithAttributes(
+      productId,
+      variantId,
+      { sku: 'STALE-WRITE' },
+      initialUpdatedAt,
+      [{ attributeDefinitionId: attributeId, value: 'red' }],
+    )).rejects.toThrow('CONFLICT');
+    const afterStale = await pool.query('SELECT sku FROM product_variants WHERE id = $1', [variantId]);
+    expect(afterStale.rows[0]?.sku).toBe('ATOMIC-NEW');
+  });
+
 });

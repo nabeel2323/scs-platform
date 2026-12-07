@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertConnectedDatabaseCliTarget,
+  databaseCliPoolOptions,
   resolveDatabaseCliTarget,
   type DatabaseCliTargetPolicy,
 } from '../../../../infra/drizzle/cli-target-guard';
@@ -65,13 +66,37 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function clientWith(resultSets: unknown[][]) {
+function clientWith(
+  resultSets: unknown[][],
+  transport: { encrypted?: boolean; authorized?: boolean } = { encrypted: true, authorized: true },
+) {
   const query = vi.fn();
   for (const rows of resultSets) query.mockResolvedValueOnce({ rows });
-  return { query } as any;
+  return { query, connection: { stream: transport } } as any;
 }
 
 describe('purpose-specific database CLI target guard', () => {
+  it('forces the verified staging CA instead of allowing URL SSL parameters to override it', () => {
+    const policy: DatabaseCliTargetPolicy = {
+      purpose: 'migration',
+      environment: 'staging',
+      expectedDatabase: 'postgres',
+      expectedRole: 'postgres',
+      caFile: '/etc/ssl/certs/ca-certificates.crt',
+    };
+    const options = databaseCliPoolOptions(
+      'postgres://postgres:pw@db.example:5432/postgres?sslmode=disable&sslrootcert=%2Ftmp%2Funtrusted.pem&sslcert=%2Ftmp%2Fclient.pem&sslkey=%2Ftmp%2Fclient.key&application_name=scs-release',
+      policy,
+    );
+    const parsed = new URL(options.connectionString);
+    for (const parameter of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey']) {
+      expect(parsed.searchParams.has(parameter)).toBe(false);
+    }
+    expect(parsed.searchParams.get('application_name')).toBe('scs-release');
+    expect(options.ssl).toMatchObject({ rejectUnauthorized: true });
+    expect(options.ssl?.ca).toContain('BEGIN CERTIFICATE');
+  });
+
   it('requires an explicit environment before creating a connection pool', () => {
     expect(() =>
       resolveDatabaseCliTarget('migration', 'postgres://scs:pw@127.0.0.1:5432/scs_test', {}),
@@ -139,6 +164,70 @@ describe('purpose-specific database CLI target guard', () => {
     ).toThrow('exactly name');
   });
 
+  it('supports the explicitly approved shared Supabase staging credential for migration and RBAC seed', async () => {
+    const env = {
+      SCS_ENVIRONMENT: 'staging',
+      SCS_STAGING_SHARED_DATABASE_MODE: 'true',
+      SCS_STAGING_SHARED_DATABASE: 'postgres',
+      SCS_STAGING_SHARED_DATABASE_ROLE: 'postgres',
+      SCS_STAGING_SHARED_DATABASE_APPROVAL: 'I_APPROVE_STAGING_SHARED_DATABASE:postgres:postgres',
+      SCS_STAGING_SHARED_RBAC_SEED_APPROVAL: 'I_APPROVE_SHARED_STAGING_RBAC_SEED:postgres:postgres',
+      SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL:
+        'I_APPROVE_ELEVATED_STAGING_MIGRATION:postgres:postgres',
+      PGSSLROOTCERT: '/etc/ssl/certs/ca-certificates.crt',
+    } as NodeJS.ProcessEnv;
+    const url = 'postgres://postgres:pw@db.example:5432/postgres';
+    const migration = resolveDatabaseCliTarget('migration', url, env);
+    expect(migration).toMatchObject({
+      environment: 'staging',
+      expectedDatabase: 'postgres',
+      expectedRole: 'postgres',
+      sharedStagingCredential: true,
+    });
+    const seed = resolveDatabaseCliTarget('rbac-seed', url, env);
+    expect(seed).toMatchObject({
+      purpose: 'rbac-seed',
+      expectedDatabase: 'postgres',
+      expectedRole: 'postgres',
+      sharedStagingCredential: true,
+    });
+    expect(() => resolveDatabaseCliTarget('migration', url, {
+      ...env,
+      SCS_STAGING_SHARED_DATABASE: 'other_database',
+      SCS_STAGING_SHARED_DATABASE_ROLE: 'other_role',
+      SCS_STAGING_SHARED_DATABASE_APPROVAL: 'I_APPROVE_STAGING_SHARED_DATABASE:other_database:other_role',
+    })).toThrow('pinned to the confirmed postgres database and role');
+    expect(() => resolveDatabaseCliTarget('catalog-seed', url, {
+      ...env,
+      CATALOG_SEED_PROFILE: 'production',
+    })).toThrow('not permitted for catalog-seed');
+
+    const elevatedIdentity = {
+      ...safeIdentity,
+      session_user: 'postgres',
+      current_user: 'postgres',
+      current_database: 'postgres',
+      is_superuser: true,
+      ssl: true,
+    };
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[elevatedIdentity]]),
+      seed,
+    )).resolves.toBeUndefined();
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[elevatedIdentity]]),
+      { ...seed, sharedRbacSeedApproval: undefined },
+    )).rejects.toThrow('explicit elevated-seed approval');
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[elevatedIdentity]]),
+      { ...migration, elevatedMigrationApproval: undefined },
+    )).rejects.toThrow('SCS_STAGING_MIGRATION_ELEVATED_ROLE_APPROVAL');
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[{ ...elevatedIdentity, pg_partman_installed: true }]]),
+      migration,
+    )).resolves.toBeUndefined();
+  });
+
   it('denies demo catalog profile on staging and requires explicit catalog profile', () => {
     const env = {
       SCS_ENVIRONMENT: 'staging',
@@ -168,6 +257,28 @@ describe('purpose-specific database CLI target guard', () => {
     await expect(assertConnectedDatabaseCliTarget(wrongDatabase, policy)).rejects.toThrow('exact approved database');
     const wrongRole = clientWith([[{ ...safeIdentity, session_user: 'other', current_user: 'other' }]]);
     await expect(assertConnectedDatabaseCliTarget(wrongRole, policy)).rejects.toThrow('exact approved purpose-specific role');
+  });
+
+  it('verifies TLS on the client socket rather than the pooled PostgreSQL backend', async () => {
+    const policy: DatabaseCliTargetPolicy = {
+      purpose: 'migration', environment: 'staging',
+      expectedDatabase: 'scs_stage', expectedRole: 'scs_migrator',
+    };
+    const identity = {
+      ...safeIdentity, current_database: 'scs_stage',
+      session_user: 'scs_migrator', current_user: 'scs_migrator',
+      // A Supabase pooler backend may report ssl=false while client TLS is active.
+      ssl: false, pg_partman_installed: true,
+    };
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[identity]], { encrypted: false, authorized: false }), policy,
+    )).rejects.toThrow('encrypted, CA-verified client TLS connection');
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[identity]], { encrypted: true, authorized: false }), policy,
+    )).rejects.toThrow('encrypted, CA-verified client TLS connection');
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[identity]], { encrypted: true, authorized: true }), policy,
+    )).resolves.toBeUndefined();
   });
 
   it('requires explicit elevated migration approval whenever the staging migration role is elevated', async () => {

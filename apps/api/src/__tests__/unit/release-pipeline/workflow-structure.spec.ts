@@ -439,7 +439,7 @@ describe('Workflow structure (real ci.yml + release.yml)', () => {
       expect(end).toBeGreaterThan(start);
       const collapsed = [
         "          if [ \"1\" = \"1\" ]; then",
-        "            ORDER_FIELD='runNumber'",
+        "            ORDER_FIELD='number'",
         '            COMPARISON_BASIS="$CURRENT_RUN_NUMBER"',
         "            WORKFLOW_SPECS=('ci.yml:develop')",
         '          fi',

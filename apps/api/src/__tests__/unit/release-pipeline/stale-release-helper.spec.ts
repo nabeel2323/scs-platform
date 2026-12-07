@@ -247,11 +247,12 @@ describe('Stale release detection helper (real script)', () => {
     const dispatchField = runHelper('m.ORDER_FIELD_DISPATCH') as string;
     expect(automatedField).toBe('runNumber');
     expect(dispatchField).toBe('databaseId');
-    expect(automatedBranch).toContain(`ORDER_FIELD='${automatedField}'`);
+    // GitHub CLI calls this JSON field `number`; the helper normalizes it to runNumber.
+    expect(automatedBranch).toContain("ORDER_FIELD='number'");
     expect(dispatchBranch).toContain(`ORDER_FIELD='${dispatchField}'`);
 
     // Both files select the same JSON fields, and neither uses wall-clock ordering.
-    expect(relRaw).toMatch(/--json databaseId,runNumber/);
+    expect(relRaw).toMatch(/--json databaseId,number/);
     expect(relRaw).not.toMatch(/select\(\.createdAt/);
     expect(relRaw).toMatch(/Allow current migration to complete/);
   });
@@ -261,7 +262,8 @@ describe('Stale release detection helper (real script)', () => {
     expect(source).toMatch(/--workflow=\$\{workflowFile\}/);
     expect(source).toMatch(/--branch=\$\{branch\}/);
     expect(source).toMatch(/--status=queued/);
-    expect(source).toMatch(/--json databaseId,runNumber/);
+    // GitHub CLI exposes `number`; helper normalizes it to its internal `runNumber`.
+    expect(source).toMatch(/--json databaseId,number/);
     expect(source).not.toMatch(/--json[^\n]*createdAt/);
     // A branch-less source (dispatch runs of release.yml) must omit the flag entirely.
     expect(source).toMatch(/branch \? ` --branch=\$\{branch\}` : ''/);

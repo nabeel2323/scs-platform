@@ -25,6 +25,7 @@ import {
   addMedia,
   removeMedia,
   reorderProductMedia,
+  updateProductMedia,
   TypedAttributeValue,
   TypedVariantAttributeValue,
 } from '../lib/buyer-api';
@@ -131,9 +132,9 @@ export function useProductStudioEdit(productId: string) {
 
         // Load attributes, variants, media in parallel
         const [attrValues, variants, media] = await Promise.all([
-          fetchProductAttributeValues(productId).catch(() => [] as TypedAttributeValue[]),
-          listVariants(productId).catch(() => [] as ProductVariant[]),
-          listMedia(productId).catch(() => [] as MediaItem[]),
+          fetchProductAttributeValues(productId),
+          listVariants(productId),
+          listMedia(productId),
         ]);
         if (cancelled) return;
 
@@ -151,6 +152,7 @@ export function useProductStudioEdit(productId: string) {
 
         // Map media items
         const mediaItems = media.map((m) => ({
+          id: m.id,
           storageKey: m.url || '',
           url: m.displayUrl || m.url || '',
           altText: m.altText || '',
@@ -175,8 +177,7 @@ export function useProductStudioEdit(productId: string) {
         const varAttrMap: Record<string, Record<string, string>> = {};
         await Promise.all(
           variants.map(async (v) => {
-            try {
-              const vAttrs = await fetchVariantAttributeValues(productId, v.id);
+            const vAttrs = await fetchVariantAttributeValues(productId, v.id);
               const vAttrMap: Record<string, string> = {};
               for (const va of vAttrs) {
                 const val =
@@ -188,9 +189,6 @@ export function useProductStudioEdit(productId: string) {
                 vAttrMap[va.attributeDefinitionId] = val;
               }
               varAttrMap[v.id] = vAttrMap;
-            } catch {
-              /* variant attrs may not exist */
-            }
           }),
         );
         if (!cancelled) {
@@ -218,13 +216,26 @@ export function useProductStudioEdit(productId: string) {
   // Load product type schema when productTypeId is available
   useEffect(() => {
     if (!state?.productTypeId) return;
+    let cancelled = false;
     fetchProductTypeSchema(state.productTypeId)
-      .then((schema: ProductTypeSchemaDetail) =>
-        setState((prev) => (prev ? { ...prev, productTypeSchema: schema } : prev)),
-      )
-      .catch(() => {
-        /* schema may not exist */
+      .then((schema: ProductTypeSchemaDetail) => {
+        if (!cancelled) {
+          setState((prev) => (prev ? { ...prev, productTypeSchema: schema } : prev));
+        }
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        const err = e as { status?: number };
+        // A missing schema is a supported legacy-product case; transport and
+        // authorization failures are not equivalent to an empty schema.
+        if (err?.status === 404) {
+          setState((prev) => (prev ? { ...prev, productTypeSchema: null } : prev));
+          return;
+        }
+        setLoadStatus('error');
+        setLoadError(e instanceof Error ? e.message : 'Failed to load product type schema');
       });
+    return () => { cancelled = true; };
   }, [state?.productTypeId]);
 
   // Track dirty state
@@ -268,9 +279,9 @@ export function useProductStudioEdit(productId: string) {
 
       const [product, attrValues, variants, media] = await Promise.all([
         fetchProduct(productId),
-        fetchProductAttributeValues(productId).catch(() => [] as TypedAttributeValue[]),
-        listVariants(productId).catch(() => [] as ProductVariant[]),
-        listMedia(productId).catch(() => [] as MediaItem[]),
+        fetchProductAttributeValues(productId),
+        listVariants(productId),
+        listMedia(productId),
       ]);
 
       const p = product as Product & {
@@ -294,6 +305,7 @@ export function useProductStudioEdit(productId: string) {
       }
 
       const mediaItems = media.map((m) => ({
+        id: m.id,
         storageKey: m.url || '',
         url: m.displayUrl || m.url || '',
         altText: m.altText || '',
@@ -429,6 +441,22 @@ export function useProductStudioEdit(productId: string) {
     }
   }, [state, productId]);
 
+  // Create a variant from the merchant Product Studio editor.
+  const handleCreateVariant = useCallback(
+    async (input: { sku: string; title?: string; titleAr?: string; barcode?: string; unit?: string; weightGrams?: number; isActive?: boolean }): Promise<ProductVariant | null> => {
+      if (!state?.productId) return null;
+      try {
+        const created = await createVariant(state.productId, input);
+        setExistingVariants((prev) => [...prev, created]);
+        return created;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : 'Variant creation failed');
+        return null;
+      }
+    },
+    [state?.productId],
+  );
+
   // Save variant updates
   const handleSaveVariant = useCallback(
     async (
@@ -443,13 +471,20 @@ export function useProductStudioEdit(productId: string) {
         isActive: boolean;
       }>,
       variantUpdatedAt: string,
+      attrs: Record<string, string>,
     ): Promise<boolean> => {
       if (!state?.productId) return false;
       try {
-        await updateVariant(state.productId, variantId, {
+        const attributeValues = Object.entries(attrs)
+          .filter(([, value]) => value !== '')
+          .map(([attributeDefinitionId, value]) => ({ attributeDefinitionId, value }));
+        const updated = await updateVariant(state.productId, variantId, {
           ...updates,
           updatedAt: variantUpdatedAt,
-        } as any);
+          attributeValues,
+        });
+        setExistingVariants((prev) => prev.map((variant) => variant.id === variantId ? { ...variant, ...updated } : variant));
+        setVariantAttributeValues((prev) => ({ ...prev, [variantId]: attrs }));
         return true;
       } catch (e: unknown) {
         const err = e as { status?: number; currentUpdatedAt?: string };
@@ -500,6 +535,7 @@ export function useProductStudioEdit(productId: string) {
           const items = [
             ...prev.mediaItems,
             {
+              id: media.id,
               storageKey: media.url || '',
               url: media.displayUrl || media.url || '',
               altText: media.altText || altText || '',
@@ -517,6 +553,29 @@ export function useProductStudioEdit(productId: string) {
     [state?.productId],
   );
 
+  const handleUpdateMedia = useCallback(
+    async (mediaId: string, input: { altText?: string | null; altTextAr?: string | null }): Promise<boolean> => {
+      if (!state?.productId) return false;
+      try {
+        const updated = await updateProductMedia(state.productId, mediaId, input);
+        setExistingMedia((prev) => prev.map((item) => item.id === mediaId ? { ...item, ...updated } : item));
+        if (input.altText !== undefined) {
+          setState((prev) => prev ? {
+            ...prev,
+            mediaItems: prev.mediaItems.map((item) => item.id === mediaId
+              ? { ...item, altText: input.altText ?? '' }
+              : item),
+          } : prev);
+        }
+        return true;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : 'Update media failed');
+        return false;
+      }
+    },
+    [state?.productId],
+  );
+
   const handleRemoveMedia = useCallback(
     async (mediaId: string): Promise<boolean> => {
       if (!state?.productId) return false;
@@ -525,9 +584,10 @@ export function useProductStudioEdit(productId: string) {
         setExistingMedia((prev) => prev.filter((m) => m.id !== mediaId));
         setState((prev) => {
           if (!prev) return prev;
-          const items = prev.mediaItems.filter(
-            (m) => m.storageKey !== mediaId && m.url !== mediaId,
-          );
+          const items = prev.mediaItems.filter((m) => m.id !== mediaId);
+          if (items.length > 0) {
+            items.forEach((item, index) => { item.isPrimary = index === 0; });
+          }
           return { ...prev, mediaItems: items };
         });
         return true;
@@ -544,6 +604,17 @@ export function useProductStudioEdit(productId: string) {
       if (!state?.productId) return false;
       try {
         await reorderProductMedia(state.productId, order);
+        const positions = new Map(order.map((id, index) => [id, index]));
+        setExistingMedia((prev) => prev
+          .map((item) => ({ ...item, sortOrder: positions.get(item.id) ?? item.sortOrder }))
+          .sort((a, b) => a.sortOrder - b.sortOrder));
+        setState((prev) => {
+          if (!prev) return prev;
+          const items = [...prev.mediaItems].sort((a, b) =>
+            (positions.get(a.id ?? '') ?? Number.MAX_SAFE_INTEGER) -
+            (positions.get(b.id ?? '') ?? Number.MAX_SAFE_INTEGER));
+          return { ...prev, mediaItems: items.map((item, index) => ({ ...item, isPrimary: index === 0 })) };
+        });
         return true;
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : 'Reorder media failed');
@@ -611,9 +682,11 @@ export function useProductStudioEdit(productId: string) {
     goNext,
     goPrev,
     handleSaveProduct,
+    handleCreateVariant,
     handleSaveVariant,
     handleSaveVariantAttributes,
     handleAddMedia,
+    handleUpdateMedia,
     handleRemoveMedia,
     handleReorderMedia,
     completeness,

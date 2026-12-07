@@ -12,6 +12,8 @@ import {
   UseInterceptors,
   HttpCode,
   ParseUUIDPipe,
+  Headers,
+  BadRequestException,
 } from '@nestjs/common';
 import { AdminListInput } from './dto/admin-list-query.dto';
 import { AdminService } from './admin.service';
@@ -380,8 +382,15 @@ export class AdminController {
   @Post('products')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @RequirePermission('catalog:products:write')
-  async adminCreateProduct(@CurrentUser() user: JwtPayload, @Body() input: CreateProductInput) {
-    return this.adminService.adminCreateProduct(input, user.sub);
+  async adminCreateProduct(
+    @CurrentUser() user: JwtPayload,
+    @Body() input: CreateProductInput,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    if (idempotencyKey && !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+      throw new BadRequestException('Idempotency-Key must be 8–128 safe characters');
+    }
+    return this.adminService.adminCreateProduct(input, user.sub, idempotencyKey);
   }
 
   @Patch('products/:id')
@@ -550,9 +559,24 @@ export class AdminController {
   async adminUpdateVariant(
     @Param('productId', ParseUUIDPipe) productId: string,
     @Param('variantId', ParseUUIDPipe) variantId: string,
-    @Body() input: Partial<CreateVariantInput> & { updatedAt?: string },
+    @Body() input: Partial<CreateVariantInput> & {
+      updatedAt?: string;
+      attributeValues?: AttributeValueInput[];
+    },
   ) {
-    const { updatedAt: clientUpdatedAt, ...rest } = input;
+    const { updatedAt: clientUpdatedAt, attributeValues, ...rest } = input;
+    if (attributeValues !== undefined) {
+      if (!clientUpdatedAt) {
+        throw new BadRequestException('A valid updatedAt timestamp is required for atomic variant edits');
+      }
+      return this.adminService.adminUpdateVariantWithAttributes(
+        productId,
+        variantId,
+        rest,
+        clientUpdatedAt,
+        attributeValues,
+      );
+    }
     return this.adminService.adminUpdateVariant(productId, variantId, rest, clientUpdatedAt);
   }
 

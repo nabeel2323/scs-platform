@@ -49,7 +49,7 @@ export function resolveProductPersistenceTarget(input: {
 
 export async function persistProductStudioMedia(
   productId: string,
-  mediaItems: Array<{ url: string; altText: string }>,
+  mediaItems: Array<{ url: string; storageKey?: string; altText: string }>,
   fetchExisting: (productId: string) => Promise<Array<{ url: string }>>,
   add: (
     productId: string,
@@ -63,7 +63,9 @@ export async function persistProductStudioMedia(
   let nextSortOrder = existing.length;
 
   for (const item of mediaItems) {
-    const url = item.url.trim();
+    // Persist the canonical storage key for uploaded objects, not the signed/display URL.
+    // Display URLs can change or expire and therefore cannot be used as retry identities.
+    const url = (item.storageKey?.trim() || item.url).trim();
     if (!url || existingUrls.has(url)) continue;
 
     await add(productId, {
