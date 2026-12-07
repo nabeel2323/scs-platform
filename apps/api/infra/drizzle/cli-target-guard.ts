@@ -18,7 +18,7 @@ export interface DatabaseCliTargetPolicy {
 
 type QueryClient = Pick<PoolClient, 'query'> & {
   /** The live node-postgres transport; for TLS connections this is a Node TLSSocket. */
-  connection?: { stream?: { encrypted?: boolean; authorized?: boolean } };
+  connection?: { stream?: unknown };
 };
 
 const STAGING_PURPOSE_CONFIG: Record<
@@ -411,7 +411,9 @@ export async function assertConnectedDatabaseCliTarget(
   // pooler. Verify the actual node-postgres client transport instead: the explicit
   // CA bundle is passed to pg.Pool above and rejectUnauthorized=true makes the TLS
   // handshake fail unless the peer certificate chains to that CA.
-  const tlsStream = client.connection?.stream;
+  const tlsStream = client.connection?.stream as
+    | { encrypted?: boolean; authorized?: boolean }
+    | undefined;
   if (policy.environment === 'staging' &&
       (tlsStream?.encrypted !== true || tlsStream.authorized !== true)) {
     throw new Error('Staging database CLI requires an encrypted, CA-verified client TLS connection.');
