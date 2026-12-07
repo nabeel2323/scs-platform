@@ -219,10 +219,9 @@ update_render_variable() {
   local key="$1"
   local value="$2"
   local status
-  # Both generated values are restricted to JSON-safe ASCII characters.
-  # Feed the payload over stdin so the password is not placed in curl/jq argv.
+  # Serialize through stdin so the URL/password is not placed in curl or node argv.
   status="$(
-    printf '{"value":"%s"}' "$value" |
+    RENDER_ENV_VALUE="$value" node -e 'process.stdout.write(JSON.stringify({ value: process.env.RENDER_ENV_VALUE }))' |
       curl --silent --show-error --output "$RESPONSE_FILE" --write-out '%{http_code}' \
         --request PUT \
         "https://api.render.com/v1/services/$RENDER_SERVICE_ID/env-vars/$key" \
@@ -236,10 +235,33 @@ update_render_variable() {
   fi
 }
 
-# The per-key API updates only these two values; all existing Render settings remain
-# untouched. Environment changes are activated by the explicit deploy step that follows.
-update_render_variable "SCS_RUNTIME_DB_ROLE" "$RUNTIME_ROLE"
-update_render_variable "SCS_RUNTIME_DB_PASSWORD" "$RUNTIME_PASSWORD"
+# Build a runtime-only URL from the existing, working staging migration endpoint.
+# This keeps its host, port, database, TLS options, and pooler routing while replacing
+# the privileged postgres credentials. The API service will not retain the admin URL.
+RUNTIME_DATABASE_URL="$(
+  RUNTIME_ROLE="$RUNTIME_ROLE" RUNTIME_PASSWORD="$RUNTIME_PASSWORD" node <<'NODE'
+const url = new URL(process.env.STAGING_DATABASE_URL);
+const role = process.env.RUNTIME_ROLE;
+const password = process.env.RUNTIME_PASSWORD;
+const originalUser = decodeURIComponent(url.username);
+if (!originalUser) throw new Error('Staging database URL has no username.');
+if (url.hostname.toLowerCase().endsWith('.pooler.supabase.com')) {
+  const projectRef = originalUser.split('.').slice(1).join('.');
+  if (!projectRef) throw new Error('Shared pooler username has no project-ref suffix.');
+  url.username = role + '.' + projectRef;
+} else {
+  url.username = role;
+}
+url.password = password;
+process.stdout.write(url.toString());
+NODE
+)"
+echo "::add-mask::$RUNTIME_DATABASE_URL"
 
-echo "Dedicated staging runtime identity provisioned and verified."
+# Replace only Render's existing DATABASE_URL. The admin credential remains in the
+# staging GitHub Environment secret for migrations; it is no longer available to API
+# runtime code. Other Render variables, including the existing CA file setting, remain.
+update_render_variable "DATABASE_URL" "$RUNTIME_DATABASE_URL"
+
+echo "Dedicated staging runtime identity provisioned, verified, and assigned to DATABASE_URL."
 echo "runtime_role=$RUNTIME_ROLE" >> "$GITHUB_OUTPUT"
