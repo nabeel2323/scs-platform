@@ -50,7 +50,7 @@ async function assertStagingLedgerIdentity(client, expectedDatabase, expectedRol
         SELECT 1 FROM pg_namespace AS namespace
         WHERE namespace.nspname = 'public'
           AND namespace.nspowner = effective_role.oid
-      ) AS owns_public_schema,
+      ) AS owns_public_schema
     FROM pg_roles AS session_role
     JOIN pg_roles AS effective_role ON effective_role.rolname = current_user
     LEFT JOIN pg_stat_ssl ON pg_stat_ssl.pid = pg_backend_pid()
