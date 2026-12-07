@@ -29,6 +29,11 @@ function makeService() {
   };
   service.storage = {
     createPresignedGetUrl: vi.fn().mockResolvedValue('https://signed.example.test/hero.jpg'),
+    createPresignedPutUrl: vi.fn().mockResolvedValue('https://signed.example.test/upload'),
+    headObject: vi.fn().mockResolvedValue({ ContentLength: 3, ContentType: 'image/jpeg' }),
+    readObjectBuffer: vi.fn().mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff])),
+    copyObject: vi.fn().mockResolvedValue(undefined),
+    deleteObject: vi.fn().mockResolvedValue(undefined),
   };
   service.audit = { record: vi.fn().mockResolvedValue(undefined) };
   return { service, findProduct, findMedia, rows };
@@ -57,6 +62,49 @@ describe('AdminService product media operations', () => {
 
     await expect(service.adminListProductMedia('missing')).rejects.toBeInstanceOf(NotFoundException);
     expect(findMedia).not.toHaveBeenCalled();
+  });
+
+  it('presigns a size-bound upload under the product and admin identity', async () => {
+    const { service } = makeService();
+    const result = await service.adminPresignProductMedia('product-1', 'admin-1', {
+      fileName: 'hero.jpg',
+      mimeType: 'image/jpeg',
+      fileSize: 2048,
+    });
+
+    expect(result.uploadUrl).toBe('https://signed.example.test/upload');
+    expect(result.storageKey).toMatch(/^uploads\\/products\\/product-1\\/admin-1\\/[0-9a-f-]{36}$/i);
+    expect(service.storage.createPresignedPutUrl).toHaveBeenCalledWith(
+      'scs-media', result.storageKey, 'image/jpeg', 900, 2048,
+    );
+  });
+
+  it('verifies and promotes uploaded bytes before attaching Admin media', async () => {
+    const { service } = makeService();
+    const created = {
+      id: 'media-uploaded',
+      productId: 'product-1',
+      mediaType: 'IMAGE',
+      url: 'products/product-1/123e4567-e89b-42d3-a456-426614174000.jpg',
+      sortOrder: 1,
+      altText: null,
+      altTextAr: null,
+    };
+    const returning = vi.fn().mockResolvedValue([created]);
+    service.db.db.insert = vi.fn(() => ({
+      values: vi.fn().mockReturnValue({ returning }),
+    }));
+    const tempKey = 'uploads/products/product-1/admin-1/123e4567-e89b-42d3-a456-426614174000';
+
+    const result = await service.adminAddProductMedia('product-1', { url: tempKey }, 'admin-1');
+
+    expect(service.storage.headObject).toHaveBeenCalledWith('scs-media', tempKey);
+    expect(service.storage.readObjectBuffer).toHaveBeenCalledWith('scs-media', tempKey, 5 * 1024 * 1024);
+    expect(service.storage.copyObject).toHaveBeenCalledWith(
+      'scs-media', tempKey, 'scs-media', expect.stringMatching(/^products\\/product-1\\/[0-9a-f-]{36}\\.jpg$/i), 'image/jpeg',
+    );
+    expect(service.storage.deleteObject).toHaveBeenCalledWith('scs-media', tempKey);
+    expect(result.displayUrl).toBe('https://signed.example.test/hero.jpg');
   });
 
   it('rejects non-HTTP(S) URLs and does not create media rows', async () => {
