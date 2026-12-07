@@ -274,7 +274,9 @@ export function resolveRuntimeDatabaseUrl(input: {
 
   const originalUser = decodeURIComponent(parsed.username);
   if (!originalUser) {
-    throw new Error('DATABASE_URL must include a database username before runtime credentials can be applied.');
+    throw new Error(
+      'DATABASE_URL must include a database username before runtime credentials can be applied.',
+    );
   }
 
   if (parsed.hostname.toLowerCase().endsWith('.pooler.supabase.com')) {

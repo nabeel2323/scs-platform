@@ -45,6 +45,7 @@ export PGDATABASE="$(decode_part "${DB_PARTS[2]}")"
 export PGUSER="$(decode_part "${DB_PARTS[3]}")"
 export PGPASSWORD="$(decode_part "${DB_PARTS[4]}")"
 export PGSSLMODE=verify-full
+export PGCONNECT_TIMEOUT=15
 export PGSSLROOTCERT="$SSL_FILE"
 
 psql -X -v ON_ERROR_STOP=1 -v current_runtime_role="$CURRENT_RUNTIME_ROLE" <<'SQL'

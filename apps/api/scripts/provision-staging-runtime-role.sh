@@ -62,6 +62,7 @@ export PGDATABASE="$(decode_part "${DB_PARTS[2]}")"
 export PGUSER="$(decode_part "${DB_PARTS[3]}")"
 export PGPASSWORD="$(decode_part "${DB_PARTS[4]}")"
 export PGSSLMODE=verify-full
+export PGCONNECT_TIMEOUT=15
 export PGSSLROOTCERT="$SSL_FILE"
 MIGRATION_PGUSER="$PGUSER"
 
@@ -155,8 +156,8 @@ ROLE_CHECK="$(
       AND has_schema_privilege(current_user, 'extensions', 'USAGE')
       AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
       AND NOT has_schema_privilege(current_user, 'extensions', 'CREATE')
-      AND NOT COALESCE(has_table_privilege(current_user, 'public._migration_log', 'SELECT'), false)
-      AND NOT COALESCE(has_table_privilege(current_user, 'public.backfill_errors', 'SELECT'), false)
+      AND NOT COALESCE(has_table_privilege(current_user, to_regclass('public._migration_log'), 'SELECT'), false)
+      AND NOT COALESCE(has_table_privilege(current_user, to_regclass('public.backfill_errors'), 'SELECT'), false)
       AND NOT EXISTS (
         SELECT 1 FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
