@@ -191,5 +191,8 @@ describe('AdminService product media operations', () => {
     expect(tx.update).toHaveBeenCalledTimes(2);
     expect(set).toHaveBeenNthCalledWith(1, { sortOrder: 0 });
     expect(set).toHaveBeenNthCalledWith(2, { sortOrder: 1 });
+    expect(service.audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      actorType: 'ADMIN', actorId: 'admin-1', action: 'PRODUCT_MEDIA_REORDERED', resourceId: 'product-1',
+    }));
   });
 });
