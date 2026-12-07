@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -56,6 +56,9 @@ export default function MerchantRegistrationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [checkpointReady, setCheckpointReady] = useState(false);
+  const [checkpointError, setCheckpointError] = useState<string | null>(null);
+  const [retryingCheckpoint, setRetryingCheckpoint] = useState(false);
 
   // Step 1: Profile
   const [fullName, setFullName] = useState('');
@@ -99,13 +102,45 @@ export default function MerchantRegistrationPage() {
   const [inviteCode, setInviteCode] = useState('');
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Load profile on mount
+  const restoreCheckpoint = useCallback(async (p: UserProfile) => {
+    setCheckpointError(null);
+    setCheckpointReady(false);
+    try {
+      // Resume only non-sensitive workflow metadata. Form fields and file bytes
+      // are intentionally not persisted; users re-enter them after a restart.
+      const checkpoint = await fetchOnboardingCheckpoint('REGISTER');
+      const ids = checkpoint.resourceIds || {};
+      const orgId = checkpoint.orgId || ids.organizationId || null;
+      setCreatedOrgId(orgId);
+      setCreatedStoreId(ids.storeId || null);
+      setCreatedWarehouseId(ids.warehouseId || null);
+      setOperationKeys(checkpoint.operationKeys || {});
+      const stepByStage: Record<string, number> = {
+        PROFILE: 0, BUSINESS: 1, STORE: 2, WAREHOUSE: 2,
+        DOCUMENTS: 3, REVIEW: 4, SUBMITTED: 4,
+      };
+      setCurrentStep(stepByStage[checkpoint.stage] ?? 0);
+      if (orgId && p.activeOrgId !== orgId) {
+        // Do not continue with a stale tenant token; store creation must run
+        // under the organization represented by the durable checkpoint.
+        await switchOrg(orgId);
+      }
+      setCheckpointReady(true);
+    } catch (checkpointFailure) {
+      setCheckpointError(
+        checkpointFailure instanceof Error
+          ? `We couldn't safely restore your registration progress: ${checkpointFailure.message}`
+          : 'We couldn\'t safely restore your registration progress. Retry before continuing.',
+      );
+    }
+  }, []);
+
+  // Load profile and the durable workflow checkpoint before enabling mutations.
   useEffect(() => {
     async function loadProfile() {
       try {
         const p = await fetchProfile();
         setProfile(p);
-        // Pre-fill name from auth user if available
         const authUser = getUser();
         const authName = authUser?.fullName;
         setFullName(
@@ -116,36 +151,15 @@ export default function MerchantRegistrationPage() {
               : '',
         );
         setEmail(p.email || '');
-        // Resume only non-sensitive workflow metadata. Form fields and file bytes
-        // are intentionally not persisted; users re-enter them after a restart.
-        try {
-          const checkpoint = await fetchOnboardingCheckpoint('REGISTER');
-          const ids = checkpoint.resourceIds || {};
-          const orgId = checkpoint.orgId || ids.organizationId || null;
-          setCreatedOrgId(orgId);
-          setCreatedStoreId(ids.storeId || null);
-          setCreatedWarehouseId(ids.warehouseId || null);
-          setOperationKeys(checkpoint.operationKeys || {});
-          const stepByStage: Record<string, number> = {
-            PROFILE: 0, BUSINESS: 1, STORE: 2, WAREHOUSE: 2,
-            DOCUMENTS: 3, REVIEW: 4, SUBMITTED: 4,
-          };
-          setCurrentStep(stepByStage[checkpoint.stage] ?? 0);
-          if (orgId && p.activeOrgId !== orgId) {
-            try { await switchOrg(orgId); } catch { /* retain checkpoint; user can switch org and retry */ }
-          }
-        } catch {
-          // Checkpoint recovery is best-effort; normal registration remains available.
-        }
+        await restoreCheckpoint(p);
       } catch {
-        // If profile fetch fails, user might not be logged in
         router.push('/auth/login');
       } finally {
         setLoadingProfile(false);
       }
     }
     loadProfile();
-  }, [router]);
+  }, [router, restoreCheckpoint]);
 
   function addDocument() {
     if (!selectedFile) return;
@@ -174,6 +188,10 @@ export default function MerchantRegistrationPage() {
 
   async function handleNext() {
     setError(null);
+    if (!checkpointReady) {
+      setError('Registration recovery is not ready. Retry restoring your progress before continuing.');
+      return;
+    }
     let checkpointOperationKeys = operationKeys;
 
     if (currentStep === 0) {
@@ -473,6 +491,19 @@ export default function MerchantRegistrationPage() {
       <p style={{ color: '#5b6b74', marginBottom: 24 }}>
         Create your organization, set up your store, and submit for verification.
       </p>
+      {checkpointError && (
+        <div role="alert" style={{ border: '1px solid #c62828', padding: 12, borderRadius: 8, marginBottom: 16 }}>
+          <p>{checkpointError}</p>
+          <button type="button" onClick={async () => {
+            if (!profile) return;
+            setRetryingCheckpoint(true);
+            await restoreCheckpoint(profile);
+            setRetryingCheckpoint(false);
+          }} disabled={retryingCheckpoint}>
+            {retryingCheckpoint ? 'Restoring...' : 'Retry progress recovery'}
+          </button>
+        </div>
+      )}
 
       {/* Step indicator */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 32 }}>
@@ -910,7 +941,7 @@ export default function MerchantRegistrationPage() {
         )}
 
         {currentStep < 4 ? (
-          <button onClick={handleNext} disabled={submitting} style={primaryBtnStyle}>
+          <button onClick={handleNext} disabled={submitting || !checkpointReady} style={primaryBtnStyle}>
             {submitting
               ? 'Processing...'
               : currentStep === 1 && orgMode === 'join'
@@ -920,7 +951,7 @@ export default function MerchantRegistrationPage() {
         ) : (
           <button
             onClick={handleSubmit}
-            disabled={submitting}
+            disabled={submitting || !checkpointReady}
             style={{
               ...primaryBtnStyle,
               background: submitting ? '#8a9ba5' : '#2e7d32',

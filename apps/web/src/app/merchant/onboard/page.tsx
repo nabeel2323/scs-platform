@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -30,8 +30,54 @@ export default function MerchantOnboardingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [activeOrgId, setActiveOrgId] = useState<string | null>(null);
   const [loadingOrg, setLoadingOrg] = useState(true);
+  const [checkpointReady, setCheckpointReady] = useState(false);
+  const [checkpointError, setCheckpointError] = useState<string | null>(null);
+  const [retryingCheckpoint, setRetryingCheckpoint] = useState(false);
 
-  // Load user's active org on mount
+  const restoreCheckpoint = useCallback(async (orgId: string) => {
+    setCheckpointError(null);
+    setCheckpointReady(false);
+    try {
+      // Restore resource pointers only; sensitive form values and document
+      // bytes remain in the browser session and must be re-entered/reselected.
+      let checkpoint = await fetchOnboardingCheckpoint('ONBOARD');
+      // The first GET creates an empty actor-scoped checkpoint without an org.
+      // Bind that empty record to the active org before enabling store creation.
+      if (
+        !checkpoint.orgId &&
+        checkpoint.stage === 'PROFILE' &&
+        Object.keys(checkpoint.resourceIds || {}).length === 0 &&
+        Object.keys(checkpoint.operationKeys || {}).length === 0
+      ) {
+        checkpoint = await saveOnboardingCheckpoint({
+          flowType: 'ONBOARD',
+          stage: 'PROFILE',
+          orgId,
+        });
+      }
+      if (checkpoint.orgId !== orgId) {
+        throw new Error('The saved onboarding checkpoint belongs to a different organization.');
+      }
+      const ids = checkpoint.resourceIds || {};
+      setCreatedStoreId(ids.storeId || null);
+      setCreatedWarehouseId(ids.warehouseId || null);
+      setOperationKeys(checkpoint.operationKeys || {});
+      const stepByStage: Record<string, number> = {
+        PROFILE: 0, STORE: 0, WAREHOUSE: 1,
+        DOCUMENTS: 2, REVIEW: 3, SUBMITTED: 3,
+      };
+      setCurrentStep(stepByStage[checkpoint.stage] ?? 0);
+      setCheckpointReady(true);
+    } catch (checkpointFailure) {
+      setCheckpointError(
+        checkpointFailure instanceof Error
+          ? `We couldn't safely restore your onboarding progress: ${checkpointFailure.message}`
+          : 'We couldn\'t safely restore your onboarding progress. Retry before continuing.',
+      );
+    }
+  }, []);
+
+  // Load the active organization and its durable checkpoint before enabling mutations.
   useEffect(() => {
     async function loadOrg() {
       try {
@@ -39,26 +85,8 @@ export default function MerchantOnboardingPage() {
         if (profile.activeOrgId) {
           setActiveOrgId(profile.activeOrgId);
           setCreatedOrgId(profile.activeOrgId);
-          // Restore resource pointers only; sensitive form values and document
-          // bytes remain in the browser session and must be re-entered/reselected.
-          try {
-            const checkpoint = await fetchOnboardingCheckpoint('ONBOARD');
-            if (checkpoint.orgId === profile.activeOrgId) {
-              const ids = checkpoint.resourceIds || {};
-              setCreatedStoreId(ids.storeId || null);
-              setCreatedWarehouseId(ids.warehouseId || null);
-              setOperationKeys(checkpoint.operationKeys || {});
-              const stepByStage: Record<string, number> = {
-                PROFILE: 0, STORE: 0, WAREHOUSE: 1,
-                DOCUMENTS: 2, REVIEW: 3, SUBMITTED: 3,
-              };
-              setCurrentStep(stepByStage[checkpoint.stage] ?? 0);
-            }
-          } catch {
-            // Continue with the normal onboarding flow if checkpoint recovery is unavailable.
-          }
+          await restoreCheckpoint(profile.activeOrgId);
         } else if (!profile.organizations || profile.organizations.length === 0) {
-          // No org at all — redirect to registration
           router.push('/merchant/register');
           return;
         }
@@ -69,7 +97,7 @@ export default function MerchantOnboardingPage() {
       }
     }
     loadOrg();
-  }, [router]);
+  }, [router, restoreCheckpoint]);
 
   // Step 1: Store
   const [displayName, setDisplayName] = useState('');
@@ -118,6 +146,10 @@ export default function MerchantOnboardingPage() {
 
   async function handleNext() {
     setError(null);
+    if (!checkpointReady) {
+      setError('Onboarding recovery is not ready. Retry restoring your progress before continuing.');
+      return;
+    }
     let checkpointOperationKeys = operationKeys;
 
     if (currentStep === 0) {
@@ -343,6 +375,19 @@ export default function MerchantOnboardingPage() {
         Merchant Onboarding
       </h1>
       <p style={{ color: '#5b6b74', marginBottom: 24 }}>Set up your store on the platform</p>
+      {checkpointError && (
+        <div role="alert" style={{ border: '1px solid #c62828', padding: 12, borderRadius: 8, marginBottom: 16 }}>
+          <p>{checkpointError}</p>
+          <button type="button" onClick={async () => {
+            if (!activeOrgId) return;
+            setRetryingCheckpoint(true);
+            await restoreCheckpoint(activeOrgId);
+            setRetryingCheckpoint(false);
+          }} disabled={retryingCheckpoint}>
+            {retryingCheckpoint ? 'Restoring...' : 'Retry progress recovery'}
+          </button>
+        </div>
+      )}
 
       {/* Step indicator */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 32 }}>
@@ -551,11 +596,11 @@ export default function MerchantOnboardingPage() {
         ) : <div />}
 
         {currentStep < 3 ? (
-          <button onClick={handleNext} disabled={submitting} style={primaryBtnStyle}>
+          <button onClick={handleNext} disabled={submitting || !checkpointReady} style={primaryBtnStyle}>
             {submitting ? 'Processing...' : 'Next →'}
           </button>
         ) : (
-          <button onClick={handleSubmit} disabled={submitting} style={{
+          <button onClick={handleSubmit} disabled={submitting || !checkpointReady} style={{
             ...primaryBtnStyle,
             background: submitting ? '#8a9ba5' : '#2e7d32',
           }}>
