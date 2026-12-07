@@ -14,7 +14,7 @@ import { CatalogService } from '../../../modules/catalog/catalog.service';
 const actor = { sub: 'user-a', role: 'MERCHANT_OWNER', activeOrg: 'org-a' };
 const tempKey = 'uploads/products/product-a/user-a/123e4567-e89b-42d3-a456-426614174000';
 
-function setup(options?: { insertFails?: boolean; contentType?: string; bytes?: Buffer }) {
+function setup(options?: { insertFails?: boolean; contentType?: string; bytes?: Buffer; existingMedia?: Array<Record<string, any>> }) {
   const values = vi.fn().mockImplementation(async () => {
     if (options?.insertFails) throw new Error('database insert failed');
     return undefined;
@@ -26,6 +26,7 @@ function setup(options?: { insertFails?: boolean; contentType?: string; bytes?: 
       query: {
         products: { findFirst: vi.fn() },
         productVariants: { findFirst: vi.fn() },
+        productMedia: { findMany: vi.fn().mockResolvedValue(options?.existingMedia ?? []) },
       },
       insert,
     },
@@ -63,7 +64,7 @@ describe('CatalogService.addMedia verified upload lifecycle', () => {
     expect(storage.copyObject).toHaveBeenCalledOnce();
     const [, sourceKey, , canonicalKey, contentType] = storage.copyObject.mock.calls[0]!;
     expect(sourceKey).toBe(tempKey);
-    expect(canonicalKey).toMatch(/^products\/product-a\/[0-9a-f-]{36}\.jpg$/i);
+    expect(canonicalKey).toBe('products/product-a/123e4567-e89b-42d3-a456-426614174000.jpg');
     expect(contentType).toBe('image/jpeg');
     expect(values).toHaveBeenCalledWith(expect.objectContaining({
       productId: 'product-a',
@@ -73,6 +74,28 @@ describe('CatalogService.addMedia verified upload lifecycle', () => {
     }));
     expect(storage.deleteObject).toHaveBeenCalledWith('scs-media', tempKey);
     expect(result).toMatchObject({ productId: 'product-a', url: canonicalKey });
+  });
+
+  it('returns the already-attached media row when the same upload key is retried', async () => {
+    const canonicalKey = 'products/product-a/123e4567-e89b-42d3-a456-426614174000.jpg';
+    const existing = {
+      id: 'media-existing',
+      productId: 'product-a',
+      variantId: null,
+      mediaType: 'IMAGE',
+      url: canonicalKey,
+      sortOrder: 0,
+      fileSize: 3,
+      mimeType: 'image/jpeg',
+    };
+    const { service, storage, insert, db } = setup({ existingMedia: [existing] });
+
+    const result = await service.addMedia('product-a', { url: tempKey }, actor);
+
+    expect(result).toEqual(existing);
+    expect(storage.headObject).not.toHaveBeenCalled();
+    expect(storage.copyObject).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('rejects a temporary key belonging to another product or actor before storage access', async () => {
