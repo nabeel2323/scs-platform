@@ -143,6 +143,9 @@ describe('AdminService product media operations', () => {
     expect(result).toMatchObject({ ...created, displayUrl: created.url });
     expect(service.db.db.insert).toHaveBeenCalledOnce();
     expect(returning).toHaveBeenCalledOnce();
+    expect(service.audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      actorType: 'ADMIN', actorId: 'admin-1', action: 'PRODUCT_MEDIA_ADDED', resourceId: 'media-2',
+    }));
     expect(rows).toHaveLength(1);
   });
 
