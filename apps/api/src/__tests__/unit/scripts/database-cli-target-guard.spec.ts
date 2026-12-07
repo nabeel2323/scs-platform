@@ -66,10 +66,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function clientWith(resultSets: unknown[][]) {
+function clientWith(
+  resultSets: unknown[][],
+  transport: { encrypted?: boolean; authorized?: boolean } = { encrypted: true, authorized: true },
+) {
   const query = vi.fn();
   for (const rows of resultSets) query.mockResolvedValueOnce({ rows });
-  return { query } as any;
+  return { query, connection: { stream: transport } } as any;
 }
 
 describe('purpose-specific database CLI target guard', () => {
@@ -254,6 +257,28 @@ describe('purpose-specific database CLI target guard', () => {
     await expect(assertConnectedDatabaseCliTarget(wrongDatabase, policy)).rejects.toThrow('exact approved database');
     const wrongRole = clientWith([[{ ...safeIdentity, session_user: 'other', current_user: 'other' }]]);
     await expect(assertConnectedDatabaseCliTarget(wrongRole, policy)).rejects.toThrow('exact approved purpose-specific role');
+  });
+
+  it('verifies TLS on the client socket rather than the pooled PostgreSQL backend', async () => {
+    const policy: DatabaseCliTargetPolicy = {
+      purpose: 'migration', environment: 'staging',
+      expectedDatabase: 'scs_stage', expectedRole: 'scs_migrator',
+    };
+    const identity = {
+      ...safeIdentity, current_database: 'scs_stage',
+      session_user: 'scs_migrator', current_user: 'scs_migrator',
+      // A Supabase pooler backend may report ssl=false while client TLS is active.
+      ssl: false, pg_partman_installed: true,
+    };
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[identity]], { encrypted: false, authorized: false }), policy,
+    )).rejects.toThrow('encrypted, CA-verified client TLS connection');
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[identity]], { encrypted: true, authorized: false }), policy,
+    )).rejects.toThrow('encrypted, CA-verified client TLS connection');
+    await expect(assertConnectedDatabaseCliTarget(
+      clientWith([[identity]], { encrypted: true, authorized: true }), policy,
+    )).resolves.toBeUndefined();
   });
 
   it('requires explicit elevated migration approval whenever the staging migration role is elevated', async () => {
