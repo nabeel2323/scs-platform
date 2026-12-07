@@ -15,6 +15,8 @@ import {
   CreateProductInput,
   UpdateProductInput,
   CreateVariantInput,
+  isScopedProductMediaUploadKey,
+  matchesCatalogImageSignature,
 } from '../catalog/catalog.service';
 import { CatalogTaxonomyService, AttributeValueInput } from '../catalog/catalog.taxonomy.service';
 import { ProductGovernanceService } from '../catalog/product-governance.service';
@@ -670,7 +672,41 @@ export class AdminService {
     })));
   }
 
-  /** Admin may attach an externally hosted HTTP(S) image to a canonical product. */
+  /** Create a product-scoped, size-bound presigned upload for platform-admin media. */
+  async adminPresignProductMedia(
+    productId: string,
+    actorId: string,
+    input: { fileName: string; mimeType: string; fileSize: number },
+  ) {
+    const product = await this.db.db.query.products.findFirst({
+      where: and(eq(products.id, productId), isNull(products.deletedAt)),
+      columns: { id: true },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (!input || !allowedMimeTypes.has(input.mimeType)) {
+      throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
+    }
+    if (!Number.isSafeInteger(input.fileSize) || input.fileSize < 1 || input.fileSize > 5 * 1024 * 1024) {
+      throw new BadRequestException('Image size must be between 1 byte and 5 MB');
+    }
+    if (typeof input.fileName !== 'string' || input.fileName.length < 1 || input.fileName.length > 255) {
+      throw new BadRequestException('A valid image filename is required');
+    }
+
+    const key = `uploads/products/${productId}/${actorId}/${crypto.randomUUID()}`;
+    const uploadUrl = await this.storage.createPresignedPutUrl(
+      process.env['S3_MEDIA_BUCKET'] || 'scs-media',
+      key,
+      input.mimeType,
+      900,
+      input.fileSize,
+    );
+    return { uploadUrl, storageKey: key };
+  }
+
+  /** Attach either a verified product-scoped upload or an external HTTP(S) image URL. */
   async adminAddProductMedia(
     productId: string,
     input: { url: string; altText?: string | null; altTextAr?: string | null },
@@ -683,22 +719,86 @@ export class AdminService {
     if (!product) throw new NotFoundException('Product not found');
 
     const rawUrl = typeof input?.url === 'string' ? input.url.trim() : '';
-    let parsed: URL;
-    try {
-      parsed = new URL(rawUrl);
-    } catch {
-      throw new BadRequestException('Media URL must be a valid HTTP(S) URL');
+    let mediaUrl = rawUrl;
+    let fileSize = 0;
+    let mimeType: string | null = null;
+    let temporaryKey: string | null = null;
+    let canonicalKey: string | null = null;
+    const bucket = process.env['S3_MEDIA_BUCKET'] || 'scs-media';
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+    const discardTemporary = async () => {
+      if (!temporaryKey) return;
+      try { await this.storage.deleteObject(bucket, temporaryKey); } catch { /* orphan cleanup is best effort */ }
+    };
+
+    if (rawUrl.startsWith('uploads/')) {
+      if (!isScopedProductMediaUploadKey(rawUrl, productId, actorId)) {
+        throw new ForbiddenException('Uploaded media does not belong to this product and admin');
+      }
+      temporaryKey = rawUrl;
+      let metadata: { ContentLength?: number; ContentType?: string };
+      try {
+        metadata = await this.storage.headObject(bucket, temporaryKey);
+      } catch {
+        await discardTemporary();
+        throw new BadRequestException('Uploaded image was not found in storage');
+      }
+      fileSize = metadata.ContentLength ?? 0;
+      mimeType = (metadata.ContentType ?? '').split(';')[0]?.trim().toLowerCase() ?? null;
+      if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 5 * 1024 * 1024) {
+        await discardTemporary();
+        throw new BadRequestException('Uploaded image must be between 1 byte and 5 MB');
+      }
+      if (!mimeType || !allowedMimeTypes.has(mimeType)) {
+        await discardTemporary();
+        throw new BadRequestException('Uploaded image has an unsupported content type');
+      }
+
+      let bytes: Buffer;
+      try {
+        bytes = await this.storage.readObjectBuffer(bucket, temporaryKey, 5 * 1024 * 1024);
+      } catch {
+        await discardTemporary();
+        throw new BadRequestException('Uploaded image could not be verified');
+      }
+      if (!matchesCatalogImageSignature(bytes, mimeType)) {
+        await discardTemporary();
+        throw new BadRequestException('Uploaded file bytes do not match its declared image type');
+      }
+
+      const extension = mimeType === 'image/jpeg' ? 'jpg' : mimeType === 'image/png' ? 'png' : 'webp';
+      canonicalKey = `products/${productId}/${crypto.randomUUID()}.${extension}`;
+      try {
+        await this.storage.copyObject(bucket, temporaryKey, bucket, canonicalKey, mimeType);
+      } catch {
+        await discardTemporary();
+        throw new BadRequestException('Verified image could not be attached to the product');
+      }
+      mediaUrl = canonicalKey;
+    } else {
+      let parsed: URL;
+      try {
+        parsed = new URL(rawUrl);
+      } catch {
+        throw new BadRequestException('Media URL must be a valid HTTP(S) URL');
+      }
+      if (
+        (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+        parsed.username ||
+        parsed.password ||
+        rawUrl.length > 2048
+      ) {
+        throw new BadRequestException('Media URL must be a valid HTTP(S) URL');
+      }
     }
-    if (
-      (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
-      parsed.username ||
-      parsed.password ||
-      rawUrl.length > 2048
-    ) {
-      throw new BadRequestException('Media URL must be a valid HTTP(S) URL');
-    }
+
     for (const [field, value] of [['altText', input.altText], ['altTextAr', input.altTextAr]] as const) {
       if (value != null && (typeof value !== 'string' || value.length > 300)) {
+        await discardTemporary();
+        if (canonicalKey) {
+          try { await this.storage.deleteObject(bucket, canonicalKey); } catch { /* best effort */ }
+        }
         throw new BadRequestException(`${field} must be at most 300 characters`);
       }
     }
@@ -707,25 +807,47 @@ export class AdminService {
       where: eq(productMedia.productId, productId),
       columns: { sortOrder: true },
     });
-    if (current.length >= 20) throw new BadRequestException('A product may have at most 20 media items');
+    if (current.length >= 20) {
+      await discardTemporary();
+      if (canonicalKey) {
+        try { await this.storage.deleteObject(bucket, canonicalKey); } catch { /* best effort */ }
+      }
+      throw new BadRequestException('A product may have at most 20 media items');
+    }
 
     const id = crypto.randomUUID();
-    const [created] = await this.db.db.insert(productMedia).values({
-      id,
-      productId,
-      variantId: null,
-      mediaType: 'IMAGE',
-      url: rawUrl,
-      thumbUrl: null,
-      blurhash: null,
-      altText: input.altText?.trim() || null,
-      altTextAr: input.altTextAr?.trim() || null,
-      sortOrder: current.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1,
-      fileSize: 0,
-      mimeType: null,
-    }).returning();
-    await this.audit.record({ actorType: 'ADMIN', actorId, action: 'PRODUCT_MEDIA_ADDED', resource: 'product_media', resourceId: id, metadata: { productId, mediaType: 'IMAGE' } });
-    return { ...created, displayUrl: rawUrl };
+    let created: any;
+    try {
+      [created] = await this.db.db.insert(productMedia).values({
+        id,
+        productId,
+        variantId: null,
+        mediaType: 'IMAGE',
+        url: mediaUrl,
+        thumbUrl: null,
+        blurhash: null,
+        altText: input.altText?.trim() || null,
+        altTextAr: input.altTextAr?.trim() || null,
+        sortOrder: current.reduce((max, row) => Math.max(max, row.sortOrder), -1) + 1,
+        fileSize,
+        mimeType,
+      }).returning();
+    } catch (error) {
+      await discardTemporary();
+      if (canonicalKey) {
+        try { await this.storage.deleteObject(bucket, canonicalKey); } catch { /* best effort */ }
+      }
+      throw error;
+    }
+
+    if (temporaryKey) await discardTemporary();
+    await this.audit.record({ actorType: 'ADMIN', actorId, action: 'PRODUCT_MEDIA_ADDED', resource: 'product_media', resourceId: id, metadata: { productId, mediaType: 'IMAGE', uploaded: Boolean(canonicalKey) } });
+    return {
+      ...created,
+      displayUrl: canonicalKey
+        ? await this.storage.createPresignedGetUrl(bucket, canonicalKey)
+        : rawUrl,
+    };
   }
 
   async adminUpdateProductMedia(
