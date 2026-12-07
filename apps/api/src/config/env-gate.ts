@@ -232,67 +232,6 @@ export function resolveDatabaseUrl(input: {
 }
 
 /**
- * Resolve the API's runtime database URL using an optional dedicated login role.
- *
- * The original DATABASE_URL remains the source of truth for host, port, database,
- * TLS query options, and pooler routing. Only its credentials are replaced. Supabase
- * shared-pooler usernames must include the project ref suffix; direct and dedicated
- * pooler connections use the bare role name.
- */
-export function resolveRuntimeDatabaseUrl(input: {
-  nodeEnv?: string;
-  url?: string;
-  runtimeRole?: string;
-  runtimePassword?: string;
-} = {}): string {
-  const connectionString = resolveDatabaseUrl({ nodeEnv: input.nodeEnv, url: input.url });
-  const role = input.runtimeRole?.trim();
-  const password = input.runtimePassword;
-
-  if (!role && !password) return connectionString;
-  if (!role || !password) {
-    throw new Error(
-      'SCS_RUNTIME_DB_ROLE and SCS_RUNTIME_DB_PASSWORD must be configured together.',
-    );
-  }
-  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role)) {
-    throw new Error('SCS_RUNTIME_DB_ROLE must be a valid PostgreSQL role name.');
-  }
-  if (password.length < 32) {
-    throw new Error('SCS_RUNTIME_DB_PASSWORD must contain at least 32 characters.');
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(connectionString);
-  } catch {
-    throw new Error('DATABASE_URL must be a valid PostgreSQL URL.');
-  }
-  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
-    throw new Error('DATABASE_URL must use the postgres or postgresql protocol.');
-  }
-
-  const originalUser = decodeURIComponent(parsed.username);
-  if (!originalUser) {
-    throw new Error('DATABASE_URL must include a database username before runtime credentials can be applied.');
-  }
-
-  if (parsed.hostname.toLowerCase().endsWith('.pooler.supabase.com')) {
-    const projectRef = originalUser.split('.').slice(1).join('.');
-    if (!projectRef) {
-      throw new Error(
-        'Supabase shared-pooler DATABASE_URL username must include its project ref suffix.',
-      );
-    }
-    parsed.username = role + '.' + projectRef;
-  } else {
-    parsed.username = role;
-  }
-  parsed.password = password;
-  return parsed.toString();
-}
-
-/**
  * Resolve the Redis endpoint (same reasoning as {@link resolveDatabaseUrl}).
  * Redis is on the authentication path — it holds the access-token denylist that
  * `JwtAuthGuard` consults on every request — so connecting to an unintended Redis

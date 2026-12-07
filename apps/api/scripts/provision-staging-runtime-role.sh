@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# Provision an isolated, least-privilege API login for one guarded staging release.
+# The role is versioned per workflow attempt so a failed deploy never invalidates
+# the credential used by the currently healthy Render instance.
+set -euo pipefail
+
+: "${STAGING_DATABASE_URL:?STAGING_DATABASE_URL is required}"
+: "${STAGING_PGSSLROOTCERT_PEM:?STAGING_PGSSLROOTCERT_PEM is required}"
+: "${RENDER_API_KEY:?RENDER_API_KEY is required}"
+: "${RENDER_SERVICE_ID:?RENDER_SERVICE_ID is required}"
+: "${GITHUB_RUN_ID:?GITHUB_RUN_ID is required}"
+: "${GITHUB_RUN_ATTEMPT:?GITHUB_RUN_ATTEMPT is required}"
+
+if ! command -v psql >/dev/null 2>&1; then
+  sudo apt-get update -qq
+  sudo apt-get install -y postgresql-client
+fi
+
+umask 077
+SSL_DIR="$(mktemp -d)"
+RESPONSE_FILE="$(mktemp)"
+cleanup() {
+  rm -rf "$SSL_DIR"
+  rm -f "$RESPONSE_FILE"
+}
+trap cleanup EXIT
+
+SSL_FILE="$SSL_DIR/staging-ca.pem"
+printf '%s\n' "$STAGING_PGSSLROOTCERT_PEM" > "$SSL_FILE"
+if [[ ! -s "$SSL_FILE" ]]; then
+  echo "Staging database CA bundle is empty."
+  exit 1
+fi
+
+# Parse the existing staging migration URL without ever putting its password in
+# a process argument or command output. libpq receives credentials via environment.
+mapfile -t DB_PARTS < <(node <<'NODE'
+const url = new URL(process.env.STAGING_DATABASE_URL);
+if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+  throw new Error('STAGING_DATABASE_URL must be a PostgreSQL URL.');
+}
+const values = [
+  url.hostname,
+  url.port || '5432',
+  decodeURIComponent(url.pathname.replace(/^\//, '')),
+  decodeURIComponent(url.username),
+  decodeURIComponent(url.password),
+];
+if (values.some((value) => !value)) throw new Error('Staging database URL is incomplete.');
+for (const value of values) process.stdout.write(Buffer.from(value).toString('base64') + '\n');
+NODE
+)
+if [[ "${#DB_PARTS[@]}" -ne 5 ]]; then
+  echo "Could not safely parse the staging database connection settings."
+  exit 1
+fi
+
+decode_part() { printf '%s' "$1" | base64 --decode; }
+export PGHOST="$(decode_part "${DB_PARTS[0]}")"
+export PGPORT="$(decode_part "${DB_PARTS[1]}")"
+export PGDATABASE="$(decode_part "${DB_PARTS[2]}")"
+export PGUSER="$(decode_part "${DB_PARTS[3]}")"
+export PGPASSWORD="$(decode_part "${DB_PARTS[4]}")"
+export PGSSLMODE=verify-full
+export PGSSLROOTCERT="$SSL_FILE"
+MIGRATION_PGUSER="$PGUSER"
+
+RUNTIME_ROLE="scs_rt_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+if [[ ! "$RUNTIME_ROLE" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]; then
+  echo "Generated runtime role name is invalid."
+  exit 1
+fi
+
+RUNTIME_PASSWORD="$(openssl rand -hex 32)"
+echo "::add-mask::$RUNTIME_PASSWORD"
+
+echo "Creating least-privilege runtime role and grants for this staging release."
+psql -X -v ON_ERROR_STOP=1 -v runtime_role="$RUNTIME_ROLE" <<'SQL'
+SELECT format('CREATE ROLE %I LOGIN', :'runtime_role')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'runtime_role')
+\gexec
+
+ALTER ROLE :"runtime_role"
+  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+
+SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'runtime_role')
+\gexec
+
+GRANT USAGE ON SCHEMA public, extensions TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime_role";
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"runtime_role";
+
+-- Existing public functions are callable only when they are not SECURITY DEFINER.
+-- Privileged routines are deliberately excluded and must be granted individually
+-- if a reviewed application path ever needs one.
+SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I', p.oid::regprocedure, :'runtime_role')
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND NOT p.prosecdef
+\gexec
+
+-- Migrations run as postgres. Give this runtime login the same bounded DML rights
+-- on future public objects without transferring ownership or CREATE privileges.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO :"runtime_role";
+SQL
+
+# psql's \password meta-command hashes the password client-side; plaintext is not
+# embedded in ALTER ROLE SQL or sent as a SQL statement.
+printf '%s\n%s\n' "$RUNTIME_PASSWORD" "$RUNTIME_PASSWORD" |
+  psql -X -v ON_ERROR_STOP=1 -c "\\password $RUNTIME_ROLE" >/dev/null
+
+# Supavisor's shared pooler requires role.project-ref; direct and dedicated
+# pooler endpoints use the bare role name. Preserve the existing endpoint.
+RUNTIME_PGUSER="$RUNTIME_ROLE"
+if [[ "$PGHOST" == *.pooler.supabase.com ]]; then
+  if [[ "$MIGRATION_PGUSER" != *.* ]]; then
+    echo "Shared Supabase pooler username is missing its project-ref suffix."
+    exit 1
+  fi
+  RUNTIME_PGUSER="$RUNTIME_ROLE.${MIGRATION_PGUSER#*.}"
+fi
+
+echo "Verifying the new role can connect and has only the required application grants."
+ROLE_CHECK="$(
+  PGUSER="$RUNTIME_PGUSER" PGPASSWORD="$RUNTIME_PASSWORD" psql -X -v ON_ERROR_STOP=1 -Atc "
+    SELECT
+      session_user = current_user
+      AND NOT r.rolsuper
+      AND NOT r.rolcreatedb
+      AND NOT r.rolcreaterole
+      AND NOT r.rolbypassrls
+      AND NOT r.rolreplication
+      AND NOT r.rolinherit
+      AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
+      AND NOT has_schema_privilege(current_user, 'extensions', 'CREATE')
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'p')
+          AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_namespace n
+        WHERE n.nspname = 'public'
+          AND n.nspowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'p')
+          AND NOT (
+            has_table_privilege(current_user, c.oid, 'SELECT')
+            AND has_table_privilege(current_user, c.oid, 'INSERT')
+            AND has_table_privilege(current_user, c.oid, 'UPDATE')
+            AND has_table_privilege(current_user, c.oid, 'DELETE')
+          )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind = 'S'
+          AND NOT (
+            has_sequence_privilege(current_user, c.oid, 'USAGE')
+            AND has_sequence_privilege(current_user, c.oid, 'SELECT')
+          )
+      )
+    FROM pg_roles r
+    WHERE r.rolname = current_user
+  "
+)"
+if [[ "$ROLE_CHECK" != "t" ]]; then
+  echo "Runtime role privilege verification failed; refusing to update Render."
+  exit 1
+fi
+
+update_render_variable() {
+  local key="$1"
+  local value="$2"
+  local payload status
+  payload="$(jq -cn --arg value "$value" '{value: $value}')"
+  status="$(
+    curl --silent --show-error --output "$RESPONSE_FILE" --write-out '%{http_code}' \
+      --request PUT \
+      "https://api.render.com/v1/services/$RENDER_SERVICE_ID/env-vars/$key" \
+      --header "Authorization: Bearer $RENDER_API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data "$payload"
+  )"
+  if [[ "$status" != "200" ]]; then
+    echo "Render environment update failed for $key (HTTP $status); response suppressed."
+    exit 1
+  fi
+}
+
+# The per-key API updates only these two values; all existing Render settings remain
+# untouched. Environment changes are activated by the explicit deploy step that follows.
+update_render_variable "SCS_RUNTIME_DB_ROLE" "$RUNTIME_ROLE"
+update_render_variable "SCS_RUNTIME_DB_PASSWORD" "$RUNTIME_PASSWORD"
+
+echo "Dedicated staging runtime identity provisioned and verified."
+echo "runtime_role=$RUNTIME_ROLE" >> "$GITHUB_OUTPUT"
