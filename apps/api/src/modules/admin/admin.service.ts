@@ -833,7 +833,8 @@ export class AdminService {
         mimeType,
       }).returning();
     } catch (error) {
-      await discardTemporary();
+      // Preserve the verified temporary upload on a DB failure so the admin can retry attachment
+      // without uploading the file again. Remove only the unreferenced canonical copy.
       if (canonicalKey) {
         try { await this.storage.deleteObject(bucket, canonicalKey); } catch { /* best effort */ }
       }
