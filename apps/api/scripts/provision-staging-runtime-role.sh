@@ -90,6 +90,25 @@ GRANT USAGE ON SCHEMA public, extensions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"runtime_role";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"runtime_role";
 
+-- Migration bookkeeping is owned by the release runner, not the application API.
+SELECT format('REVOKE ALL PRIVILEGES ON TABLE %s FROM %I', c.oid::regclass, :'runtime_role')
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relname IN ('_migration_log', 'backfill_errors')
+\\gexec
+
+-- The only current postgres-owned public helper is a non-SECURITY-DEFINER
+-- normalization routine used by application search. Extension functions owned
+-- by Supabase already expose their supported calls through PUBLIC EXECUTE.
+SELECT format('GRANT EXECUTE ON FUNCTION %s TO %I', p.oid::regprocedure, :'runtime_role')
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proowner = (SELECT oid FROM pg_roles WHERE rolname = 'postgres')
+  AND NOT p.prosecdef
+\\gexec
+
 -- Migrations run as postgres. Give this runtime login the same bounded DML rights
 -- on future public objects without transferring ownership or CREATE privileges.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
@@ -127,6 +146,8 @@ ROLE_CHECK="$(
       AND NOT r.rolinherit
       AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
       AND NOT has_schema_privilege(current_user, 'extensions', 'CREATE')
+      AND NOT COALESCE(has_table_privilege(current_user, 'public._migration_log', 'SELECT'), false)
+      AND NOT COALESCE(has_table_privilege(current_user, 'public.backfill_errors', 'SELECT'), false)
       AND NOT EXISTS (
         SELECT 1 FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -144,6 +165,7 @@ ROLE_CHECK="$(
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public'
           AND c.relkind IN ('r', 'p')
+          AND c.relname NOT IN ('_migration_log', 'backfill_errors')
           AND NOT (
             has_table_privilege(current_user, c.oid, 'SELECT')
             AND has_table_privilege(current_user, c.oid, 'INSERT')
