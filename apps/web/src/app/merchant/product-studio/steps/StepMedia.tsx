@@ -202,7 +202,7 @@ export default function StepMedia({
       setUploads((prev) => prev.map((u) => u.id === uploadId
         ? {
             ...u,
-            status: 'error',
+            status: 'error' as const,
             error: err instanceof Error ? err.message : 'Upload failed',
           }
         : u));
@@ -305,17 +305,17 @@ export default function StepMedia({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={state.mediaItems.length >= MAX_IMAGES}
+          disabled={state.mediaItems.length + uploads.filter((u) => u.status === 'uploading').length >= MAX_IMAGES}
           style={{
             padding: '8px 16px',
             fontSize: 13,
             border: '1px solid #0f3340',
             borderRadius: 6,
-            cursor: state.mediaItems.length >= MAX_IMAGES ? 'not-allowed' : 'pointer',
+            cursor: state.mediaItems.length + uploads.filter((u) => u.status === 'uploading').length >= MAX_IMAGES ? 'not-allowed' : 'pointer',
             background: '#0f3340',
             color: '#fff',
             fontWeight: 600,
-            opacity: state.mediaItems.length >= MAX_IMAGES ? 0.5 : 1,
+            opacity: state.mediaItems.length + uploads.filter((u) => u.status === 'uploading').length >= MAX_IMAGES ? 0.5 : 1,
           }}
         >
           Upload Images
