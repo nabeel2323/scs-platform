@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as schema from '../../drizzle/schema';
 import { isProductionLikeEnv, resolveDatabaseUrl, resolveDeploymentNodeEnv } from '../../config/env-gate';
+import { stripDatabaseUrlSslOptions } from './database-connection-string';
 import { PERMISSIONS, ROLES } from './rbac-seed.data';
 import { acquireMigrationLock, releaseMigrationLock } from './migration-lock';
 import { DEV_MIGRATION_EXCLUSIONS } from './migration-config';
@@ -298,8 +299,15 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         ? { rejectUnauthorized: true }
         : undefined;
 
+    // URL-level SSL query parameters can override the explicit CA-verified SSL
+    // object in node-postgres. In deployed environments, the configured CA and
+    // rejectUnauthorized=true below must remain authoritative.
+    const poolConnectionString = requireSecureRuntime
+      ? stripDatabaseUrlSslOptions(connectionString)
+      : connectionString;
+
     this.pool = new Pool({
-      connectionString,
+      connectionString: poolConnectionString,
       max: parseInt(process.env['DATABASE_POOL_MAX'] || '20', 10),
       idleTimeoutMillis: 20_000,
       connectionTimeoutMillis: 10_000,
