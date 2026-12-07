@@ -195,15 +195,17 @@ fi
 update_render_variable() {
   local key="$1"
   local value="$2"
-  local payload status
-  payload="$(jq -cn --arg value "$value" '{value: $value}')"
+  local status
+  # Both generated values are restricted to JSON-safe ASCII characters.
+  # Feed the payload over stdin so the password is not placed in curl/jq argv.
   status="$(
-    curl --silent --show-error --output "$RESPONSE_FILE" --write-out '%{http_code}' \
-      --request PUT \
-      "https://api.render.com/v1/services/$RENDER_SERVICE_ID/env-vars/$key" \
-      --header "Authorization: Bearer $RENDER_API_KEY" \
-      --header 'Content-Type: application/json' \
-      --data "$payload"
+    printf '{"value":"%s"}' "$value" |
+      curl --silent --show-error --output "$RESPONSE_FILE" --write-out '%{http_code}' \
+        --request PUT \
+        "https://api.render.com/v1/services/$RENDER_SERVICE_ID/env-vars/$key" \
+        --header "Authorization: Bearer $RENDER_API_KEY" \
+        --header 'Content-Type: application/json' \
+        --data-binary @-
   )"
   if [[ "$status" != "200" ]]; then
     echo "Render environment update failed for $key (HTTP $status); response suppressed."
