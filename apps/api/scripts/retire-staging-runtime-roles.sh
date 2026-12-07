@@ -71,7 +71,7 @@ SELECT format('REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM %I', rolnam
 FROM pg_roles
 WHERE rolname LIKE 'scs_rt_%'
   AND rolname <> :'current_runtime_role'
-\\gexec
+\gexec
 
 SELECT format('REVOKE USAGE ON SCHEMA public, extensions FROM %I', rolname)
 FROM pg_roles

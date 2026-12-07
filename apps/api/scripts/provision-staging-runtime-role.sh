@@ -96,7 +96,7 @@ FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
   AND c.relname IN ('_migration_log', 'backfill_errors')
-\\gexec
+\gexec
 
 -- The only current postgres-owned public helper is a non-SECURITY-DEFINER
 -- normalization routine used by application search. Extension functions owned
@@ -107,7 +107,7 @@ JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname = 'public'
   AND p.proowner = (SELECT oid FROM pg_roles WHERE rolname = 'postgres')
   AND NOT p.prosecdef
-\\gexec
+\gexec
 
 -- Migrations run as postgres. Give this runtime login the same bounded DML rights
 -- on future public objects without transferring ownership or CREATE privileges.
