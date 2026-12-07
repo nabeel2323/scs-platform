@@ -50,38 +50,38 @@ export PGSSLROOTCERT="$SSL_FILE"
 psql -X -v ON_ERROR_STOP=1 -v current_runtime_role="$CURRENT_RUNTIME_ROLE" <<'SQL'
 SELECT format('ALTER ROLE %I NOLOGIN', rolname)
 FROM pg_roles
-WHERE rolname LIKE 'scs_rt_%'
+WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
   AND rolcanlogin
 \gexec
 
 SELECT format('REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM %I', rolname)
 FROM pg_roles
-WHERE rolname LIKE 'scs_rt_%'
+WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
 \gexec
 
 SELECT format('REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM %I', rolname)
 FROM pg_roles
-WHERE rolname LIKE 'scs_rt_%'
+WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
 \gexec
 
 SELECT format('REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM %I', rolname)
 FROM pg_roles
-WHERE rolname LIKE 'scs_rt_%'
+WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
 \gexec
 
 SELECT format('REVOKE USAGE ON SCHEMA public, extensions FROM %I', rolname)
 FROM pg_roles
-WHERE rolname LIKE 'scs_rt_%'
+WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
 \gexec
 
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM %I', current_database(), rolname)
 FROM pg_roles
-WHERE rolname LIKE 'scs_rt_%'
+WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
 \gexec
 
@@ -90,7 +90,7 @@ SELECT format(
   rolname
 )
 FROM pg_roles
-WHERE rolname LIKE 'scs_rt_%'
+WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
 \gexec
 
@@ -99,7 +99,7 @@ SELECT format(
   rolname
 )
 FROM pg_roles
-WHERE rolname LIKE 'scs_rt_%'
+WHERE left(rolname, 7) = 'scs_rt_'
   AND rolname <> :'current_runtime_role'
 \gexec
 SQL

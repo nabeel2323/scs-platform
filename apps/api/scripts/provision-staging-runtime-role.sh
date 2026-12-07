@@ -138,12 +138,21 @@ ROLE_CHECK="$(
   PGUSER="$RUNTIME_PGUSER" PGPASSWORD="$RUNTIME_PASSWORD" psql -X -v ON_ERROR_STOP=1 -Atc "
     SELECT
       session_user = current_user
+      AND r.rolcanlogin
       AND NOT r.rolsuper
       AND NOT r.rolcreatedb
       AND NOT r.rolcreaterole
       AND NOT r.rolbypassrls
       AND NOT r.rolreplication
       AND NOT r.rolinherit
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_auth_members m
+        WHERE m.member = r.oid OR m.roleid = r.oid
+      )
+      AND has_database_privilege(current_user, current_database(), 'CONNECT')
+      AND NOT has_database_privilege(current_user, current_database(), 'CREATE')
+      AND has_schema_privilege(current_user, 'public', 'USAGE')
+      AND has_schema_privilege(current_user, 'extensions', 'USAGE')
       AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
       AND NOT has_schema_privilege(current_user, 'extensions', 'CREATE')
       AND NOT COALESCE(has_table_privilege(current_user, 'public._migration_log', 'SELECT'), false)
@@ -177,10 +186,23 @@ ROLE_CHECK="$(
         SELECT 1 FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'p')
+          AND c.relname NOT IN ('_migration_log', 'backfill_errors')
+          AND (
+            has_table_privilege(current_user, c.oid, 'TRUNCATE')
+            OR has_table_privilege(current_user, c.oid, 'REFERENCES')
+            OR has_table_privilege(current_user, c.oid, 'TRIGGER')
+          )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
           AND c.relkind = 'S'
           AND NOT (
             has_sequence_privilege(current_user, c.oid, 'USAGE')
             AND has_sequence_privilege(current_user, c.oid, 'SELECT')
+            AND NOT has_sequence_privilege(current_user, c.oid, 'UPDATE')
           )
       )
     FROM pg_roles r
