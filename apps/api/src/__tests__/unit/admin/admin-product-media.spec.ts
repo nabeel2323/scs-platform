@@ -30,6 +30,7 @@ function makeService() {
   service.storage = {
     createPresignedGetUrl: vi.fn().mockResolvedValue('https://signed.example.test/hero.jpg'),
   };
+  service.audit = { record: vi.fn().mockResolvedValue(undefined) };
   return { service, findProduct, findMedia, rows };
 }
 
@@ -65,7 +66,7 @@ describe('AdminService product media operations', () => {
 
     await expect(service.adminAddProductMedia('product-1', {
       url: 'javascript:alert(1)',
-    })).rejects.toBeInstanceOf(BadRequestException);
+    }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
 
     expect(service.db.db.insert).not.toHaveBeenCalled();
   });
@@ -89,7 +90,7 @@ describe('AdminService product media operations', () => {
     const result = await service.adminAddProductMedia('product-1', {
       url: 'https://cdn.example.test/new.jpg',
       altText: 'New image',
-    });
+    }, 'admin-1');
 
     expect(result).toMatchObject({ ...created, displayUrl: created.url });
     expect(service.db.db.insert).toHaveBeenCalledOnce();
@@ -112,7 +113,7 @@ describe('AdminService product media operations', () => {
     };
     service.db.db.transaction = vi.fn(async (operation: (tx: any) => Promise<unknown>) => operation(tx));
 
-    await expect(service.adminReorderProductMedia('product-1', ['media-1']))
+    await expect(service.adminReorderProductMedia('product-1', ['media-1'], 'admin-1'))
       .rejects.toBeInstanceOf(BadRequestException);
     expect(tx.update).not.toHaveBeenCalled();
   });
@@ -134,7 +135,7 @@ describe('AdminService product media operations', () => {
     };
     service.db.db.transaction = vi.fn(async (operation: (tx: any) => Promise<unknown>) => operation(tx));
 
-    await expect(service.adminReorderProductMedia('product-1', ['media-2', 'media-1']))
+    await expect(service.adminReorderProductMedia('product-1', ['media-2', 'media-1'], 'admin-1'))
       .resolves.toEqual({ success: true });
     expect(tx.update).toHaveBeenCalledTimes(2);
     expect(set).toHaveBeenNthCalledWith(1, { sortOrder: 0 });
