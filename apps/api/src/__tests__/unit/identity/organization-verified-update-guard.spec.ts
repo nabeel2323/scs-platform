@@ -48,13 +48,15 @@ describe('IdentityService verified organization legal-detail workflow', () => {
 
   it('allows business type changes before verification', async () => {
     const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
-    await expect(h.identity.updateOrg('org-1', { type: 'WHOLESALER' })).resolves.toMatchObject({ id: 'org-1' });
+    await expect(h.identity.updateOrg('org-1', { type: 'WHOLESALER' }))
+      .resolves.toMatchObject({ id: 'org-1' });
     expect(h.update).toHaveBeenCalledWith(organizations);
   });
 
   it('rejects invalid business types on direct edits', async () => {
     const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
-    await expect(h.identity.updateOrg('org-1', { type: 'PLATFORM' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(h.identity.updateOrg('org-1', { type: 'PLATFORM' }))
+      .rejects.toBeInstanceOf(BadRequestException);
     expect(h.update).not.toHaveBeenCalled();
   });
 
@@ -66,7 +68,8 @@ describe('IdentityService verified organization legal-detail workflow', () => {
 
   it('rejects invalid country codes on direct edits', async () => {
     const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
-    await expect(h.identity.updateOrg('org-1', { country: 'NLD' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(h.identity.updateOrg('org-1', { country: 'NLD' }))
+      .rejects.toBeInstanceOf(BadRequestException);
     expect(h.update).not.toHaveBeenCalled();
   });
 

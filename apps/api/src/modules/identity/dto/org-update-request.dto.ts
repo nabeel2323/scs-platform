@@ -24,7 +24,10 @@ export class OrgUpdateRequestDto {
   @IsString()
   @MaxLength(64)
   taxId?: string;
-  @ApiPropertyOptional({ description: 'Proposed organization business type', enum: ['WHOLESALER', 'RETAILER', 'LOGISTICS'] })
+  @ApiPropertyOptional({
+    description: 'Proposed organization business type',
+    enum: ['WHOLESALER', 'RETAILER', 'LOGISTICS'],
+  })
   @IsOptional()
   @IsIn(['WHOLESALER', 'RETAILER', 'LOGISTICS'])
   type?: string;

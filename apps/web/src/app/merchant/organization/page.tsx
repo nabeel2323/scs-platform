@@ -217,7 +217,8 @@ export default function MerchantOrganizationPage() {
     setStoreDisplayName(s.displayName || '');
     setStoreDescription(s.description || '');
     setStoreCurrency(s.currency || 'SAR');
-    setStoreCountry(String((s.address as Record<string, unknown> | null)?.['country'] ?? org?.country ?? 'SA'));
+    const storeAddress = (s.address || {}) as Record<string, unknown>;
+    setStoreCountry(String(storeAddress['country'] ?? org?.country ?? 'SA'));
     setStoreLocale(s.locale || 'en');
     const addr = (s.address || {}) as Record<string, unknown>;
     setStoreCity(String(addr['city'] ?? ''));
@@ -422,7 +423,10 @@ export default function MerchantOrganizationPage() {
     setError('');
     setSavedMsg('');
     try {
-      const address: Record<string, string> = { ...((activeStore.address || {}) as Record<string, string>), country: storeCountry };
+      const address: Record<string, string> = {
+        ...((activeStore.address || {}) as Record<string, string>),
+        country: storeCountry,
+      };
       if (storeCity.trim()) address['city'] = storeCity.trim();
       if (storeStreet.trim()) address['street'] = storeStreet.trim();
       if (storeZip.trim()) address['zip'] = storeZip.trim();
@@ -965,14 +969,34 @@ export default function MerchantOrganizationPage() {
             <div style={readOnlyRow}>
               <label style={label}>
                 Country *
-                <select value={country} onChange={(e) => setCountry(e.target.value)} style={{ ...input, width: '100%' }} disabled={!canEditOrganization} aria-label="Organization country">
-                  {COUNTRY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label} ({item.value})</option>)}
+                <select
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  style={{ ...input, width: '100%' }}
+                  disabled={!canEditOrganization}
+                  aria-label="Organization country"
+                >
+                  {COUNTRY_OPTIONS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label} ({item.value})
+                    </option>
+                  ))}
                 </select>
               </label>
               <label style={label}>
                 Business Type *
-                <select value={orgType} onChange={(e) => setOrgType(e.target.value)} style={{ ...input, width: '100%' }} disabled={!canEditOrganization} aria-label="Organization business type">
-                  {Object.entries(ORG_TYPE_LABELS).map(([value, labelText]) => <option key={value} value={value}>{labelText}</option>)}
+                <select
+                  value={orgType}
+                  onChange={(e) => setOrgType(e.target.value)}
+                  style={{ ...input, width: '100%' }}
+                  disabled={!canEditOrganization}
+                  aria-label="Organization business type"
+                >
+                  {Object.entries(ORG_TYPE_LABELS).map(([value, labelText]) => (
+                    <option key={value} value={value}>
+                      {labelText}
+                    </option>
+                  ))}
                 </select>
               </label>
               <ReadOnlyField
@@ -1139,8 +1163,18 @@ export default function MerchantOrganizationPage() {
                 </label>
                 <label style={label}>
                   Country
-                  <select value={storeCountry} onChange={(e) => setStoreCountry(e.target.value)} style={{ ...input, width: '100%' }} disabled={!canEditStore} aria-label="Store country">
-                    {COUNTRY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label} ({item.value})</option>)}
+                  <select
+                    value={storeCountry}
+                    onChange={(e) => setStoreCountry(e.target.value)}
+                    style={{ ...input, width: '100%' }}
+                    disabled={!canEditStore}
+                    aria-label="Store country"
+                  >
+                    {COUNTRY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label} ({item.value})
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label style={label}>

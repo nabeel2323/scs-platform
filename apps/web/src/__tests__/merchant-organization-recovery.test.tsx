@@ -32,7 +32,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('../components/AuthProvider', () => ({
-  useAuth: () => ({ user: { perms: ['merchant:stores:write', 'identity:organizations:write'] }, loading: false }),
+  useAuth: () => ({
+    user: { perms: ['merchant:stores:write', 'identity:organizations:write'] },
+    loading: false,
+  }),
 }));
 vi.mock('../lib/api', () =>
   Object.fromEntries(
@@ -124,7 +127,10 @@ describe('merchant organization auxiliary read recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByText('Organization details updated successfully')).toBeTruthy();
-    expect(api.updateOrganization).toHaveBeenCalledWith('org-1', expect.objectContaining({ country: 'NL', type: 'WHOLESALER' }));
+    expect(api.updateOrganization).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ country: 'NL', type: 'WHOLESALER' }),
+    );
     expect(screen.getByRole('option', { name: /Netherlands/ })).toBeTruthy();
   });
 

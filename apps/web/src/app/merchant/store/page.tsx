@@ -2,7 +2,14 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { fetchMyStores, fetchStore, fetchOrganization, updateStore, createWarehouse, Store } from '../../../lib/api';
+import {
+  fetchMyStores,
+  fetchStore,
+  fetchOrganization,
+  updateStore,
+  createWarehouse,
+  Store,
+} from '../../../lib/api';
 import { useAuth } from '../../../components/AuthProvider';
 import { pickStore } from '../../../lib/merchant-store';
 import { fetchStoreWarehouses, WarehouseSummary } from '../../../lib/buyer-api';
@@ -149,7 +156,16 @@ export default function StoreProfilePage() {
       else delete address['street'];
       if (zip.trim()) address['zip'] = zip.trim();
       else delete address['zip'];
-      const addressFields: Record<string, string> = { country, region, district, building, addressLine2, phone: contactPhone, email: contactEmail, website };
+      const addressFields: Record<string, string> = {
+        country,
+        region,
+        district,
+        building,
+        addressLine2,
+        phone: contactPhone,
+        email: contactEmail,
+        website,
+      };
       for (const [key, value] of Object.entries(addressFields)) {
         if (value.trim()) address[key] = value.trim();
         else delete address[key];
@@ -287,14 +303,18 @@ export default function StoreProfilePage() {
               </label>
             </div>
             <div style={{ ...grid, marginTop: 8 }}>
-              <label style={label}>Store Slug (public URL)<input type="text" value={store.slug} readOnly disabled style={input} /></label>
-              <label style={label}>Store Status<input type="text" value={store.status} readOnly disabled style={input} /></label>
-              <label style={label}>Verification Status<input type="text" value={store.verificationStatus} readOnly disabled style={input} /></label>
-            </div>
-            <div style={{ ...grid, marginTop: 8 }}>
-              <label style={label}>Store Slug (public URL)<input type="text" value={store.slug} readOnly disabled style={input} /></label>
-              <label style={label}>Store Status<input type="text" value={store.status} readOnly disabled style={input} /></label>
-              <label style={label}>Verification Status<input type="text" value={store.verificationStatus} readOnly disabled style={input} /></label>
+              <label style={label}>
+                Store Slug (public URL)
+                <input type="text" value={store.slug} readOnly disabled style={input} />
+              </label>
+              <label style={label}>
+                Store Status
+                <input type="text" value={store.status} readOnly disabled style={input} />
+              </label>
+              <label style={label}>
+                Verification Status
+                <input type="text" value={store.verificationStatus} readOnly disabled style={input} />
+              </label>
             </div>
             <label style={label}>
               Description
@@ -330,11 +350,32 @@ export default function StoreProfilePage() {
 
             <h2 style={{ ...sectionTitle, marginTop: 8 }}>Address & Contact</h2>
             <div style={grid}>
-              <label style={label}>Country *<select value={country} onChange={(e) => setCountry(e.target.value)} style={input}>{COUNTRY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label} ({item.value})</option>)}</select></label>
-              <label style={label}>State / Province / Region<input type="text" value={region} onChange={(e) => setRegion(e.target.value)} style={input} /></label>
-              <label style={label}>District / Area<input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} style={input} /></label>
-              <label style={label}>Building / Unit<input type="text" value={building} onChange={(e) => setBuilding(e.target.value)} style={input} /></label>
-              <label style={label}>Address Line 2<input type="text" value={addressLine2} onChange={(e) => setAddressLine2(e.target.value)} style={input} /></label>
+              <label style={label}>
+                Country *
+                <select value={country} onChange={(e) => setCountry(e.target.value)} style={input}>
+                  {COUNTRY_OPTIONS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label} ({item.value})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label style={label}>
+                State / Province / Region
+                <input type="text" value={region} onChange={(e) => setRegion(e.target.value)} style={input} />
+              </label>
+              <label style={label}>
+                District / Area
+                <input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} style={input} />
+              </label>
+              <label style={label}>
+                Building / Unit
+                <input type="text" value={building} onChange={(e) => setBuilding(e.target.value)} style={input} />
+              </label>
+              <label style={label}>
+                Address Line 2
+                <input type="text" value={addressLine2} onChange={(e) => setAddressLine2(e.target.value)} style={input} />
+              </label>
               <label style={label}>
                 City
                 <input
@@ -357,9 +398,24 @@ export default function StoreProfilePage() {
                 Postal / ZIP
                 <input type="text" value={zip} onChange={(e) => setZip(e.target.value)} style={input} />
               </label>
-              <label style={label}>Store Contact Phone<input type="tel" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} style={input} /></label>
-              <label style={label}>Store Contact Email<input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} style={input} /></label>
-              <label style={label}>Website<input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://example.com" style={input} /></label>
+              <label style={label}>
+                Store Contact Phone
+                <input type="tel" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} style={input} />
+              </label>
+              <label style={label}>
+                Store Contact Email
+                <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} style={input} />
+              </label>
+              <label style={label}>
+                Website
+                <input
+                  type="url"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://example.com"
+                  style={input}
+                />
+              </label>
             </div>
 
             {canEdit && (

@@ -1395,7 +1395,10 @@ export class IdentityService {
    * Update organization fields.
    * Deactivated organizations cannot be edited (G7) — reactivate first.
    */
-  async updateOrg(orgId: string, data: { name?: string; legalName?: string; taxId?: string; country?: string; type?: string }) {
+  async updateOrg(
+    orgId: string,
+    data: { name?: string; legalName?: string; taxId?: string; country?: string; type?: string },
+  ) {
     // Serialize the verification-state check with reviewer decisions. A plain
     // read followed by an update would allow a direct edit to race the moment
     // an organization becomes VERIFIED.
@@ -1416,11 +1419,15 @@ export class IdentityService {
       if (data['legalName'] !== undefined) updates['legalName'] = data['legalName'] ?? '';
       if (data['taxId'] !== undefined) updates['taxId'] = data['taxId'] ?? '';
       if (data['type'] !== undefined) {
-        if (!['WHOLESALER', 'RETAILER', 'LOGISTICS'].includes(data['type'])) throw new BadRequestException('Invalid organization business type');
+        if (!['WHOLESALER', 'RETAILER', 'LOGISTICS'].includes(data['type'])) {
+          throw new BadRequestException('Invalid organization business type');
+        }
         updates['type'] = data['type'];
       }
       if (data['country'] !== undefined) {
-        if (!/^[A-Z]{2}$/.test(data['country'])) throw new BadRequestException('Country must be an uppercase ISO 3166-1 alpha-2 code');
+        if (!/^[A-Z]{2}$/.test(data['country'])) {
+          throw new BadRequestException('Country must be an uppercase ISO 3166-1 alpha-2 code');
+        }
         updates['country'] = data['country'];
       }
       updates['updatedAt'] = new Date();
@@ -1473,11 +1480,15 @@ export class IdentityService {
     if (data.legalName !== undefined) payload['legalName'] = data.legalName ?? '';
     if (data.taxId !== undefined) payload['taxId'] = data.taxId ?? '';
     if (data.type !== undefined) {
-      if (!['WHOLESALER', 'RETAILER', 'LOGISTICS'].includes(data.type)) throw new BadRequestException('Invalid organization business type');
+      if (!['WHOLESALER', 'RETAILER', 'LOGISTICS'].includes(data.type)) {
+        throw new BadRequestException('Invalid organization business type');
+      }
       payload['type'] = data.type;
     }
     if (data.country !== undefined) {
-      if (!/^[A-Z]{2}$/.test(data.country)) throw new BadRequestException('Country must be an uppercase ISO 3166-1 alpha-2 code');
+      if (!/^[A-Z]{2}$/.test(data.country)) {
+        throw new BadRequestException('Country must be an uppercase ISO 3166-1 alpha-2 code');
+      }
       payload['country'] = data.country;
     }
     if (Object.keys(payload).length === 0) {
