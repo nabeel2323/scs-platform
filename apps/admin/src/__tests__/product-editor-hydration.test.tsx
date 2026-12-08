@@ -15,17 +15,26 @@ function createLoaders() {
 }
 
 describe('Admin product edit hydration', () => {
-  it.each(['loadVariants', 'loadMedia', 'loadAttributeValues'] as const)(
-    'fails the complete edit load when %s fails',
-    async (loaderName) => {
-      const loaders = createLoaders();
-      loaders[loaderName].mockRejectedValueOnce(new Error(`${loaderName} unavailable`));
+  it('fails the complete edit load when variants cannot be loaded', async () => {
+    const loaders = createLoaders();
+    loaders.loadVariants.mockRejectedValueOnce(new Error('variants unavailable'));
 
-      await expect(loadAdminProductEditData(loaders)).rejects.toThrow(
-        `${loaderName} unavailable`,
-      );
-    },
-  );
+    await expect(loadAdminProductEditData(loaders)).rejects.toThrow('variants unavailable');
+  });
+
+  it('fails the complete edit load when media cannot be loaded', async () => {
+    const loaders = createLoaders();
+    loaders.loadMedia.mockRejectedValueOnce(new Error('media unavailable'));
+
+    await expect(loadAdminProductEditData(loaders)).rejects.toThrow('media unavailable');
+  });
+
+  it('fails the complete edit load when typed attributes cannot be loaded', async () => {
+    const loaders = createLoaders();
+    loaders.loadAttributeValues.mockRejectedValueOnce(new Error('attributes unavailable'));
+
+    await expect(loadAdminProductEditData(loaders)).rejects.toThrow('attributes unavailable');
+  });
 
   it('accepts a legacy product type whose schema endpoint returns 404', async () => {
     const loaders = createLoaders();
