@@ -2365,3 +2365,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Continue batching source, tests, audit register and project-memory updates. No database, storage, staging or production resource was changed during the CATA-014 source work.
 
 - CATA-014 CI run #2311 (`48022274990`) initially failed only in Admin test type assertions: TypeScript required index-signature access for the product record and the generic test fixture's inferred array elements were too narrow. The implementation lint passed and Flutter analysis passed; Flutter tests were still running when the failure was inspected. Corrected the assertions to use `toMatchObject` / whole-array equality. Also tightened the product-type-change schema loader so edit Save remains disabled while the new schema is loading; a 404 remains the explicit legacy exception. A fresh exact-head CI run is required; do not treat run #2311 as green.
+
+
+## 8 December 2026 — CATA-014 exact-head CI checkpoint
+
+- PR #231 (`fix/admin-product-editor-hydration-fail-closed-20261208`) code head `3997a86673754fc216edd7a78b7a74bfc283eb30` passed exact-head GitHub Actions run #2313 (`48022596570`). All 10 mandatory jobs succeeded: Mobile, Lint & Typecheck, Boundary Lint (E6), Unit Tests + Coverage Gates, Integration Tests, Web & Admin App Tests, Migration Full Apply, Contract Spec & Codegen, Container Build & Smoke Test, and Build. k6 and Trigger Staging Release were skipped by workflow design.
+- Vercel Web and Admin previews both report READY for this PR. This is deployment/build evidence, not authenticated feature acceptance.
+- Source review confirms failed edit-snapshot dependencies reject the load, Save is disabled while hydration is incomplete, retry is available, and optimistic-lock conflict reload rehydrates the full snapshot. Only the legacy product-type-schema 404 is accepted as an empty schema; 403/5xx propagate.
+- CATA-014 remains OPEN pending authenticated Admin acceptance of product edit hydration and variant/media/typed-attribute visibility. Do not merge until this acceptance is recorded. No database, object storage, staging or production resource was changed by this PR or CI run.
