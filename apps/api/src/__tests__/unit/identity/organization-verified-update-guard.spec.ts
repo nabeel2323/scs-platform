@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { IdentityService } from '../../../modules/identity/identity.service';
 import { organizations, organizationUpdateRequests } from '../../../modules/identity/identity.schema';
 
@@ -46,12 +46,38 @@ describe('IdentityService verified organization legal-detail workflow', () => {
     expect(h.update).not.toHaveBeenCalled();
   });
 
+  it('allows country changes before verification', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
+    await expect(h.identity.updateOrg('org-1', { country: 'NL' })).resolves.toMatchObject({ id: 'org-1' });
+    expect(h.update).toHaveBeenCalledWith(organizations);
+  });
+
+  it('rejects invalid country codes on direct edits', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
+    await expect(h.identity.updateOrg('org-1', { country: 'NLD' })).rejects.toBeInstanceOf(BadRequestException);
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
   it('allows direct edits before verification', async () => {
     const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
     await expect(h.identity.updateOrg('org-1', { legalName: 'Changed Legal Name' }))
       .resolves.toMatchObject({ id: 'org-1' });
     expect(h.transaction).toHaveBeenCalledOnce();
     expect(h.update).toHaveBeenCalledWith(organizations);
+  });
+
+  it('allows country changes through the verified-organization approval workflow', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'VERIFIED' });
+    await expect(h.identity.requestOrgUpdate('org-1', 'user-1', { country: 'NL' }))
+      .resolves.toMatchObject({ id: 'update-1', status: 'PENDING' });
+    expect(h.insert).toHaveBeenCalledWith(organizationUpdateRequests);
+  });
+
+  it('rejects invalid country codes in update requests', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'VERIFIED' });
+    await expect(h.identity.requestOrgUpdate('org-1', 'user-1', { country: 'NLD' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(h.insert).not.toHaveBeenCalled();
   });
 
   it('allows an active organization member to request legal-detail changes after verification', async () => {

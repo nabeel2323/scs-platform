@@ -127,6 +127,7 @@ export default function MerchantOrganizationPage() {
   const [storeDisplayName, setStoreDisplayName] = useState('');
   const [storeDescription, setStoreDescription] = useState('');
   const [storeCurrency, setStoreCurrency] = useState('SAR');
+  const [storeCountry, setStoreCountry] = useState('SA');
   const [storeLocale, setStoreLocale] = useState('en');
   const [storeCity, setStoreCity] = useState('');
   const [storeStreet, setStoreStreet] = useState('');
@@ -214,12 +215,13 @@ export default function MerchantOrganizationPage() {
     setStoreDisplayName(s.displayName || '');
     setStoreDescription(s.description || '');
     setStoreCurrency(s.currency || 'SAR');
+    setStoreCountry(String((s.address as Record<string, unknown> | null)?.['country'] ?? org?.country ?? 'SA'));
     setStoreLocale(s.locale || 'en');
     const addr = (s.address || {}) as Record<string, unknown>;
     setStoreCity(String(addr['city'] ?? ''));
     setStoreStreet(String(addr['street'] ?? ''));
     setStoreZip(String(addr['zip'] ?? ''));
-  }, []);
+  }, [org?.country]);
 
   const loadWarehouses = useCallback(async (storeId: string) => {
     const requestId = orgLoadRequestRef.current;
@@ -416,7 +418,7 @@ export default function MerchantOrganizationPage() {
     setError('');
     setSavedMsg('');
     try {
-      const address: Record<string, string> = {};
+      const address: Record<string, string> = { ...((activeStore.address || {}) as Record<string, string>), country: storeCountry };
       if (storeCity.trim()) address['city'] = storeCity.trim();
       if (storeStreet.trim()) address['street'] = storeStreet.trim();
       if (storeZip.trim()) address['zip'] = storeZip.trim();
@@ -1123,6 +1125,12 @@ export default function MerchantOrganizationPage() {
                         {item.label}
                       </option>
                     ))}
+                  </select>
+                </label>
+                <label style={label}>
+                  Country
+                  <select value={storeCountry} onChange={(e) => setStoreCountry(e.target.value)} style={{ ...input, width: '100%' }} disabled={!canEditStore} aria-label="Store country">
+                    {COUNTRY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label} ({item.value})</option>)}
                   </select>
                 </label>
                 <label style={label}>
