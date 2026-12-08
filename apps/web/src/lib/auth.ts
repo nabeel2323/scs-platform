@@ -221,6 +221,19 @@ function persistUser(user: AuthUser | null): void {
   }
 }
 
+// ── Auth state change listeners (used by AuthProvider) ──────
+type AuthListener = (user: AuthUser | null) => void;
+const listeners = new Set<AuthListener>();
+
+export function onAuthChange(listener: AuthListener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function notifyAuthChange() {
+  for (const fn of listeners) fn(currentUser);
+}
+
 // Restore on first import
 restoreSession();
 
@@ -245,17 +258,26 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', refreshOnReturn);
 }
 
-// ── Auth state change listeners (used by AuthProvider) ──────
-type AuthListener = (user: AuthUser | null) => void;
-const listeners = new Set<AuthListener>();
-
-export function onAuthChange(listener: AuthListener): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function notifyAuthChange() {
-  for (const fn of listeners) fn(currentUser);
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === SESSION_KEY) syncSessionFromStorage();
+    if (event.key === USER_KEY) {
+      try {
+        currentUser = event.newValue ? JSON.parse(event.newValue) as AuthUser : null;
+      } catch {
+        currentUser = null;
+      }
+      notifyAuthChange();
+    }
+  });
+  const refreshOnReturn = () => {
+    if (document.visibilityState === 'visible' && currentSession &&
+        currentSession.expiresAt - Date.now() < REFRESH_EARLY_MS) {
+      void refreshSession().catch(() => undefined);
+    }
+  };
+  window.addEventListener('focus', refreshOnReturn);
+  document.addEventListener('visibilitychange', refreshOnReturn);
 }
 
 export function getSession(): AuthSession | null {
