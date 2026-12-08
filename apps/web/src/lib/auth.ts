@@ -246,27 +246,6 @@ if (typeof window !== 'undefined') {
       } catch {
         currentUser = null;
       }
-    }
-  });
-  const refreshOnReturn = () => {
-    if (document.visibilityState === 'visible' && currentSession &&
-        currentSession.expiresAt - Date.now() < REFRESH_EARLY_MS) {
-      void refreshSession().catch(() => undefined);
-    }
-  };
-  window.addEventListener('focus', refreshOnReturn);
-  document.addEventListener('visibilitychange', refreshOnReturn);
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (event) => {
-    if (event.key === SESSION_KEY) syncSessionFromStorage();
-    if (event.key === USER_KEY) {
-      try {
-        currentUser = event.newValue ? JSON.parse(event.newValue) as AuthUser : null;
-      } catch {
-        currentUser = null;
-      }
       notifyAuthChange();
     }
   });
