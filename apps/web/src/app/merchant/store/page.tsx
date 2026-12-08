@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { fetchMyStores, fetchStore, updateStore, createWarehouse, Store } from '../../../lib/api';
+import { fetchMyStores, fetchStore, fetchOrganization, updateStore, createWarehouse, Store } from '../../../lib/api';
 import { useAuth } from '../../../components/AuthProvider';
 import { pickStore } from '../../../lib/merchant-store';
 import { fetchStoreWarehouses, WarehouseSummary } from '../../../lib/buyer-api';
@@ -68,7 +68,7 @@ export default function StoreProfilePage() {
     }
   }, []);
 
-  const populate = useCallback((s: Store) => {
+  const populate = useCallback((s: Store, organizationCountry = 'SA') => {
     setStore(s);
     setDisplayName(s.displayName || '');
     setDescription(s.description || '');
@@ -81,7 +81,7 @@ export default function StoreProfilePage() {
     setCity(String(addr['city'] ?? ''));
     setStreet(String(addr['street'] ?? ''));
     setZip(String(addr['zip'] ?? ''));
-    setCountry(String(addr['country'] ?? user?.organizations?.find((org) => org.id === s.orgId)?.country ?? 'SA'));
+    setCountry(String(addr['country'] ?? organizationCountry));
     setRegion(String(addr['region'] ?? addr['state'] ?? ''));
     setDistrict(String(addr['district'] ?? ''));
     setBuilding(String(addr['building'] ?? ''));
@@ -91,7 +91,7 @@ export default function StoreProfilePage() {
     setWebsite(String(addr['website'] ?? ''));
     // Server returns `false` by default (NOT NULL column added in 0030).
     setHidePopularityBadge(s.hidePopularityBadge === true);
-  }, [user?.organizations]);
+  }, []);
 
   useEffect(() => {
     const requestId = ++storeLoadRequestRef.current;
@@ -112,7 +112,9 @@ export default function StoreProfilePage() {
         }
         const full = await fetchStore(first.id);
         if (requestId !== storeLoadRequestRef.current) return;
-        populate(full);
+        const owningOrganization = await fetchOrganization(full.orgId);
+        if (requestId !== storeLoadRequestRef.current) return;
+        populate(full, owningOrganization.country);
         await loadWarehouses(first.id);
       } catch (err: any) {
         if (requestId === storeLoadRequestRef.current) {
