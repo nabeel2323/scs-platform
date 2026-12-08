@@ -34,6 +34,7 @@ import {
   type ProductType,
 } from '../../lib/api';
 import styles from './product-form.module.css';
+import { loadAdminProductEditData } from '../../lib/product-editor-hydration';
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -91,6 +92,8 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const [initialForm, setInitialForm] = useState<ProductFormData>(EMPTY_FORM);
   const [product, setProduct] = useState<AdminProduct | null>(null);
   const [loading, setLoading] = useState(mode === 'edit');
+  const [editLoadRevision, setEditLoadRevision] = useState(0);
+  const [editLoadComplete, setEditLoadComplete] = useState(mode !== 'edit');
   const [saving, setSaving] = useState(false);
   const savePending = useRef(false);
   // Reuse the same key if the Admin create request is retried after an ambiguous response.
@@ -119,6 +122,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const [mediaError, setMediaError] = useState('');
   const [pendingMediaUpload, setPendingMediaUpload] = useState<{ storageKey: string; fileName: string } | null>(null);
   const persistedMediaAlt = useRef(new Map<string, string>());
+  const hydratedSchemaProductTypeId = useRef<string | null>(null);
 
   // Reference data
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -150,19 +154,35 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   useEffect(() => {
     if (mode !== 'edit' || !productId) return;
     let cancelled = false;
+    setLoading(true);
+    setError('');
+    setEditLoadComplete(false);
+
     (async () => {
       try {
-        const [prod, cats, brs, types] = await Promise.all([
-          adminRequest<AdminProduct>(`products/${encodeURIComponent(productId)}`),
-          fetchAdminCategories(),
-          fetchAdminBrands(),
-          fetchProductTypes(),
-        ]);
+        // Treat every authoritative edit dependency as required. A failed
+        // variants/attributes/media read must never become an empty collection.
+        const loaded = await loadAdminProductEditData({
+          loadProduct: () => adminRequest<AdminProduct>(`products/${encodeURIComponent(productId)}`),
+          loadCategories: fetchAdminCategories,
+          loadBrands: fetchAdminBrands,
+          loadProductTypes: fetchProductTypes,
+          loadVariants: () =>
+            adminRequest<Array<Record<string, unknown>>>(
+              `products/${encodeURIComponent(productId)}/variants`,
+            ),
+          loadMedia: () =>
+            adminRequest<Array<{
+              id: string; mediaType: string; url: string; displayUrl?: string | null;
+              sortOrder: number; altText?: string | null; altTextAr?: string | null;
+            }>>(`admin/products/${encodeURIComponent(productId)}/media`),
+          loadAttributeValues: () => adminGetProductAttributeValues(productId),
+          loadProductTypeSchema: fetchProductTypeSchema,
+        });
         if (cancelled) return;
-        setProduct(prod);
-        setCategories(cats);
-        setBrands(brs);
-        setProductTypes(types);
+
+        const { product: prod, categories: cats, brands: brs, productTypes: types,
+          variants: vars, media: med, attributeValues: attrs, productTypeSchema: schema } = loaded;
 
         const formData: ProductFormData = {
           title: (prod.title as string) || '',
@@ -180,69 +200,40 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           ean: (prod['ean'] as string) || '',
           mpn: (prod['mpn'] as string) || '',
         };
+        const mapped: AttrValue[] = attrs.map((a) => ({
+          attributeDefinitionId: a.attributeDefinitionId,
+          value: a.valueText ?? a.optionValue ?? a.valueNumber ?? String(a.valueBoolean ?? ''),
+        }));
+
+        setProduct(prod);
+        setCategories(cats);
+        setBrands(brs);
+        setProductTypes(types);
+        setVariants(vars || []);
+        setMedia(med || []);
+        persistedMediaAlt.current = new Map((med || []).map((item) => [item.id, item.altText || '']));
+        setMediaError('');
+        setAttrValues(mapped);
+        setInitialAttrValues(mapped);
+        setTypeSchema(schema);
+        hydratedSchemaProductTypeId.current = formData.productTypeId || null;
         setForm(formData);
         setInitialForm(formData);
-
-        // Load variants
-        try {
-          const vars = await adminRequest<Array<Record<string, unknown>>>(
-            `products/${encodeURIComponent(productId)}/variants`,
-          );
-          if (!cancelled) setVariants(vars || []);
-        } catch {
-          /* no variants */
-        }
-
-        // Load media through the platform-admin API. Failures are visible; never
-        // silently render an empty gallery when the media read was denied or unavailable.
-        try {
-          const med = await adminRequest<Array<{
-            id: string; mediaType: string; url: string; displayUrl?: string | null;
-            sortOrder: number; altText?: string | null; altTextAr?: string | null;
-          }>>(`admin/products/${encodeURIComponent(productId)}/media`);
-          if (!cancelled) {
-            setMedia(med || []);
-            persistedMediaAlt.current = new Map((med || []).map((item) => [item.id, item.altText || '']));
-          }
-        } catch (mediaLoadError) {
-          if (!cancelled) setMediaError(mediaLoadError instanceof Error ? mediaLoadError.message : 'Failed to load product media');
-        }
-
-        // Load typed attributes
-        try {
-          const attrs = await adminGetProductAttributeValues(productId);
-          if (!cancelled) {
-            const mapped: AttrValue[] = attrs.map((a) => ({
-              attributeDefinitionId: a.attributeDefinitionId,
-              value: a.valueText ?? a.optionValue ?? a.valueNumber ?? String(a.valueBoolean ?? ''),
-            }));
-            setAttrValues(mapped);
-            setInitialAttrValues(mapped);
-          }
-        } catch {
-          /* no attributes */
-        }
-
-        // Load product type schema if type is set
-        const ptId = formData.productTypeId;
-        if (ptId) {
-          try {
-            const schema = await fetchProductTypeSchema(ptId);
-            if (!cancelled) setTypeSchema(schema);
-          } catch {
-            /* schema unavailable */
-          }
-        }
+        setEditLoadComplete(true);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load product');
+        if (!cancelled) {
+          setEditLoadComplete(false);
+          setError(err instanceof Error ? err.message : 'Failed to load complete product data');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
+
     return () => {
       cancelled = true;
     };
-  }, [mode, productId]);
+  }, [mode, productId, editLoadRevision]);
 
   // ── Load reference data for create mode ──────────────────────
   useEffect(() => {
@@ -259,13 +250,41 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   // ── Load product type schema when type changes ──────────────
   useEffect(() => {
     if (!form.productTypeId) {
+      hydratedSchemaProductTypeId.current = null;
       setTypeSchema(null);
+      if (mode === 'edit') setEditLoadComplete(true);
       return;
     }
+    // The edit snapshot already fetched this exact schema. Avoid a second
+    // request that could fail after the complete snapshot has been accepted.
+    if (hydratedSchemaProductTypeId.current === form.productTypeId) return;
+
+    let cancelled = false;
+    if (mode === 'edit') setEditLoadComplete(false);
     fetchProductTypeSchema(form.productTypeId)
-      .then(setTypeSchema)
-      .catch(() => setTypeSchema(null));
-  }, [form.productTypeId]);
+      .then((schema) => {
+        if (cancelled) return;
+        setTypeSchema(schema);
+        hydratedSchemaProductTypeId.current = form.productTypeId;
+        if (mode === 'edit') setEditLoadComplete(true);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof AdminApiError && err.status === 404) {
+          setTypeSchema(null);
+          hydratedSchemaProductTypeId.current = form.productTypeId;
+          if (mode === 'edit') setEditLoadComplete(true);
+          return;
+        }
+        setTypeSchema(null);
+        setError(err instanceof Error ? err.message : 'Failed to load product type schema');
+        if (mode === 'edit') setEditLoadComplete(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [form.productTypeId, mode]);
 
   // ── Field update helper ──────────────────────────────────────
   const updateField = useCallback(
@@ -442,7 +461,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
 
   // ── Save handler ─────────────────────────────────────────────
   const handleSave = useCallback(async () => {
-    if (!canWrite || savePending.current) return;
+    if (!canWrite || savePending.current || (mode === 'edit' && !editLoadComplete)) return;
     savePending.current = true;
     setSaving(true);
     setError('');
@@ -526,37 +545,15 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
       savePending.current = false;
       setSaving(false);
     }
-  }, [canWrite, mode, form, attrValues, productId, product, router]);
+  }, [canWrite, mode, editLoadComplete, form, attrValues, productId, product, router]);
 
   // ── Conflict reload ──────────────────────────────────────────
-  const handleConflictReload = useCallback(async () => {
+  const handleConflictReload = useCallback(() => {
     if (!productId) return;
     setConflict(null);
     setError('');
-    try {
-      const prod = await adminRequest<AdminProduct>(`products/${encodeURIComponent(productId)}`);
-      setProduct(prod);
-      const formData: ProductFormData = {
-        title: (prod.title as string) || '',
-        titleAr: (prod['titleAr'] as string) || (prod['title_ar'] as string) || '',
-        description: (prod['description'] as string) || '',
-        descriptionAr:
-          (prod['descriptionAr'] as string) || (prod['description_ar'] as string) || '',
-        slug: (prod.slug as string) || '',
-        condition: (prod['condition'] as string) || 'NEW',
-        categoryId: (prod['categoryId'] as string) || (prod['category_id'] as string) || '',
-        brandId: (prod['brandId'] as string) || (prod['brand_id'] as string) || '',
-        productTypeId:
-          (prod['productTypeId'] as string) || (prod['product_type_id'] as string) || '',
-        gtin: (prod['gtin'] as string) || '',
-        ean: (prod['ean'] as string) || '',
-        mpn: (prod['mpn'] as string) || '',
-      };
-      setForm(formData);
-      setInitialForm(formData);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reload');
-    }
+    // Rehydrate the entire edit snapshot, not only the product row.
+    setEditLoadRevision((revision) => revision + 1);
   }, [productId]);
 
   const handleConflictDiscard = useCallback(() => {
@@ -586,9 +583,14 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     return (
       <div className={s('content')} style={{ padding: 24 }}>
         <div className={s('errorBanner')}>{error}</div>
-        <Link href="/products" style={{ color: '#1e6178' }}>
-          ← Back to products
-        </Link>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <button type="button" className={s('btnPrimary')} onClick={() => setEditLoadRevision((revision) => revision + 1)}>
+            Retry loading product data
+          </button>
+          <Link href="/products" style={{ color: '#1e6178' }}>
+            ← Back to products
+          </Link>
+        </div>
       </div>
     );
   }
@@ -642,6 +644,16 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         {error && !conflict && (
           <div className={s('errorBanner')} role="alert">
             {error}
+            {mode === 'edit' && !editLoadComplete && (
+              <button
+                type="button"
+                className={s('btnSecondary')}
+                onClick={() => setEditLoadRevision((revision) => revision + 1)}
+                style={{ marginLeft: 12 }}
+              >
+                Retry loading product data
+              </button>
+            )}
           </div>
         )}
         {successMsg && <div className={s('successBanner')}>{successMsg}</div>}
@@ -1097,7 +1109,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           <button
             type="button"
             className={s('btnPrimary')}
-            disabled={!canWrite || saving || !form.title || !form.slug}
+            disabled={!canWrite || saving || !form.title || !form.slug || (mode === 'edit' && !editLoadComplete)}
             onClick={handleSave}
           >
             {saving ? 'Saving…' : mode === 'create' ? 'Create Product' : 'Save Changes'}
