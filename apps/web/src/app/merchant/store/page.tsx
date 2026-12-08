@@ -291,6 +291,11 @@ export default function StoreProfilePage() {
               <label style={label}>Store Status<input type="text" value={store.status} readOnly disabled style={input} /></label>
               <label style={label}>Verification Status<input type="text" value={store.verificationStatus} readOnly disabled style={input} /></label>
             </div>
+            <div style={{ ...grid, marginTop: 8 }}>
+              <label style={label}>Store Slug (public URL)<input type="text" value={store.slug} readOnly disabled style={input} /></label>
+              <label style={label}>Store Status<input type="text" value={store.status} readOnly disabled style={input} /></label>
+              <label style={label}>Verification Status<input type="text" value={store.verificationStatus} readOnly disabled style={input} /></label>
+            </div>
             <label style={label}>
               Description
               <textarea
