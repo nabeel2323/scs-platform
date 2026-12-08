@@ -1,4 +1,4 @@
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class UpdateOrganizationDto {
   @IsOptional()
@@ -17,6 +17,10 @@ export class UpdateOrganizationDto {
   @IsString()
   @MaxLength(64)
   taxId?: string;
+
+  @IsOptional()
+  @IsIn(['WHOLESALER', 'RETAILER', 'LOGISTICS'])
+  type?: string;
 
   @IsOptional()
   @IsString()

@@ -46,6 +46,18 @@ describe('IdentityService verified organization legal-detail workflow', () => {
     expect(h.update).not.toHaveBeenCalled();
   });
 
+  it('allows business type changes before verification', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
+    await expect(h.identity.updateOrg('org-1', { type: 'WHOLESALER' })).resolves.toMatchObject({ id: 'org-1' });
+    expect(h.update).toHaveBeenCalledWith(organizations);
+  });
+
+  it('rejects invalid business types on direct edits', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
+    await expect(h.identity.updateOrg('org-1', { type: 'PLATFORM' })).rejects.toBeInstanceOf(BadRequestException);
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
   it('allows country changes before verification', async () => {
     const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'PENDING' });
     await expect(h.identity.updateOrg('org-1', { country: 'NL' })).resolves.toMatchObject({ id: 'org-1' });
@@ -64,6 +76,20 @@ describe('IdentityService verified organization legal-detail workflow', () => {
       .resolves.toMatchObject({ id: 'org-1' });
     expect(h.transaction).toHaveBeenCalledOnce();
     expect(h.update).toHaveBeenCalledWith(organizations);
+  });
+
+  it('allows business type changes through the verified-organization approval workflow', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'VERIFIED' });
+    await expect(h.identity.requestOrgUpdate('org-1', 'user-1', { type: 'WHOLESALER' }))
+      .resolves.toMatchObject({ id: 'update-1', status: 'PENDING' });
+    expect(h.insert).toHaveBeenCalledWith(organizationUpdateRequests);
+  });
+
+  it('rejects invalid business types in update requests', async () => {
+    const h = serviceFor({ id: 'org-1', isActive: true, verificationStatus: 'VERIFIED' });
+    await expect(h.identity.requestOrgUpdate('org-1', 'user-1', { type: 'PLATFORM' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(h.insert).not.toHaveBeenCalled();
   });
 
   it('allows country changes through the verified-organization approval workflow', async () => {

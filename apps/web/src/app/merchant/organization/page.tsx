@@ -79,6 +79,7 @@ export default function MerchantOrganizationPage() {
   const [legalName, setLegalName] = useState('');
   const [taxId, setTaxId] = useState('');
   const [country, setCountry] = useState('SA');
+  const [orgType, setOrgType] = useState('RETAILER');
 
   // Members
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -149,6 +150,7 @@ export default function MerchantOrganizationPage() {
     setLegalName(o.legalName || '');
     setTaxId(o.taxId || '');
     setCountry(o.country || 'SA');
+    setOrgType(o.type || 'RETAILER');
   }, []);
 
   const loadMembers = useCallback(async (orgId: string) => {
@@ -365,6 +367,7 @@ export default function MerchantOrganizationPage() {
         legalName: legalName.trim() || undefined,
         taxId: taxId.trim() || undefined,
         country,
+        type: orgType,
       });
       populate(updated);
       setSavedMsg('Organization details updated successfully');
@@ -394,6 +397,7 @@ export default function MerchantOrganizationPage() {
         legalName: legalName.trim() || undefined,
         taxId: taxId.trim() || undefined,
         country,
+        type: orgType,
       });
       await loadUpdateRequests(org.id);
       setSavedMsg(
@@ -636,7 +640,7 @@ export default function MerchantOrganizationPage() {
     if (org) populate(org);
     // Only react to org data changes, not every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org?.name, org?.legalName, org?.taxId, org?.country]);
+  }, [org?.name, org?.legalName, org?.taxId, org?.country, org?.type]);
 
   // Auto-poll for update-request approval while a request is pending
   useEffect(() => {
@@ -965,7 +969,12 @@ export default function MerchantOrganizationPage() {
                   {COUNTRY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label} ({item.value})</option>)}
                 </select>
               </label>
-              <ReadOnlyField label="Business Type" value={ORG_TYPE_LABELS[org.type] || org.type} />
+              <label style={label}>
+                Business Type *
+                <select value={orgType} onChange={(e) => setOrgType(e.target.value)} style={{ ...input, width: '100%' }} disabled={!canEditOrganization} aria-label="Organization business type">
+                  {Object.entries(ORG_TYPE_LABELS).map(([value, labelText]) => <option key={value} value={value}>{labelText}</option>)}
+                </select>
+              </label>
               <ReadOnlyField
                 label="Member Since"
                 value={
@@ -1061,6 +1070,7 @@ export default function MerchantOrganizationPage() {
                     setLegalName(org.legalName || '');
                     setTaxId(org.taxId || '');
                     setCountry(org.country || 'SA');
+                    setOrgType(org.type || 'RETAILER');
                   }}
                   style={ghostBtn}
                 >

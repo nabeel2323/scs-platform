@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 /**
  * Body for POST /v1/organizations/:id/update-requests (G5) —
@@ -24,6 +24,11 @@ export class OrgUpdateRequestDto {
   @IsString()
   @MaxLength(64)
   taxId?: string;
+  @ApiPropertyOptional({ description: 'Proposed organization business type', enum: ['WHOLESALER', 'RETAILER', 'LOGISTICS'] })
+  @IsOptional()
+  @IsIn(['WHOLESALER', 'RETAILER', 'LOGISTICS'])
+  type?: string;
+
   @ApiPropertyOptional({ description: 'Proposed ISO 3166-1 alpha-2 country code', example: 'SA' })
   @IsOptional()
   @IsString()

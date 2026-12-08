@@ -217,7 +217,7 @@ export async function fetchOrganization(id: string): Promise<Organization> {
 
 export async function updateOrganization(
   id: string,
-  data: { name?: string; legalName?: string; taxId?: string; country?: string },
+  data: { name?: string; legalName?: string; taxId?: string; country?: string; type?: string },
 ): Promise<Organization> {
   const res = await authFetch(`${API_URL}/v1/organizations/${id}`, {
     method: 'PATCH',
@@ -395,7 +395,7 @@ export interface OrgUpdateRequest {
   id: string;
   orgId: string;
   requestedBy: string;
-  payload: { name?: string; legalName?: string; taxId?: string; country?: string };
+  payload: { name?: string; legalName?: string; taxId?: string; country?: string; type?: string };
   status: string; // PENDING | APPROVED | REJECTED
   decisionNotes: string | null;
   decidedBy: string | null;
@@ -406,7 +406,7 @@ export interface OrgUpdateRequest {
 /** Submit proposed changes to org details for admin approval (used when VERIFIED). */
 export async function submitOrgUpdateRequest(
   orgId: string,
-  data: { name?: string; legalName?: string; taxId?: string; country?: string },
+  data: { name?: string; legalName?: string; taxId?: string; country?: string; type?: string },
 ): Promise<OrgUpdateRequest> {
   const res = await authFetch(`${API_URL}/v1/organizations/${orgId}/update-requests`, {
     method: 'POST',
