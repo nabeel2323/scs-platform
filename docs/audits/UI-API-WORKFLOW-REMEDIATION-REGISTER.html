@@ -236,4 +236,13 @@
 <p><strong>Scope and safety:</strong> includes organization country/business type and approval workflow, ISO country/currency selectors, expanded store address/contact profile, organization-country fallback and regression tests. No schema migration, price-list rewrite, database/seed mutation, staging API action, or production API/database operation occurred. Do not mark the main release complete until its dedicated PR passes CI and merges. Authenticated merchant workflow acceptance remains a post-deployment test.</p>
 </section>
 
+
+<section id="merchant-registration-document-content-idempotency-20261208">
+<h2>8 December 2026 — Merchant registration document retry identity</h2>
+<p><strong>Finding:</strong> The registration wizard previously skipped a selected document when an existing record had the same store, document category, filename and byte size. Those fields do not identify file content, so a replacement certificate with the same metadata but different bytes could be silently omitted from the verification submission.</p>
+<p><strong>Remediation:</strong> removed the metadata-only skip. Each selected document now derives the deterministic content-and-scope idempotency key and asks the API for its upload intent. The API's <code>alreadyFinalized</code> response is the authoritative duplicate/retry signal. Distinct file bytes produce distinct keys even when filename, MIME type and byte size match; reselecting identical bytes recreates the same key after refresh.</p>
+<p><strong>Regression coverage:</strong> extended the document idempotency-key test with different content of identical filename, MIME type and byte length. Exact-head CI has passed on develop; isolated main promotion CI and authenticated merchant staging acceptance are pending. Keep this item OPEN until both are verified.</p>
+<p><strong>Boundary:</strong> source/tests/docs only. No schema migration, database/seed change, staging API call, object-storage upload/deletion or production operation was performed.</p>
+</section>
+
 </body></html>

@@ -2389,3 +2389,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - To avoid promoting unrelated changes across the diverged branches, created isolated main-based release branch `release/merchant-org-store-profile-main-20261208` from main `6c2770aefc740b034d18c323131029a61a231288` and copied only the 11 source/test files in PR #237. This branch is intended for a dedicated PR to main; it does not merge develop history or unrelated CATA/onboarding work.
 - Organization country and business type, verified-organization approval handling, full ISO country/currency selectors, expanded store address/contact fields, store-country fallback, and regression tests are included. No schema migration, price-list rewrite, database/seed mutation, staging API action or production API/database operation was performed.
 - Main promotion CI and preview/deployment verification are pending. Do not mark the main release complete or tell the user the forms are available from main until the isolated promotion PR passes mandatory CI and is merged. Authenticated merchant workflow acceptance remains a separate test after deployment.
+
+
+## 8 December 2026 — Merchant registration document retry identity audit
+
+- Source audit found the registration wizard reconciled previously registered documents by (storeId, docType, fileName, fileSize) before asking the upload API for its idempotency intent. This could silently skip a replacement document with the same name, category and size but different bytes.
+- Remediation: removed metadata-only document skipping. Each selected file now derives the deterministic SHA-256-based UUID from organization/store scope, category, file metadata and file bytes, then uses the API upload-intent replay result (alreadyFinalized) to avoid duplicate finalization. Different content receives a different key even when filename, MIME type and size are identical.
+- Extended document-upload-mime.test.ts to cover different content with identical filename/MIME/byte length. Existing API idempotency and upload-intent lifecycle behavior is reused; no schema change is required.
+- Exact-head CI is pending; authenticated merchant upload acceptance remains outstanding in staging. Keep this remediation OPEN until staging confirms the same-metadata/different-content scenario and identical-file retry behavior.
+- No database query, migration, seed, staging API call, object-storage upload/deletion or production operation was performed during this source-only remediation.
