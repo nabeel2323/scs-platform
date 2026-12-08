@@ -212,19 +212,19 @@ export default function MerchantOrganizationPage() {
     }
   }, []);
 
-  const populateStore = useCallback((s: Store) => {
+  const populateStore = useCallback((s: Store, organizationCountry = 'SA') => {
     setActiveStore(s);
     setStoreDisplayName(s.displayName || '');
     setStoreDescription(s.description || '');
     setStoreCurrency(s.currency || 'SAR');
     const storeAddress = (s.address || {}) as Record<string, unknown>;
-    setStoreCountry(String(storeAddress['country'] ?? org?.country ?? 'SA'));
+    setStoreCountry(String(storeAddress['country'] ?? organizationCountry));
     setStoreLocale(s.locale || 'en');
     const addr = (s.address || {}) as Record<string, unknown>;
     setStoreCity(String(addr['city'] ?? ''));
     setStoreStreet(String(addr['street'] ?? ''));
     setStoreZip(String(addr['zip'] ?? ''));
-  }, [org?.country]);
+  }, []);
 
   const loadWarehouses = useCallback(async (storeId: string) => {
     const requestId = orgLoadRequestRef.current;
@@ -243,7 +243,7 @@ export default function MerchantOrganizationPage() {
     }
   }, []);
 
-  const loadStoreInfo = useCallback(async () => {
+  const loadStoreInfo = useCallback(async (organizationCountry = 'SA') => {
     const requestId = orgLoadRequestRef.current;
     setStoreInfoError('');
     try {
@@ -259,7 +259,7 @@ export default function MerchantOrganizationPage() {
       }
       const full = await fetchStore(first.id);
       if (requestId !== orgLoadRequestRef.current) return;
-      populateStore(full);
+      populateStore(full, organizationCountry);
       await loadWarehouses(first.id);
     } catch (err: any) {
       if (requestId === orgLoadRequestRef.current) {
@@ -312,7 +312,7 @@ export default function MerchantOrganizationPage() {
           loadDocuments(full.id),
           loadVerifications(full.id),
           loadUpdateRequests(full.id),
-          loadStoreInfo(),
+          loadStoreInfo(full.country || 'SA'),
         ]);
       } catch (err: any) {
         if (requestId === orgLoadRequestRef.current) {
@@ -1107,7 +1107,7 @@ export default function MerchantOrganizationPage() {
           {/* Store Information */}
           {storeInfoError && (
             <div style={{ marginTop: 20 }}>
-              <ErrorBanner message={storeInfoError} onRetry={() => void loadStoreInfo()} />
+              <ErrorBanner message={storeInfoError} onRetry={() => void loadStoreInfo(org?.country || 'SA')} />
             </div>
           )}
           {activeStore && (
