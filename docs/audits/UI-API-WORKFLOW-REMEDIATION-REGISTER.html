@@ -238,4 +238,13 @@
 <p><strong>Operational boundary:</strong> source/tests/documentation only at this checkpoint. No database, staging, production, migration, seed or deployment operation has been performed.</p>
 </section>
 
+
+<section id="merchant-registration-document-content-idempotency-20261208">
+<h2>8 December 2026 — Merchant registration document retry identity</h2>
+<p><strong>Finding:</strong> The registration wizard previously skipped a selected document when an existing record had the same store, document category, filename and byte size. Those fields do not identify file content, so a replacement certificate with the same metadata but different bytes could be silently omitted from the verification submission.</p>
+<p><strong>Remediation on <code>fix/merchant-document-content-idempotency-20261208</code>:</strong> removed the metadata-only skip. Each selected document now derives the deterministic content-and-scope idempotency key and asks the API for its upload intent. The API's <code>alreadyFinalized</code> response is the authoritative duplicate/retry signal. Distinct file bytes produce distinct keys even when filename, MIME type and byte size match; reselecting identical bytes recreates the same key after refresh.</p>
+<p><strong>Regression coverage:</strong> extended the document idempotency-key test with different content of identical filename, MIME type and byte length. Exact-head CI and authenticated merchant staging acceptance are pending; keep this item OPEN until both are verified.</p>
+<p><strong>Boundary:</strong> source/tests/docs only. No schema migration, database/seed change, staging API call, object-storage upload/deletion or production operation was performed.</p>
+</section>
+
 </body></html>
