@@ -46,7 +46,13 @@ describe('createDocumentUploadIdempotencyKey', () => {
       file: makeFile('different evidence'),
       docType: 'COMMERCIAL_REG', orgId: 'org-1',
     });
+    // Same filename, MIME type and byte length must not collapse distinct evidence.
+    const sameMetadataDifferentBytes = await createDocumentUploadIdempotencyKey({
+      file: makeFile('merchant evidencf'),
+      docType: 'COMMERCIAL_REG', orgId: 'org-1',
+    });
     expect(otherType).not.toBe(first);
     expect(otherContent).not.toBe(first);
+    expect(sameMetadataDifferentBytes).not.toBe(first);
   });
 });
