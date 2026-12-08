@@ -64,10 +64,10 @@ describe('Admin product edit hydration', () => {
 
     const result = await loadAdminProductEditData(loaders);
 
-    expect(result.product.id).toBe('product-1');
-    expect(result.variants[0]?.id).toBe('variant-1');
-    expect(result.media[0]?.id).toBe('media-1');
-    expect(result.attributeValues[0]?.attributeDefinitionId).toBe('attr-1');
+    expect(result.product).toMatchObject({ id: 'product-1' });
+    expect(result.variants).toEqual([{ id: 'variant-1' }]);
+    expect(result.media).toEqual([{ id: 'media-1' }]);
+    expect(result.attributeValues).toEqual([{ attributeDefinitionId: 'attr-1' }]);
     expect(result.productTypeSchema).toEqual({ id: 'type-1' });
   });
 });
