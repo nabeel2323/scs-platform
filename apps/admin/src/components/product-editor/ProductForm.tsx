@@ -122,6 +122,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const [mediaError, setMediaError] = useState('');
   const [pendingMediaUpload, setPendingMediaUpload] = useState<{ storageKey: string; fileName: string } | null>(null);
   const persistedMediaAlt = useRef(new Map<string, string>());
+  const hydratedSchemaProductTypeId = useRef<string | null>(null);
 
   // Reference data
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -215,6 +216,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         setAttrValues(mapped);
         setInitialAttrValues(mapped);
         setTypeSchema(schema);
+        hydratedSchemaProductTypeId.current = formData.productTypeId || null;
         setForm(formData);
         setInitialForm(formData);
         setEditLoadComplete(true);
@@ -248,13 +250,37 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   // ── Load product type schema when type changes ──────────────
   useEffect(() => {
     if (!form.productTypeId) {
+      hydratedSchemaProductTypeId.current = null;
       setTypeSchema(null);
       return;
     }
+    // The edit snapshot already fetched this exact schema. Avoid a second
+    // request that could fail after the complete snapshot has been accepted.
+    if (hydratedSchemaProductTypeId.current === form.productTypeId) return;
+
+    let cancelled = false;
     fetchProductTypeSchema(form.productTypeId)
-      .then(setTypeSchema)
-      .catch(() => setTypeSchema(null));
-  }, [form.productTypeId]);
+      .then((schema) => {
+        if (cancelled) return;
+        setTypeSchema(schema);
+        hydratedSchemaProductTypeId.current = form.productTypeId;
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof AdminApiError && err.status === 404) {
+          setTypeSchema(null);
+          hydratedSchemaProductTypeId.current = form.productTypeId;
+          return;
+        }
+        setTypeSchema(null);
+        setError(err instanceof Error ? err.message : 'Failed to load product type schema');
+        if (mode === 'edit') setEditLoadComplete(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [form.productTypeId, mode]);
 
   // ── Field update helper ──────────────────────────────────────
   const updateField = useCallback(
@@ -614,6 +640,16 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         {error && !conflict && (
           <div className={s('errorBanner')} role="alert">
             {error}
+            {mode === 'edit' && !editLoadComplete && (
+              <button
+                type="button"
+                className={s('btnSecondary')}
+                onClick={() => setEditLoadRevision((revision) => revision + 1)}
+                style={{ marginLeft: 12 }}
+              >
+                Retry loading product data
+              </button>
+            )}
           </div>
         )}
         {successMsg && <div className={s('successBanner')}>{successMsg}</div>}
