@@ -118,11 +118,13 @@ describe('merchant organization auxiliary read recovery', () => {
     render(<MerchantOrganizationPage />);
 
     const country = await screen.findByLabelText('Organization country');
+    const businessType = screen.getByLabelText('Organization business type');
     fireEvent.change(country, { target: { value: 'NL' } });
+    fireEvent.change(businessType, { target: { value: 'WHOLESALER' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByText('Organization details updated successfully')).toBeTruthy();
-    expect(api.updateOrganization).toHaveBeenCalledWith('org-1', expect.objectContaining({ country: 'NL' }));
+    expect(api.updateOrganization).toHaveBeenCalledWith('org-1', expect.objectContaining({ country: 'NL', type: 'WHOLESALER' }));
     expect(screen.getByRole('option', { name: /Netherlands/ })).toBeTruthy();
   });
 
