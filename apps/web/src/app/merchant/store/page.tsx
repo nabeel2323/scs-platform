@@ -8,8 +8,8 @@ import { pickStore } from '../../../lib/merchant-store';
 import { fetchStoreWarehouses, WarehouseSummary } from '../../../lib/buyer-api';
 import { LoadingSpinner, ErrorBanner, EmptyState, StatusBadge } from '../../../components/Shared';
 import { PageHeader } from '@scs/ui-kit';
+import { COUNTRY_OPTIONS, CURRENCY_OPTIONS } from '../../../lib/reference-data';
 
-const CURRENCIES = ['SAR', 'USD', 'AED', 'EUR', 'GBP'];
 const LOCALES = [
   ['en', 'English'],
   ['ar', 'Arabic'],
@@ -38,6 +38,14 @@ export default function StoreProfilePage() {
   const [city, setCity] = useState('');
   const [street, setStreet] = useState('');
   const [zip, setZip] = useState('');
+  const [country, setCountry] = useState('SA');
+  const [region, setRegion] = useState('');
+  const [district, setDistrict] = useState('');
+  const [building, setBuilding] = useState('');
+  const [addressLine2, setAddressLine2] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [website, setWebsite] = useState('');
   // PHASE 23: buyer-facing disclosure opt-out. Rendered as a separate Privacy
   // card so it's discoverable without scrolling through profile fields.
   const [hidePopularityBadge, setHidePopularityBadge] = useState(false);
@@ -73,9 +81,17 @@ export default function StoreProfilePage() {
     setCity(String(addr['city'] ?? ''));
     setStreet(String(addr['street'] ?? ''));
     setZip(String(addr['zip'] ?? ''));
+    setCountry(String(addr['country'] ?? user?.organizations?.find((org) => org.id === s.orgId)?.country ?? 'SA'));
+    setRegion(String(addr['region'] ?? addr['state'] ?? ''));
+    setDistrict(String(addr['district'] ?? ''));
+    setBuilding(String(addr['building'] ?? ''));
+    setAddressLine2(String(addr['addressLine2'] ?? ''));
+    setContactPhone(String(addr['phone'] ?? ''));
+    setContactEmail(String(addr['email'] ?? ''));
+    setWebsite(String(addr['website'] ?? ''));
     // Server returns `false` by default (NOT NULL column added in 0030).
     setHidePopularityBadge(s.hidePopularityBadge === true);
-  }, []);
+  }, [user?.organizations]);
 
   useEffect(() => {
     const requestId = ++storeLoadRequestRef.current;
@@ -131,6 +147,11 @@ export default function StoreProfilePage() {
       else delete address['street'];
       if (zip.trim()) address['zip'] = zip.trim();
       else delete address['zip'];
+      const addressFields: Record<string, string> = { country, region, district, building, addressLine2, phone: contactPhone, email: contactEmail, website };
+      for (const [key, value] of Object.entries(addressFields)) {
+        if (value.trim()) address[key] = value.trim();
+        else delete address[key];
+      }
       const updated = await updateStore(store.id, {
         displayName: displayName.trim(),
         description: description.trim(),
@@ -235,9 +256,9 @@ export default function StoreProfilePage() {
                   onChange={(e) => setCurrency(e.target.value)}
                   style={input}
                 >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  {CURRENCY_OPTIONS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
                     </option>
                   ))}
                 </select>
@@ -295,8 +316,13 @@ export default function StoreProfilePage() {
               </label>
             </div>
 
-            <h2 style={{ ...sectionTitle, marginTop: 8 }}>Address</h2>
+            <h2 style={{ ...sectionTitle, marginTop: 8 }}>Address & Contact</h2>
             <div style={grid}>
+              <label style={label}>Country *<select value={country} onChange={(e) => setCountry(e.target.value)} style={input}>{COUNTRY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label} ({item.value})</option>)}</select></label>
+              <label style={label}>State / Province / Region<input type="text" value={region} onChange={(e) => setRegion(e.target.value)} style={input} /></label>
+              <label style={label}>District / Area<input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} style={input} /></label>
+              <label style={label}>Building / Unit<input type="text" value={building} onChange={(e) => setBuilding(e.target.value)} style={input} /></label>
+              <label style={label}>Address Line 2<input type="text" value={addressLine2} onChange={(e) => setAddressLine2(e.target.value)} style={input} /></label>
               <label style={label}>
                 City
                 <input
@@ -317,13 +343,11 @@ export default function StoreProfilePage() {
               </label>
               <label style={label}>
                 Postal / ZIP
-                <input
-                  type="text"
-                  value={zip}
-                  onChange={(e) => setZip(e.target.value)}
-                  style={input}
-                />
+                <input type="text" value={zip} onChange={(e) => setZip(e.target.value)} style={input} />
               </label>
+              <label style={label}>Store Contact Phone<input type="tel" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} style={input} /></label>
+              <label style={label}>Store Contact Email<input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} style={input} /></label>
+              <label style={label}>Website<input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://example.com" style={input} /></label>
             </div>
 
             {canEdit && (

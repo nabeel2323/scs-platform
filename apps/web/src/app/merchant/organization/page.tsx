@@ -45,22 +45,8 @@ import {
   formatDate,
 } from '../../../components/Shared';
 import { PageHeader } from '@scs/ui-kit';
+import { COUNTRY_OPTIONS, CURRENCY_OPTIONS } from '../../../lib/reference-data';
 
-const CURRENCIES = [
-  'SAR',
-  'AED',
-  'KWD',
-  'BHD',
-  'OMR',
-  'QAR',
-  'JOD',
-  'EGP',
-  'USD',
-  'EUR',
-  'GBP',
-  'PKR',
-  'INR',
-];
 const LOCALES: [string, string][] = [
   ['en', 'English'],
   ['ar', 'Arabic'],
@@ -92,6 +78,7 @@ export default function MerchantOrganizationPage() {
   const [name, setName] = useState('');
   const [legalName, setLegalName] = useState('');
   const [taxId, setTaxId] = useState('');
+  const [country, setCountry] = useState('SA');
 
   // Members
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -160,6 +147,7 @@ export default function MerchantOrganizationPage() {
     setName(o.name || '');
     setLegalName(o.legalName || '');
     setTaxId(o.taxId || '');
+    setCountry(o.country || 'SA');
   }, []);
 
   const loadMembers = useCallback(async (orgId: string) => {
@@ -374,6 +362,7 @@ export default function MerchantOrganizationPage() {
         name: name.trim(),
         legalName: legalName.trim() || undefined,
         taxId: taxId.trim() || undefined,
+        country,
       });
       populate(updated);
       setSavedMsg('Organization details updated successfully');
@@ -402,6 +391,7 @@ export default function MerchantOrganizationPage() {
         name: name.trim(),
         legalName: legalName.trim() || undefined,
         taxId: taxId.trim() || undefined,
+        country,
       });
       await loadUpdateRequests(org.id);
       setSavedMsg(
@@ -967,7 +957,12 @@ export default function MerchantOrganizationPage() {
             </div>
 
             <div style={readOnlyRow}>
-              <ReadOnlyField label="Country" value={org.country} />
+              <label style={label}>
+                Country *
+                <select value={country} onChange={(e) => setCountry(e.target.value)} style={{ ...input, width: '100%' }} disabled={!canEditOrganization} aria-label="Organization country">
+                  {COUNTRY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label} ({item.value})</option>)}
+                </select>
+              </label>
               <ReadOnlyField label="Business Type" value={ORG_TYPE_LABELS[org.type] || org.type} />
               <ReadOnlyField
                 label="Member Since"
@@ -1063,6 +1058,7 @@ export default function MerchantOrganizationPage() {
                     setName(org.name || '');
                     setLegalName(org.legalName || '');
                     setTaxId(org.taxId || '');
+                    setCountry(org.country || 'SA');
                   }}
                   style={ghostBtn}
                 >
@@ -1122,9 +1118,9 @@ export default function MerchantOrganizationPage() {
                     disabled={!canEditStore}
                     aria-label="Currency"
                   >
-                    {CURRENCIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
+                    {CURRENCY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
                       </option>
                     ))}
                   </select>
