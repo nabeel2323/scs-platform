@@ -431,7 +431,16 @@ export function refreshSession(): Promise<AuthSession> {
       }
       return runWithLatestSession();
     };
-    refreshPromise = rotate().finally(() => {
+    refreshPromise = rotate().catch((error) => {
+      if (currentSession?.refreshToken && typeof window !== 'undefined') {
+        if (refreshTimer) clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          refreshTimer = null;
+          void refreshSession().catch(() => undefined);
+        }, REFRESH_RETRY_MS);
+      }
+      throw error;
+    }).finally(() => {
       refreshPromise = null;
     });
   }
@@ -460,8 +469,6 @@ async function performRefresh(): Promise<AuthSession> {
       persistSession(null);
       persistUser(null);
 
-    } else {
-      scheduleSessionRefresh({ ...currentSession, expiresAt: Date.now() + REFRESH_RETRY_MS });
     }
     throw new Error(`Refresh failed: ${res.status}`);
   }
