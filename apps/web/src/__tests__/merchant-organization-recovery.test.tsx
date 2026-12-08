@@ -32,7 +32,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('../components/AuthProvider', () => ({
-  useAuth: () => ({ user: { perms: ['merchant:stores:write'] }, loading: false }),
+  useAuth: () => ({
+    user: { perms: ['merchant:stores:write', 'identity:organizations:write'] },
+    loading: false,
+  }),
 }));
 vi.mock('../lib/api', () =>
   Object.fromEntries(
@@ -101,6 +104,7 @@ describe('merchant organization auxiliary read recovery', () => {
       activeOrgId: organization.id,
       organizations: [{ ...organization, membershipStatus: 'ACTIVE' }],
     });
+    api.fetchOrganization.mockResolvedValue(organization);
     api.fetchOrgMembers.mockResolvedValue([]);
     api.fetchOrgDocuments.mockResolvedValue([]);
     api.fetchOrgVerifications.mockResolvedValue([]);
@@ -111,6 +115,25 @@ describe('merchant organization auxiliary read recovery', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('edits the organization country using the complete ISO country list', async () => {
+    api.fetchOrganization.mockResolvedValue(organization);
+    api.updateOrganization.mockResolvedValue({ ...organization, country: 'NL' });
+    render(<MerchantOrganizationPage />);
+
+    const country = await screen.findByLabelText('Organization country');
+    const businessType = screen.getByLabelText('Organization business type');
+    fireEvent.change(country, { target: { value: 'NL' } });
+    fireEvent.change(businessType, { target: { value: 'WHOLESALER' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(await screen.findByText('Organization details updated successfully')).toBeTruthy();
+    expect(api.updateOrganization).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ country: 'NL', type: 'WHOLESALER' }),
+    );
+    expect(screen.getByRole('option', { name: /Netherlands/ })).toBeTruthy();
+  });
 
   it('surfaces a failed verification-history read and recovers through Retry', async () => {
     api.fetchOrgVerifications

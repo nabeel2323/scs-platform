@@ -5,6 +5,7 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { CurrentUser, JwtPayload, RequirePermission } from '../../common/guards/current-user.decorator';
 import { OrgUpdateRequestDto } from './dto/org-update-request.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
+import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { TenantDatabaseContextInterceptor } from '../../common/database/tenant-database-context.interceptor';
 import { DatabaseService } from '../../common/database/database.service';
 import { assertActiveOrgMembership } from '../../common/tenant-scope';
@@ -91,7 +92,7 @@ export class OrganizationsController {
   @RequirePermission('identity:organizations:write')
   async updateOrg(
     @Param('id') id: string,
-    @Body() body: { name?: string; legalName?: string; taxId?: string },
+    @Body() body: UpdateOrganizationDto,
     @CurrentUser() user: JwtPayload,
   ) {
     await this.assertOrgAccess(user, id);
