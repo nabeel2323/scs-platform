@@ -1095,9 +1095,19 @@ export class MerchantService {
       // The organizations table uses IN_REVIEW (not the store-level REVIEW
       // value). Keep these status vocabularies distinct to satisfy the DB
       // constraint and preserve the organization's review lifecycle.
+      // Organization verification represents shared legal identity, while
+      // this decision also evaluates the submitted store. A later store-level
+      // rejection/revision must not revoke an organization already verified.
+      const nextOrganizationVerificationStatus =
+        organization.verificationStatus === 'VERIFIED'
+          ? 'VERIFIED'
+          : decision === 'APPROVED'
+            ? 'VERIFIED'
+            : decision === 'REJECTED'
+              ? 'REJECTED'
+              : 'IN_REVIEW';
       await tx.update(organizations).set({
-        verificationStatus:
-          decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'IN_REVIEW',
+        verificationStatus: nextOrganizationVerificationStatus,
         updatedAt: now,
       }).where(eq(organizations.id, request.orgId));
 
