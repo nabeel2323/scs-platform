@@ -2383,3 +2383,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Store profile now includes country, state/province/region, district/area, building/unit, address line 2, contact phone, contact email and website. It also exposes store slug, operational status and verification status as read-only identity/workflow information. Address fields are stored in the existing `stores.address` JSONB object (no schema migration); existing address keys are preserved on save. Store country defaults from the owning organization when no store-specific country is set.
 - Added API service tests for valid/invalid organization country and business-type changes, plus a Web regression test for selecting and saving both fields. Exact-head CI, preview build and authenticated functional acceptance are pending. No database, staging, production, migration, seed or deployment operation has been performed by this branch.
 - Store currency remains a store default/display setting; this work does not mutate price lists or existing price-tier amounts. See the existing multi-currency contract notes above before any future currency lifecycle change.
+
+
+## 8 December 2026 — Merchant verification organization/store status separation
+
+- Source review found that verification submission correctly preserves an already VERIFIED organization when a second store is submitted, but the review-decision transaction unconditionally changed the shared organization status to REJECTED or IN_REVIEW for a rejected/revision store decision.
+- Remediation on fix/merchant-org-verification-status-scope-20261208: preserve VERIFIED organization legal-identity status during later store-level REJECTED/REVISION decisions. Store verification status and the submitted request still receive the actual decision. Organizations that are not yet VERIFIED continue to transition to VERIFIED/REJECTED/IN_REVIEW according to the decision.
+- Added MerchantService review-decision tests for preservation of VERIFIED status on REJECTED and REVISION, and for rejection of a not-yet-verified organization. Exact-head CI and authenticated Admin/Web workflow acceptance are pending.
+- No database, migration, seed, staging or production resource was accessed or changed.
