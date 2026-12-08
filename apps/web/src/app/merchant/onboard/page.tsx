@@ -6,7 +6,7 @@ import Link from 'next/link';
 import {
   createStore, createWarehouse, registerDocument, presignDocumentUpload, createDocumentUploadIdempotencyKey,
   resolveDocumentMimeType, submitVerification, fetchProfile, fetchStore,
-  fetchWarehouses, fetchOrgDocuments, fetchOrgVerifications,
+  fetchWarehouses, fetchOrgVerifications,
   fetchOnboardingCheckpoint, saveOnboardingCheckpoint,
 } from '../../../lib/api';
 import { getSession } from '../../../lib/auth';
@@ -258,16 +258,10 @@ export default function MerchantOnboardingPage() {
       if (documents.length > 0 && createdStoreId && createdOrgId) {
         setSubmitting(true);
         try {
-          const existingDocuments = await fetchOrgDocuments(createdOrgId);
+          // Use content-derived idempotency as the only retry identity.
+          // Metadata such as filename, category and byte size can be shared by
+          // distinct replacement documents and must never suppress an upload.
           for (const doc of documents) {
-            const alreadyRegistered = existingDocuments.some(
-              (existing) =>
-                existing.storeId === createdStoreId &&
-                existing.docType === doc.docType &&
-                existing.fileName === doc.fileName &&
-                existing.fileSize === doc.fileSize,
-            );
-            if (alreadyRegistered) continue;
             const uploadKey = await createDocumentUploadIdempotencyKey({
               file: doc.file,
               docType: doc.docType,
