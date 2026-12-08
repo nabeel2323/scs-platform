@@ -374,7 +374,12 @@ export default function StoreProfilePage() {
               </label>
               <label style={label}>
                 Address Line 2
-                <input type="text" value={addressLine2} onChange={(e) => setAddressLine2(e.target.value)} style={input} />
+                <input
+                  type="text"
+                  value={addressLine2}
+                  onChange={(e) => setAddressLine2(e.target.value)}
+                  style={input}
+                />
               </label>
               <label style={label}>
                 City
@@ -400,11 +405,21 @@ export default function StoreProfilePage() {
               </label>
               <label style={label}>
                 Store Contact Phone
-                <input type="tel" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} style={input} />
+                <input
+                  type="tel"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  style={input}
+                />
               </label>
               <label style={label}>
                 Store Contact Email
-                <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} style={input} />
+                <input
+                  type="email"
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  style={input}
+                />
               </label>
               <label style={label}>
                 Website
