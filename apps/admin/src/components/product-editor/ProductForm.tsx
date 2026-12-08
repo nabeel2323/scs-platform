@@ -252,6 +252,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     if (!form.productTypeId) {
       hydratedSchemaProductTypeId.current = null;
       setTypeSchema(null);
+      if (mode === 'edit') setEditLoadComplete(true);
       return;
     }
     // The edit snapshot already fetched this exact schema. Avoid a second
@@ -259,17 +260,20 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     if (hydratedSchemaProductTypeId.current === form.productTypeId) return;
 
     let cancelled = false;
+    if (mode === 'edit') setEditLoadComplete(false);
     fetchProductTypeSchema(form.productTypeId)
       .then((schema) => {
         if (cancelled) return;
         setTypeSchema(schema);
         hydratedSchemaProductTypeId.current = form.productTypeId;
+        if (mode === 'edit') setEditLoadComplete(true);
       })
       .catch((err) => {
         if (cancelled) return;
         if (err instanceof AdminApiError && err.status === 404) {
           setTypeSchema(null);
           hydratedSchemaProductTypeId.current = form.productTypeId;
+          if (mode === 'edit') setEditLoadComplete(true);
           return;
         }
         setTypeSchema(null);
