@@ -2381,3 +2381,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Direct develop-to-main PR #232 is not mergeable because main and develop have independent histories and conflicting file changes. Do not force-push or rewrite either branch.
 - Created `release/develop-to-main-20261208` from current main and applied the validated develop versions of the 15 changed paths as a main-based promotion. This preserves existing main-only release history and enables a reviewed, CI-validated PR to main.
 - No database or production API changes are authorized by this source promotion. Verify main CI and Vercel deployments before declaring release complete.
+
+
+## 8 December 2026 — Merchant organization/store profile forms: develop merge and main promotion
+
+- Merchant profile completeness PR #237 was merged to `develop` at merge commit `6ca0163018128e74f3e769dc4e170268c148dc04`. Exact-head CI run #2335 (`48066085679`) on source head `a4015ce3e6e5f206fc887d6d6ea162fbb415c411` passed all 10 mandatory jobs: Mobile, Lint & Typecheck, Integration Tests, Migration Full Apply, Web & Admin App Tests, Unit/Coverage, Boundary Lint, Build, Contract Spec & Codegen, and Container Build & Smoke. k6 and staging release were skipped by workflow design.
+- To avoid promoting unrelated changes across the diverged branches, created isolated main-based release branch `release/merchant-org-store-profile-main-20261208` from main `6c2770aefc740b034d18c323131029a61a231288` and copied only the 11 source/test files in PR #237. This branch is intended for a dedicated PR to main; it does not merge develop history or unrelated CATA/onboarding work.
+- Organization country and business type, verified-organization approval handling, full ISO country/currency selectors, expanded store address/contact fields, store-country fallback, and regression tests are included. No schema migration, price-list rewrite, database/seed mutation, staging API action or production API/database operation was performed.
+- Main promotion CI and preview/deployment verification are pending. Do not mark the main release complete or tell the user the forms are available from main until the isolated promotion PR passes mandatory CI and is merged. Authenticated merchant workflow acceptance remains a separate test after deployment.

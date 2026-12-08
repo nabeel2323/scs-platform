@@ -108,7 +108,7 @@ export const organizationUpdateRequests = pgTable('organization_update_requests'
   requestedBy: uuid('requested_by')
     .notNull()
     .references(() => users.id),
-  // Proposed field changes: { name?, legalName?, taxId? }
+  // Proposed field changes: { name?, legalName?, taxId?, type?, country? }
   payload: jsonb('payload').notNull().default({}),
   status: varchar('status', { length: 12 }).notNull().default('PENDING'), // PENDING | APPROVED | REJECTED
   decisionNotes: text('decision_notes'),

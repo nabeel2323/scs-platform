@@ -45,22 +45,8 @@ import {
   formatDate,
 } from '../../../components/Shared';
 import { PageHeader } from '@scs/ui-kit';
+import { COUNTRY_OPTIONS, CURRENCY_OPTIONS } from '../../../lib/reference-data';
 
-const CURRENCIES = [
-  'SAR',
-  'AED',
-  'KWD',
-  'BHD',
-  'OMR',
-  'QAR',
-  'JOD',
-  'EGP',
-  'USD',
-  'EUR',
-  'GBP',
-  'PKR',
-  'INR',
-];
 const LOCALES: [string, string][] = [
   ['en', 'English'],
   ['ar', 'Arabic'],
@@ -92,6 +78,8 @@ export default function MerchantOrganizationPage() {
   const [name, setName] = useState('');
   const [legalName, setLegalName] = useState('');
   const [taxId, setTaxId] = useState('');
+  const [country, setCountry] = useState('SA');
+  const [orgType, setOrgType] = useState('RETAILER');
 
   // Members
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -140,6 +128,7 @@ export default function MerchantOrganizationPage() {
   const [storeDisplayName, setStoreDisplayName] = useState('');
   const [storeDescription, setStoreDescription] = useState('');
   const [storeCurrency, setStoreCurrency] = useState('SAR');
+  const [storeCountry, setStoreCountry] = useState('SA');
   const [storeLocale, setStoreLocale] = useState('en');
   const [storeCity, setStoreCity] = useState('');
   const [storeStreet, setStoreStreet] = useState('');
@@ -160,6 +149,8 @@ export default function MerchantOrganizationPage() {
     setName(o.name || '');
     setLegalName(o.legalName || '');
     setTaxId(o.taxId || '');
+    setCountry(o.country || 'SA');
+    setOrgType(o.type || 'RETAILER');
   }, []);
 
   const loadMembers = useCallback(async (orgId: string) => {
@@ -221,11 +212,13 @@ export default function MerchantOrganizationPage() {
     }
   }, []);
 
-  const populateStore = useCallback((s: Store) => {
+  const populateStore = useCallback((s: Store, organizationCountry = 'SA') => {
     setActiveStore(s);
     setStoreDisplayName(s.displayName || '');
     setStoreDescription(s.description || '');
     setStoreCurrency(s.currency || 'SAR');
+    const storeAddress = (s.address || {}) as Record<string, unknown>;
+    setStoreCountry(String(storeAddress['country'] ?? organizationCountry));
     setStoreLocale(s.locale || 'en');
     const addr = (s.address || {}) as Record<string, unknown>;
     setStoreCity(String(addr['city'] ?? ''));
@@ -250,7 +243,7 @@ export default function MerchantOrganizationPage() {
     }
   }, []);
 
-  const loadStoreInfo = useCallback(async () => {
+  const loadStoreInfo = useCallback(async (organizationCountry = 'SA') => {
     const requestId = orgLoadRequestRef.current;
     setStoreInfoError('');
     try {
@@ -266,7 +259,7 @@ export default function MerchantOrganizationPage() {
       }
       const full = await fetchStore(first.id);
       if (requestId !== orgLoadRequestRef.current) return;
-      populateStore(full);
+      populateStore(full, organizationCountry);
       await loadWarehouses(first.id);
     } catch (err: any) {
       if (requestId === orgLoadRequestRef.current) {
@@ -319,7 +312,7 @@ export default function MerchantOrganizationPage() {
           loadDocuments(full.id),
           loadVerifications(full.id),
           loadUpdateRequests(full.id),
-          loadStoreInfo(),
+          loadStoreInfo(full.country || 'SA'),
         ]);
       } catch (err: any) {
         if (requestId === orgLoadRequestRef.current) {
@@ -374,6 +367,8 @@ export default function MerchantOrganizationPage() {
         name: name.trim(),
         legalName: legalName.trim() || undefined,
         taxId: taxId.trim() || undefined,
+        country,
+        type: orgType,
       });
       populate(updated);
       setSavedMsg('Organization details updated successfully');
@@ -402,6 +397,8 @@ export default function MerchantOrganizationPage() {
         name: name.trim(),
         legalName: legalName.trim() || undefined,
         taxId: taxId.trim() || undefined,
+        country,
+        type: orgType,
       });
       await loadUpdateRequests(org.id);
       setSavedMsg(
@@ -426,7 +423,10 @@ export default function MerchantOrganizationPage() {
     setError('');
     setSavedMsg('');
     try {
-      const address: Record<string, string> = {};
+      const address: Record<string, string> = {
+        ...((activeStore.address || {}) as Record<string, string>),
+        country: storeCountry,
+      };
       if (storeCity.trim()) address['city'] = storeCity.trim();
       if (storeStreet.trim()) address['street'] = storeStreet.trim();
       if (storeZip.trim()) address['zip'] = storeZip.trim();
@@ -644,7 +644,7 @@ export default function MerchantOrganizationPage() {
     if (org) populate(org);
     // Only react to org data changes, not every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org?.name, org?.legalName, org?.taxId]);
+  }, [org?.name, org?.legalName, org?.taxId, org?.country, org?.type]);
 
   // Auto-poll for update-request approval while a request is pending
   useEffect(() => {
@@ -967,8 +967,38 @@ export default function MerchantOrganizationPage() {
             </div>
 
             <div style={readOnlyRow}>
-              <ReadOnlyField label="Country" value={org.country} />
-              <ReadOnlyField label="Business Type" value={ORG_TYPE_LABELS[org.type] || org.type} />
+              <label style={label}>
+                Country *
+                <select
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  style={{ ...input, width: '100%' }}
+                  disabled={!canEditOrganization}
+                  aria-label="Organization country"
+                >
+                  {COUNTRY_OPTIONS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label} ({item.value})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label style={label}>
+                Business Type *
+                <select
+                  value={orgType}
+                  onChange={(e) => setOrgType(e.target.value)}
+                  style={{ ...input, width: '100%' }}
+                  disabled={!canEditOrganization}
+                  aria-label="Organization business type"
+                >
+                  {Object.entries(ORG_TYPE_LABELS).map(([value, labelText]) => (
+                    <option key={value} value={value}>
+                      {labelText}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <ReadOnlyField
                 label="Member Since"
                 value={
@@ -1063,6 +1093,8 @@ export default function MerchantOrganizationPage() {
                     setName(org.name || '');
                     setLegalName(org.legalName || '');
                     setTaxId(org.taxId || '');
+                    setCountry(org.country || 'SA');
+                    setOrgType(org.type || 'RETAILER');
                   }}
                   style={ghostBtn}
                 >
@@ -1075,7 +1107,7 @@ export default function MerchantOrganizationPage() {
           {/* Store Information */}
           {storeInfoError && (
             <div style={{ marginTop: 20 }}>
-              <ErrorBanner message={storeInfoError} onRetry={() => void loadStoreInfo()} />
+              <ErrorBanner message={storeInfoError} onRetry={() => void loadStoreInfo(org?.country || 'SA')} />
             </div>
           )}
           {activeStore && (
@@ -1122,9 +1154,25 @@ export default function MerchantOrganizationPage() {
                     disabled={!canEditStore}
                     aria-label="Currency"
                   >
-                    {CURRENCIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
+                    {CURRENCY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label style={label}>
+                  Country
+                  <select
+                    value={storeCountry}
+                    onChange={(e) => setStoreCountry(e.target.value)}
+                    style={{ ...input, width: '100%' }}
+                    disabled={!canEditStore}
+                    aria-label="Store country"
+                  >
+                    {COUNTRY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label} ({item.value})
                       </option>
                     ))}
                   </select>

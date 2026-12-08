@@ -228,4 +228,12 @@
 <p><strong>Source review:</strong> Save is guarded by <code>editLoadComplete</code>; failed initial loads expose retry; optimistic-lock conflict reload increments the full-snapshot hydration revision. Only a product-type-schema 404 is treated as the legacy no-schema case; 403/5xx propagate. CATA-014 remains OPEN pending authenticated Admin acceptance. No database, storage, staging or production resource was changed.</p>
 </section>
 
+
+<section id="merchant-org-store-profile-main-promotion-20261208">
+<h2>8 December 2026 — Merchant organization/store profile forms: develop merge and main promotion</h2>
+<p><strong>Develop merge and validation:</strong> PR #237 merged to <code>develop</code> at <code>6ca0163018128e74f3e769dc4e170268c148dc04</code>. Exact-head CI run #2335 (<code>48066085679</code>) on source head <code>a4015ce3e6e5f206fc887d6d6ea162fbb415c411</code> passed all 10 mandatory jobs: Mobile, Lint &amp; Typecheck, Integration Tests, Migration Full Apply, Web &amp; Admin App Tests, Unit/Coverage, Boundary Lint, Build, Contract Spec &amp; Codegen, and Container Build &amp; Smoke. k6 and staging release were skipped by workflow design.</p>
+<p><strong>Main promotion isolation:</strong> because <code>main</code> and <code>develop</code> have diverged, created <code>release/merchant-org-store-profile-main-20261208</code> from main <code>6c2770aefc740b034d18c323131029a61a231288</code> and copied only the 11 source/test files in PR #237. This avoids merging unrelated develop history. A dedicated main promotion PR and its CI/preview verification are pending.</p>
+<p><strong>Scope and safety:</strong> includes organization country/business type and approval workflow, ISO country/currency selectors, expanded store address/contact profile, organization-country fallback and regression tests. No schema migration, price-list rewrite, database/seed mutation, staging API action, or production API/database operation occurred. Do not mark the main release complete until its dedicated PR passes CI and merges. Authenticated merchant workflow acceptance remains a post-deployment test.</p>
+</section>
+
 </body></html>
