@@ -2392,3 +2392,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Extended document-upload-mime.test.ts to cover different content with identical filename/MIME/byte length. Existing API idempotency and upload-intent lifecycle behavior is reused; no schema change is required.
 - Exact-head CI and authenticated merchant upload acceptance are pending. Keep this remediation OPEN until mandatory CI passes and the same-metadata/different-content scenario is exercised in the staging merchant workflow.
 - No database query, migration, seed, staging API call, object-storage upload/deletion or production operation was performed during this source-only remediation.
+
+
+## 8 December 2026 — Returning merchant onboarding document retry identity
+
+- Follow-up review found the initial registration wizard had switched to content-derived document upload identity, but returning merchant `/merchant/onboard` still skipped a selected file when store, category, filename and byte size matched. This could silently omit a replacement certificate with different bytes.
+- Removed that metadata-only skip from returning onboarding. Both Web entry points now compute the deterministic content-and-scope UUID from organization/store scope, category, file metadata and file bytes, then rely on the API upload-intent `alreadyFinalized` response for safe replay. Removed the unused `fetchOrgDocuments` import.
+- The shared `document-upload-mime.test.ts` covers identical filename/MIME/byte length with different content producing different keys. Exact-head CI and authenticated staging acceptance are pending; keep the remediation OPEN until both are verified.
+- No database query, migration, seed, staging API call, object-storage upload/deletion or production operation was performed.

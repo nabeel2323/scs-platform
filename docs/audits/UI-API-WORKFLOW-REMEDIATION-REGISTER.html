@@ -247,4 +247,12 @@
 <p><strong>Boundary:</strong> source/tests/docs only. No schema migration, database/seed change, staging API call, object-storage upload/deletion or production operation was performed.</p>
 </section>
 
+
+<section id="merchant-returning-onboarding-document-content-idempotency-20261208">
+<h2>8 December 2026 — Returning merchant onboarding document retry identity</h2>
+<p><strong>Finding:</strong> The returning-merchant <code>/merchant/onboard</code> wizard still used organization document metadata (store, category, filename and byte size) to skip selected uploads. This could silently omit replacement evidence with different bytes.</p>
+<p><strong>Remediation:</strong> removed metadata-only document skipping. Each selected file derives the deterministic content-and-scope idempotency key and uses the API's <code>alreadyFinalized</code> response as the authoritative replay signal. Distinct bytes with identical metadata are uploaded as distinct evidence; identical bytes and scope safely replay.</p>
+<p><strong>Validation:</strong> the shared <code>createDocumentUploadIdempotencyKey</code> regression test covers same filename, MIME type and byte length with different content. Exact-head CI and authenticated staging acceptance remain pending; keep this item OPEN until both pass.</p>
+<p><strong>Boundary:</strong> source/tests/docs only. No schema migration, database/seed change, staging API call, object-storage upload/deletion or production operation was performed.</p>
+</section>
 </body></html>
