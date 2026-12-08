@@ -238,4 +238,13 @@
 <p><strong>Operational boundary:</strong> source/tests/documentation only at this checkpoint. No database, staging, production, migration, seed or deployment operation has been performed.</p>
 </section>
 
+
+<section id="merchant-verification-org-store-status-separation-20261208">
+<h2>8 December 2026 — Merchant verification organization/store status separation</h2>
+<p><strong>Finding:</strong> Submission of a second store correctly preserved an already <code>VERIFIED</code> organization, but a later store-level <code>REJECTED</code> or <code>REVISION</code> decision unconditionally changed the shared organization legal-identity status to <code>REJECTED</code> or <code>IN_REVIEW</code>. This could revoke the verified organization state because of evidence that belongs only to one store.</p>
+<p><strong>Remediation on <code>fix/merchant-org-verification-status-scope-20261208</code>:</strong> preserve an already verified organization status when processing later store-level decisions. The specific store and verification request still receive the reviewer decision, and organizations not yet verified continue to transition according to the decision.</p>
+<p><strong>Regression coverage:</strong> added service tests for preserving organization verification on store-level rejection/revision and for retaining rejection behavior when the organization is not yet verified. Exact-head CI and authenticated Admin/Web acceptance are pending; keep this item OPEN until both pass.</p>
+<p><strong>Boundary:</strong> source/tests/docs only. No database, migration, seed, staging or production resource was changed.</p>
+</section>
+
 </body></html>
