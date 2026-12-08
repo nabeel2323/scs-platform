@@ -395,7 +395,7 @@ export interface OrgUpdateRequest {
   id: string;
   orgId: string;
   requestedBy: string;
-  payload: { name?: string; legalName?: string; taxId?: string };
+  payload: { name?: string; legalName?: string; taxId?: string; country?: string };
   status: string; // PENDING | APPROVED | REJECTED
   decisionNotes: string | null;
   decidedBy: string | null;

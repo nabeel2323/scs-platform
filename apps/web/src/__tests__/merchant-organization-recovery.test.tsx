@@ -112,6 +112,20 @@ describe('merchant organization auxiliary read recovery', () => {
 
   afterEach(() => cleanup());
 
+  it('edits the organization country using the complete ISO country list', async () => {
+    api.fetchOrganization.mockResolvedValue(organization);
+    api.updateOrganization.mockResolvedValue({ ...organization, country: 'NL' });
+    render(<MerchantOrganizationPage />);
+
+    const country = await screen.findByLabelText('Organization country');
+    fireEvent.change(country, { target: { value: 'NL' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(await screen.findByText('Organization details updated successfully')).toBeTruthy();
+    expect(api.updateOrganization).toHaveBeenCalledWith('org-1', expect.objectContaining({ country: 'NL' }));
+    expect(screen.getByRole('option', { name: /Netherlands/ })).toBeTruthy();
+  });
+
   it('surfaces a failed verification-history read and recovers through Retry', async () => {
     api.fetchOrgVerifications
       .mockRejectedValueOnce(new Error('Verification history unavailable'))
