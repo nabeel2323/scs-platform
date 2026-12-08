@@ -408,6 +408,71 @@ export class AdminController {
     });
   }
 
+  // ── Admin product media CRUD ────────────────────────────────
+
+  @Get('products/:id/media')
+  @RequirePermission('catalog:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async adminListProductMedia(@Param('id', ParseUUIDPipe) id: string) {
+    return this.adminService.adminListProductMedia(id);
+  }
+
+  @Post('products/:id/media/presign')
+  @RequirePermission('catalog:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async adminPresignProductMedia(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { fileName: string; mimeType: string; fileSize: number },
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.adminService.adminPresignProductMedia(id, user.sub, body);
+  }
+
+  @Post('products/:id/media')
+  @RequirePermission('catalog:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async adminAddProductMedia(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { url: string; altText?: string | null; altTextAr?: string | null },
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.adminService.adminAddProductMedia(id, body, user.sub);
+  }
+
+  @Patch('products/:id/media/:mediaId')
+  @RequirePermission('catalog:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async adminUpdateProductMedia(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('mediaId', ParseUUIDPipe) mediaId: string,
+    @Body() body: { altText?: string | null; altTextAr?: string | null },
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.adminService.adminUpdateProductMedia(id, mediaId, body, user.sub);
+  }
+
+  @Delete('products/:id/media/:mediaId')
+  @RequirePermission('catalog:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async adminRemoveProductMedia(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('mediaId', ParseUUIDPipe) mediaId: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.adminService.adminRemoveProductMedia(id, mediaId, user.sub);
+  }
+
+  @Post('products/:id/media/reorder')
+  @RequirePermission('catalog:products:write')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  async adminReorderProductMedia(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { order: string[] },
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.adminService.adminReorderProductMedia(id, body?.order, user.sub);
+  }
+
   @Get('products/:id/attribute-values')
   @RequirePermission('catalog:products:write')
   @UseInterceptors(TenantDatabaseContextInterceptor)
