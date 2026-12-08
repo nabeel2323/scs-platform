@@ -116,6 +116,44 @@ let currentUser: AdminUser | null = null;
 // must share ONE rotation; parallel rotations trip the server's refresh-reuse
 // detection and revoke the entire session chain.
 let refreshPromise: Promise<AuthSession> | null = null;
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+const REFRESH_EARLY_MS = 60_000;
+const REFRESH_RETRY_MS = 30_000;
+
+function scheduleSessionRefresh(session: AuthSession | null): void {
+  if (typeof window === 'undefined') return;
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = null;
+  if (!session?.refreshToken) return;
+
+  // Refresh proactively, before the 15-minute access token expires. Browsers
+  // may throttle timers in background tabs, so visibility/focus also checks.
+  const delay = Math.max(0, session.expiresAt - Date.now() - REFRESH_EARLY_MS);
+  refreshTimer = setTimeout(() => {
+    // refreshSession owns the retry policy for transient failures.
+    void refreshSession().catch(() => undefined);
+  }, delay);
+}
+
+function syncSessionFromStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) {
+      currentSession = null;
+      scheduleSessionRefresh(null);
+      return;
+    }
+    const stored = JSON.parse(raw) as AuthSession;
+    if (stored?.accessToken && stored?.refreshToken && stored.expiresAt) {
+      currentSession = stored;
+      scheduleSessionRefresh(stored);
+    }
+  } catch {
+    // Ignore malformed cross-tab updates; restoreSession handles corrupt data.
+  }
+}
+
 
 function restoreSession(): void {
   if (typeof window === 'undefined') return;
@@ -123,8 +161,9 @@ function restoreSession(): void {
     const raw = localStorage.getItem(SESSION_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AuthSession;
-      if (parsed.expiresAt > Date.now()) {
+      if (parsed?.refreshToken && parsed?.accessToken) {
         currentSession = parsed;
+        scheduleSessionRefresh(parsed);
       } else {
         localStorage.removeItem(SESSION_KEY);
       }
@@ -144,8 +183,10 @@ function persistSession(session: AuthSession | null): void {
   if (typeof window === 'undefined') return;
   if (session) {
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    scheduleSessionRefresh(session);
   } else {
     localStorage.removeItem(SESSION_KEY);
+    scheduleSessionRefresh(null);
   }
 }
 
@@ -160,6 +201,27 @@ function persistUser(user: AdminUser | null): void {
 
 // Restore on first import
 restoreSession();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === SESSION_KEY) syncSessionFromStorage();
+    if (event.key === USER_KEY) {
+      try {
+        currentUser = event.newValue ? JSON.parse(event.newValue) as AdminUser : null;
+      } catch {
+        currentUser = null;
+      }
+    }
+  });
+  const refreshOnReturn = () => {
+    if (document.visibilityState === 'visible' && currentSession &&
+        currentSession.expiresAt - Date.now() < REFRESH_EARLY_MS) {
+      void refreshSession().catch(() => undefined);
+    }
+  };
+  window.addEventListener('focus', refreshOnReturn);
+  document.addEventListener('visibilitychange', refreshOnReturn);
+}
 
 /**
  * Hydrate the persisted AdminUser from GET /v1/me using a freshly issued access
@@ -205,7 +267,7 @@ export function getUser(): AdminUser | null {
 
 export function isAuthenticated(): boolean {
   const session = getSession();
-  return session !== null && session.expiresAt > Date.now();
+  return session !== null && Boolean(session.refreshToken);
 }
 
 /**
@@ -343,9 +405,33 @@ export async function verifyEmailOtp(email: string, otp: string): Promise<AuthSe
 }
 
 export function refreshSession(): Promise<AuthSession> {
-  // Coalesce concurrent refreshes into a single in-flight rotation.
   if (!refreshPromise) {
-    refreshPromise = performRefresh().finally(() => {
+    const rotate = async (): Promise<AuthSession> => {
+      // Web Locks serialize refresh-token rotation across tabs. The second tab
+      // re-reads localStorage after acquiring the lock and reuses the winner's
+      // newly rotated token instead of replaying the old token (reuse detection
+      // would revoke the entire session chain).
+      const runWithLatestSession = async (): Promise<AuthSession> => {
+        syncSessionFromStorage();
+        if (!currentSession) throw new Error('No session to refresh');
+        if (currentSession.expiresAt - Date.now() > REFRESH_EARLY_MS) return currentSession;
+        return performRefresh();
+      };
+      if (typeof navigator !== 'undefined' && 'locks' in navigator) {
+        return navigator.locks.request(`scs-auth-refresh:${SESSION_KEY}`, runWithLatestSession);
+      }
+      return runWithLatestSession();
+    };
+    refreshPromise = rotate().catch((error) => {
+      if (currentSession?.refreshToken && typeof window !== 'undefined') {
+        if (refreshTimer) clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          refreshTimer = null;
+          void refreshSession().catch(() => undefined);
+        }, REFRESH_RETRY_MS);
+      }
+      throw error;
+    }).finally(() => {
       refreshPromise = null;
     });
   }
@@ -368,8 +454,13 @@ async function performRefresh(): Promise<AuthSession> {
     ),
   );
   if (!res.ok) {
-    currentSession = null;
-    currentUser = null;
+    if (res.status === 401 || res.status === 403) {
+      currentSession = null;
+      currentUser = null;
+      persistSession(null);
+      persistUser(null);
+
+    }
     throw new Error(`Refresh failed: ${res.status}`);
   }
   const data = (await res.json()) as RefreshResponse;
