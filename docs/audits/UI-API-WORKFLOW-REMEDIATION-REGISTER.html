@@ -252,7 +252,8 @@
 <h2>8 December 2026 — Returning merchant onboarding document retry identity</h2>
 <p><strong>Finding:</strong> The returning-merchant <code>/merchant/onboard</code> wizard still used organization document metadata (store, category, filename and byte size) to skip selected uploads. This could silently omit replacement evidence with different bytes.</p>
 <p><strong>Remediation:</strong> removed metadata-only document skipping. Each selected file derives the deterministic content-and-scope idempotency key and uses the API's <code>alreadyFinalized</code> response as the authoritative replay signal. Distinct bytes with identical metadata are uploaded as distinct evidence; identical bytes and scope safely replay.</p>
-<p><strong>Validation:</strong> the shared <code>createDocumentUploadIdempotencyKey</code> regression test covers same filename, MIME type and byte length with different content. Exact-head CI and authenticated staging acceptance remain pending; keep this item OPEN until both pass.</p>
-<p><strong>Boundary:</strong> source/tests/docs only. No schema migration, database/seed change, staging API call, object-storage upload/deletion or production operation was performed.</p>
+<p><strong>Validation:</strong> the shared <code>createDocumentUploadIdempotencyKey</code> regression test covers same filename, MIME type and byte length with different content. Exact-head CI passed for PRs #242 and #243, and the <code>develop</code> push CI run <code>48168966796</code> passed all mandatory jobs. The existing <code>scs-api-staging</code> service is LIVE on commit <code>679ee2cb13e1b5a0eeba380a77cc50c13455cadc</code> (Render deploy <code>dep-dcc831uc6qcc73cl2et0</code>); staging release health-check verification passed.</p>
+<p><strong>Acceptance status:</strong> authenticated staging verification of same-metadata/different-content replacement and identical-content retry remains OPEN pending a real merchant UI test.</p>
+<p><strong>Boundary:</strong> no production API/DB operation or object-storage upload/deletion was performed during release verification.</p>
 </section>
 </body></html>
