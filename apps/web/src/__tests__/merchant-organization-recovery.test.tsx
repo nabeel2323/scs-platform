@@ -32,7 +32,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('../components/AuthProvider', () => ({
-  useAuth: () => ({ user: { perms: ['merchant:stores:write'] }, loading: false }),
+  useAuth: () => ({ user: { perms: ['merchant:stores:write', 'identity:organizations:write'] }, loading: false }),
 }));
 vi.mock('../lib/api', () =>
   Object.fromEntries(

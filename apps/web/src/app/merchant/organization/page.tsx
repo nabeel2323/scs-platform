@@ -636,7 +636,7 @@ export default function MerchantOrganizationPage() {
     if (org) populate(org);
     // Only react to org data changes, not every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org?.name, org?.legalName, org?.taxId]);
+  }, [org?.name, org?.legalName, org?.taxId, org?.country]);
 
   // Auto-poll for update-request approval while a request is pending
   useEffect(() => {
