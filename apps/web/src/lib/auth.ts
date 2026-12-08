@@ -137,17 +137,8 @@ function scheduleSessionRefresh(session: AuthSession | null): void {
   // may throttle timers in background tabs, so visibility/focus also checks.
   const delay = Math.max(0, session.expiresAt - Date.now() - REFRESH_EARLY_MS);
   refreshTimer = setTimeout(() => {
-    void refreshSession().catch(() => {
-      // A transient network/server failure must not destroy a valid refresh
-      // credential. Retry while the page remains open; terminal 401/403
-      // responses are cleared by performRefresh.
-      if (currentSession?.refreshToken) {
-        refreshTimer = setTimeout(() => {
-          refreshTimer = null;
-          void refreshSession().catch(() => undefined);
-        }, REFRESH_RETRY_MS);
-      }
-    });
+    // refreshSession owns the retry policy for transient failures.
+    void refreshSession().catch(() => undefined);
   }, delay);
 }
 
