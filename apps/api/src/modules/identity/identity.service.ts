@@ -1481,7 +1481,7 @@ export class IdentityService {
       payload['country'] = data.country;
     }
     if (Object.keys(payload).length === 0) {
-      throw new BadRequestException('At least one field (name, legalName, taxId, country) must be provided');
+      throw new BadRequestException('At least one field (name, legalName, taxId, type, country) must be provided');
     }
 
     const pending = await this.db.db.query.organizationUpdateRequests.findFirst({
