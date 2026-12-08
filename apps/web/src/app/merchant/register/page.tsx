@@ -11,7 +11,6 @@ import {
   createStore,
   fetchStore,
   fetchWarehouses,
-  fetchOrgDocuments,
   fetchOrgVerifications,
   createWarehouse,
   registerDocument,
@@ -366,19 +365,12 @@ export default function MerchantRegistrationPage() {
       if (documents.length > 0 && createdStoreId && createdOrgId) {
         setSubmitting(true);
         try {
-          // Reconcile already-finalized documents before retrying a partially
-          // completed sequential upload batch. Never duplicate a successful prior item.
-          const existingDocuments = await fetchOrgDocuments(createdOrgId);
+          // Use the content-derived idempotency key as the retry identity.
+          // Filename, category and size are not unique: a replacement document
+          // may legitimately share all three while containing different evidence.
           for (const doc of documents) {
-            const alreadyRegistered = existingDocuments.some(
-              (existing) =>
-                existing.storeId === createdStoreId &&
-                existing.docType === doc.docType &&
-                existing.fileName === doc.fileName &&
-                existing.fileSize === doc.fileSize,
-            );
-            if (alreadyRegistered) continue;
-            // Upload the real bytes to quarantine first, then finalize server-side.
+            // The same bytes + scope recreate the same key after a refresh, so the
+            // API can return alreadyFinalized without uploading/registering twice.
             const uploadKey = await createDocumentUploadIdempotencyKey({
               file: doc.file,
               docType: doc.docType,
