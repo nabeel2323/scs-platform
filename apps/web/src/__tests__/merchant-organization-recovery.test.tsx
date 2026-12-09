@@ -242,7 +242,8 @@ describe('merchant organization auxiliary read recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Store Info' }));
 
     await screen.findByText('Store information updated successfully');
-    const payload = api.updateStore.mock.calls[0][1] as { address: Record<string, unknown> };
+    const payload = api.updateStore.mock.calls[0]?.[1] as { address: Record<string, unknown> } | undefined;
+    if (!payload) throw new Error('Expected the store update payload');
     expect(payload.address).not.toHaveProperty('street');
     expect(payload.address).not.toHaveProperty('city');
     expect(payload.address).not.toHaveProperty('zip');
