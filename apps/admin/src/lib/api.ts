@@ -725,7 +725,7 @@ export interface AdminOrgUpdateRequest {
   orgId: string;
   orgName: string | null;
   requestedBy: string;
-  payload: { name?: string; legalName?: string; taxId?: string };
+  payload: { name?: string; legalName?: string; taxId?: string; country?: string; type?: string };
   status: string; // PENDING | APPROVED | REJECTED
   decisionNotes: string | null;
   decidedBy: string | null;
