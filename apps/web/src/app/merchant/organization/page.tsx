@@ -365,8 +365,8 @@ export default function MerchantOrganizationPage() {
     try {
       const updated = await updateOrganization(org.id, {
         name: name.trim(),
-        legalName: legalName.trim() || undefined,
-        taxId: taxId.trim() || undefined,
+        legalName: legalName.trim(),
+        taxId: taxId.trim(),
         country,
         type: orgType,
       });
@@ -395,8 +395,8 @@ export default function MerchantOrganizationPage() {
     try {
       await submitOrgUpdateRequest(org.id, {
         name: name.trim(),
-        legalName: legalName.trim() || undefined,
-        taxId: taxId.trim() || undefined,
+        legalName: legalName.trim(),
+        taxId: taxId.trim(),
         country,
         type: orgType,
       });
@@ -428,8 +428,11 @@ export default function MerchantOrganizationPage() {
         country: storeCountry,
       };
       if (storeCity.trim()) address['city'] = storeCity.trim();
+      else delete address['city'];
       if (storeStreet.trim()) address['street'] = storeStreet.trim();
+      else delete address['street'];
       if (storeZip.trim()) address['zip'] = storeZip.trim();
+      else delete address['zip'];
       const updated = await updateStore(activeStore.id, {
         displayName: storeDisplayName.trim(),
         description: storeDescription.trim() || undefined,
