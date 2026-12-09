@@ -193,6 +193,62 @@ describe('merchant organization auxiliary read recovery', () => {
     expect(screen.queryByText('No update requests')).toBeNull();
   });
 
+  it('sends explicit empty strings when clearing optional organization legal details', async () => {
+    const orgWithLegalDetails = {
+      ...organization,
+      legalName: 'Old Legal Name',
+      taxId: 'OLD-TAX-ID',
+    };
+    api.fetchOrganization.mockResolvedValue(orgWithLegalDetails);
+    api.updateOrganization.mockResolvedValue({
+      ...orgWithLegalDetails,
+      legalName: '',
+      taxId: '',
+    });
+
+    render(<MerchantOrganizationPage />);
+
+    fireEvent.change(await screen.findByLabelText('Legal name'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Tax ID'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await screen.findByText('Organization details updated successfully');
+    expect(api.updateOrganization).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ legalName: '', taxId: '' }),
+    );
+  });
+
+  it('removes cleared city, street and postal code from the embedded store editor payload', async () => {
+    const store = {
+      id: 'store-1',
+      orgId: 'org-1',
+      displayName: 'Example Store',
+      description: 'Store description',
+      currency: 'SAR',
+      locale: 'en',
+      address: { country: 'SA', city: 'Riyadh', street: 'Old Street', zip: '12345' },
+    };
+    api.fetchMyStores.mockResolvedValue([{ id: store.id }]);
+    api.fetchStore.mockResolvedValue(store);
+    api.fetchWarehouses.mockResolvedValue([]);
+    api.updateStore.mockResolvedValue({ ...store, address: { country: 'SA' } });
+
+    render(<MerchantOrganizationPage />);
+
+    fireEvent.change(await screen.findByLabelText('Street'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('ZIP code'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Store Info' }));
+
+    await screen.findByText('Store information updated successfully');
+    const payload = api.updateStore.mock.calls[0][1] as { address: Record<string, unknown> };
+    expect(payload.address).not.toHaveProperty('street');
+    expect(payload.address).not.toHaveProperty('city');
+    expect(payload.address).not.toHaveProperty('zip');
+    expect(payload.address).toHaveProperty('country', 'SA');
+  });
+
   it('does not silently treat a failed store-directory read as missing store data', async () => {
     api.fetchMyStores.mockRejectedValueOnce(new Error('Store directory unavailable'));
 
