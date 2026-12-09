@@ -102,6 +102,26 @@ describe('admin organizations independent read recovery', () => {
   });
   afterEach(() => cleanup());
 
+  it('shows country and business type in proposed organization changes', async () => {
+    fetchAdminOrgUpdateRequests.mockResolvedValue([{
+      id: 'request-1',
+      orgId: 'org-1',
+      orgName: 'North Wholesale',
+      requestedBy: 'merchant-1',
+      payload: { country: 'NL', type: 'WHOLESALER' },
+      status: 'PENDING',
+      decisionNotes: null,
+      decidedBy: null,
+      decidedAt: null,
+      createdAt: '2026-12-09T10:00:00.000Z',
+    }]);
+
+    render(<OrganizationsPage />);
+
+    expect(await screen.findByText(/Country: NL/)).toBeTruthy();
+    expect(screen.getByText(/Business type: WHOLESALER/)).toBeTruthy();
+  });
+
   it('recovers organization and update-request reads independently without false empty states', async () => {
     fetchAdminOrganizations
       .mockRejectedValueOnce(new Error('Organizations unavailable'))
