@@ -1925,11 +1925,13 @@ function ReadOnlyField({ label, value, mono }: { label: string; value: string; m
   );
 }
 
-function summarizePayload(p: { name?: string; legalName?: string; taxId?: string }): string {
+function summarizePayload(p: { name?: string; legalName?: string; taxId?: string; country?: string; type?: string }): string {
   const parts: string[] = [];
   if (p.name !== undefined) parts.push(`Name: ${p.name || '—'}`);
   if (p.legalName !== undefined) parts.push(`Legal: ${p.legalName || '—'}`);
   if (p.taxId !== undefined) parts.push(`Tax ID: ${p.taxId || '—'}`);
+  if (p.country !== undefined) parts.push(`Country: ${p.country || '—'}`);
+  if (p.type !== undefined) parts.push(`Business type: ${p.type || '—'}`);
   return parts.join(' · ') || '—';
 }
 
