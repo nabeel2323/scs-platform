@@ -249,6 +249,29 @@ describe('merchant organization auxiliary read recovery', () => {
     expect(payload.address).toHaveProperty('country', 'SA');
   });
 
+  it('shows country and business type in merchant update-request history', async () => {
+    api.fetchOrganization.mockResolvedValue({
+      ...organization,
+      verificationStatus: 'VERIFIED',
+    });
+    api.fetchOrgUpdateRequests.mockResolvedValue([{
+      id: 'request-1',
+      orgId: 'org-1',
+      requestedBy: 'user-1',
+      payload: { country: 'NL', type: 'WHOLESALER' },
+      status: 'PENDING',
+      decisionNotes: null,
+      decidedBy: null,
+      decidedAt: null,
+      createdAt: '2026-12-09T10:00:00.000Z',
+    }]);
+
+    render(<MerchantOrganizationPage />);
+
+    expect(await screen.findByText(/Country: NL/)).toBeTruthy();
+    expect(screen.getByText(/Business type: WHOLESALER/)).toBeTruthy();
+  });
+
   it('does not silently treat a failed store-directory read as missing store data', async () => {
     api.fetchMyStores.mockRejectedValueOnce(new Error('Store directory unavailable'));
 
