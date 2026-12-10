@@ -59,7 +59,7 @@ vi.mock('@scs/ui-kit', () => ({
 import KpiDashboardPage from '../app/kpis/page';
 
 const kpiResponse = {
-  revenue: { totalMinor: 12345 },
+  revenue: { byCurrency: [{ currency: 'SAR', totalMinor: 12345 }] },
   orders: { total: 5, completed: 3, cancelled: 1, completionRate: 60, cancellationRate: 20 },
   users: { total: 10 },
   merchants: { verified: 2, pending: 1 },
@@ -82,7 +82,7 @@ describe('admin KPI dashboard recovery', () => {
     render(<KpiDashboardPage />);
 
     expect((await screen.findByRole('alert')).textContent).toContain('KPI service unavailable');
-    expect(screen.queryByText('Total Revenue:123.45 SAR')).toBeNull();
+    expect(screen.queryByText('Total Revenue:SAR 123.45')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry KPIs' }));
 
     expect(await screen.findByText('Total Revenue:123.45 SAR')).toBeTruthy();
