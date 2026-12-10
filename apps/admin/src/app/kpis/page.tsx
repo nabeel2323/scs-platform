@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchKpis, KpiResponse } from '../../lib/api';
+import { formatRevenueByCurrency } from '../../lib/revenue-format';
 import { useRequirePerms, AccessDenied } from '../../hooks/useRequirePerms';
 import {
   PageHeader,
@@ -66,8 +67,7 @@ export default function KpiDashboardPage() {
     };
   }, [hasAccess, load]);
 
-  const fmt = (n: number) => (n / 100).toLocaleString(undefined, { minimumFractionDigits: 2 });
-  const pct = (n: number) => `${n.toFixed(1)}%`;
+    const pct = (n: number) => `${n.toFixed(1)}%`;
 
   const funnelSteps = kpis
     ? [
@@ -222,7 +222,7 @@ export default function KpiDashboardPage() {
               <KpiCard
                 icon={<IconDollar />}
                 label="Total Revenue"
-                value={`${fmt(kpis.revenue.totalMinor)} SAR`}
+                value={formatRevenueByCurrency(kpis.revenue.byCurrency)}
                 accent="#7c3aed"
                 tint="#f3efff"
               />
