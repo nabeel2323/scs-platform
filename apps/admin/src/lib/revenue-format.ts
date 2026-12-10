@@ -25,7 +25,7 @@ export function formatRevenueByCurrency(
         fractionDigits = new Intl.NumberFormat('en', {
           style: 'currency',
           currency: code,
-        }).resolvedOptions().maximumFractionDigits;
+        }).resolvedOptions().maximumFractionDigits ?? 2;
       } catch {
         // Unknown or legacy currency codes retain the platform's two-decimal fallback.
       }
