@@ -124,10 +124,10 @@ describe('merchant organization auxiliary read recovery', () => {
     const country = await screen.findByLabelText('Organization country');
     const businessType = screen.getByLabelText('Organization business type');
     // Wait for the async organization hydration effect to finish before editing.
-    await waitFor(() => expect(country).toHaveValue('SA'));
+    await waitFor(() => expect((country as HTMLSelectElement).value).toBe('SA'));
     fireEvent.change(country, { target: { value: 'NL' } });
     fireEvent.change(businessType, { target: { value: 'WHOLESALER' } });
-    await waitFor(() => expect(country).toHaveValue('NL'));
+    await waitFor(() => expect((country as HTMLSelectElement).value).toBe('NL'));
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByText('Organization details updated successfully')).toBeTruthy();
