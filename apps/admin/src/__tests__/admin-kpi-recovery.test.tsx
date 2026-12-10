@@ -85,7 +85,7 @@ describe('admin KPI dashboard recovery', () => {
     expect(screen.queryByText('Total Revenue:SAR 123.45')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry KPIs' }));
 
-    expect(await screen.findByText('Total Revenue:123.45 SAR')).toBeTruthy();
+    expect(await screen.findByText('Total Revenue:SAR 123.45')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
