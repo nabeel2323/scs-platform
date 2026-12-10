@@ -99,7 +99,7 @@ export default function AdminReturnsPage() {
   }, [load]);
 
   if (!ready) {
-    return <div style={{ padding: '24px 28px', color: 'rgba(255,255,255,0.5)' }}>Loading…</div>;
+    return <div style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: 'rgba(255,255,255,0.7)' }}>Loading…</div>;
   }
   if (!hasAccess) {
     return (
@@ -110,7 +110,7 @@ export default function AdminReturnsPage() {
   }
 
   return (
-    <div style={{ padding: '24px 28px' }}>
+    <div style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}>
       <div
         style={{
           display: 'flex',

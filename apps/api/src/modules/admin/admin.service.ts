@@ -159,6 +159,55 @@ export class AdminService {
     };
   }
 
+  // ── Data quality ──────────────────────────────────────────────
+
+  async getDataQualityMetrics() {
+    const [
+      totalProducts,
+      missingImages,
+      missingDescription,
+      missingCategory,
+      missingBrand,
+      orphanedVariants,
+      incompleteOffers,
+    ] = await Promise.all([
+      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
+        .where(isNull(products.deletedAt)),
+      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
+        .where(and(
+          isNull(products.deletedAt),
+          sql`not exists (select 1 from product_media pm where pm.product_id = ${products.id})`,
+        )),
+      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
+        .where(and(
+          isNull(products.deletedAt),
+          sql`btrim(coalesce(${products.description}, '')) = ''`,
+        )),
+      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
+        .where(and(isNull(products.deletedAt), isNull(products.categoryId))),
+      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
+        .where(and(isNull(products.deletedAt), isNull(products.brandId))),
+      this.db.db.select({ count: sql<number>`count(*)` }).from(productVariants)
+        .where(sql`not exists (select 1 from products p where p.id = ${productVariants.productId})`),
+      this.db.db.select({ count: sql<number>`count(*)` }).from(merchantOffers)
+        .where(and(
+          eq(merchantOffers.status, 'ACTIVE'),
+          sql`(${merchantOffers.basePriceMinor} is null or ${merchantOffers.basePriceMinor} <= 0)`,
+        )),
+    ]);
+
+    const value = (rows: Array<{ count: number | string }>) => Number(rows[0]?.count ?? 0);
+    return {
+      totalProducts: value(totalProducts),
+      missingImages: value(missingImages),
+      missingDescription: value(missingDescription),
+      missingCategory: value(missingCategory),
+      missingBrand: value(missingBrand),
+      orphanedVariants: value(orphanedVariants),
+      incompleteOffers: value(incompleteOffers),
+    };
+  }
+
   // ── KPIs ─────────────────────────────────────────────────────
 
   async getKpis(from?: string, to?: string) {
