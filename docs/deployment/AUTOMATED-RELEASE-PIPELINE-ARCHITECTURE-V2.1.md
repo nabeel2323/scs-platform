@@ -1913,3 +1913,20 @@ This is a staging-only compatibility choice for the confirmed non-production dat
 
 Implementation branch: fix/staging-shared-database-credentials-20261206
 Status: implementation and regression tests added; awaiting PR CI and review.
+
+
+---
+
+## 10 December 2026 — current staging release configuration and verified operational state
+
+This section supersedes earlier setup notes wherever they conflict with the current `.github/workflows/release.yml`. In particular, the 4 December note describing three distinct database credentials is historical and does **not** describe the currently approved Supabase staging compatibility configuration.
+
+The repository owner confirmed that the non-production staging database is the connected Supabase project. Its PostgreSQL identity is database `postgres`, role `postgres`. The current release workflow deliberately supports an explicit staging-only shared-credential mode for this existing project; it does not require the separate migration, RBAC-seed and read-only-audit URLs described in the older 4 December investigation. The workflow validates the exact target and approval values before connecting, denies catalog-seed CLI use in this mode, and performs migration-ledger verification in a read-only transaction. This is a staging compatibility exception, not a production credential recommendation.
+
+Current workflow inputs include the environment-scoped `STAGING_DATABASE_URL` and `STAGING_PGSSLROOTCERT_PEM` secrets; `RENDER_SERVICE_ID`; and explicit shared-mode/target/role approvals for database `postgres` and role `postgres`. The approval literals are defined and checked in the workflow itself. Never place secret values in this document or logs, weaken the checks, or reuse this mode for production.
+
+**Verified release checkpoint:** develop CI run #2367 passed all 10 mandatory jobs and the staging release stages (validation, database migration/seed, Render deployment and health-check verification). Render service `scs-api-staging` is LIVE on exact develop commit `86aad17927a4fa544568387497459f566d5cf676` (deploy `dep-dcd5d8tbedkc73e3q7k0`). Render auto-deploy remains disabled; release is controlled by the guarded workflow. This is evidence for the staging environment only.
+
+PR #255 promoted the same develop tree to production `main` as merge commit `3c0046746ba498beada3dd4f309e6231cca7d07e`. Main CI run #2375 passed all 10 mandatory jobs; Vercel Web and Admin production checks succeeded. Staging release was skipped on the main event by design. No production database migration or production API operation was performed as part of this promotion.
+
+Do not treat the old 4 December missing-three-credential finding as current. It described a prior configuration checkpoint before the shared Supabase compatibility mode was confirmed and implemented. PR #204's branch is stale and diverged; use this current section and the live workflow as authoritative.
