@@ -67,7 +67,7 @@ export default function KpiDashboardPage() {
     };
   }, [hasAccess, load]);
 
-    const pct = (n: number) => `${n.toFixed(1)}%`;
+  const pct = (n: number) => `${n.toFixed(1)}%`;
 
   const funnelSteps = kpis
     ? [
