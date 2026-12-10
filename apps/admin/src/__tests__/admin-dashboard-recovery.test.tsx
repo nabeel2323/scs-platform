@@ -70,7 +70,7 @@ const kpiResponse = {
   users: { total: 1 },
   merchants: { verified: 2, pending: 3 },
   orders: { total: 4, completionRate: 50 },
-  revenue: { totalMinor: 12345 },
+  revenue: { byCurrency: [{ currency: 'SAR', totalMinor: 12345 }] },
 };
 
 describe('admin dashboard read recovery', () => {
@@ -110,6 +110,7 @@ describe('admin dashboard read recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry requests' }));
 
     expect(await screen.findByText('Total Users:1')).toBeTruthy();
+    expect(await screen.findByText('Revenue:SAR 123.45')).toBeTruthy();
     expect(await screen.findByText('No pending update requests')).toBeTruthy();
     expect(await screen.findByText('No catalog imports yet.')).toBeTruthy();
     expect(await screen.findByText('No pending catalog requests.')).toBeTruthy();

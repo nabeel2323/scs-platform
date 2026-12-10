@@ -13,6 +13,7 @@ import {
   type AdminCatalogRequest,
 } from '../lib/api';
 import { useRequirePerms } from '../hooks/useRequirePerms';
+import { formatRevenueByCurrency } from '../lib/revenue-format';
 import {
   PageHeader,
   KpiCard,
@@ -259,7 +260,7 @@ export default function AdminHomePage() {
                 icon={<IconDollar />}
                 label="Revenue"
                 value={
-                  kpisLoading && !kpis ? '—' : kpis ? `${fmt(kpis.revenue.totalMinor)} SAR` : '—'
+                  kpisLoading && !kpis ? '—' : kpis ? formatRevenueByCurrency(kpis.revenue.byCurrency) : '—'
                 }
                 accent="#7c3aed"
                 tint="#f3efff"
