@@ -162,49 +162,45 @@ export class AdminService {
   // ── Data quality ──────────────────────────────────────────────
 
   async getDataQualityMetrics() {
-    const [
-      totalProducts,
-      missingImages,
-      missingDescription,
-      missingCategory,
-      missingBrand,
-      orphanedVariants,
-      incompleteOffers,
-    ] = await Promise.all([
-      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
-        .where(isNull(products.deletedAt)),
-      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
-        .where(and(
-          isNull(products.deletedAt),
-          sql`not exists (select 1 from product_media pm where pm.product_id = ${products.id})`,
-        )),
-      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
-        .where(and(
-          isNull(products.deletedAt),
-          sql`btrim(coalesce(${products.description}, '')) = ''`,
-        )),
-      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
-        .where(and(isNull(products.deletedAt), isNull(products.categoryId))),
-      this.db.db.select({ count: sql<number>`count(*)` }).from(products)
-        .where(and(isNull(products.deletedAt), isNull(products.brandId))),
-      this.db.db.select({ count: sql<number>`count(*)` }).from(productVariants)
-        .where(sql`not exists (select 1 from products p where p.id = ${productVariants.productId})`),
-      this.db.db.select({ count: sql<number>`count(*)` }).from(merchantOffers)
-        .where(and(
-          eq(merchantOffers.status, 'ACTIVE'),
-          sql`(${merchantOffers.basePriceMinor} is null or ${merchantOffers.basePriceMinor} <= 0)`,
-        )),
-    ]);
+    // Keep this dashboard read in one database round-trip. Besides being cheaper,
+    // a single statement avoids issuing several concurrent queries on the
+    // transaction-bound connection established by TenantDatabaseContextInterceptor.
+    const result = await this.db.db.execute(sql`
+      SELECT
+        (SELECT count(*)::int FROM products p
+          WHERE p.deleted_at IS NULL) AS "totalProducts",
+        (SELECT count(*)::int FROM products p
+          WHERE p.deleted_at IS NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM product_media pm WHERE pm.product_id = p.id
+            )) AS "missingImages",
+        (SELECT count(*)::int FROM products p
+          WHERE p.deleted_at IS NULL
+            AND btrim(coalesce(p.description, '')) = '') AS "missingDescription",
+        (SELECT count(*)::int FROM products p
+          WHERE p.deleted_at IS NULL AND p.category_id IS NULL) AS "missingCategory",
+        (SELECT count(*)::int FROM products p
+          WHERE p.deleted_at IS NULL AND p.brand_id IS NULL) AS "missingBrand",
+        (SELECT count(*)::int FROM product_variants pv
+          WHERE NOT EXISTS (
+            SELECT 1 FROM products p WHERE p.id = pv.product_id
+          )) AS "orphanedVariants",
+        (SELECT count(*)::int FROM merchant_offers mo
+          WHERE mo.status = 'ACTIVE'
+            AND (mo.base_price_minor IS NULL OR mo.base_price_minor <= 0)
+        ) AS "incompleteOffers"
+    `);
 
-    const value = (rows: Array<{ count: number | string }>) => Number(rows[0]?.count ?? 0);
+    const row = result.rows[0] as Record<string, number | string> | undefined;
+    const value = (key: string) => Number(row?.[key] ?? 0);
     return {
-      totalProducts: value(totalProducts),
-      missingImages: value(missingImages),
-      missingDescription: value(missingDescription),
-      missingCategory: value(missingCategory),
-      missingBrand: value(missingBrand),
-      orphanedVariants: value(orphanedVariants),
-      incompleteOffers: value(incompleteOffers),
+      totalProducts: value('totalProducts'),
+      missingImages: value('missingImages'),
+      missingDescription: value('missingDescription'),
+      missingCategory: value('missingCategory'),
+      missingBrand: value('missingBrand'),
+      orphanedVariants: value('orphanedVariants'),
+      incompleteOffers: value('incompleteOffers'),
     };
   }
 
