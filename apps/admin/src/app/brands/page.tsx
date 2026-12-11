@@ -285,7 +285,7 @@ function BrandsPageContent() {
 
         {/* Table */}
         <div style={css.tableWrap}>
-          <table>
+          <table style={{ minWidth: 1120 }}>
             <thead>
               <tr>
                 <th style={css.th}>Logo</th>

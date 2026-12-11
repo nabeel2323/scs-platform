@@ -123,7 +123,7 @@ function ImportJobDetailContent({ id }: { id: string }) {
   const tabs = [
     { key: 'overview', label: 'Overview' },
     { key: 'summary', label: 'Summary' },
-    { key: 'errors', label: `Errors (${Number(job['errorCount'] ?? 0)})` },
+    { key: 'errors', label: 'Execution Issues' },
   ];
 
   const overviewItems: KVItem[] = [
@@ -281,7 +281,7 @@ function ImportJobDetailContent({ id }: { id: string }) {
         )}
 
         {activeTab === 'errors' && (
-          <AdminDetailSection title={`Import Errors (${errors.length})`}>
+          <AdminDetailSection title={`Execution Issue Records (${errors.length})`}>
             {errorsLoading ? (
               <AdminLoadingSkeleton kvRows={4} />
             ) : errorsError ? (
@@ -291,7 +291,10 @@ function ImportJobDetailContent({ id }: { id: string }) {
                 onRetry={loadErrors}
               />
             ) : errors.length > 0 ? (
-              <AdminRelatedTable columns={errorColumns} data={errors} />
+              <>
+                <p style={{ margin: '0 0 12px', color: '#5b6b74', fontSize: 12 }}>Includes root execution errors and dependent records skipped because of those errors. The Summary tab reports rejected rows separately.</p>
+                <AdminRelatedTable columns={errorColumns} data={errors} />
+              </>
             ) : (
               <AdminEmptyState
                 title="No errors"

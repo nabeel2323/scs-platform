@@ -15,7 +15,7 @@
 .filters { background: #f7f9fa; padding: 16px; border: 1px solid #d9e2e6; border-radius: 10px; }
 .filters summary { cursor: pointer; font-weight: 600; color: #16232b; }
 .tableWrap { overflow-x: auto; background: #fff; border: 1px solid #d9e2e6; border-radius: 10px; max-height: calc(100vh - 320px); overflow-y: auto; }
-.tableWrap table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.tableWrap table { border-collapse: collapse; width: 100%; min-width: 1120px; font-size: 13px; }
 .tableWrap th { background: #103744; color: #fff; padding: 12px; text-align: left; white-space: nowrap; position: sticky; top: 0; z-index: 2; }
 .tableWrap th button { border: none; color: inherit; background: transparent; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
 .tableWrap td { padding: 13px 12px; border-bottom: 1px solid #e5ecf0; max-width: 300px; overflow-wrap: anywhere; min-width: 85px; }
@@ -23,7 +23,10 @@
 .tableWrap tbody tr:nth-child(even) { background: #f7f9fa; }
 .tableWrap tbody tr:hover, .tableWrap tbody tr[data-selected=true] { background: #e5f2f8; }
 .muted { display: block; font-size: 12px; color: #5b6b74; margin-top: 4px; overflow-wrap: anywhere; }
-.actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.actions { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; white-space: nowrap; min-width: max-content; }
+.actions button { padding: 7px 10px; font: inherit; border: 1px solid #d9e2e6; border-radius: 6px; cursor: pointer; color: #0f3340; background: #fff; font-weight: 500; white-space: nowrap; }
+.actions button:hover { background: #f7f9fa; border-color: #b8d4e3; }
+.actions button:disabled { opacity: .5; cursor: not-allowed; }
 .actions a { color: #1e6178; }
 .viewLink { padding: 8px 14px; font: inherit; border: 1px solid #d9e2e6; border-radius: 6px; cursor: pointer; color: #0f3340; background: #fff; font-weight: 500; text-decoration: none; transition: background 0.12s ease, border-color 0.12s ease; display: inline-block; }
 .viewLink:hover { background: #f7f9fa; border-color: #b8d4e3; }

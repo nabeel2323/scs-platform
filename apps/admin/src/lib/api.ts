@@ -404,7 +404,7 @@ export interface KpiResponse {
     completionRate: number;
     cancellationRate: number;
   };
-  revenue: { totalMinor: number };
+  revenue: { byCurrency: Array<{ currency: string; totalMinor: number }> };
   conversion: {
     firstOrderRate: number;
     repeatOrderRate: number;
