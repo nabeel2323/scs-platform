@@ -310,12 +310,13 @@ function AuditContent() {
       )}
 
       {logs.length > 0 && (
-        <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, overflow: 'hidden' }}>
+        <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, overflowX: 'auto', background: '#fff' }}>
           {/* Table header */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '140px 100px 110px 120px 1fr 140px 40px',
+              gridTemplateColumns: '140px minmax(150px, 1fr) 110px 120px minmax(180px, 1.3fr) 110px 40px',
+              minWidth: 1100,
               padding: '8px 16px',
               background: '#f9fafb',
               borderBottom: '1px solid #e5e7eb',
@@ -346,7 +347,8 @@ function AuditContent() {
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: '140px 100px 110px 120px 1fr 140px 40px',
+                    gridTemplateColumns: '140px minmax(150px, 1fr) 110px 120px minmax(180px, 1.3fr) 110px 40px',
+              minWidth: 1100,
                     padding: '10px 16px',
                     borderBottom: '1px solid #f0f4f6',
                     fontSize: 13,

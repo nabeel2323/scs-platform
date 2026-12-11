@@ -439,3 +439,51 @@ describe('Phase 2 — K. Integration', () => {
     expect(Object.keys(result.entityBreakdown).length).toBe(12);
   });
 });
+
+
+describe('Category parent ordering', () => {
+  it('creates a parent before a child when the workbook lists the child first', async () => {
+    const inserted: Array<Record<string, unknown>> = [];
+    const tx = {
+      execute: vi.fn().mockResolvedValue(undefined),
+      insert: vi.fn(() => ({
+        values: vi.fn((values: Record<string, unknown>) => {
+          inserted.push(values);
+          return Promise.resolve();
+        }),
+      })),
+      update: vi.fn().mockReturnValue({
+        set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
+      }),
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([{ path: '/parent/' }]),
+          }),
+        }),
+      }),
+    };
+    const dbService = {
+      db: {
+        transaction: vi.fn(async (callback: (txArg: any) => Promise<unknown>) => callback(tx)),
+      },
+      currentActorContext: null,
+      withActorContext: async (_actor: unknown, operation: () => Promise<unknown>) => operation(),
+    } as any;
+    const executor = new ExcelExecutorService(dbService);
+    const plan = emptyPlan();
+    const refs = emptyRefs();
+    refs.categoryIds.set('child', 'pending:cat:child');
+    refs.categoryIds.set('parent', 'pending:cat:parent');
+    plan.categories = [
+      entry('categories', 'child', 'CREATE', { slug: 'child', name: 'Child', parentSlug: 'parent' }),
+      entry('categories', 'parent', 'CREATE', { slug: 'parent', name: 'Parent' }),
+    ];
+
+    const result = await executor.execute(plan, refs, importCaller);
+
+    expect(result.entityBreakdown['categories']!.created).toBe(2);
+    expect(inserted.map((row) => row['slug'])).toEqual(['parent', 'child']);
+    expect(inserted[1]!['parentId']).toBe(inserted[0]!['id']);
+  });
+});

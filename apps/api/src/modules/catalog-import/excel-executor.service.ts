@@ -358,7 +358,9 @@ export class ExcelExecutorService {
       actorRole: caller.role,
       activeOrgId: typeof caller.activeOrg === 'string' ? caller.activeOrg : null,
     }, async () => this.db.db.transaction(async (tx) => {
-      for (const entry of entries) {
+      const orderedEntries =
+        entityType === 'categories' ? this.orderCategoryEntries(entries) : entries;
+      for (const entry of orderedEntries) {
         if (entry.action === 'UNCHANGED') {
           batch.unchanged++;
           entityOutcomes.set(`${sType}:${entry.externalKey}`, 'COMMITTED');
@@ -413,6 +415,38 @@ export class ExcelExecutorService {
     }));
 
     return batch;
+  }
+
+  /**
+   * Keep category inserts parent-first even when a workbook lists children
+   * before their parents. Stable ordering preserves the original order among
+   * entries that are ready at the same time.
+   */
+  private orderCategoryEntries(entries: PlanEntry[]): PlanEntry[] {
+    const pending = new Map(entries.map((entry) => [entry.externalKey, entry]));
+    const completed = new Set<string>();
+    const ordered: PlanEntry[] = [];
+
+    while (pending.size > 0) {
+      let progressed = false;
+      for (const [slug, entry] of pending) {
+        const parentSlug =
+          typeof entry.data['parentSlug'] === 'string' ? (entry.data['parentSlug'] as string) : '';
+        if (parentSlug && pending.has(parentSlug) && !completed.has(parentSlug)) continue;
+        ordered.push(entry);
+        pending.delete(slug);
+        completed.add(slug);
+        progressed = true;
+      }
+      // Cycles are left in source order. upsertCategory will reject the first
+      // unresolved parent with a clear error instead of sending "pending:..."
+      // to PostgreSQL's UUID column.
+      if (!progressed) {
+        ordered.push(...pending.values());
+        break;
+      }
+    }
+    return ordered;
   }
 
   /**
@@ -680,7 +714,14 @@ export class ExcelExecutorService {
 
   private async upsertCategory(tx: any, entry: PlanEntry, refs: ResolvedReferences, realIds: Map<string, string>): Promise<string> {
     const d = entry.data as any;
-    const parentId = d.parentSlug ? (realIds.get(`pending:cat:${d.parentSlug}`) ?? refs.categoryIds.get(d.parentSlug as string)) : null;
+    const parentSlug = typeof d.parentSlug === 'string' ? d.parentSlug : '';
+    const parentReference = parentSlug ? refs.categoryIds.get(parentSlug) : undefined;
+    const parentId = parentReference?.startsWith('pending:')
+      ? realIds.get(parentReference)
+      : parentReference ?? null;
+    if (parentSlug && !parentId) {
+      throw new Error(`Parent category "${parentSlug}" could not be resolved before "${d.slug}"`);
+    }
 
     if (entry.action === 'UPDATE' && entry.existingId) {
       await tx.update(categories).set({
