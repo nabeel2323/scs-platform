@@ -42,6 +42,7 @@ export default function MerchantPromotionsPage() {
   const [stores, setStores] = useState<Store[]>([]);
   const [storeId, setStoreId] = useState('');
   const [promotions, setPromotions] = useState<Promotion[]>([]);
+  const [storeAccess, setStoreAccess] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
@@ -67,8 +68,9 @@ export default function MerchantPromotionsPage() {
   // Load stores
   useEffect(() => {
     fetchMyStores().then(data => {
-      setStores(data);
-      const active = pickStore(data, activeOrgId);
+      const scopedStores = activeOrgId ? data.filter((store) => store.orgId === activeOrgId) : data;
+      setStores(scopedStores);
+      const active = pickStore(scopedStores, activeOrgId);
       if (active) setStoreId(active.id);
     }).catch(err => setError(err.message || 'Failed to load stores'));
   }, [activeOrgId]);
@@ -80,7 +82,9 @@ export default function MerchantPromotionsPage() {
     try {
       const data = await fetchStorePromotions(storeId);
       setPromotions(data);
+      setStoreAccess(true);
     } catch (err: any) {
+      setStoreAccess(false);
       setError(err.message || 'Failed to load promotions');
     } finally {
       setLoading(false);
@@ -140,17 +144,18 @@ export default function MerchantPromotionsPage() {
 
   const filtered = filterType ? promotions.filter(p => p.promoType === filterType) : promotions;
   const activeStore = stores.find(s => s.id === storeId);
+  const canManagePromotions = storeAccess && user?.perms?.includes('merchant:promotions:write') === true;
 
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto' }}>
       <PageHeader
         title="Promotions"
         subtitle={activeStore ? `Manage discount promotions for ${activeStore.displayName}` : 'Manage promotions'}
-        trailing={
+        trailing={canManagePromotions ? (
           <Button onClick={() => setShowCreate(!showCreate)}>
             {showCreate ? 'Cancel' : '+ New Promotion'}
           </Button>
-        }
+        ) : undefined}
       />
       <div style={{ padding: '20px 24px 48px' }}>
 
@@ -171,7 +176,7 @@ export default function MerchantPromotionsPage() {
         {error && <ErrorBanner message={error} />}
 
         {/* Create form */}
-        {showCreate && (
+        {showCreate && canManagePromotions && (
           <Card style={{ marginBottom: 20, padding: 20 }}>
             <h3 style={{ ...typeScale.h4, color: colors.brand[700], marginBottom: 16 }}>Create Promotion</h3>
             {createError && <ErrorBanner message={createError} />}
@@ -242,7 +247,7 @@ export default function MerchantPromotionsPage() {
           <EmptyState
             title="No promotions"
             description={filterType ? `No ${filterType} promotions found.` : 'Create your first promotion to offer discounts to buyers.'}
-            action={!filterType ? <Button onClick={() => setShowCreate(true)}>Create Promotion</Button> : undefined}
+            action={!filterType && canManagePromotions ? <Button onClick={() => setShowCreate(true)}>Create Promotion</Button> : undefined}
           />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
