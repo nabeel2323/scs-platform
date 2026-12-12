@@ -66,7 +66,7 @@ describe('active organization store resolution', () => {
     { id: 'store-a', orgId: 'org-a' },
     { id: 'store-b', orgId: 'org-b' },
     { id: 'store-a2', orgId: 'org-a' },
-  ] as Store[];
+  ] as unknown as Store[];
 
   it('selects only a store belonging to the active organization', () => {
     expect(pickStore(stores, 'org-b')?.id).toBe('store-b');
