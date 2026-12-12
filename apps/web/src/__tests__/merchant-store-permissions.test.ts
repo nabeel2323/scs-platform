@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { Store } from '../lib/api';
+import { pickStore } from '../lib/merchant-store';
 import {
   canManageStoreMembers,
   canModifyStoreMember,
@@ -55,5 +57,26 @@ describe('store member management affordances', () => {
   it('honors the same platform bypass roles as the API', () => {
     expect(canManageStoreMembers({ id: 'platform', role: 'ADMIN', perms: ['merchant:stores:write'] }, members)).toBe(true);
     expect(canManageStoreMembers({ id: 'platform', role: 'FINANCE', perms: ['merchant:products:write'] }, members)).toBe(false);
+  });
+});
+
+
+describe('active organization store resolution', () => {
+  const stores = [
+    { id: 'store-a', orgId: 'org-a' },
+    { id: 'store-b', orgId: 'org-b' },
+    { id: 'store-a2', orgId: 'org-a' },
+  ] as Store[];
+
+  it('selects only a store belonging to the active organization', () => {
+    expect(pickStore(stores, 'org-b')?.id).toBe('store-b');
+  });
+
+  it('never falls back to another organization when the active organization has no stores', () => {
+    expect(pickStore(stores, 'org-missing')).toBeUndefined();
+  });
+
+  it('preserves the default behavior when no active organization is supplied', () => {
+    expect(pickStore(stores)?.id).toBe('store-a');
   });
 });
