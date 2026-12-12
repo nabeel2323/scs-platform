@@ -13,7 +13,7 @@ import { type StudioState } from '../../../../hooks/useProductStudio';
 interface StepIdentityProps {
   state: StudioState;
   setState: React.Dispatch<React.SetStateAction<StudioState>>;
-  stores: Array<{ id: string; displayName: string }>;
+  stores: Array<{ id: string; displayName: string; currency?: string }>;
   categories: Category[];
   brands: Brand[];
   productTypes: ProductTypeSummary[];
@@ -111,7 +111,14 @@ export default function StepIdentity({
       <Field label="Store *">
         <select
           value={state.storeId}
-          onChange={(e) => setState((prev) => ({ ...prev, storeId: e.target.value }))}
+          onChange={(e) => {
+            const selectedStore = stores.find((store) => store.id === e.target.value);
+            setState((prev) => ({
+              ...prev,
+              storeId: e.target.value,
+              currency: selectedStore?.currency || prev.currency,
+            }));
+          }}
           disabled={editMode}
         >
           <option value="">Select store…</option>

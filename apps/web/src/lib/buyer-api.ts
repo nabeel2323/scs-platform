@@ -1384,8 +1384,13 @@ export async function presignMedia(productId: string, input: {
   return res.json();
 }
 
-export async function fetchStoreCategories(storeId: string): Promise<Category[]> {
-  const res = await authFetch(`${API_URL}/v1/categories?storeId=${encodeURIComponent(storeId)}`);
+export async function fetchStoreCategories(_storeId: string): Promise<Category[]> {
+  // Merchant catalog uses the centrally managed platform taxonomy. Passing
+  // storeId here filters the API to store-owned categories (store_id = storeId)
+  // and hides platform categories (store_id IS NULL) from Product Studio.
+  // Keep the existing function signature for callers that resolve a store,
+  // but request the complete platform tree instead.
+  const res = await authFetch(`${API_URL}/v1/categories?all=true`);
   if (!res.ok) throw await ApiError.from(res, `Categories failed (${res.status})`);
   return res.json();
 }

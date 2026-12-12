@@ -119,7 +119,7 @@ const INITIAL: StudioState = {
 export function useProductStudio() {
   const [step, setStep] = useState<Step>('identity');
   const [state, setState] = useState<StudioState>(INITIAL);
-  const [stores, setStores] = useState<Array<{ id: string; displayName: string }>>([]);
+  const [stores, setStores] = useState<Array<{ id: string; displayName: string; currency?: string }>>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [error, setError] = useState('');
@@ -177,11 +177,15 @@ export function useProductStudio() {
           fetchCategories(),
           fetchBrandsAdmin(),
         ]);
-        setStores(myStores as Array<{ id: string; displayName: string }>);
+        setStores(myStores);
         setCategories(cats);
         setBrands(brs);
         if (myStores.length > 0) {
-          setState((prev) => ({ ...prev, storeId: (myStores[0] as any).id }));
+          setState((prev) => ({
+            ...prev,
+            storeId: myStores[0]!.id,
+            currency: myStores[0]!.currency || prev.currency,
+          }));
         }
       } catch {
         /* auth redirect handles */
