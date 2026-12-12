@@ -7,6 +7,7 @@ import {
 } from '../../../lib/buyer-api';
 import { fetchMyStores, Store } from '../../../lib/api';
 import { pickStore } from '../../../lib/merchant-store';
+import { useAuth } from '../../../components/AuthProvider';
 import { LoadingSpinner, ErrorBanner, EmptyState, formatMinor } from '../../../components/Shared';
 import { PageHeader, Card, Button, colors, typeScale, radii, shadows } from '@scs/ui-kit';
 
@@ -36,6 +37,8 @@ function isActiveNow(p: Promotion): boolean {
 }
 
 export default function MerchantPromotionsPage() {
+  const { user } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const [stores, setStores] = useState<Store[]>([]);
   const [storeId, setStoreId] = useState('');
   const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -65,10 +68,10 @@ export default function MerchantPromotionsPage() {
   useEffect(() => {
     fetchMyStores().then(data => {
       setStores(data);
-      const active = pickStore(data);
+      const active = pickStore(data, activeOrgId);
       if (active) setStoreId(active.id);
     }).catch(err => setError(err.message || 'Failed to load stores'));
-  }, []);
+  }, [activeOrgId]);
 
   const loadPromotions = useCallback(async () => {
     if (!storeId) return;
