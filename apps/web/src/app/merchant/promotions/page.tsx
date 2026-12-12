@@ -78,6 +78,7 @@ export default function MerchantPromotionsPage() {
   const loadPromotions = useCallback(async () => {
     if (!storeId) return;
     setLoading(true);
+    setStoreAccess(false);
     setError('');
     try {
       const data = await fetchStorePromotions(storeId);
@@ -295,7 +296,7 @@ export default function MerchantPromotionsPage() {
                         {new Date(p.startsAt).toLocaleDateString()} — {new Date(p.endsAt).toLocaleDateString()}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    {canManagePromotions && <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                       <button
                         onClick={() => handleToggleActive(p)}
                         style={{
@@ -308,7 +309,7 @@ export default function MerchantPromotionsPage() {
                       >
                         {p.isActive ? 'Deactivate' : 'Activate'}
                       </button>
-                    </div>
+                    </div>}
                   </div>
                 </Card>
               );
