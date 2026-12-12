@@ -187,13 +187,13 @@ export default function ProductStudioPage() {
           <button
             type="button"
             onClick={goPrev}
-            disabled={stepIndex === 0 || saving || Boolean(success)}
+            disabled={stepIndex === 0 || saving}
             style={{
               padding: '10px 20px',
               borderRadius: 6,
               border: '1px solid #d9e2e6',
-              cursor: stepIndex === 0 || saving || Boolean(success) ? 'not-allowed' : 'pointer',
-              opacity: stepIndex === 0 || saving || Boolean(success) ? 0.5 : 1,
+              cursor: stepIndex === 0 || saving ? 'not-allowed' : 'pointer',
+              opacity: stepIndex === 0 || saving ? 0.5 : 1,
               background: '#fff',
             }}
           >
@@ -236,7 +236,7 @@ export default function ProductStudioPage() {
                     goNext,
                   })
                 }
-                disabled={saving || Boolean(success)}
+                disabled={saving}
                 style={{
                   padding: '10px 20px',
                   borderRadius: 6,
