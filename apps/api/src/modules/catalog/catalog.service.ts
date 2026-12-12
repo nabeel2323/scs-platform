@@ -1164,7 +1164,7 @@ export class CatalogService {
         LEFT JOIN LATERAL (
           SELECT 1 AS price_exists FROM price_tiers pt
           JOIN price_lists pl ON pt.price_list_id = pl.id
-          WHERE pl.variant_id IN (SELECT id FROM product_variants WHERE product_id = mo.product_id)
+          WHERE pt.variant_id IN (SELECT id FROM product_variants WHERE product_id = mo.product_id)
           AND pt.unit_price_minor > 0
           LIMIT 1
         ) has_price ON true
