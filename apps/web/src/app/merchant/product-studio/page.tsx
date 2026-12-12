@@ -49,7 +49,7 @@ export default function ProductStudioPage() {
 
   const handleStepClick = (targetStep: Step) => {
     const targetIndex = STEPS.findIndex((item) => item.key === targetStep);
-    if (success || saving) return;
+    if (saving) return;
     if (targetIndex <= stepIndex) {
       setStep(targetStep);
       return;
@@ -96,7 +96,7 @@ export default function ProductStudioPage() {
         currentStep={step}
         onStepClick={handleStepClick}
         stepIndex={stepIndex}
-        disabled={saving || Boolean(success)}
+        disabled={saving}
       />
 
       {/* Step Content */}
@@ -207,7 +207,7 @@ export default function ProductStudioPage() {
                   const pid = await handleSaveProduct({ includeOffer: canWriteOffers, offerUnavailable: !canWriteOffers });
                   if (pid) router.push('/merchant/catalog');
                 }}
-                disabled={saving || Boolean(success)}
+                disabled={saving}
                 style={{
                   padding: '10px 24px',
                   borderRadius: 6,
