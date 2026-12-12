@@ -1,4 +1,4 @@
-import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
+import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
 /**
@@ -34,6 +34,7 @@ function sqlStateOf(exception: unknown): string | undefined {
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(AllExceptionsFilter.name);
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -89,6 +90,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
         type = `https://api.scsp.dev/errors/${family}/${status}`;
       }
     } else {
+      // Keep unexpected failures diagnosable without logging exception messages,
+      // SQL text, bound values, request headers, or request bodies.
+      const diagnostic = {
+        name: exception instanceof Error ? exception.name : typeof exception,
+        sqlState: sqlStateOf(exception),
+        method: request.method,
+        path: request.path,
+        stack: exception instanceof Error ? exception.stack?.split('\\n').slice(1).join('\\n') : undefined,
+      };
+      this.logger.error(JSON.stringify(diagnostic));
+
       // Not an HttpException: check whether the driver reported a client fault.
       const sqlState = sqlStateOf(exception);
       const mapped = sqlState ? PG_CLIENT_ERRORS[sqlState] : undefined;
