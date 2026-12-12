@@ -97,7 +97,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         sqlState: sqlStateOf(exception),
         method: request.method,
         path: request.path,
-        stack: exception instanceof Error ? exception.stack?.split('\\n').slice(1).join('\\n') : undefined,
+        stack: exception instanceof Error ? exception.stack?.split('\n').slice(1).join('\n') : undefined,
       };
       this.logger.error(JSON.stringify(diagnostic));
 
