@@ -85,12 +85,6 @@ export class AdminController {
     return this.adminService.getMerchantDetail(id);
   }
 
-  @Get('data-quality')
-  @RequirePermission('catalog:product-types:manage')
-  @UseInterceptors(TenantDatabaseContextInterceptor)
-  async getDataQualityMetrics() {
-    return this.adminService.getDataQualityMetrics();
-  }
 
   @Get('kpis')
   @RequirePermission('admin:kpis:read')
