@@ -75,7 +75,7 @@ export default function WarehousesPage() {
     try {
       const stores = await fetchMyStores();
       if (requestId !== storeRequestRef.current) return;
-      const selected = pickStore(stores);
+      const selected = pickStore(stores, activeOrgId);
       if (!selected) {
         setStore(null);
         setWarehouses([]);
