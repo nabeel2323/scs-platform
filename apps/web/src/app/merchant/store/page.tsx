@@ -112,7 +112,7 @@ export default function StoreProfilePage() {
       try {
         const stores = await fetchMyStores();
         if (requestId !== storeLoadRequestRef.current) return;
-        const first = pickStore(stores);
+        const first = pickStore(stores, activeOrgId);
         if (!first) {
           setNoStore(true);
           return;

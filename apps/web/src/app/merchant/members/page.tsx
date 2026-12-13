@@ -26,6 +26,7 @@ const ROLE_COLORS: Record<string, string> = {
 
 export default function StoreMembersPage() {
   const { user } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const [storeId, setStoreId] = useState('');
   const [storeName, setStoreName] = useState('');
   const [noStore, setNoStore] = useState(false);
@@ -63,7 +64,7 @@ export default function StoreMembersPage() {
     (async () => {
       try {
         const stores = await fetchMyStores();
-        const s = pickStore(stores);
+        const s = pickStore(stores, activeOrgId);
         if (!s) { setNoStore(true); setLoading(false); return; }
         setStoreId(s.id);
         setStoreName(s.displayName);
@@ -74,7 +75,7 @@ export default function StoreMembersPage() {
         setLoading(false);
       }
     })();
-  }, [loadMembers]);
+  }, [loadMembers, activeOrgId]);
 
   const handleOpenAdd = async () => {
     setAddOpen(true);
