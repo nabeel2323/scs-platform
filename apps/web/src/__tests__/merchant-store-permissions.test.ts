@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Store } from '../lib/api';
-import { pickStore } from '../lib/merchant-store';
+import { filterStoresByAccess, pickStore } from '../lib/merchant-store';
 import {
   canManageStoreMembers,
   canModifyStoreMember,
@@ -78,5 +78,25 @@ describe('active organization store resolution', () => {
 
   it('preserves the default behavior when no active organization is supplied', () => {
     expect(pickStore(stores)?.id).toBe('store-a');
+  });
+});
+
+
+describe('page-specific store access filtering', () => {
+  const stores = [
+    { id: 'member-store', orgId: 'org-a' },
+    { id: 'non-member-store', orgId: 'org-a' },
+  ] as unknown as Store[];
+
+  it('keeps only stores whose page-specific read probe succeeds', async () => {
+    const accessible = await filterStoresByAccess(stores, async (store) => store.id === 'member-store');
+    expect(accessible.map((store) => store.id)).toEqual(['member-store']);
+  });
+
+  it('does not silently hide stores when the access probe fails unexpectedly', async () => {
+    await expect(filterStoresByAccess(stores, async (store) => {
+      if (store.id === 'non-member-store') throw new Error('network unavailable');
+      return true;
+    })).rejects.toThrow('network unavailable');
   });
 });
