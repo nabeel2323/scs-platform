@@ -133,6 +133,16 @@ export default function MerchantOrganizationPage() {
   const [storeCity, setStoreCity] = useState('');
   const [storeStreet, setStoreStreet] = useState('');
   const [storeZip, setStoreZip] = useState('');
+  const [storeTimezone, setStoreTimezone] = useState('');
+  const [storeLogoUrl, setStoreLogoUrl] = useState('');
+  const [storeCoverUrl, setStoreCoverUrl] = useState('');
+  const [storeRegion, setStoreRegion] = useState('');
+  const [storeDistrict, setStoreDistrict] = useState('');
+  const [storeBuilding, setStoreBuilding] = useState('');
+  const [storeAddressLine2, setStoreAddressLine2] = useState('');
+  const [storeContactPhone, setStoreContactPhone] = useState('');
+  const [storeContactEmail, setStoreContactEmail] = useState('');
+  const [storeWebsite, setStoreWebsite] = useState('');
 
   // Warehouse summary
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -224,6 +234,16 @@ export default function MerchantOrganizationPage() {
     setStoreCity(String(addr['city'] ?? ''));
     setStoreStreet(String(addr['street'] ?? ''));
     setStoreZip(String(addr['zip'] ?? ''));
+    setStoreTimezone(s.timezone || '');
+    setStoreLogoUrl(s.logoUrl || '');
+    setStoreCoverUrl(s.coverUrl || '');
+    setStoreRegion(String(addr['region'] ?? addr['state'] ?? ''));
+    setStoreDistrict(String(addr['district'] ?? ''));
+    setStoreBuilding(String(addr['building'] ?? ''));
+    setStoreAddressLine2(String(addr['addressLine2'] ?? ''));
+    setStoreContactPhone(String(addr['phone'] ?? ''));
+    setStoreContactEmail(String(addr['email'] ?? ''));
+    setStoreWebsite(String(addr['website'] ?? ''));
   }, []);
 
   const loadWarehouses = useCallback(async (storeId: string) => {
@@ -433,11 +453,27 @@ export default function MerchantOrganizationPage() {
       else delete address['street'];
       if (storeZip.trim()) address['zip'] = storeZip.trim();
       else delete address['zip'];
+      const additionalAddressFields: Record<string, string> = {
+        region: storeRegion,
+        district: storeDistrict,
+        building: storeBuilding,
+        addressLine2: storeAddressLine2,
+        phone: storeContactPhone,
+        email: storeContactEmail,
+        website: storeWebsite,
+      };
+      for (const [key, value] of Object.entries(additionalAddressFields)) {
+        if (value.trim()) address[key] = value.trim();
+        else delete address[key];
+      }
       const updated = await updateStore(activeStore.id, {
         displayName: storeDisplayName.trim(),
         description: storeDescription.trim() || undefined,
         currency: storeCurrency,
         locale: storeLocale,
+        timezone: storeTimezone.trim(),
+        logoUrl: storeLogoUrl.trim(),
+        coverUrl: storeCoverUrl.trim(),
         address: Object.keys(address).length > 0 ? address : undefined,
       });
       populateStore(updated);
@@ -1255,6 +1291,38 @@ export default function MerchantOrganizationPage() {
                     placeholder="ZIP code"
                     aria-label="ZIP code"
                   />
+                </label>
+              </div>
+              <div style={{ ...grid, marginTop: 12 }}>
+                <label style={label}>Timezone
+                  <input type="text" value={storeTimezone} onChange={(e) => setStoreTimezone(e.target.value)} style={input} disabled={!canEditStore} placeholder="e.g. Asia/Riyadh" aria-label="Store timezone" />
+                </label>
+                <label style={label}>Region / State
+                  <input type="text" value={storeRegion} onChange={(e) => setStoreRegion(e.target.value)} style={input} disabled={!canEditStore} aria-label="Region or state" />
+                </label>
+                <label style={label}>District
+                  <input type="text" value={storeDistrict} onChange={(e) => setStoreDistrict(e.target.value)} style={input} disabled={!canEditStore} aria-label="District" />
+                </label>
+                <label style={label}>Building
+                  <input type="text" value={storeBuilding} onChange={(e) => setStoreBuilding(e.target.value)} style={input} disabled={!canEditStore} aria-label="Building" />
+                </label>
+                <label style={label}>Address line 2
+                  <input type="text" value={storeAddressLine2} onChange={(e) => setStoreAddressLine2(e.target.value)} style={input} disabled={!canEditStore} aria-label="Address line 2" />
+                </label>
+                <label style={label}>Contact phone
+                  <input type="tel" value={storeContactPhone} onChange={(e) => setStoreContactPhone(e.target.value)} style={input} disabled={!canEditStore} aria-label="Store contact phone" />
+                </label>
+                <label style={label}>Contact email
+                  <input type="email" value={storeContactEmail} onChange={(e) => setStoreContactEmail(e.target.value)} style={input} disabled={!canEditStore} aria-label="Store contact email" />
+                </label>
+                <label style={label}>Website
+                  <input type="url" value={storeWebsite} onChange={(e) => setStoreWebsite(e.target.value)} style={input} disabled={!canEditStore} aria-label="Store website" />
+                </label>
+                <label style={label}>Logo URL
+                  <input type="url" value={storeLogoUrl} onChange={(e) => setStoreLogoUrl(e.target.value)} style={input} disabled={!canEditStore} aria-label="Store logo URL" />
+                </label>
+                <label style={label}>Cover image URL
+                  <input type="url" value={storeCoverUrl} onChange={(e) => setStoreCoverUrl(e.target.value)} style={input} disabled={!canEditStore} aria-label="Store cover image URL" />
                 </label>
               </div>
               {canEditStore && (
