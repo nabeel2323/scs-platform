@@ -6,7 +6,7 @@ import {
   Promotion, CreatePromotionInput,
 } from '../../../lib/buyer-api';
 import { fetchMyStores, Store } from '../../../lib/api';
-import { pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, pickStore } from '../../../lib/merchant-store';
 import { useAuth } from '../../../components/AuthProvider';
 import { LoadingSpinner, ErrorBanner, EmptyState, formatMinor } from '../../../components/Shared';
 import { PageHeader, Card, Button, colors, typeScale, radii, shadows } from '@scs/ui-kit';
@@ -65,14 +65,53 @@ export default function MerchantPromotionsPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
-  // Load stores
+  // Load only stores where the current user has active store membership.
+  // The organization store list is intentionally broader than store membership;
+  // Promotions API reads enforce membership, so probe that exact read surface
+  // before exposing a store in this page's selector.
   useEffect(() => {
-    fetchMyStores().then(data => {
-      const scopedStores = activeOrgId ? data.filter((store) => store.orgId === activeOrgId) : data;
-      setStores(scopedStores);
-      const active = pickStore(scopedStores, activeOrgId);
-      if (active) setStoreId(active.id);
-    }).catch(err => setError(err.message || 'Failed to load stores'));
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+
+    (async () => {
+      try {
+        const data = await fetchMyStores();
+        const scopedStores = activeOrgId
+          ? data.filter((store) => store.orgId === activeOrgId)
+          : data;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
+          try {
+            await fetchStorePromotions(store.id);
+            return true;
+          } catch (err: any) {
+            // A store without active membership is not a valid choice here.
+            // Do not hide stores on network/server failures; surface those instead.
+            if (err?.status === 403 || err?.status === 404) return false;
+            throw err;
+          }
+        });
+
+        if (cancelled) return;
+        setStores(accessibleStores);
+        const active = pickStore(accessibleStores, activeOrgId);
+        if (active) {
+          setStoreId(active.id);
+        } else {
+          setStoreId('');
+          setPromotions([]);
+          setStoreAccess(false);
+          setLoading(false);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(err.message || 'Failed to load stores');
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => { cancelled = true; };
   }, [activeOrgId]);
 
   const loadPromotions = useCallback(async () => {
@@ -244,7 +283,12 @@ export default function MerchantPromotionsPage() {
         </div>
 
         {/* List */}
-        {loading ? <LoadingSpinner /> : filtered.length === 0 ? (
+        {loading ? <LoadingSpinner /> : stores.length === 0 ? (
+          <EmptyState
+            title="No accessible stores"
+            description="You need active membership in a store to view and manage its promotions."
+          />
+        ) : filtered.length === 0 ? (
           <EmptyState
             title="No promotions"
             description={filterType ? `No ${filterType} promotions found.` : 'Create your first promotion to offer discounts to buyers.'}
