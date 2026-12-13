@@ -44,3 +44,19 @@ export function pickStore(stores: Store[], activeOrgId?: string | null): Store |
   }
   return scopedStores[0];
 }
+
+
+/**
+ * Keep only stores for which the caller can use a page-specific API surface.
+ * The caller owns the authorization probe and should return false only for
+ * expected access-denied/not-found responses; transient failures must reject.
+ */
+export async function filterStoresByAccess<T extends { id: string }>(
+  stores: T[],
+  canAccess: (store: T) => Promise<boolean>,
+): Promise<T[]> {
+  const results = await Promise.all(
+    stores.map(async (store) => ({ store, accessible: await canAccess(store) })),
+  );
+  return results.filter((result) => result.accessible).map((result) => result.store);
+}
