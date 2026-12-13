@@ -30,6 +30,7 @@ export default function WarehousesPage() {
   const [storeError, setStoreError] = useState('');
   const [noStore, setNoStore] = useState(false);
   const [warehousesLoading, setWarehousesLoading] = useState(false);
+  const [storeAccess, setStoreAccess] = useState(false);
   const [warehousesError, setWarehousesError] = useState('');
   const [error, setError] = useState('');
   const storeRequestRef = useRef(0);
@@ -47,7 +48,7 @@ export default function WarehousesPage() {
   const [managerPhone, setManagerPhone] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const canEdit = user?.perms?.includes('merchant:stores:write') === true;
+  const canEdit = user?.perms?.includes('merchant:stores:write') === true && storeAccess;
 
   const loadWarehouses = useCallback(async (storeId: string) => {
     const requestId = ++warehouseRequestRef.current;
@@ -55,9 +56,13 @@ export default function WarehousesPage() {
     setWarehousesError('');
     try {
       const result = await fetchWarehouses(storeId);
-      if (requestId === warehouseRequestRef.current) setWarehouses(result);
+      if (requestId === warehouseRequestRef.current) {
+        setWarehouses(result);
+        setStoreAccess(true);
+      }
     } catch (err: unknown) {
       if (requestId === warehouseRequestRef.current) {
+        setStoreAccess(false);
         setWarehousesError(err instanceof Error ? err.message : 'Failed to load warehouses');
       }
     } finally {
@@ -72,10 +77,11 @@ export default function WarehousesPage() {
     setNoStore(false);
     setStore(null);
     setWarehouses([]);
+    setStoreAccess(false);
     try {
       const stores = await fetchMyStores();
       if (requestId !== storeRequestRef.current) return;
-      const selected = pickStore(stores);
+      const selected = pickStore(stores, activeOrgId);
       if (!selected) {
         setStore(null);
         setWarehouses([]);

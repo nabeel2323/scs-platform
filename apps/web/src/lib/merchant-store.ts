@@ -25,15 +25,22 @@ export function rememberStoreId(storeId: string): void {
  * The store a merchant page should operate on: the remembered one when it still
  * belongs to the caller's active organization, otherwise the newest store.
  */
-export function pickStore(stores: Store[]): Store | undefined {
+export function pickStore(stores: Store[], activeOrgId?: string | null): Store | undefined {
+  // A platform operator may receive stores across multiple organizations.
+  // Never let a browser-wide remembered store escape the active tenant.
+  const scopedStores = activeOrgId
+    ? stores.filter((store) => store.orgId === activeOrgId)
+    : stores;
+  if (activeOrgId && scopedStores.length === 0) return undefined;
+
   if (typeof window !== 'undefined') {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      const remembered = saved ? stores.find((s) => s.id === saved) : undefined;
+      const remembered = saved ? scopedStores.find((store) => store.id === saved) : undefined;
       if (remembered) return remembered;
     } catch {
       /* fall through to the default below */
     }
   }
-  return stores[0];
+  return scopedStores[0];
 }

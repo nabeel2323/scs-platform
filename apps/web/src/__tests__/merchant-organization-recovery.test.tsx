@@ -253,6 +253,63 @@ describe('merchant organization auxiliary read recovery', () => {
     expect(payload.address).toHaveProperty('country', 'SA');
   });
 
+
+  it('round-trips the complete embedded store profile and preserves unrelated address metadata', async () => {
+    const store = {
+      id: 'store-1',
+      orgId: 'org-1',
+      displayName: 'Example Store',
+      description: 'Store description',
+      currency: 'SYP',
+      locale: 'ar',
+      timezone: 'Asia/Damascus',
+      logoUrl: 'https://example.test/logo.png',
+      coverUrl: 'https://example.test/cover.png',
+      address: {
+        country: 'SY', city: 'Damascus', street: 'Old Street', zip: '12345',
+        region: 'Damascus Governorate', district: 'Old City', building: '12',
+        addressLine2: 'Floor 2', phone: '+963111111111',
+        email: 'store@example.test', website: 'https://store.example.test',
+        legacyMetadata: 'keep-me',
+      },
+    };
+    api.fetchMyStores.mockResolvedValue([{ id: store.id }]);
+    api.fetchStore.mockResolvedValue(store);
+    api.fetchWarehouses.mockResolvedValue([]);
+    api.updateStore.mockImplementation(async (_id, payload) => ({ ...store, ...payload }));
+
+    render(<MerchantOrganizationPage />);
+
+    expect((await screen.findByLabelText('Store timezone') as HTMLInputElement).value).toBe('Asia/Damascus');
+    expect((screen.getByLabelText('Store logo URL') as HTMLInputElement).value).toBe(store.logoUrl);
+    expect((screen.getByLabelText('Store cover image URL') as HTMLInputElement).value).toBe(store.coverUrl);
+    fireEvent.change(screen.getByLabelText('Region or state'), { target: { value: 'Aleppo' } });
+    fireEvent.change(screen.getByLabelText('District'), { target: { value: 'New District' } });
+    fireEvent.change(screen.getByLabelText('Building'), { target: { value: '24' } });
+    fireEvent.change(screen.getByLabelText('Address line 2'), { target: { value: 'Suite 4' } });
+    fireEvent.change(screen.getByLabelText('Store contact phone'), { target: { value: '+963222222222' } });
+    fireEvent.change(screen.getByLabelText('Store contact email'), { target: { value: 'new@example.test' } });
+    fireEvent.change(screen.getByLabelText('Store website'), { target: { value: 'https://new.example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Store Info' }));
+
+    await screen.findByText('Store information updated successfully');
+    const payload = api.updateStore.mock.calls[0]?.[1] as {
+      timezone: string; logoUrl: string; coverUrl: string; address: Record<string, unknown>;
+    } | undefined;
+    if (!payload) throw new Error('Expected the store update payload');
+    expect(payload).toMatchObject({
+      timezone: 'Asia/Damascus',
+      logoUrl: store.logoUrl,
+      coverUrl: store.coverUrl,
+    });
+    expect(payload.address).toMatchObject({
+      country: 'SY', region: 'Aleppo', district: 'New District', building: '24',
+      addressLine2: 'Suite 4', phone: '+963222222222',
+      email: 'new@example.test', website: 'https://new.example.test',
+      legacyMetadata: 'keep-me',
+    });
+  });
+
   it('shows country and business type in merchant update-request history', async () => {
     api.fetchOrganization.mockResolvedValue({
       ...organization,
