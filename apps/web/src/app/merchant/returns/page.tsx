@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { fetchMerchantReturns, ReturnRequest } from '../../../lib/buyer-api';
 import { fetchMyStores, Store } from '../../../lib/api';
-import { filterStoresByAccess, pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import { useAuth } from '../../../components/AuthProvider';
 import { formatDate, LoadingSpinner, EmptyState, ErrorBanner } from '../../../components/Shared';
 import { PageHeader, colors, radii } from '@scs/ui-kit';
@@ -69,7 +69,7 @@ export default function MerchantReturnsPage() {
             await fetchMerchantReturns(store.id);
             return true;
           } catch (err: any) {
-            if (err?.status === 403 || err?.status === 404) return false;
+            if (isStoreAccessDenied(err)) return false;
             throw err;
           }
         });
