@@ -178,7 +178,7 @@ export default function MerchantOffersPage() {
     } finally {
       setStoreLoading(false);
     }
-  }, []);
+  }, [activeOrgId]);
 
   useEffect(() => {
     if (authLoading || !user) return;
