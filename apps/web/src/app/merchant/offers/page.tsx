@@ -16,7 +16,7 @@ import {
   OfferTrendPoint,
 } from '../../../lib/buyer-api';
 import { fetchMyStores, Store } from '../../../lib/api';
-import { filterStoresByAccess, pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import { LoadingSpinner, ErrorBanner, EmptyState, formatMinor } from '../../../components/Shared';
 import { PageHeader, colors, typeScale, radii } from '@scs/ui-kit';
 import { CURRENCY_OPTIONS } from '../../../lib/reference-data';
@@ -158,7 +158,7 @@ export default function MerchantOffersPage() {
           await fetchMerchantOffers(store.id);
           return true;
         } catch (err: any) {
-          if (err?.status === 403 || err?.status === 404) return false;
+          if (isStoreAccessDenied(err)) return false;
           throw err;
         }
       });
