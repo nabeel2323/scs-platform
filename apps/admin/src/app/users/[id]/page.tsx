@@ -225,7 +225,7 @@ function UserDetailContent({ id }: { id: string }) {
             )}
             {editingProfile && canWriteUsers ? (
               <form
-                className={styles.shell}
+                className={styles['shell']}
                 onSubmit={async (event) => {
                   event.preventDefault();
                   if (!canWriteUsers || profileSaving) return;
