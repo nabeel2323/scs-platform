@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { fetchMyStores, Store } from '../../../lib/api';
-import { pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, pickStore } from '../../../lib/merchant-store';
 import {
   fetchShippingMethods, createShippingMethod, updateShippingMethod,
   deactivateShippingMethod, fetchDeliveryZones, createDeliveryZone,
@@ -59,14 +59,26 @@ export default function MerchantShippingPage() {
 
   useEffect(() => {
     fetchMyStores()
-      .then((ss) => {
-        setStores(ss);
-        const picked = pickStore(ss, activeOrgId);
+      .then(async (result) => {
+        const scopedStores = activeOrgId
+          ? result.filter((store) => store.orgId === activeOrgId)
+          : result;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
+          try {
+            await fetchShippingMethods(store.id);
+            return true;
+          } catch (err: any) {
+            if (err?.status === 403 || err?.status === 404) return false;
+            throw err;
+          }
+        });
+        setStores(accessibleStores);
+        const picked = pickStore(accessibleStores, activeOrgId);
         if (picked) setStoreId(picked.id);
       })
       .catch(() => setError('Failed to load stores'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [activeOrgId]);
 
   const loadMethods = useCallback(async () => {
     if (!storeId) return;
