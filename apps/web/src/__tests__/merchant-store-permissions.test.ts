@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Store } from '../lib/api';
-import { filterStoresByAccess, pickStore } from '../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../lib/merchant-store';
 import {
   canManageStoreMembers,
   canModifyStoreMember,
@@ -98,5 +98,19 @@ describe('page-specific store access filtering', () => {
       if (store.id === 'non-member-store') throw new Error('network unavailable');
       return true;
     })).rejects.toThrow('network unavailable');
+  });
+});
+
+
+describe('store access error classification', () => {
+  it('treats forbidden and missing store responses as inaccessible', () => {
+    expect(isStoreAccessDenied({ status: 403 })).toBe(true);
+    expect(isStoreAccessDenied({ status: 404 })).toBe(true);
+  });
+
+  it('does not hide stores for server, network, or untyped errors', () => {
+    expect(isStoreAccessDenied({ status: 500 })).toBe(false);
+    expect(isStoreAccessDenied(new Error('network unavailable'))).toBe(false);
+    expect(isStoreAccessDenied(null)).toBe(false);
   });
 });

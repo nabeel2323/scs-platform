@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { fetchMerchantReturns, ReturnRequest } from '../../../lib/buyer-api';
 import { fetchMyStores, Store } from '../../../lib/api';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import { useAuth } from '../../../components/AuthProvider';
 import { formatDate, LoadingSpinner, EmptyState, ErrorBanner } from '../../../components/Shared';
 import { PageHeader, colors, radii } from '@scs/ui-kit';
@@ -40,6 +41,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function MerchantReturnsPage() {
   const { user, loading: authLoading } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const [stores, setStores] = useState<Store[]>([]);
   const [storesLoading, setStoresLoading] = useState(true);
   const [storesError, setStoresError] = useState('');
@@ -58,12 +60,25 @@ export default function MerchantReturnsPage() {
     setStoresLoading(true);
     setStoresError('');
     fetchMyStores()
-      .then((result) => {
+      .then(async (result) => {
+        const scopedStores = activeOrgId
+          ? result.filter((store) => store.orgId === activeOrgId)
+          : result;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
+          try {
+            await fetchMerchantReturns(store.id);
+            return true;
+          } catch (err: any) {
+            if (isStoreAccessDenied(err)) return false;
+            throw err;
+          }
+        });
         if (cancelled) return;
-        setStores(result);
-        setStoreId((current) =>
-          result.some((store) => store.id === current) ? current : (result[0]?.id ?? ''),
-        );
+        setStores(accessibleStores);
+        setStoreId((current) => {
+          if (accessibleStores.some((store) => store.id === current)) return current;
+          return (pickStore(accessibleStores, activeOrgId)?.id ?? '');
+        });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -75,7 +90,7 @@ export default function MerchantReturnsPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, reloadStores]);
+  }, [user, activeOrgId, reloadStores]);
 
   useEffect(() => {
     const version = ++requestVersion.current;
