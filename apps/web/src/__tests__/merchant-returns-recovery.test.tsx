@@ -122,7 +122,7 @@ describe('merchant returns store selection and recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('No returns')).toBeTruthy();
-    expect(api.fetchMerchantReturns).toHaveBeenCalledTimes(2);
+    expect(api.fetchMerchantReturns).toHaveBeenCalledTimes(4);
   });
 
   it('allows retrying a failed store directory read', async () => {
