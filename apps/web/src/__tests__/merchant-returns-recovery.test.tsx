@@ -24,6 +24,21 @@ vi.mock('../lib/api', () => ({
 vi.mock('../lib/buyer-api', () => ({
   fetchMerchantReturns: (...args: unknown[]) => api.fetchMerchantReturns(...args),
 }));
+vi.mock('../lib/merchant-store', () => ({
+  pickStore: (stores: Array<{ id: string }>) => stores[0] ?? null,
+  filterStoresByAccess: async (
+    stores: Array<{ id: string }>,
+    canAccess: (store: { id: string }) => Promise<boolean>,
+  ) => {
+    const results = await Promise.all(
+      stores.map(async (store) => ({ store, accessible: await canAccess(store) })),
+    );
+    return results.filter((result) => result.accessible).map((result) => result.store);
+  },
+  isStoreAccessDenied: (error: unknown) =>
+    !!error && typeof error === 'object' && 'status' in error &&
+    ((error as { status?: unknown }).status === 403 || (error as { status?: unknown }).status === 404),
+}));
 vi.mock('../components/Shared', () => ({
   formatDate: (value: string) => value,
   LoadingSpinner: () => <div>Loading</div>,
@@ -75,7 +90,7 @@ describe('merchant returns store selection and recovery', () => {
   afterEach(() => cleanup());
 
   it('loads the first available store without requiring a manually entered ID', async () => {
-    api.fetchMerchantReturns.mockResolvedValueOnce([returnRequest]);
+    api.fetchMerchantReturns.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([returnRequest]);
     render(<MerchantReturnsPage />);
 
     expect(await screen.findByText('DAMAGED — suborder-…')).toBeTruthy();
@@ -95,6 +110,8 @@ describe('merchant returns store selection and recovery', () => {
 
   it('shows a retry action instead of a false empty state after a failed read', async () => {
     api.fetchMerchantReturns
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
       .mockRejectedValueOnce(new Error('Returns unavailable'))
       .mockResolvedValueOnce([]);
 
@@ -105,7 +122,7 @@ describe('merchant returns store selection and recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('No returns')).toBeTruthy();
-    expect(api.fetchMerchantReturns).toHaveBeenCalledTimes(2);
+    expect(api.fetchMerchantReturns).toHaveBeenCalledTimes(4);
   });
 
   it('allows retrying a failed store directory read', async () => {

@@ -24,6 +24,18 @@ vi.mock('../lib/api', () => ({
 }));
 vi.mock('../lib/merchant-store', () => ({
   pickStore: (stores: Array<{ id: string }>) => stores[0] ?? null,
+  filterStoresByAccess: async (
+    stores: Array<{ id: string }>,
+    canAccess: (store: { id: string }) => Promise<boolean>,
+  ) => {
+    const results = await Promise.all(
+      stores.map(async (store) => ({ store, accessible: await canAccess(store) })),
+    );
+    return results.filter((result) => result.accessible).map((result) => result.store);
+  },
+  isStoreAccessDenied: (error: unknown) =>
+    !!error && typeof error === 'object' && 'status' in error &&
+    ((error as { status?: unknown }).status === 403 || (error as { status?: unknown }).status === 404),
 }));
 vi.mock('../lib/buyer-api', () =>
   Object.fromEntries(
@@ -113,7 +125,7 @@ describe('merchant offers read recovery', () => {
   });
 
   it('does not report zero sales when the analytics read fails', async () => {
-    api.fetchMerchantOffers.mockResolvedValueOnce([offer]);
+    api.fetchMerchantOffers.mockResolvedValueOnce([]).mockResolvedValueOnce([offer]);
     api.fetchMerchantOfferAnalytics.mockRejectedValueOnce(new Error('Offer analytics unavailable'));
 
     render(<MerchantOffersPage />);

@@ -18,6 +18,7 @@ import {
 } from '../../../lib/api';
 import { useRequirePerms } from '../../../hooks/useRequirePerms';
 import { UserMemberships, UserStatusActions } from '../../../components/EntityActions';
+import styles from '../../../components/management.module.css';
 import {
   AdminDetailHeader,
   AdminDetailTabs,
@@ -224,6 +225,7 @@ function UserDetailContent({ id }: { id: string }) {
             )}
             {editingProfile && canWriteUsers ? (
               <form
+                className={styles['shell']}
                 onSubmit={async (event) => {
                   event.preventDefault();
                   if (!canWriteUsers || profileSaving) return;
