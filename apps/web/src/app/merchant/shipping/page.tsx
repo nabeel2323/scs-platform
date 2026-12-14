@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { fetchMyStores } from '../../../lib/api';
-import { pickStore } from '../../../lib/merchant-store';
+import { fetchMyStores, Store } from '../../../lib/api';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import {
   fetchShippingMethods, createShippingMethod, updateShippingMethod,
   deactivateShippingMethod, fetchDeliveryZones, createDeliveryZone,
@@ -18,9 +18,10 @@ import {
 
 export default function MerchantShippingPage() {
   const { user } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const canManageShipping = user?.perms?.includes('merchant:shipping:write') ?? false;
   const [storeId, setStoreId] = useState('');
-  const [stores, setStores] = useState<any[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -58,14 +59,26 @@ export default function MerchantShippingPage() {
 
   useEffect(() => {
     fetchMyStores()
-      .then((ss) => {
-        setStores(ss);
-        const picked = pickStore(ss);
+      .then(async (result) => {
+        const scopedStores = activeOrgId
+          ? result.filter((store) => store.orgId === activeOrgId)
+          : result;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
+          try {
+            await fetchShippingMethods(store.id);
+            return true;
+          } catch (err: any) {
+            if (isStoreAccessDenied(err)) return false;
+            throw err;
+          }
+        });
+        setStores(accessibleStores);
+        const picked = pickStore(accessibleStores, activeOrgId);
         if (picked) setStoreId(picked.id);
       })
       .catch(() => setError('Failed to load stores'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [activeOrgId]);
 
   const loadMethods = useCallback(async () => {
     if (!storeId) return;
@@ -180,7 +193,7 @@ export default function MerchantShippingPage() {
 
         {stores.length > 1 && (
           <Select label="Store" value={storeId} onChange={e => setStoreId(e.target.value)}
-            options={stores.map((s: any) => ({ value: s.id, label: s.name || s.id.slice(0, 8) }))}
+            options={stores.map((store) => ({ value: store.id, label: store.displayName }))}
             style={{ marginBottom: 20 }} />
         )}
 
