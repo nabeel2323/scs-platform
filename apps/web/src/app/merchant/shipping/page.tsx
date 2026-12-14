@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { fetchMyStores, Store } from '../../../lib/api';
-import { filterStoresByAccess, pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import {
   fetchShippingMethods, createShippingMethod, updateShippingMethod,
   deactivateShippingMethod, fetchDeliveryZones, createDeliveryZone,
@@ -68,7 +68,7 @@ export default function MerchantShippingPage() {
             await fetchShippingMethods(store.id);
             return true;
           } catch (err: any) {
-            if (err?.status === 403 || err?.status === 404) return false;
+            if (isStoreAccessDenied(err)) return false;
             throw err;
           }
         });
