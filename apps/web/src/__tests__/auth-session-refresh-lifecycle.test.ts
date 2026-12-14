@@ -35,13 +35,15 @@ describe('web auth session refresh lifecycle', () => {
   });
 
   it('rotates before access-token expiry without requiring user activity', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(refreshResponse());
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(refreshResponse())
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const auth = await import('../lib/auth');
 
     await vi.advanceTimersByTimeAsync(FIFTEEN_MINUTES - REFRESH_EARLY);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/auth/refresh');
     expect(auth.getSession()).toMatchObject({
       accessToken: 'rotated-access',
@@ -52,7 +54,8 @@ describe('web auth session refresh lifecycle', () => {
   it('retries a transient refresh failure after the bounded retry delay', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response('{}', { status: 503 }))
-      .mockResolvedValueOnce(refreshResponse());
+      .mockResolvedValueOnce(refreshResponse())
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const auth = await import('../lib/auth');
 
@@ -62,7 +65,7 @@ describe('web auth session refresh lifecycle', () => {
 
     await vi.advanceTimersByTimeAsync(RETRY_DELAY);
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(auth.getSession()).toMatchObject({
       accessToken: 'rotated-access',
       refreshToken: 'rotated-refresh',
