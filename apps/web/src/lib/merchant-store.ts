@@ -60,3 +60,10 @@ export async function filterStoresByAccess<T extends { id: string }>(
   );
   return results.filter((result) => result.accessible).map((result) => result.store);
 }
+
+/** Expected authorization/not-found responses mean a store is not selectable on a page. */
+export function isStoreAccessDenied(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('status' in error)) return false;
+  const status = (error as { status?: unknown }).status;
+  return status === 403 || status === 404;
+}
