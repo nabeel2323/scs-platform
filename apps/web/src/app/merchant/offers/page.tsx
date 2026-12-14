@@ -16,7 +16,7 @@ import {
   OfferTrendPoint,
 } from '../../../lib/buyer-api';
 import { fetchMyStores, Store } from '../../../lib/api';
-import { pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, pickStore } from '../../../lib/merchant-store';
 import { LoadingSpinner, ErrorBanner, EmptyState, formatMinor } from '../../../components/Shared';
 import { PageHeader, colors, typeScale, radii } from '@scs/ui-kit';
 import { CURRENCY_OPTIONS } from '../../../lib/reference-data';
@@ -52,6 +52,7 @@ function StatusBadge({ status }: { status: string }) {
 export default function MerchantOffersPage() {
   const { user, loading: authLoading } = useAuth();
   const canWriteOffers = !!user?.perms?.includes('catalog:offers:write');
+  const activeOrgId = user?.activeOrgId ?? null;
   const [stores, setStores] = useState<Store[]>([]);
   const [storeId, setStoreId] = useState('');
   const [storeLoading, setStoreLoading] = useState(true);
@@ -146,9 +147,23 @@ export default function MerchantOffersPage() {
     setStoreLoading(true);
     setStoreError('');
     try {
-      const availableStores = await fetchMyStores();
+      const organizationStores = await fetchMyStores();
+      const scopedStores = activeOrgId
+        ? organizationStores.filter((store) => store.orgId === activeOrgId)
+        : organizationStores;
+      // The organization store list is broader than store membership. Probe the
+      // exact read endpoint used by this page before offering a store context.
+      const availableStores = await filterStoresByAccess(scopedStores, async (store) => {
+        try {
+          await fetchMerchantOffers(store.id);
+          return true;
+        } catch (err: any) {
+          if (err?.status === 403 || err?.status === 404) return false;
+          throw err;
+        }
+      });
       setStores(availableStores);
-      const picked = pickStore(availableStores);
+      const picked = pickStore(availableStores, activeOrgId);
       if (!picked) {
         setNoStore(true);
         setStoreId('');
