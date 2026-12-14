@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { fetchMyStores } from '../../../lib/api';
+import { fetchMyStores, Store } from '../../../lib/api';
 import { pickStore } from '../../../lib/merchant-store';
 import {
   fetchShippingMethods, createShippingMethod, updateShippingMethod,
@@ -18,9 +18,10 @@ import {
 
 export default function MerchantShippingPage() {
   const { user } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const canManageShipping = user?.perms?.includes('merchant:shipping:write') ?? false;
   const [storeId, setStoreId] = useState('');
-  const [stores, setStores] = useState<any[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -60,7 +61,7 @@ export default function MerchantShippingPage() {
     fetchMyStores()
       .then((ss) => {
         setStores(ss);
-        const picked = pickStore(ss);
+        const picked = pickStore(ss, activeOrgId);
         if (picked) setStoreId(picked.id);
       })
       .catch(() => setError('Failed to load stores'))
@@ -180,7 +181,7 @@ export default function MerchantShippingPage() {
 
         {stores.length > 1 && (
           <Select label="Store" value={storeId} onChange={e => setStoreId(e.target.value)}
-            options={stores.map((s: any) => ({ value: s.id, label: s.name || s.id.slice(0, 8) }))}
+            options={stores.map((store) => ({ value: store.id, label: store.displayName }))}
             style={{ marginBottom: 20 }} />
         )}
 
