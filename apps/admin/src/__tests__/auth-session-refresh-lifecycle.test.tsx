@@ -30,6 +30,7 @@ describe('admin auth session refresh lifecycle', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     localStorage.clear();
     vi.resetModules();
   });
@@ -130,6 +131,7 @@ describe('admin auth session refresh lifecycle', () => {
     vi.setSystemTime(Date.now() + FIFTEEN_MINUTES);
     focusListener?.(new Event('focus'));
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/auth/refresh');
     expect(auth.getSession()).toMatchObject({
       accessToken: 'rotated-access',
