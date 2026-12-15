@@ -68,4 +68,51 @@ describe('web auth session refresh lifecycle', () => {
       refreshToken: 'rotated-refresh',
     });
   });
+
+  it('serializes refresh-token rotation across tabs with Web Locks', async () => {
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        accessToken: 'initial-access',
+        refreshToken: 'initial-refresh',
+        expiresAt: Date.now() - 1,
+      }),
+    );
+
+    // Model two independently loaded tabs sharing the browser lock manager
+    // and localStorage. The second tab must re-read the winner's rotated token.
+    let lockTail = Promise.resolve();
+    const lockRequest = vi.fn(async (_name: string, callback: () => Promise<unknown>) => {
+      const previous = lockTail;
+      let release!: () => void;
+      lockTail = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await previous;
+      try {
+        return await callback();
+      } finally {
+        release();
+      }
+    });
+    vi.stubGlobal('navigator', { locks: { request: lockRequest } });
+
+    const fetchMock = vi.fn().mockResolvedValue(refreshResponse());
+    vi.stubGlobal('fetch', fetchMock);
+
+    const firstTab = await import('../lib/auth');
+    vi.resetModules();
+    const secondTab = await import('../lib/auth');
+
+    const [firstSession, secondSession] = await Promise.all([
+      firstTab.refreshSession(),
+      secondTab.refreshSession(),
+    ]);
+
+    expect(lockRequest).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(firstSession.refreshToken).toBe('rotated-refresh');
+    expect(secondSession.refreshToken).toBe('rotated-refresh');
+  });
+
 });
