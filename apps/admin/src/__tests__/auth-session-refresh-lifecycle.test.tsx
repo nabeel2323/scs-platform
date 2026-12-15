@@ -12,7 +12,7 @@ function refreshResponse() {
   );
 }
 
-describe('web auth session refresh lifecycle', () => {
+describe('admin auth session refresh lifecycle', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-14T12:00:00.000Z'));
@@ -30,6 +30,7 @@ describe('web auth session refresh lifecycle', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     localStorage.clear();
     vi.resetModules();
   });
@@ -113,6 +114,51 @@ describe('web auth session refresh lifecycle', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(firstSession.refreshToken).toBe('rotated-refresh');
     expect(secondSession.refreshToken).toBe('rotated-refresh');
+  });
+
+  it('refreshes when a throttled background tab regains focus after expiry', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(refreshResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    // Simulate a background tab whose proactive timer was throttled past expiry.
+    // Capture and invoke only this module instance's listener. Earlier tests
+    // reset modules but cannot unregister their anonymous window listeners.
+    const addEventListener = vi.spyOn(window, 'addEventListener');
+    const auth = await import('../lib/auth');
+    const focusListener = addEventListener.mock.calls
+      .find(([type]) => type === 'focus')?.[1] as EventListener | undefined;
+    expect(focusListener).toBeDefined();
+
+    vi.setSystemTime(Date.now() + FIFTEEN_MINUTES);
+    focusListener?.(new Event('focus'));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/auth/refresh');
+    expect(auth.getSession()).toMatchObject({
+      accessToken: 'rotated-access',
+      refreshToken: 'rotated-refresh',
+    });
+  });
+
+  it('adopts a session rotated by another tab through the storage event', async () => {
+    const auth = await import('../lib/auth');
+    const rotated = {
+      accessToken: 'other-tab-access',
+      refreshToken: 'other-tab-refresh',
+      expiresAt: Date.now() + FIFTEEN_MINUTES,
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(rotated));
+
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: SESSION_KEY,
+      newValue: JSON.stringify(rotated),
+      oldValue: JSON.stringify({
+        accessToken: 'initial-access',
+        refreshToken: 'initial-refresh',
+        expiresAt: Date.now() + FIFTEEN_MINUTES,
+      }),
+    }));
+
+    expect(auth.getSession()).toMatchObject(rotated);
   });
 
 });
