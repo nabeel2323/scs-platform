@@ -136,6 +136,9 @@ describe('web auth session refresh lifecycle', () => {
       value: 'visible',
     });
     focusListener?.(new Event('focus'));
+    // The listener intentionally does not await refreshSession; flush the
+    // async fetch/JSON/persistence chain before asserting the rotated session.
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/auth/refresh');
