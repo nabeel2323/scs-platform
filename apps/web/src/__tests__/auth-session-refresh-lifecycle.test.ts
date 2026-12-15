@@ -118,12 +118,17 @@ describe('web auth session refresh lifecycle', () => {
   it('refreshes when a throttled background tab regains focus after expiry', async () => {
     const fetchMock = vi.fn().mockResolvedValue(refreshResponse());
     vi.stubGlobal('fetch', fetchMock);
-    const auth = await import('../lib/auth');
-
     // Simulate a background tab whose proactive timer was throttled past expiry.
+    // Capture and invoke only this module instance's listener. Earlier tests
+    // reset modules but cannot unregister their anonymous window listeners.
+    const addEventListener = vi.spyOn(window, 'addEventListener');
+    const auth = await import('../lib/auth');
+    const focusListener = addEventListener.mock.calls
+      .find(([type]) => type === 'focus')?.[1] as EventListener | undefined;
+    expect(focusListener).toBeDefined();
+
     vi.setSystemTime(Date.now() + FIFTEEN_MINUTES);
-    window.dispatchEvent(new Event('focus'));
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    focusListener?.(new Event('focus'));
 
     expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/auth/refresh');
     expect(auth.getSession()).toMatchObject({
