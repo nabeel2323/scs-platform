@@ -129,6 +129,12 @@ describe('web auth session refresh lifecycle', () => {
     expect(focusListener).toBeDefined();
 
     vi.setSystemTime(Date.now() + FIFTEEN_MINUTES);
+    // jsdom defaults to a hidden document; focus refresh intentionally runs
+    // only when the tab is visible, so model the browser returning to foreground.
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
     focusListener?.(new Event('focus'));
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
