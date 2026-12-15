@@ -115,4 +115,43 @@ describe('web auth session refresh lifecycle', () => {
     expect(secondSession.refreshToken).toBe('rotated-refresh');
   });
 
+  it('refreshes when a throttled background tab regains focus after expiry', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(refreshResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    const auth = await import('../lib/auth');
+
+    // Simulate a background tab whose proactive timer was throttled past expiry.
+    vi.setSystemTime(Date.now() + FIFTEEN_MINUTES);
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/auth/refresh');
+    expect(auth.getSession()).toMatchObject({
+      accessToken: 'rotated-access',
+      refreshToken: 'rotated-refresh',
+    });
+  });
+
+  it('adopts a session rotated by another tab through the storage event', async () => {
+    const auth = await import('../lib/auth');
+    const rotated = {
+      accessToken: 'other-tab-access',
+      refreshToken: 'other-tab-refresh',
+      expiresAt: Date.now() + FIFTEEN_MINUTES,
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(rotated));
+
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: SESSION_KEY,
+      newValue: JSON.stringify(rotated),
+      oldValue: JSON.stringify({
+        accessToken: 'initial-access',
+        refreshToken: 'initial-refresh',
+        expiresAt: Date.now() + FIFTEEN_MINUTES,
+      }),
+    }));
+
+    expect(auth.getSession()).toMatchObject(rotated);
+  });
+
 });
