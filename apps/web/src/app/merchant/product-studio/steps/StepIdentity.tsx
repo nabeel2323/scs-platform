@@ -17,6 +17,8 @@ interface StepIdentityProps {
   categories: Category[];
   brands: Brand[];
   productTypes: ProductTypeSummary[];
+  productTypesLoading?: boolean;
+  productTypesError?: string;
   canonicalMatches: Product[];
   onSearchCanonical: (query: {
     gtin?: string;
@@ -41,6 +43,8 @@ export default function StepIdentity({
   categories,
   brands,
   productTypes,
+  productTypesLoading = false,
+  productTypesError = '',
   canonicalMatches,
   onSearchCanonical,
   canonicalSearchResults = [],
@@ -174,6 +178,17 @@ export default function StepIdentity({
                 </option>
               ))}
           </select>
+          {productTypesLoading ? (
+            <p style={{ fontSize: 11, color: '#5b6b74', margin: '6px 0 0' }}>Loading published product types…</p>
+          ) : productTypesError ? (
+            <p role="alert" style={{ fontSize: 11, color: '#991b1b', margin: '6px 0 0' }}>{productTypesError}</p>
+          ) : productTypes.filter((pt) => !state.categoryId || pt.categoryId === state.categoryId).length === 0 ? (
+            <p style={{ fontSize: 11, color: '#5b6b74', margin: '6px 0 0' }}>
+              {productTypes.length === 0
+                ? 'No published product types are available yet. A platform administrator must publish a product type before it can be used here.'
+                : 'No published product types are available for this category.'}
+            </p>
+          ) : null}
         </Field>
       </div>
 
