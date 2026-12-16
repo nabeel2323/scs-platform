@@ -16,7 +16,7 @@ import {
   ProductVariant,
 } from '../../../lib/buyer-api';
 import { fetchMyStores } from '../../../lib/api';
-import { pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import { LoadingSpinner, ErrorBanner, EmptyState } from '../../../components/Shared';
 import { PageHeader } from '@scs/ui-kit';
 import { TierLadder } from '../../../components/QuantityStepper';
@@ -108,7 +108,19 @@ export default function MerchantPricingPage() {
     (async () => {
       try {
         const stores = await fetchMyStores();
-        const s = pickStore(stores, activeOrgId);
+        const scopedStores = activeOrgId
+          ? stores.filter((store) => store.orgId === activeOrgId)
+          : stores;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
+          try {
+            await fetchStorePriceLists(store.id);
+            return true;
+          } catch (err: any) {
+            if (isStoreAccessDenied(err)) return false;
+            throw err;
+          }
+        });
+        const s = pickStore(accessibleStores, activeOrgId);
         if (!s) {
           setNoStore(true);
           setLoading(false);
