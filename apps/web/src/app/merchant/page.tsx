@@ -118,8 +118,9 @@ export default function MerchantDashboardPage() {
         ]);
         if (requestId !== loadRequestRef.current) return;
         setProfile(p);
-        setStores(s);
-        setActiveId(pickStore(s)?.id || '');
+        const scopedStores = activeOrgId ? s.filter((store) => store.orgId === activeOrgId) : s;
+        setStores(scopedStores);
+        setActiveId(pickStore(scopedStores, activeOrgId)?.id || '');
       } catch {
         // Keep the dashboard empty for the new organization rather than
         // retaining the previous organization's profile or store snapshot.
@@ -155,7 +156,7 @@ export default function MerchantDashboardPage() {
   const org =
     profile?.organizations?.find((o) => o.id === profile?.activeOrgId) ||
     profile?.organizations?.[0];
-  const store = stores.find((s) => s.id === activeId) || pickStore(stores);
+  const store = stores.find((s) => s.id === activeId) || pickStore(stores, activeOrgId);
 
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto' }}>
