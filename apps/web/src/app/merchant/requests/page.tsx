@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { fetchMyStores, fetchMerchantRequests, createCatalogRequest, CatalogRequest } from '../../../lib/api';
-import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
+import { pickStore } from '../../../lib/merchant-store';
 import { useAuth } from '../../../components/AuthProvider';
 import { LoadingSpinner, EmptyState } from '../../../components/Shared';
 import { PageHeader, Card, colors, typeScale, radii } from '@scs/ui-kit';
@@ -44,16 +44,7 @@ export default function MerchantRequestsPage() {
         const scopedStores = activeOrgId
           ? stores.filter((store) => store.orgId === activeOrgId)
           : stores;
-        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
-          try {
-            await fetchMerchantRequests(store.id);
-            return true;
-          } catch (err: any) {
-            if (isStoreAccessDenied(err)) return false;
-            throw err;
-          }
-        });
-        const s = pickStore(accessibleStores, activeOrgId);
+        const s = pickStore(scopedStores, activeOrgId);
         if (s) setStoreId(s.id);
       } catch { /* handled below */ }
       finally { setLoading(false); }
