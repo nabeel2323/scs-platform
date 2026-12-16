@@ -30,6 +30,7 @@ import { useAuth } from '../../../components/AuthProvider';
 
 function InventoryPageContent() {
   const { user, loading: authLoading } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const canReadInventory = !!user?.perms?.includes('merchant:inventory:read');
   const canWriteInventory = !!user?.perms?.includes('merchant:inventory:write');
   const searchParams = useSearchParams();
@@ -167,7 +168,7 @@ function InventoryPageContent() {
     (async () => {
       try {
         const stores = await fetchMyStores();
-        const s = pickStore(stores);
+        const s = pickStore(stores, activeOrgId);
         if (!s) {
           setNoStore(true);
           setLoading(false);
