@@ -46,8 +46,9 @@ export default function MerchantRequestsPage() {
           : stores;
         const s = pickStore(scopedStores, activeOrgId);
         if (s) setStoreId(s.id);
-      } catch { /* handled below */ }
-      finally { setLoading(false); }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to resolve store');
+      } finally { setLoading(false); }
     })();
   }, [activeOrgId]);
 
