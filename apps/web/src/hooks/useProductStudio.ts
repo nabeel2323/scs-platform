@@ -25,6 +25,8 @@ import {
   ProductVariant,
 } from '../lib/buyer-api';
 import { fetchMyStores } from '../lib/api';
+import { useAuth } from '../components/AuthProvider';
+import { pickStore } from '../lib/merchant-store';
 import { generateSku, buildVariantTitle, resolveComboAttributes } from '../lib/sku-utils';
 import {
   buildOfferTargetKey,
@@ -119,7 +121,9 @@ const INITIAL: StudioState = {
 export function useProductStudio() {
   const [step, setStep] = useState<Step>('identity');
   const [state, setState] = useState<StudioState>(INITIAL);
-  const [stores, setStores] = useState<Array<{ id: string; displayName: string; currency?: string }>>([]);
+  const [stores, setStores] = useState<Array<{ id: string; orgId: string; displayName: string; currency?: string }>>([]);
+  const { user, loading: authLoading } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [error, setError] = useState('');
@@ -168,8 +172,11 @@ export function useProductStudio() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [isDirty]);
 
-  // Load initial data
+  // Load initial data only after auth has resolved, and never expose stores
+  // outside the server-issued active organization in the creation wizard.
   useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
     (async () => {
       try {
         const [myStores, cats, brs] = await Promise.all([
@@ -177,21 +184,38 @@ export function useProductStudio() {
           fetchCategories(),
           fetchBrandsAdmin(),
         ]);
-        setStores(myStores);
+        if (cancelled) return;
+        const scopedStores = activeOrgId
+          ? myStores.filter((store) => store.orgId === activeOrgId)
+          : myStores;
+        setStores(scopedStores);
         setCategories(cats);
         setBrands(brs);
-        if (myStores.length > 0) {
-          setState((prev) => ({
-            ...prev,
-            storeId: myStores[0]!.id,
-            currency: myStores[0]!.currency || prev.currency,
-          }));
+        const selectedStore = pickStore(scopedStores, activeOrgId);
+        if (selectedStore) {
+          setState((prev) => {
+            // Never silently move an already-started or persisted draft to a
+            // different tenant when the active organization changes.
+            if (prev.productId || (prev.storeId && prev.storeId !== selectedStore.id && isDirty)) {
+              return prev;
+            }
+            return {
+              ...prev,
+              storeId: selectedStore.id,
+              currency: selectedStore.currency || prev.currency,
+            };
+          });
+        } else if (state.storeId && activeOrgId) {
+          setError('No stores are available in the active organization. Switch organizations or select an accessible store.');
         }
       } catch {
         /* auth redirect handles */
       }
     })();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, activeOrgId]);
 
   // Load product type schema when productTypeId changes
   useEffect(() => {
@@ -272,6 +296,9 @@ export function useProductStudio() {
       try {
         if (!state.storeId || !state.title.trim()) {
           throw new Error('A store and product title are required before saving.');
+        }
+        if (!stores.some((store) => store.id === state.storeId)) {
+          throw new Error('The selected store is not available in your active organization. Reload Product Studio before saving.');
         }
 
         const persistenceTarget = resolveProductPersistenceTarget(state);
@@ -447,7 +474,7 @@ export function useProductStudio() {
         setSaving(false);
       }
     },
-    [state, brands, offerCreatedForTargetKey],
+    [state, brands, stores, offerCreatedForTargetKey],
   );
 
   // Compute completeness score (0–100)
