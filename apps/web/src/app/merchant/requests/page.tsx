@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { fetchMyStores, fetchMerchantRequests, createCatalogRequest, CatalogRequest } from '../../../lib/api';
-import { pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
+import { useAuth } from '../../../components/AuthProvider';
 import { LoadingSpinner, EmptyState } from '../../../components/Shared';
 import { PageHeader, Card, colors, typeScale, radii } from '@scs/ui-kit';
 
@@ -22,6 +23,8 @@ const STATUS_STYLES: Record<string, { bg: string; fg: string }> = {
 };
 
 export default function MerchantRequestsPage() {
+  const { user } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const [storeId, setStoreId] = useState('');
   const [requests, setRequests] = useState<CatalogRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,12 +41,24 @@ export default function MerchantRequestsPage() {
     (async () => {
       try {
         const stores = await fetchMyStores();
-        const s = pickStore(stores);
+        const scopedStores = activeOrgId
+          ? stores.filter((store) => store.orgId === activeOrgId)
+          : stores;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
+          try {
+            await fetchMerchantRequests(store.id);
+            return true;
+          } catch (err: any) {
+            if (isStoreAccessDenied(err)) return false;
+            throw err;
+          }
+        });
+        const s = pickStore(accessibleStores, activeOrgId);
         if (s) setStoreId(s.id);
       } catch { /* handled below */ }
       finally { setLoading(false); }
     })();
-  }, []);
+  }, [activeOrgId]);
 
   const reload = useCallback(async () => {
     if (!storeId) return;
