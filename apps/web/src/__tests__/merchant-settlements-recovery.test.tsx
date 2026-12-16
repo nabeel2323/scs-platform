@@ -21,6 +21,9 @@ vi.mock('../lib/buyer-api', () => ({
 }));
 vi.mock('../lib/merchant-store', () => ({
   pickStore: (stores: Array<{ id: string }>) => stores[0],
+  filterStoresByAccess: async <T extends { id: string }>(stores: T[], canAccess: (store: T) => Promise<boolean>) =>
+    (await Promise.all(stores.map(async (store) => ({ store, accessible: await canAccess(store) })))).filter((item) => item.accessible).map((item) => item.store),
+  isStoreAccessDenied: (error: unknown) => !!error && typeof error === 'object' && 'status' in error && ((error as { status?: number }).status === 403 || (error as { status?: number }).status === 404),
 }));
 vi.mock('../components/Shared', () => ({
   formatDateCompact: (value: string) => value,
