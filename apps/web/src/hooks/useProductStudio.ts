@@ -142,6 +142,10 @@ export function useProductStudio() {
   // Reuse this key when a create request is retried after a network/response failure.
   const productCreateIdempotencyKeyRef = useRef<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
+  const stateRef = useRef(state);
+  const isDirtyRef = useRef(isDirty);
+  stateRef.current = state;
+  isDirtyRef.current = isDirty;
 
   useEffect(() => {
     const current = JSON.stringify(state);
@@ -192,20 +196,19 @@ export function useProductStudio() {
         setCategories(cats);
         setBrands(brs);
         const selectedStore = pickStore(scopedStores, activeOrgId);
+        const currentState = stateRef.current;
         if (selectedStore) {
-          setState((prev) => {
-            // Never silently move an already-started or persisted draft to a
-            // different tenant when the active organization changes.
-            if (prev.productId || (prev.storeId && prev.storeId !== selectedStore.id && isDirty)) {
-              return prev;
-            }
-            return {
-              ...prev,
-              storeId: selectedStore.id,
-              currency: selectedStore.currency || prev.currency,
-            };
-          });
-        } else if (state.storeId && activeOrgId) {
+          const changingStore = !!currentState.storeId && currentState.storeId !== selectedStore.id;
+          if (changingStore && (currentState.productId || isDirtyRef.current)) {
+            setError('Your active organization changed while this Product Studio draft was in progress. Do not save it here; return to the catalog and reopen the product in the correct organization.');
+            return;
+          }
+          setState((prev) => ({
+            ...prev,
+            storeId: selectedStore.id,
+            currency: selectedStore.currency || prev.currency,
+          }));
+        } else if (currentState.storeId && activeOrgId) {
           setError('No stores are available in the active organization. Switch organizations or select an accessible store.');
         }
       } catch {
