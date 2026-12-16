@@ -21,7 +21,7 @@ import {
   ProductVariant,
 } from '../../../lib/buyer-api';
 import { fetchMyStores } from '../../../lib/api';
-import { pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import { readInventoryHistory } from '../../../lib/inventory-history';
 import { fetchMerchantInventoryVariants } from '../../../lib/merchant-inventory-variants';
 import { LoadingSpinner, ErrorBanner, EmptyState } from '../../../components/Shared';
@@ -30,6 +30,7 @@ import { useAuth } from '../../../components/AuthProvider';
 
 function InventoryPageContent() {
   const { user, loading: authLoading } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const canReadInventory = !!user?.perms?.includes('merchant:inventory:read');
   const canWriteInventory = !!user?.perms?.includes('merchant:inventory:write');
   const searchParams = useSearchParams();
@@ -167,7 +168,19 @@ function InventoryPageContent() {
     (async () => {
       try {
         const stores = await fetchMyStores();
-        const s = pickStore(stores);
+        const scopedStores = activeOrgId
+          ? stores.filter((store) => store.orgId === activeOrgId)
+          : stores;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
+          try {
+            await fetchStoreWarehouses(store.id);
+            return true;
+          } catch (err: any) {
+            if (isStoreAccessDenied(err)) return false;
+            throw err;
+          }
+        });
+        const s = pickStore(accessibleStores, activeOrgId);
         if (!s) {
           setNoStore(true);
           setLoading(false);
