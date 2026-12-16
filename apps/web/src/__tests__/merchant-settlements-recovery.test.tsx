@@ -59,6 +59,7 @@ import MerchantSettlementsPage from '../app/merchant/settlements/page';
 const stores = [
   { id: 'store-1', orgId: 'org-1', displayName: 'North Store' },
   { id: 'store-2', orgId: 'org-1', displayName: 'South Store' },
+  { id: 'other-org-store', orgId: 'org-2', displayName: 'Other Org Store' },
 ];
 const adjustment = {
   id: 'settlement-adjustment-1',
@@ -87,6 +88,18 @@ describe('merchant settlements projection and recovery', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('does not expose stores from another organization in the selector', async () => {
+    render(<MerchantSettlementsPage />);
+
+    const selector = await screen.findByLabelText('Select store');
+    expect(selector.querySelector('option[value="other-org-store"]')).toBeNull();
+    expect(api.fetchMerchantSettlements).not.toHaveBeenCalledWith(
+      'other-org-store',
+      undefined,
+      expect.anything(),
+    );
+  });
 
   it('loads the active store settlement list and displays adjustment payout details', async () => {
     api.fetchMerchantSettlements.mockImplementation(
