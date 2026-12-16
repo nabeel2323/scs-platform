@@ -194,6 +194,13 @@ export function useProductStudio() {
         const selectedStore = pickStore(scopedStores, activeOrgId);
         const currentState = state;
         if (selectedStore) {
+          if (!currentState.storeId && !currentState.productId) {
+            initialRef.current = JSON.stringify({
+              ...INITIAL,
+              storeId: selectedStore.id,
+              currency: selectedStore.currency || INITIAL.currency,
+            });
+          }
           const changingStore = !!currentState.storeId && currentState.storeId !== selectedStore.id;
           if (changingStore && (currentState.productId || isDirty)) {
             setError('Your active organization changed while this Product Studio draft was in progress. Do not save it here; return to the catalog and reopen the product in the correct organization.');
