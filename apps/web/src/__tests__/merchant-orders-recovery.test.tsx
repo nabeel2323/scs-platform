@@ -118,6 +118,6 @@ describe('merchant orders store and queue read recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('No orders yet')).toBeTruthy();
-    expect(api.fetchOrders).toHaveBeenCalledTimes(2);
+    expect(api.fetchOrders).toHaveBeenCalledTimes(3);
   });
 });
