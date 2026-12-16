@@ -24,6 +24,7 @@ import { useAuth } from '../../../components/AuthProvider';
 
 export default function MerchantPricingPage() {
   const { user, loading: authLoading } = useAuth();
+  const activeOrgId = user?.activeOrgId ?? null;
   const canReadPricing = !!user?.perms?.includes('merchant:pricing:read');
   const canWritePricing = !!user?.perms?.includes('merchant:pricing:write');
   const [storeId, setStoreId] = useState('');
@@ -107,7 +108,7 @@ export default function MerchantPricingPage() {
     (async () => {
       try {
         const stores = await fetchMyStores();
-        const s = pickStore(stores);
+        const s = pickStore(stores, activeOrgId);
         if (!s) {
           setNoStore(true);
           setLoading(false);
