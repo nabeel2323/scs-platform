@@ -142,10 +142,6 @@ export function useProductStudio() {
   // Reuse this key when a create request is retried after a network/response failure.
   const productCreateIdempotencyKeyRef = useRef<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
-  const stateRef = useRef(state);
-  const isDirtyRef = useRef(isDirty);
-  stateRef.current = state;
-  isDirtyRef.current = isDirty;
 
   useEffect(() => {
     const current = JSON.stringify(state);
@@ -196,10 +192,10 @@ export function useProductStudio() {
         setCategories(cats);
         setBrands(brs);
         const selectedStore = pickStore(scopedStores, activeOrgId);
-        const currentState = stateRef.current;
+        const currentState = state;
         if (selectedStore) {
           const changingStore = !!currentState.storeId && currentState.storeId !== selectedStore.id;
-          if (changingStore && (currentState.productId || isDirtyRef.current)) {
+          if (changingStore && (currentState.productId || isDirty)) {
             setError('Your active organization changed while this Product Studio draft was in progress. Do not save it here; return to the catalog and reopen the product in the correct organization.');
             return;
           }
@@ -218,7 +214,7 @@ export function useProductStudio() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, activeOrgId]);
+  }, [authLoading, activeOrgId, state.storeId, state.productId, isDirty]);
 
   // Load product type schema when productTypeId changes
   useEffect(() => {
