@@ -78,12 +78,30 @@ describe('merchant deliveries read recovery', () => {
     expect(api.listShipments).not.toHaveBeenCalled();
   });
 
-  it('ignores a stale delivery response after the active organization changes', async () => {
-    let resolveOld!: (value: { data: Array<{ id: string; status: string; deliveryAttempts: number; maxDeliveryAttempts: number; updatedAt: string }>; total: number }) => void;
-    api.listShipments.mockImplementationOnce(
-      () => new Promise((resolve) => { resolveOld = resolve; }),
-    );
+  it('clears prior-org rows and ignores a stale response after the active organization changes', async () => {
+    let resolveNew!: (value: { data: Array<{ id: string; status: string; deliveryAttempts: number; maxDeliveryAttempts: number; updatedAt: string }>; total: number }) => void;
     api.listShipments.mockResolvedValueOnce({
+      data: [{
+        id: 'old-org-delivery',
+        status: 'IN_TRANSIT',
+        deliveryAttempts: 1,
+        maxDeliveryAttempts: 3,
+        updatedAt: '2026-12-16',
+      }],
+      total: 1,
+    });
+    api.listShipments.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveNew = resolve; }),
+    );
+
+    const view = render(<MerchantDeliveriesPage />);
+    expect(await screen.findByText('old-org-deli…')).toBeTruthy();
+
+    auth.user.activeOrgId = 'org-2';
+    view.rerender(<MerchantDeliveriesPage />);
+
+    expect(screen.queryByText('old-org-deli…')).toBeNull();
+    resolveNew({
       data: [{
         id: 'new-org-delivery',
         status: 'IN_TRANSIT',
@@ -94,24 +112,8 @@ describe('merchant deliveries read recovery', () => {
       total: 1,
     });
 
-    const view = render(<MerchantDeliveriesPage />);
-    auth.user.activeOrgId = 'org-2';
-    view.rerender(<MerchantDeliveriesPage />);
-
     expect(await screen.findByText('new-org-deli…')).toBeTruthy();
-    resolveOld({
-      data: [{
-        id: 'old-org-delivery',
-        status: 'IN_TRANSIT',
-        deliveryAttempts: 1,
-        maxDeliveryAttempts: 3,
-        updatedAt: '2026-12-16',
-      }],
-      total: 1,
-    });
-
     expect(screen.queryByText('old-org-deli…')).toBeNull();
-    expect(screen.getByText('new-org-deli…')).toBeTruthy();
   });
 
   it('does not show an empty delivery queue after a failed read and supports retry', async () => {
