@@ -8,7 +8,7 @@
  * navigation into the per-shipment delivery console. Merchants operate delivery
  * entirely through this UI — no direct API usage required.
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../components/AuthProvider';
@@ -33,7 +33,9 @@ const TABS = [
 export default function MerchantDeliveriesPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const activeOrgId = user?.activeOrgId ?? null;
   const canReadShipments = user?.perms?.includes('fulfillment:shipments:read') === true;
+  const requestRef = useRef(0);
   const [scope, setScope] = useState<'all' | 'exceptions' | 'rts'>('all');
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState<ShipRow[]>([]);
@@ -42,31 +44,57 @@ export default function MerchantDeliveriesPage() {
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
-    if (!user || !canReadShipments) return;
+    const requestId = ++requestRef.current;
+    if (!user || !canReadShipments || !activeOrgId) {
+      setRows([]);
+      setTotal(0);
+      setLoading(false);
+      setError('');
+      return;
+    }
     setLoading(true);
     setError('');
     listShipments({ scope, limit: PAGE, offset: page * PAGE })
       .then((r: { data: ShipRow[]; total: number }) => {
+        if (requestId !== requestRef.current) return;
         setRows(r.data);
         setTotal(r.total);
       })
-      .catch((e: any) => setError(e.message || 'Failed to load deliveries'))
-      .finally(() => setLoading(false));
-  }, [user, canReadShipments, scope, page]);
+      .catch((e: unknown) => {
+        if (requestId === requestRef.current) {
+          setError(e instanceof Error ? e.message : 'Failed to load deliveries');
+        }
+      })
+      .finally(() => {
+        if (requestId === requestRef.current) setLoading(false);
+      });
+  }, [user, canReadShipments, activeOrgId, scope, page]);
 
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
+      requestRef.current += 1;
       router.replace('/auth/login?redirect=/merchant/deliveries');
       return;
     }
     if (!isMerchantRole(user?.role)) {
+      requestRef.current += 1;
       router.replace('/search');
       return;
     }
-    if (!canReadShipments) return;
+    if (!canReadShipments || !activeOrgId) {
+      requestRef.current += 1;
+      setRows([]);
+      setTotal(0);
+      setLoading(false);
+      setError('');
+      return;
+    }
     load();
-  }, [authLoading, user, router, load, canReadShipments]);
+    return () => {
+      requestRef.current += 1;
+    };
+  }, [authLoading, user, router, load, canReadShipments, activeOrgId]);
 
   if (authLoading || !user) return <LoadingSpinner />;
   if (!canReadShipments)
@@ -76,6 +104,10 @@ export default function MerchantDeliveriesPage() {
         fulfillment:shipments:read.
       </div>
     );
+
+  if (!activeOrgId) {
+    return <EmptyState title="No active organization" description="Select an active organization to view its deliveries." />;
+  }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE));
 
