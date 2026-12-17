@@ -92,6 +92,7 @@ describe('merchant shipping organization scope and read recovery', () => {
   });
 
   it('shows a retryable error instead of a false empty state when methods fail to load', async () => {
+    api.fetchMyStores.mockResolvedValue([stores[0]]);
     api.fetchShippingMethods
       .mockResolvedValueOnce([])
       .mockRejectedValueOnce(new Error('Shipping methods unavailable'))
@@ -106,6 +107,7 @@ describe('merchant shipping organization scope and read recovery', () => {
   });
 
   it('shows a retryable error instead of a false empty state when zones fail to load', async () => {
+    api.fetchMyStores.mockResolvedValue([stores[0]]);
     api.fetchDeliveryZones
       .mockRejectedValueOnce(new Error('Delivery zones unavailable'))
       .mockResolvedValueOnce([]);
