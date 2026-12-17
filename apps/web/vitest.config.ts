@@ -5,8 +5,8 @@ export default defineConfig({
   esbuild: { jsx: 'automatic' },
   resolve: {
     alias: [
-      // Mirror tsconfig `paths` ("@/*" -> "./src/*") so components that import
-      // via the "@/ " alias resolve under Vitest the same way Next/tsc do.
+      // Mirror tsconfig paths ("@/*" -> "./src/*") so components that import
+      // via the "@/ alias resolve under Vitest the same way Next/tsc do.
       { find: /^@\//, replacement: path.resolve(__dirname, 'src') + '/' },
     ],
   },
