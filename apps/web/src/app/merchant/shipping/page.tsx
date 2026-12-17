@@ -64,6 +64,12 @@ export default function MerchantShippingPage() {
 
   useEffect(() => {
     const requestId = ++storeRequestRef.current;
+    methodsRequestRef.current += 1;
+    zonesRequestRef.current += 1;
+    setMethods([]);
+    setZones([]);
+    setMethodsError('');
+    setZonesError('');
     if (authLoading) {
       setLoading(true);
       return;
@@ -112,8 +118,12 @@ export default function MerchantShippingPage() {
   }, [activeOrgId, authLoading]);
 
   const loadMethods = useCallback(async () => {
-    if (!storeId) return;
     const requestId = ++methodsRequestRef.current;
+    if (!storeId) {
+      setMethods([]);
+      setMethodsError('');
+      return;
+    }
     setMethods([]);
     setMethodsError('');
     try {
@@ -127,8 +137,12 @@ export default function MerchantShippingPage() {
   }, [storeId]);
 
   const loadZones = useCallback(async () => {
-    if (!storeId) return;
     const requestId = ++zonesRequestRef.current;
+    if (!storeId) {
+      setZones([]);
+      setZonesError('');
+      return;
+    }
     setZones([]);
     setZonesError('');
     try {
