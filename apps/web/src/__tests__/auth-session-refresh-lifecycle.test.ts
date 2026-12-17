@@ -50,6 +50,23 @@ describe('web auth session refresh lifecycle', () => {
     });
   });
 
+  it('caps proactive timers for sessions with far-future expirations', async () => {
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        accessToken: 'initial-access',
+        refreshToken: 'initial-refresh',
+        expiresAt: Date.parse('2999-01-01T00:00:00.000Z'),
+      }),
+    );
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+
+    await import('../lib/auth');
+
+    expect(timeoutSpy).toHaveBeenCalledWith(expect.any(Function), 2_147_483_647);
+    expect(timeoutSpy.mock.calls.every(([, delay]) => Number(delay) <= 2_147_483_647)).toBe(true);
+  });
+
   it('retries a transient refresh failure after the bounded retry delay', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response('{}', { status: 503 }))
