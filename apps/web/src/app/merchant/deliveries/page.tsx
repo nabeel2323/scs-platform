@@ -52,6 +52,8 @@ export default function MerchantDeliveriesPage() {
       setError('');
       return;
     }
+    setRows([]);
+    setTotal(0);
     setLoading(true);
     setError('');
     listShipments({ scope, limit: PAGE, offset: page * PAGE })
