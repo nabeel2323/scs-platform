@@ -97,7 +97,7 @@ describe('merchant deliveries read recovery', () => {
     auth.user.activeOrgId = 'org-2';
     view.rerender(<MerchantDeliveriesPage />);
 
-    expect(await screen.findByText('new-org-delivery…')).toBeTruthy();
+    expect(await screen.findByText('new-org-deli…')).toBeTruthy();
     resolveOld({
       data: [{
         id: 'old-org-delivery',
@@ -109,8 +109,8 @@ describe('merchant deliveries read recovery', () => {
       total: 1,
     });
 
-    expect(screen.queryByText('old-org-delivery…')).toBeNull();
-    expect(screen.getByText('new-org-delivery…')).toBeTruthy();
+    expect(screen.queryByText('old-org-deli…')).toBeNull();
+    expect(screen.getByText('new-org-deli…')).toBeTruthy();
   });
 
   it('does not show an empty delivery queue after a failed read and supports retry', async () => {
