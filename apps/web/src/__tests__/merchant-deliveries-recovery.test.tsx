@@ -64,6 +64,7 @@ import MerchantDeliveriesPage from '../app/merchant/deliveries/page';
 
 describe('merchant deliveries read recovery', () => {
   beforeEach(() => {
+    auth.user.activeOrgId = 'org-1';
     api.listShipments.mockReset();
     api.listShipments.mockResolvedValue({ data: [], total: 0 });
   });
