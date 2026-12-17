@@ -126,6 +126,9 @@ let refreshPromise: Promise<AuthSession> | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 const REFRESH_EARLY_MS = 60_000;
 const REFRESH_RETRY_MS = 30_000;
+// Node and browsers clamp timer delays above the signed 32-bit limit. Keep
+// long-lived/restored sessions from becoming a 1ms refresh loop.
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 function scheduleSessionRefresh(session: AuthSession | null): void {
   if (typeof window === 'undefined') return;
@@ -137,9 +140,19 @@ function scheduleSessionRefresh(session: AuthSession | null): void {
   // may throttle timers in background tabs, so visibility/focus also checks.
   const delay = Math.max(0, session.expiresAt - Date.now() - REFRESH_EARLY_MS);
   refreshTimer = setTimeout(() => {
+    const latestSession = currentSession;
+    if (!latestSession?.refreshToken) return;
+
+    // A valid session can be far in the future (for example, after restoring
+    // a clock-adjusted session). Re-arm in bounded chunks until refresh is due.
+    if (latestSession.expiresAt - Date.now() > REFRESH_EARLY_MS) {
+      scheduleSessionRefresh(latestSession);
+      return;
+    }
+
     // refreshSession owns the retry policy for transient failures.
     void refreshSession().catch(() => undefined);
-  }, delay);
+  }, Math.min(delay, MAX_TIMEOUT_MS));
 }
 
 function syncSessionFromStorage(): void {
