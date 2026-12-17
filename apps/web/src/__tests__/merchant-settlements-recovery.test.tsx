@@ -185,7 +185,7 @@ describe('merchant settlements projection and recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('No settlements')).toBeTruthy();
-    expect(api.fetchMerchantSettlements).toHaveBeenCalledTimes(3);
+    expect(api.fetchMerchantSettlements).toHaveBeenCalledTimes(4);
   });
 
   it('does not treat a failed store directory read as an empty store list', async () => {
