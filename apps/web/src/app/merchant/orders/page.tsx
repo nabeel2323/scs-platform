@@ -18,7 +18,7 @@ import {
 } from '../../../lib/buyer-api';
 import { fetchMyStores, Store } from '../../../lib/api';
 import { useAuth } from '../../../components/AuthProvider';
-import { pickStore, rememberStoreId } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore, rememberStoreId } from '../../../lib/merchant-store';
 import { useMerchantRealtime } from '../../../lib/useMerchantRealtime';
 import {
   StatusBadge,
@@ -189,8 +189,20 @@ export default function MerchantOrdersPage() {
     try {
       const list = await fetchMyStores();
       if (requestId !== storeScopeRequestRef.current) return;
-      setStores(list);
-      const selectedStore = pickStore(list);
+      const scopedStores = activeOrgId
+        ? list.filter((candidate) => candidate.orgId === activeOrgId)
+        : list;
+      const accessibleStores = await filterStoresByAccess(scopedStores, async (candidate) => {
+        try {
+          await fetchOrders({ storeId: candidate.id });
+          return true;
+        } catch (err: any) {
+          if (isStoreAccessDenied(err)) return false;
+          throw err;
+        }
+      });
+      setStores(accessibleStores);
+      const selectedStore = pickStore(accessibleStores, activeOrgId);
       if (!selectedStore) {
         setNoStore(true);
         setStoreId('');

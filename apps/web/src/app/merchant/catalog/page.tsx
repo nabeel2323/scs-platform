@@ -13,7 +13,7 @@ import {
 } from '../../../lib/buyer-api';
 import { fetchMyStores } from '../../../lib/api';
 import { useAuth } from '../../../components/AuthProvider';
-import { pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import {
   LoadingSpinner,
   ErrorBanner,
@@ -120,7 +120,19 @@ export default function MerchantCatalogPage() {
       try {
         const stores = await fetchMyStores();
         if (requestId !== storeScopeRequestRef.current) return;
-        const store = pickStore(stores);
+        const scopedStores = activeOrgId
+          ? stores.filter((candidate) => candidate.orgId === activeOrgId)
+          : stores;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (candidate) => {
+          try {
+            await fetchStoreProducts(candidate.id, { limit: 1, offset: 0 });
+            return true;
+          } catch (err: any) {
+            if (isStoreAccessDenied(err)) return false;
+            throw err;
+          }
+        });
+        const store = pickStore(accessibleStores, activeOrgId);
         if (!store) {
           setNoStore(true);
           setPLoading(false);

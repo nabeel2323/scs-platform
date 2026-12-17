@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchMyStores, type Store } from '../../../lib/api';
 import { fetchMerchantSettlements, type MerchantSettlement } from '../../../lib/buyer-api';
 import { useAuth } from '../../../components/AuthProvider';
-import { pickStore } from '../../../lib/merchant-store';
+import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import {
   EmptyState,
   ErrorBanner,
@@ -55,10 +55,25 @@ export default function MerchantSettlementsPage() {
     setPage(0);
     setError('');
     fetchMyStores()
-      .then((result) => {
+      .then(async (result) => {
+        const scopedStores = activeOrgId
+          ? result.filter((store) => store.orgId === activeOrgId)
+          : result;
+        const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
+          try {
+            await fetchMerchantSettlements(store.id, undefined, {
+              limit: 1,
+              offset: 0,
+            });
+            return true;
+          } catch (err: any) {
+            if (isStoreAccessDenied(err)) return false;
+            throw err;
+          }
+        });
         if (cancelled) return;
-        setStores(result);
-        setStoreId(pickStore(result)?.id ?? '');
+        setStores(accessibleStores);
+        setStoreId(pickStore(accessibleStores, activeOrgId)?.id ?? '');
       })
       .catch((err: unknown) => {
         if (cancelled) return;
