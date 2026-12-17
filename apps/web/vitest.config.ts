@@ -15,8 +15,9 @@ export default defineConfig({
     include: ['src/__tests__/**/*.test.tsx', 'src/__tests__/**/*.test.ts'],
     setupFiles: ['src/__tests__/setup.ts'],
     restoreMocks: true,
-    // Two isolated workers bound per-worker heap growth without forcing the
-    // entire jsdom suite through one long-lived process on CI.
+    // Bound peak memory while explicitly keeping the worker range valid on
+    // GitHub-hosted runners with differing reported CPU counts.
+    minWorkers: 1,
     maxWorkers: 2,
     fileParallelism: true,
   },
