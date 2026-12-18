@@ -171,14 +171,14 @@ describe('Merchant deliveries list', () => {
   });
 
   it('redirects non-merchant roles away from the delivery console', async () => {
-    ctl.auth = { user: { id: 'u-2', role: 'BUYER', fullName: 'Buyer', perms: [] }, loading: false };
+    ctl.auth = { user: { id: 'u-2', role: 'BUYER', activeOrgId: 'org-1', fullName: 'Buyer', perms: [] }, loading: false };
     render(<MerchantDeliveriesPage />);
     await waitFor(() => expect(ctl.router.replace).toHaveBeenCalledWith('/search'));
   });
 
   it('does not load the delivery queue without shipment-read permission', async () => {
     ctl.auth = {
-      user: { id: 'u-3', role: 'MERCHANT_STAFF', fullName: 'Read denied', perms: [] },
+      user: { id: 'u-3', role: 'MERCHANT_STAFF', activeOrgId: 'org-1', fullName: 'Read denied', perms: [] },
       loading: false,
     };
     render(<MerchantDeliveriesPage />);
@@ -201,6 +201,7 @@ describe('Merchant delivery console', () => {
       user: {
         id: 'u-4',
         role: 'MERCHANT_STAFF',
+        activeOrgId: 'org-1',
         fullName: 'Read only',
         perms: ['fulfillment:shipments:read'],
       },
@@ -224,7 +225,7 @@ describe('Merchant delivery console', () => {
 
   it('does not fetch shipment details without shipment-read permission', async () => {
     ctl.auth = {
-      user: { id: 'u-5', role: 'MERCHANT_STAFF', fullName: 'No read', perms: [] },
+      user: { id: 'u-5', role: 'MERCHANT_STAFF', activeOrgId: 'org-1', fullName: 'No read', perms: [] },
       loading: false,
     };
     render(<MerchantDeliveryDetailPage />);
