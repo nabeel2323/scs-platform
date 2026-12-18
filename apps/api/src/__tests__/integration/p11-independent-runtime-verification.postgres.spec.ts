@@ -486,10 +486,10 @@ describe('P11 Independent Runtime Verification', () => {
       // Row-level locking must permit exactly one approval to commit.
       expect(successes).toHaveLength(1);
       expect(failures).toHaveLength(9);
-      // Final state and append-only moderation ledger must agree.
+      // Submission writes its own ledger row; assert one terminal approval.
       expect((await one(pool, `SELECT status FROM products WHERE id=$1`, [pid])).status).toBe('APPROVED');
-      const ledgerCount = await count(pool, `SELECT count(*)::int AS cnt FROM product_moderation WHERE product_id=$1`, [pid]);
-      expect(ledgerCount).toBe(1);
+      const approvalCount = await count(pool, `SELECT count(*)::int AS cnt FROM product_moderation WHERE product_id=$1 AND action='APPROVED'`, [pid]);
+      expect(approvalCount).toBe(1);
     }, 30_000);
 
     it('Submission race: 10 concurrent submitters → exactly 1 succeeds', async () => {
