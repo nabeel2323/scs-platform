@@ -118,6 +118,7 @@ beforeEach(() => {
     user: {
       id: 'u-1',
       role: 'MERCHANT_OWNER',
+      activeOrgId: 'org-1',
       fullName: 'Merchant',
       perms: [
         'fulfillment:shipments:read',
