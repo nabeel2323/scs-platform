@@ -5,12 +5,16 @@
  * and real IT products with typed attribute values.  Follows the seed-pg.ts
  * pattern: pg Pool, single transaction, idempotent upserts.
  *
- * Connection strategy mirrors seed-pg.ts:
- *   DATABASE_URL          — required
- *   PGSSLROOTCERT         — optional CA bundle for SSL (Supabase staging)
+ * Target safety (enforced before seed writes):
+ *   SCS_ENVIRONMENT       — explicitly development, test, or staging
+ *   DATABASE_URL          — required; exact database target is checked
+ *   Target-specific database/role confirmation and approval variables
+ *   PGSSLROOTCERT         — mandatory CA-verified TLS for staging
+ *   Connected database and session/effective role are checked before writes
  *
  * Environment:
- *   CATALOG_SEED_PROFILE=production|demo  (default: production)
+ *   CATALOG_SEED_PROFILE=production|demo  (required; no implicit default)
+ *   The demo profile is denied for staging targets.
  *   "demo" also seeds merchant offers for ~20 popular variants.
  *
  * Usage:
