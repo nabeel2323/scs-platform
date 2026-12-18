@@ -15,10 +15,9 @@ export default defineConfig({
     include: ['src/__tests__/**/*.test.tsx', 'src/__tests__/**/*.test.ts'],
     setupFiles: ['src/__tests__/setup.ts'],
     restoreMocks: true,
-    // Distribute test files across several short-lived processes so one
-    // long-lived worker does not accumulate the full suite's jsdom heap.
+    // Keep each process lifetime short enough to bound accumulated jsdom heap.
     minWorkers: 1,
-    maxWorkers: 4,
+    maxWorkers: 8,
     fileParallelism: true,
   },
 });
