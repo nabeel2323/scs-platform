@@ -483,18 +483,13 @@ describe('P11 Independent Runtime Verification', () => {
 
       const successes = results.filter(r => r.status === 'fulfilled');
       const failures = results.filter(r => r.status === 'rejected');
-      // Core invariant: at least 1 approval must succeed
-      expect(successes.length).toBeGreaterThanOrEqual(1);
-      expect(failures.length).toBe(10 - successes.length);
-      // Final state must be consistent
+      // Row-level locking must permit exactly one approval to commit.
+      expect(successes).toHaveLength(1);
+      expect(failures).toHaveLength(9);
+      // Submission writes its own ledger row; assert one terminal approval.
       expect((await one(pool, `SELECT status FROM products WHERE id=$1`, [pid])).status).toBe('APPROVED');
-      // DEFECT P2: optimistic locking allows >1 concurrent approval under READ COMMITTED.
-      // Expected exactly 1 ledger entry; actual may be >1 due to atomic-UPDATE race.
-      const ledgerCount = await count(pool, `SELECT count(*)::int AS cnt FROM product_moderation WHERE product_id=$1`, [pid]);
-      if (ledgerCount > 1) {
-        console.error(`DEFECT: Moderator race produced ${ledgerCount} ledger entries (expected 1). Optimistic locking insufficient under concurrent load.`);
-      }
-      expect(ledgerCount).toBeGreaterThanOrEqual(1);
+      const approvalCount = await count(pool, `SELECT count(*)::int AS cnt FROM product_moderation WHERE product_id=$1 AND action='APPROVED'`, [pid]);
+      expect(approvalCount).toBe(1);
     }, 30_000);
 
     it('Submission race: 10 concurrent submitters → exactly 1 succeeds', async () => {
