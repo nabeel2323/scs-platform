@@ -15,9 +15,9 @@ export default defineConfig({
     include: ['src/__tests__/**/*.test.tsx', 'src/__tests__/**/*.test.ts'],
     setupFiles: ['src/__tests__/setup.ts'],
     restoreMocks: true,
-    // Each suite batch runs in a fresh Vitest process; keep per-batch concurrency bounded.
+    // Each suite runs in its own fresh process; avoid overlapping worker heaps.
     minWorkers: 1,
-    maxWorkers: 2,
-    fileParallelism: true,
+    maxWorkers: 1,
+    fileParallelism: false,
   },
 });
