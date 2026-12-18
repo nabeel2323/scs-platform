@@ -21,6 +21,9 @@ vi.mock('../lib/buyer-api', () => ({
 }));
 vi.mock('../lib/merchant-store', () => ({
   pickStore: (stores: Array<{ id: string }>) => stores[0],
+  filterStoresByAccess: async <T extends { id: string }>(stores: T[], canAccess: (store: T) => Promise<boolean>) =>
+    (await Promise.all(stores.map(async (store) => ({ store, accessible: await canAccess(store) })))).filter((item) => item.accessible).map((item) => item.store),
+  isStoreAccessDenied: (error: unknown) => !!error && typeof error === 'object' && 'status' in error && ((error as { status?: number }).status === 403 || (error as { status?: number }).status === 404),
 }));
 vi.mock('../components/Shared', () => ({
   formatDateCompact: (value: string) => value,
@@ -54,8 +57,9 @@ vi.mock('@scs/ui-kit', () => ({
 import MerchantSettlementsPage from '../app/merchant/settlements/page';
 
 const stores = [
-  { id: 'store-1', displayName: 'North Store' },
-  { id: 'store-2', displayName: 'South Store' },
+  { id: 'store-1', orgId: 'org-1', displayName: 'North Store' },
+  { id: 'store-2', orgId: 'org-1', displayName: 'South Store' },
+  { id: 'other-org-store', orgId: 'org-2', displayName: 'Other Org Store' },
 ];
 const adjustment = {
   id: 'settlement-adjustment-1',
@@ -85,13 +89,25 @@ describe('merchant settlements projection and recovery', () => {
 
   afterEach(() => cleanup());
 
+  it('does not expose stores from another organization in the selector', async () => {
+    render(<MerchantSettlementsPage />);
+
+    const selector = await screen.findByLabelText('Select store');
+    expect(selector.querySelector('option[value="other-org-store"]')).toBeNull();
+    expect(api.fetchMerchantSettlements).not.toHaveBeenCalledWith(
+      'other-org-store',
+      undefined,
+      expect.anything(),
+    );
+  });
+
   it('loads the active store settlement list and displays adjustment payout details', async () => {
-    api.fetchMerchantSettlements.mockResolvedValueOnce({
-      data: [adjustment],
-      total: 1,
-      limit: 25,
-      offset: 0,
-    });
+    api.fetchMerchantSettlements.mockImplementation(
+      (_storeId: string, _status?: string, pagination?: { limit?: number; offset?: number }) =>
+        Promise.resolve(pagination?.limit === 25
+          ? { data: [adjustment], total: 1, limit: 25, offset: 0 }
+          : { data: [], total: 0, limit: 1, offset: 0 }),
+    );
     render(<MerchantSettlementsPage />);
 
     expect(await screen.findByText('suborder…')).toBeTruthy();
@@ -120,14 +136,22 @@ describe('merchant settlements projection and recovery', () => {
   });
 
   it('loads the next page when more than 25 settlements exist', async () => {
-    api.fetchMerchantSettlements
-      .mockResolvedValueOnce({ data: [adjustment], total: 26, limit: 25, offset: 0 })
-      .mockResolvedValueOnce({
-        data: [{ ...adjustment, id: 'settlement-26', subOrderId: 'page-two-123456' }],
-        total: 26,
-        limit: 25,
-        offset: 25,
-      });
+    api.fetchMerchantSettlements.mockImplementation(
+      (_storeId: string, _status?: string, pagination?: { limit?: number; offset?: number }) => {
+        if (pagination?.offset === 25) {
+          return Promise.resolve({
+            data: [{ ...adjustment, id: 'settlement-26', subOrderId: 'page-two-123456' }],
+            total: 26,
+            limit: 25,
+            offset: 25,
+          });
+        }
+        if (pagination?.limit === 25) {
+          return Promise.resolve({ data: [adjustment], total: 26, limit: 25, offset: 0 });
+        }
+        return Promise.resolve({ data: [], total: 0, limit: 1, offset: 0 });
+      },
+    );
 
     render(<MerchantSettlementsPage />);
 
@@ -143,9 +167,16 @@ describe('merchant settlements projection and recovery', () => {
   });
 
   it('shows a retry action instead of a false empty state after a failed read', async () => {
-    api.fetchMerchantSettlements
-      .mockRejectedValueOnce(new Error('Settlements unavailable'))
-      .mockResolvedValueOnce({ data: [], total: 0, limit: 25, offset: 0 });
+    let failedPageRead = false;
+    api.fetchMerchantSettlements.mockImplementation(
+      (_storeId: string, _status?: string, pagination?: { limit?: number; offset?: number }) => {
+        if (pagination?.limit === 25 && !failedPageRead) {
+          failedPageRead = true;
+          return Promise.reject(new Error('Settlements unavailable'));
+        }
+        return Promise.resolve({ data: [], total: 0, limit: pagination?.limit ?? 25, offset: pagination?.offset ?? 0 });
+      },
+    );
 
     render(<MerchantSettlementsPage />);
 
@@ -154,7 +185,7 @@ describe('merchant settlements projection and recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('No settlements')).toBeTruthy();
-    expect(api.fetchMerchantSettlements).toHaveBeenCalledTimes(2);
+    expect(api.fetchMerchantSettlements).toHaveBeenCalledTimes(4);
   });
 
   it('does not treat a failed store directory read as an empty store list', async () => {

@@ -30,6 +30,7 @@ describe('web auth session refresh lifecycle', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     localStorage.clear();
     vi.resetModules();
   });
@@ -47,6 +48,23 @@ describe('web auth session refresh lifecycle', () => {
       accessToken: 'rotated-access',
       refreshToken: 'rotated-refresh',
     });
+  });
+
+  it('caps proactive timers for sessions with far-future expirations', async () => {
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        accessToken: 'initial-access',
+        refreshToken: 'initial-refresh',
+        expiresAt: Date.parse('2999-01-01T00:00:00.000Z'),
+      }),
+    );
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+
+    await import('../lib/auth');
+
+    expect(timeoutSpy).toHaveBeenCalledWith(expect.any(Function), 2_147_483_647);
+    expect(timeoutSpy.mock.calls.every(([, delay]) => Number(delay) <= 2_147_483_647)).toBe(true);
   });
 
   it('retries a transient refresh failure after the bounded retry delay', async () => {
@@ -113,6 +131,60 @@ describe('web auth session refresh lifecycle', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(firstSession.refreshToken).toBe('rotated-refresh');
     expect(secondSession.refreshToken).toBe('rotated-refresh');
+  });
+
+  it('refreshes when a throttled background tab regains focus after expiry', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(refreshResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    // Simulate a background tab whose proactive timer was throttled past expiry.
+    // Capture and invoke only this module instance's listener. Earlier tests
+    // reset modules but cannot unregister their anonymous window listeners.
+    const addEventListener = vi.spyOn(window, 'addEventListener');
+    const auth = await import('../lib/auth');
+    const focusListener = addEventListener.mock.calls
+      .find(([type]) => type === 'focus')?.[1] as EventListener | undefined;
+    expect(focusListener).toBeDefined();
+
+    vi.setSystemTime(Date.now() + FIFTEEN_MINUTES);
+    // jsdom defaults to a hidden document; focus refresh intentionally runs
+    // only when the tab is visible, so model the browser returning to foreground.
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    focusListener?.(new Event('focus'));
+    // The listener intentionally does not await refreshSession; flush the
+    // async fetch/JSON/persistence chain before asserting the rotated session.
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('/v1/auth/refresh');
+    expect(auth.getSession()).toMatchObject({
+      accessToken: 'rotated-access',
+      refreshToken: 'rotated-refresh',
+    });
+  });
+
+  it('adopts a session rotated by another tab through the storage event', async () => {
+    const auth = await import('../lib/auth');
+    const rotated = {
+      accessToken: 'other-tab-access',
+      refreshToken: 'other-tab-refresh',
+      expiresAt: Date.now() + FIFTEEN_MINUTES,
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(rotated));
+
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: SESSION_KEY,
+      newValue: JSON.stringify(rotated),
+      oldValue: JSON.stringify({
+        accessToken: 'initial-access',
+        refreshToken: 'initial-refresh',
+        expiresAt: Date.now() + FIFTEEN_MINUTES,
+      }),
+    }));
+
+    expect(auth.getSession()).toMatchObject(rotated);
   });
 
 });

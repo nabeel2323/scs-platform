@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchMyStores, Store } from '../../../lib/api';
 import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import {
@@ -17,13 +17,18 @@ import {
 } from '@scs/ui-kit';
 
 export default function MerchantShippingPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const activeOrgId = user?.activeOrgId ?? null;
   const canManageShipping = user?.perms?.includes('merchant:shipping:write') ?? false;
   const [storeId, setStoreId] = useState('');
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [methodsError, setMethodsError] = useState('');
+  const [zonesError, setZonesError] = useState('');
+  const storeRequestRef = useRef(0);
+  const methodsRequestRef = useRef(0);
+  const zonesRequestRef = useRef(0);
 
   // Shipping methods
   const [methods, setMethods] = useState<ShippingMethod[]>([]);
@@ -58,36 +63,96 @@ export default function MerchantShippingPage() {
   const [zoneMethods, setZoneMethods] = useState<Record<string, ShippingMethod[]>>({});
 
   useEffect(() => {
-    fetchMyStores()
-      .then(async (result) => {
-        const scopedStores = activeOrgId
-          ? result.filter((store) => store.orgId === activeOrgId)
-          : result;
+    const requestId = ++storeRequestRef.current;
+    methodsRequestRef.current += 1;
+    zonesRequestRef.current += 1;
+    setMethods([]);
+    setZones([]);
+    setMethodsError('');
+    setZonesError('');
+    if (authLoading) {
+      setLoading(true);
+      return;
+    }
+    if (!activeOrgId) {
+      setStores([]);
+      setStoreId('');
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setStores([]);
+    setStoreId('');
+    (async () => {
+      try {
+        const result = await fetchMyStores();
+        if (requestId !== storeRequestRef.current) return;
+        const scopedStores = result.filter((store) => store.orgId === activeOrgId);
         const accessibleStores = await filterStoresByAccess(scopedStores, async (store) => {
           try {
             await fetchShippingMethods(store.id);
             return true;
-          } catch (err: any) {
+          } catch (err: unknown) {
             if (isStoreAccessDenied(err)) return false;
             throw err;
           }
         });
+        if (requestId !== storeRequestRef.current) return;
         setStores(accessibleStores);
         const picked = pickStore(accessibleStores, activeOrgId);
         if (picked) setStoreId(picked.id);
-      })
-      .catch(() => setError('Failed to load stores'))
-      .finally(() => setLoading(false));
-  }, [activeOrgId]);
+      } catch (err: unknown) {
+        if (requestId === storeRequestRef.current) {
+          setError(err instanceof Error ? err.message : 'Failed to load stores');
+        }
+      } finally {
+        if (requestId === storeRequestRef.current) setLoading(false);
+      }
+    })();
+
+    return () => {
+      storeRequestRef.current += 1;
+    };
+  }, [activeOrgId, authLoading]);
 
   const loadMethods = useCallback(async () => {
-    if (!storeId) return;
-    try { setMethods(await fetchShippingMethods(storeId)); } catch { /* non-fatal */ }
+    const requestId = ++methodsRequestRef.current;
+    if (!storeId) {
+      setMethods([]);
+      setMethodsError('');
+      return;
+    }
+    setMethods([]);
+    setMethodsError('');
+    try {
+      const result = await fetchShippingMethods(storeId);
+      if (requestId === methodsRequestRef.current) setMethods(result);
+    } catch (err: unknown) {
+      if (requestId === methodsRequestRef.current) {
+        setMethodsError(err instanceof Error ? err.message : 'Failed to load shipping methods');
+      }
+    }
   }, [storeId]);
 
   const loadZones = useCallback(async () => {
-    if (!storeId) return;
-    try { setZones(await fetchDeliveryZones(storeId)); } catch { /* non-fatal */ }
+    const requestId = ++zonesRequestRef.current;
+    if (!storeId) {
+      setZones([]);
+      setZonesError('');
+      return;
+    }
+    setZones([]);
+    setZonesError('');
+    try {
+      const result = await fetchDeliveryZones(storeId);
+      if (requestId === zonesRequestRef.current) setZones(result);
+    } catch (err: unknown) {
+      if (requestId === zonesRequestRef.current) {
+        setZonesError(err instanceof Error ? err.message : 'Failed to load delivery zones');
+      }
+    }
   }, [storeId]);
 
   useEffect(() => { loadMethods(); loadZones(); }, [loadMethods, loadZones]);
@@ -183,7 +248,7 @@ export default function MerchantShippingPage() {
   };
 
   if (loading) return <LoadingSpinner />;
-  if (!storeId) return <EmptyState title="No store found" description="Create a store first." />;
+  if (!storeId) return <EmptyState title="No accessible store found" description="Choose an active organization with a store you can manage." />;
 
   return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>
@@ -224,7 +289,7 @@ export default function MerchantShippingPage() {
             </div>
           )}
 
-          {methods.length === 0 ? (
+          {methodsError ? <ErrorBanner message={methodsError} onRetry={loadMethods} /> : methods.length === 0 ? (
             <p style={{ ...typeScale.body, color: colors.muted }}>No shipping methods configured.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -288,7 +353,7 @@ export default function MerchantShippingPage() {
             </div>
           )}
 
-          {zones.length === 0 ? (
+          {zonesError ? <ErrorBanner message={zonesError} onRetry={loadZones} /> : zones.length === 0 ? (
             <p style={{ ...typeScale.body, color: colors.muted }}>No delivery zones configured. All addresses are served by default.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

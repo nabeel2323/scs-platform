@@ -7,7 +7,7 @@ const { fetchMyStores, fetchWarehouses, createWarehouse, updateWarehouse, auth }
     fetchWarehouses: vi.fn(),
     createWarehouse: vi.fn(),
     updateWarehouse: vi.fn(),
-    auth: { user: { perms: ['merchant:stores:write'] } },
+    auth: { user: { perms: ['merchant:stores:write'], activeOrgId: 'org-1' }, loading: false },
   }),
 );
 
@@ -55,11 +55,16 @@ vi.mock('../components/Shared', () => ({
 
 import WarehousesPage from '../app/merchant/warehouses/page';
 
-const stores = [{ id: 'store-1', displayName: 'North Store', verificationStatus: 'VERIFIED' }];
+const stores = [
+  { id: 'store-1', orgId: 'org-1', displayName: 'North Store', verificationStatus: 'VERIFIED' },
+  { id: 'other-org-store', orgId: 'org-2', displayName: 'Other Org Store', verificationStatus: 'VERIFIED' },
+];
 
 describe('merchant warehouses read recovery', () => {
   beforeEach(() => {
     auth.user.perms = ['merchant:stores:write'];
+    auth.user.activeOrgId = 'org-1';
+    auth.loading = false;
     fetchMyStores.mockReset();
     fetchWarehouses.mockReset();
     createWarehouse.mockReset();
@@ -68,6 +73,19 @@ describe('merchant warehouses read recovery', () => {
     fetchWarehouses.mockResolvedValue([]);
   });
   afterEach(() => cleanup());
+
+  it('waits for auth initialization and never probes a store from another organization', async () => {
+    auth.loading = true;
+    const view = render(<WarehousesPage />);
+    expect(fetchMyStores).not.toHaveBeenCalled();
+
+    auth.loading = false;
+    view.rerender(<WarehousesPage />);
+
+    expect(await screen.findByText(/No warehouses yet\./)).toBeTruthy();
+    expect(fetchWarehouses).toHaveBeenCalledWith('store-1');
+    expect(fetchWarehouses).not.toHaveBeenCalledWith('other-org-store');
+  });
 
   it('surfaces store discovery errors and retries the lookup', async () => {
     fetchMyStores

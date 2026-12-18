@@ -46,6 +46,8 @@ export default function ProductStudioPage() {
     loadExistingVariants,
   } = studio;
   const [productTypes, setProductTypes] = useState<ProductTypeSummary[]>([]);
+  const [productTypesLoading, setProductTypesLoading] = useState(true);
+  const [productTypesError, setProductTypesError] = useState('');
 
   const handleStepClick = (targetStep: Step) => {
     const targetIndex = STEPS.findIndex((item) => item.key === targetStep);
@@ -74,7 +76,11 @@ export default function ProductStudioPage() {
   useEffect(() => {
     fetchProductTypes({ status: 'PUBLISHED' })
       .then(setProductTypes)
-      .catch(() => setProductTypes([]));
+      .catch((err: unknown) => {
+        setProductTypes([]);
+        setProductTypesError(err instanceof Error ? err.message : 'Unable to load published product types.');
+      })
+      .finally(() => setProductTypesLoading(false));
   }, []);
 
   return (
@@ -137,6 +143,8 @@ export default function ProductStudioPage() {
             categories={categories}
             brands={brands}
             productTypes={productTypes}
+            productTypesLoading={productTypesLoading}
+            productTypesError={productTypesError}
             canonicalMatches={canonicalMatches}
             onSearchCanonical={searchCanonical}
             canonicalSearchResults={canonicalSearchResults}

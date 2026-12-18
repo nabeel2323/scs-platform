@@ -22,7 +22,7 @@ import {
 import { PageHeader } from '@scs/ui-kit';
 
 export default function WarehousesPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const activeOrgId = user?.activeOrgId ?? null;
   const [store, setStore] = useState<Store | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -72,12 +72,19 @@ export default function WarehousesPage() {
 
   const resolveStore = useCallback(async () => {
     const requestId = ++storeRequestRef.current;
+    warehouseRequestRef.current += 1;
     setLoading(true);
     setStoreError('');
     setNoStore(false);
     setStore(null);
     setWarehouses([]);
     setStoreAccess(false);
+    if (authLoading) return;
+    if (!activeOrgId) {
+      setNoStore(true);
+      setLoading(false);
+      return;
+    }
     try {
       const stores = await fetchMyStores();
       if (requestId !== storeRequestRef.current) return;
@@ -96,9 +103,9 @@ export default function WarehousesPage() {
         setStoreError(err instanceof Error ? err.message : 'Failed to load store');
       }
     } finally {
-      if (requestId === storeRequestRef.current) setLoading(false);
+      if (requestId === storeRequestRef.current && !authLoading) setLoading(false);
     }
-  }, [loadWarehouses, activeOrgId]);
+  }, [loadWarehouses, activeOrgId, authLoading]);
 
   useEffect(() => {
     void resolveStore();
