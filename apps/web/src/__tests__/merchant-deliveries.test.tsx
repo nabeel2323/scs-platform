@@ -15,6 +15,7 @@ const ctl = vi.hoisted(() => ({
     user: {
       id: 'u-1',
       role: 'MERCHANT_OWNER',
+      activeOrgId: 'org-1',
       fullName: 'Merchant',
       perms: [
         'fulfillment:shipments:read',
@@ -25,12 +26,12 @@ const ctl = vi.hoisted(() => ({
     },
     loading: false,
   },
-  replace: vi.fn(),
+  router: { replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() },
 }));
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'ship-1' }),
-  useRouter: () => ({ replace: ctl.replace, push: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ctl.router,
   usePathname: () => '/merchant/deliveries',
 }));
 vi.mock('../components/AuthProvider', () => ({
@@ -172,7 +173,7 @@ describe('Merchant deliveries list', () => {
   it('redirects non-merchant roles away from the delivery console', async () => {
     ctl.auth = { user: { id: 'u-2', role: 'BUYER', fullName: 'Buyer', perms: [] }, loading: false };
     render(<MerchantDeliveriesPage />);
-    await waitFor(() => expect(ctl.replace).toHaveBeenCalledWith('/search'));
+    await waitFor(() => expect(ctl.router.replace).toHaveBeenCalledWith('/search'));
   });
 
   it('does not load the delivery queue without shipment-read permission', async () => {
