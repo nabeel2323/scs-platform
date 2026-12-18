@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const testRoot = join(process.cwd(), 'src', '__tests__');
-const batchSize = Number.parseInt(process.env.VITEST_BATCH_SIZE ?? '6', 10);
+const batchSize = Number.parseInt(process.env.VITEST_BATCH_SIZE ?? '1', 10);
 
 if (!Number.isInteger(batchSize) || batchSize < 1) {
   throw new Error('VITEST_BATCH_SIZE must be a positive integer.');
