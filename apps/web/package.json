@@ -9,7 +9,7 @@
     "start": "next start -p 3100",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node scripts/run-vitest-batches.mjs",
     "clean": "rimraf .next out"
   },
   "dependencies": {
