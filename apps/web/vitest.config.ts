@@ -15,9 +15,9 @@ export default defineConfig({
     include: ['src/__tests__/**/*.test.tsx', 'src/__tests__/**/*.test.ts'],
     setupFiles: ['src/__tests__/setup.ts'],
     restoreMocks: true,
-    // Keep each process lifetime short enough to bound accumulated jsdom heap.
+    // Each suite batch runs in a fresh Vitest process; keep per-batch concurrency bounded.
     minWorkers: 1,
-    maxWorkers: 8,
+    maxWorkers: 2,
     fileParallelism: true,
   },
 });
