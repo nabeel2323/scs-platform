@@ -15,10 +15,10 @@ export default defineConfig({
     include: ['src/__tests__/**/*.test.tsx', 'src/__tests__/**/*.test.ts'],
     setupFiles: ['src/__tests__/setup.ts'],
     restoreMocks: true,
-    // Bound peak memory while explicitly keeping the worker range valid on
-    // GitHub-hosted runners with differing reported CPU counts.
+    // Distribute test files across several short-lived processes so one
+    // long-lived worker does not accumulate the full suite's jsdom heap.
     minWorkers: 1,
-    maxWorkers: 2,
+    maxWorkers: 4,
     fileParallelism: true,
   },
 });
