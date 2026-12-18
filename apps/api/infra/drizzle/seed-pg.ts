@@ -1,14 +1,16 @@
 /**
- * Platform RBAC seed — deployment-safe, idempotent.
+ * Guarded platform RBAC seed — idempotent.
  *
  * Ensures the system-level RBAC configuration (permissions, roles, and their
- * mappings) exists in the database.  Safe to run on every deployment: existing
- * rows are preserved, no duplicates are created, and no business/staging data
- * is touched.
+ * mappings) exist in the database. Existing rows are preserved and duplicate
+ * mappings are avoided; this command does not modify merchant/business records.
  *
- * Connection strategy mirrors migrate-pg.ts:
- *   DATABASE_URL          — required
- *   PGSSLROOTCERT         — optional CA bundle for SSL (Supabase staging)
+ * Target safety (enforced before seed writes):
+ *   SCS_ENVIRONMENT       — explicitly development, test, or staging
+ *   DATABASE_URL          — required; exact database target is checked
+ *   Target-specific database/role confirmation and approval variables
+ *   PGSSLROOTCERT         — mandatory CA-verified TLS for staging
+ *   Connected database and session/effective role are checked before writes
  *
  * Usage:
  *   pnpm --filter @scs/api db:seed
