@@ -277,3 +277,42 @@ Existing source reviews cover important examples, including catalog category/off
 4. Verify deployed worker process topology and enablement from approved deployment metadata only; do not infer active timers from Nest provider registration.
 
 **Status update:** this pass documents the authenticated shipment operation boundaries and identifies a concrete cancellation race/partial-failure test obligation. G-002 remains open. No runtime code, schema, database, RLS, role/grant, deployment, provider call, or worker activation change was made.
+
+
+## 10. Carrier outbox worker lifecycle and label persistence
+
+**Continuation baseline:** `2d50231a5c4cb3bc5f5d1174d3030e978300379c` (post-PR #302 develop). This pass traced the carrier outbox worker's create/cancel/label/track/webhook-retry handlers and retry/lease completion paths. It did not execute a worker or contact a provider/storage service.
+
+### Claim, lease, and completion
+
+- The worker claims only `shipping.carrier.%` events in bounded batches using `FOR UPDATE SKIP LOCKED`, and records `locked_at` / `locked_by`. Event success and failure updates are fenced by event ID, PROCESSING status, and this worker's lease owner.
+- Stale-lease recovery resets every stale PROCESSING event in the carrier namespace to PENDING and clears its lease. It does not require a lease-owner match or use a heartbeat/lease extension. A handler that legitimately runs longer than the five-minute lease can therefore be made eligible for duplicate processing by another worker while its original external operation may still be in flight. This is a concrete concurrency/idempotency test and hardening obligation; the five-minute timeout is not proof that all provider/storage work completes before lease expiry.
+- Retry handling uses the centralized policy, persists a safe error and next-attempt time, and moves exhausted events to DEAD_LETTER. The final update is fenced by event ID + PROCESSING + worker lease owner. Unknown event types in the carrier namespace are routed to failure/dead-letter rather than acknowledged as dispatched.
+
+### Create and cancel handlers
+
+- Create loads shipment by event aggregate ID, then validates event store/org metadata against the canonical store and verifies the persisted order belongs to that store before provider work. It checks existing SUCCESS, resolves provider, marks IN_PROGRESS, invokes the provider, then records SUCCESS or classifies terminal/retryable/uncertain outcomes. Timeouts are recorded as RECOVERY_REQUIRED and are not blindly retried.
+- The worker's shipment status writes in create paths use shipment ID predicates after canonical lineage validation; they do not consistently include store ID or expected prior status in the final UPDATE. This should be covered by concurrent status-transition and tenant-lineage tests, especially if shipment ownership or state can change between the initial read and write.
+- Cancel similarly validates canonical event/store/org/order lineage before provider work, handles manual/unsupported providers as NOT_REQUIRED, and distinguishes deterministic outcomes from indeterminate transport outcomes (UNKNOWN + reconciliation) and retryable failures. Its status transitions also use ID-only shipment UPDATE predicates rather than compare-and-set status predicates; duplicate delivery is partly guarded by terminal states, but concurrent workers and stale lease recovery require explicit race testing.
+
+### Label generation and object storage
+
+- Label handling validates shipment/order/store/org lineage before provider calls, requires a UUID outbox event ID, and uses that event ID as both storage-object identity and shipment-label row identity for retry idempotency.
+- Provider label URLs are parsed, credential-bearing URLs rejected, checked against provider HTTPS/host/DNS allowlists, fetched with redirects rejected, response content type and PDF signature checked, and a 10 MiB streaming limit enforced. The download timeout remains active through body streaming.
+- The object is uploaded to `shipping-labels/<shipmentId>/<eventId>.pdf`; then the label metadata row is inserted under worker actor context. If object upload succeeds but DB insertion fails, retry overwrites the same object key and retries the insert. However, no compensating delete is performed on insertion failure or terminal dead-letter. Orphaned label objects and cleanup/reconciliation are therefore unresolved. Existing-row detection checks label ID; the full object deletion/void lifecycle and storage-key authorization remain to be traced.
+
+### Tracking and webhook retry
+
+- Track validates canonical tenant lineage before provider calls and updates the shipment's raw carrier status under worker context. The inspected update is by shipment ID only and does not include expected status/version or store ID; test concurrent tracking updates against cancellation and reconciliation.
+- Webhook retry requires a persisted credential binding, active credential and matching provider key; it resolves shipment references within the credential organization, then revalidates canonical shipment/order/store lineage before linking/processing. Legacy webhook rows without credential binding are quarantined as non-retryable/manual review. Retry failure persists a classified safe error and rethrows for outbox retry.
+- The webhook retry event and webhook-event row are separate persistence objects. Verify that failure/retry/dead-letter operational tooling can safely reconcile a quarantined event without bypassing credential/org binding.
+
+### Required follow-up
+
+1. Add a lease-expiry test with a deliberately slow provider/storage operation and two worker instances; verify no concurrent duplicate side effects or implement lease renewal/ownership fencing appropriate to operation duration.
+2. Add compare-and-set/version/store predicates to shipment state transitions where needed, after mapping all legitimate transitions; do not apply a blanket predicate that breaks reconciliation.
+3. Define orphan-label object cleanup/reconciliation and verify object-key ownership against the canonical shipment and label row before deletion/void.
+4. Exercise duplicate outbox delivery, stale lease recovery, retry exhaustion/dead-letter, timeout-to-recovery, and concurrent create/cancel/track/reconciliation paths with two tenants.
+5. Finish repository-wide worker entrypoint, caller, and deployment topology inventory before concluding which processes run these timers.
+
+**Status update:** the worker's canonical tenant lineage checks and outbox completion fencing are documented. New residual risks include stale-lease duplicate processing for operations exceeding the lease and possible orphan label objects after storage/DB partial failure. G-002 remains open. No runtime code, schema, database, RLS, role/grant, deployment, provider call, storage operation, or worker activation was performed.
