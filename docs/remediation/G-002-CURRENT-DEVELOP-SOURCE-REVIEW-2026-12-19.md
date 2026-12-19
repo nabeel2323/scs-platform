@@ -360,3 +360,40 @@ This continuation inspected the payment, order, dispute, return, carrier, and wo
 5. Verify deployed worker process topology and environment flags from configuration evidence only; do not activate workers or invoke providers as part of this review.
 
 This continuation is documentation-only. No runtime code, schema, migration, database, RLS, roles/grants, deployment, provider call, storage operation, worker activation, or business-data change was made. G-002 remains open.
+
+
+## 5. Frontend and mobile caller surfaces — 2026-12-20
+
+This pass extends the caller inventory into the checked-in web, admin, and mobile clients. It records which UI surfaces initiate lifecycle operations; it does not treat frontend permission checks or client-supplied identifiers as backend authorization.
+
+### Buyer and merchant web clients
+
+- Buyer order detail uses `POST /v1/orders/:id/cancel`; the client sends a reason and optional notes. It also reads shipment tracking using the master order identifier. Mobile order detail exposes the same cancel operation through `ApiService.cancelOrder`.
+- Merchant order detail exposes reject and cancel actions. Rejection calls `POST /v1/orders/:id/reject`; cancellation calls the order cancel endpoint. These are distinct user flows and must preserve the backend's actor/tenant checks and expected-status concurrency fences.
+- Merchant shipping configuration screens call shipping-method and delivery-zone CRUD endpoints. The client passes `storeId` in list/create requests and uses resource IDs for updates and zone-method associations. A client-supplied store ID is a selector, not proof of store membership or ownership; each server operation must independently resolve canonical store/org lineage.
+- Merchant settlements screen passes a selected `storeId` and optional status/pagination filters to `GET /v1/merchant/settlements`. Server-side active organization, store membership, and settlement-parent lineage remain the security boundary.
+- Buyer dispute UI reads dispute events and submits evidence; it does not itself establish that a dispute is resolved or that any refund provider action occurred.
+
+### Admin web clients
+
+- Admin payments screen uses permission hooks for payment read/verification and refund approval. Its refund approval action calls `POST /admin/refunds/:id/approve`; this is a local admin workflow transition, not evidence of external provider refund execution.
+- Admin settlement screen lists settlements and calls calculate/pay endpoints. The admin API helper routes these to `POST /admin/settlements/:subOrderId/calculate` and `POST /admin/settlements/:settlementId/pay`. Record the payment reference/notes as operator-supplied metadata; do not equate the UI action or local PAID state with independent bank/provider settlement confirmation.
+- Admin settlement-adjustment UI gates approve/reject/post actions with permission hooks and calls the corresponding admin endpoints. Backend permission checks, immutable audit evidence, and cross-record store/payment/settlement linkage remain required.
+- Admin dispute detail gates resolution in the UI and calls `PATCH /disputes/:id/resolve`. Backend privilege checks and resolution-to-refund linkage remain authoritative.
+- Admin carrier console separates carrier credential/configuration visibility (`admin:carrier:read`) from the recovery queue/action (`admin:shipping:recovery`). It reads carrier recovery candidates and invokes recovery through the admin API helper. UI permission hooks are defense in depth only; server-side guards and shipment/order/store lineage validation remain mandatory.
+
+### Mobile and workspace coverage
+
+- The inspected mobile order-detail client exposes buyer cancellation and tracking reads. The inspected mobile order-list and merchant-order screens did not reveal additional payment/refund/settlement/carrier lifecycle calls in this targeted pass.
+- The repository's checked-in non-API sensitive-path inventory includes web and admin entrypoints listed above and the mobile order-detail caller. No separate non-API payment/refund provider worker was identified from the inspected workspace tree.
+- This is not a complete AST-based repository-wide call graph. Generated clients, shared packages, scripts, runtime-loaded modules, dynamic imports, and code outside the selected files still require systematic search and review.
+
+### Frontend-derived verification obligations
+
+1. Exercise buyer cancellation from both web and mobile against cross-tenant order IDs and concurrent status changes; verify identical server-side denial/fencing.
+2. Exercise merchant rejection and shipping CRUD with a store ID belonging to another org, a non-member user, and stale/deactivated membership.
+3. Exercise merchant settlement queries with a foreign store ID and pagination/status manipulation; verify no cross-store rows or totals leak.
+4. Exercise admin refund approval, settlement pay/adjustment posting, dispute resolution, and carrier recovery with users missing each required permission; verify API-level denial regardless of UI state.
+5. Verify admin local state transitions are not presented as externally confirmed refund/settlement outcomes without a corresponding provider/bank acknowledgement or reconciled evidence.
+
+This section is documentation-only and based on client source inspection. No runtime code, schema, migration, database, RLS, roles/grants, deployment, provider call, storage operation, worker activation, or business-data change was made. G-002 remains open.
