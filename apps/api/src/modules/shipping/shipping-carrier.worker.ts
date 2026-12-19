@@ -166,8 +166,6 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
           and(
             eq(outboxEvents.status, 'PROCESSING'),
             lt(outboxEvents.lockedAt, cutoff),
-            // Lease recovery is part of this worker's ownership boundary too.
-            // Never reset another worker's PROCESSING events.
             like(outboxEvents.eventType, ShippingCarrierWorker.CARRIER_EVENT_PREFIX + '%'),
           ),
         )
@@ -179,6 +177,23 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
     } catch (err: any) {
       this.logger.error(`Lease recovery error: ${err?.message}`);
     }
+  }
+
+  /**
+   * Extend a live carrier event lease only while this worker remains its owner.
+   * A failed renewal cannot recreate or take ownership of a transferred lease.
+   */
+  private async renewLease(eventId: string): Promise<boolean> {
+    const renewed = await this.withWorkerContext(() => this.db.db
+      .update(outboxEvents)
+      .set({ lockedAt: new Date() })
+      .where(and(
+        eq(outboxEvents.id, eventId),
+        eq(outboxEvents.status, 'PROCESSING'),
+        eq(outboxEvents.lockedBy, this.workerId),
+      ))
+      .returning({ id: outboxEvents.id }));
+    return renewed.length === 1;
   }
 
   // ── Atomic Claiming ───────────────────────────────────────────────────────
@@ -238,6 +253,26 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
   private async processEvent(event: any): Promise<void> {
     const eventId = event.id as string;
     const eventType = event.eventType as string;
+    let heartbeatBusy = false;
+    let leaseLost = false;
+    const heartbeat = setInterval(() => {
+      if (heartbeatBusy || leaseLost) return;
+      heartbeatBusy = true;
+      void this.renewLease(eventId)
+        .then((renewed) => {
+          if (!renewed) {
+            leaseLost = true;
+            this.logger.warn(`Carrier event ${eventId} lease ownership was lost; acknowledgement remains fenced.`);
+          }
+        })
+        .catch((err: any) => {
+          this.logger.error(`Carrier event ${eventId} lease renewal failed: ${err?.message}`);
+        })
+        .finally(() => {
+          heartbeatBusy = false;
+        });
+    }, Math.floor(ShippingCarrierWorker.LEASE_TIMEOUT_MS / 3));
+    heartbeat.unref?.();
 
     try {
       this.logger.log(`Processing carrier event: ${eventType} (aggregate: ${event.aggregateId})`);
@@ -284,6 +319,8 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
         )));
     } catch (err: any) {
       await this.handleFailure(eventId, event, err);
+    } finally {
+      clearInterval(heartbeat);
     }
   }
 
@@ -1057,27 +1094,35 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
         });
       });
 
-    await this.withWorkerContext(() => this.db.db
-      .insert(shipmentLabels)
-      .values({
-        id: eventId,
-        shipmentId,
-        labelNumber: shipment.carrierShipmentId?.slice(0, 120) || null,
-        storageKey,
-        mimeType: 'application/pdf',
-        sizeBytes: pdf.length,
-        trackingUrl: null,
-        isVoid: false,
-        providerKey,
-        labelType: 'SHIPPING',
-        createdAt: new Date(),
-      })
-      .catch(() => {
-        throw new RetryableCarrierError('Could not persist carrier label metadata', {
+    try {
+      await this.withWorkerContext(() => this.db.db
+        .insert(shipmentLabels)
+        .values({
+          id: eventId,
+          shipmentId,
+          labelNumber: shipment.carrierShipmentId?.slice(0, 120) || null,
+          storageKey,
+          mimeType: 'application/pdf',
+          sizeBytes: pdf.length,
+          trackingUrl: null,
+          isVoid: false,
           providerKey,
-          operation: 'persistLabel',
-        });
-      }), activeOrgId);
+          labelType: 'SHIPPING',
+          createdAt: new Date(),
+        }), activeOrgId);
+    } catch {
+      try {
+        await this.storage.deleteObject(bucket, storageKey);
+      } catch (cleanupError: any) {
+        this.logger.error(
+          `Carrier label compensation failed for event ${eventId}; object may require orphan cleanup: ${cleanupError?.message}`,
+        );
+      }
+      throw new RetryableCarrierError('Could not persist carrier label metadata', {
+        providerKey,
+        operation: 'persistLabel',
+      });
+    }
 
     this.logger.log(`Persisted carrier PDF label for shipment ${shipmentId} (${pdf.length} bytes)`);
   }
