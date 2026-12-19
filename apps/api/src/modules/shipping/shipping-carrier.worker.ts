@@ -1111,6 +1111,37 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
           createdAt: new Date(),
         }), activeOrgId);
     } catch {
+      // An overlapping retry may have committed the same event's metadata while
+      // this insert failed. Never delete an object that a committed row references.
+      let persistedLabel: any;
+      try {
+        persistedLabel = await this.withWorkerContext(
+          () => this.db.db.query.shipmentLabels.findFirst({
+            where: eq(shipmentLabels.id, eventId),
+          }),
+          activeOrgId,
+        );
+      } catch (lookupError: any) {
+        this.logger.error(
+          `Could not verify carrier label metadata after insert failure for event ${eventId}; preserving object: ${lookupError?.message}`,
+        );
+        throw new RetryableCarrierError('Could not verify carrier label metadata after insert failure', {
+          providerKey,
+          operation: 'persistLabel',
+        });
+      }
+
+      if (persistedLabel) {
+        if (persistedLabel.shipmentId === shipmentId && persistedLabel.storageKey === storageKey) {
+          this.logger.log(`Carrier label event ${eventId} was persisted by a concurrent retry — skipping compensation.`);
+          return;
+        }
+        throw new NonRetryableCarrierError('Carrier label event is already linked to different metadata', {
+          providerKey,
+          operation: 'persistLabel',
+        });
+      }
+
       try {
         await this.storage.deleteObject(bucket, storageKey);
       } catch (cleanupError: any) {
