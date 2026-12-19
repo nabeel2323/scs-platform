@@ -265,6 +265,26 @@ describe('ShippingCarrierWorker label metadata compensation', () => {
     );
   });
 
+
+  it('does not delete an object when a concurrent retry committed its metadata', async () => {
+    const { worker, storage, insertValues, findLabel } = makeWorker();
+    insertValues.mockRejectedValue(new Error('duplicate concurrent insert'));
+    findLabel
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: EVENT_ID,
+        shipmentId: 'shipment-1',
+        storageKey: `shipping-labels/shipment-1/${EVENT_ID}.pdf`,
+      });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(PDF, {
+      status: 200, headers: { 'content-type': 'application/pdf' },
+    })));
+
+    await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' })).resolves.toBeUndefined();
+    expect(storage.putObject).toHaveBeenCalledOnce();
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+  });
+
   it('keeps metadata failure retryable and logs failed compensation', async () => {
     const { worker, storage, insertValues } = makeWorker();
     insertValues.mockRejectedValue(new Error('synthetic metadata failure'));
