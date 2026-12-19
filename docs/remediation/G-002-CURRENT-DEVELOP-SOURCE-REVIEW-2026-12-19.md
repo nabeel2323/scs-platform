@@ -2,7 +2,7 @@
 
 **Review date:** 2026-12-19  
 **Repository:** `nabeel2323/scs-platform`  
-**Reviewed baseline:** `develop` at `c4adefdc403f7c9554565e5c39b9c581fbeb6926`  
+**Reviewed baseline (current post-merge continuation):** `develop` at `06473def00272b96c22f044889f1f08a48295d0c`  
 **Scope:** source and migration review only. This document does not authorize database access, migrations, seeds, role/ACL changes, RLS, worker activation, or deployment.
 
 ## 1. Direct PostgreSQL entrypoint refresh
@@ -94,3 +94,39 @@ Existing source reviews cover important examples, including catalog category/off
 - The RLS review remains deferred.
 
 **Status:** direct PostgreSQL source inventory refreshed for the historical API scan plus all 13 newly added API source files; no new direct constructor family found in that delta. Purpose-specific CLI guards are present in current source, while live role/credential/grant verification remains outstanding. The operation-to-table matrix is materially advanced but still incomplete at method/query/caller level. Do not label G-002 closed or authorize RLS/role transition on this evidence alone.
+
+
+## 5. Post-merge method and caller trace — financial returns and carrier recovery
+
+**Continuation baseline:** `06473def00272b96c22f044889f1f08a48295d0c` (2026-12-19). This pass inspected current service methods and their HTTP/worker entrypoints in the financial returns and carrier recovery paths. It is a targeted source trace, not a complete G-002 closure review.
+
+### Returns and refund lineage
+
+- `ReturnsService.createReturnRequest` loads the sub-order by ID and requires `order.buyerId === caller.sub` before return eligibility checks. Payment, shipment, order items, and financial breakdown are then loaded using the same persisted sub-order ID. Requested order-item IDs are resolved only from that order's item set. The transaction rechecks payment and active-return state under locks, and the idempotency path compares the original request terms and line set.
+- Buyer return listing is keyed by buyer ID. Merchant store listing first checks store-in-active-org and active store membership, then derives sub-order IDs from the selected store and filters return requests by those IDs. Detail authorization checks buyer ownership or resolves the return's sub-order store and verifies organization/store membership.
+- State changes use compare-and-set predicates on return ID plus expected status; event history and outbox intent are written in the same transaction for the inspected transitions. System-only refund/expiry/escalation transitions are gated to privileged caller roles at the service authorization layer.
+- Refund recovery locks the payment row and idempotency-key refund row. A reused key is accepted only when payment, order, amount, reason, buyer, currency, and return linkage match the return's persisted terms. Refund linkage, return-state transition, event history, and outbox publication share the transaction.
+- Commission reversal independently re-derives the organization from return → sub-order → store, verifies payment.order_id equals the return sub-order, verifies each returned order item belongs to that same sub-order, and selects settlement only when sub-order, payment, and merchant store all match. Its cumulative reversal query is derived through the return-request join.
+- Settlement adjustment creation derives organization from sub-order → store and treats supplied orgId only as an assertion. If a return ID is supplied, it verifies return.subOrderId equals the adjustment sub-order. Posting locks the primary settlement and checks settlement store against the order store and settlement payment against the same sub-order before writing the adjustment ledger row.
+
+### Financial HTTP boundary and intentionally global access
+
+- The returns controller applies permission guards to merchant/admin routes and forwards authenticated caller context to buyer/merchant return operations. Finance administration endpoints call `financialOrgScope(user)` before invoking settlement-adjustment, commission-reversal, and reconciliation list/detail/write methods.
+- `financialOrgScope` is fail-closed for non-platform roles: a missing activeOrg is denied and counted. Platform bypass roles may receive null scope for cross-organization administration. Therefore, optional orgId filters in `listAdjustments`, `listReconciliationRuns`, `listReversals`, and corresponding detail/resolve methods are intentionally usable unscoped only behind the privileged platform path at the inspected HTTP boundary.
+- The service methods themselves retain optional-org semantics for trusted internal callers. That is a deliberate trust boundary, not proof that every future caller is safe. Any new controller, exported service caller, scheduled task, or test harness must be reviewed for explicit actor and organization context; do not rely on the optional parameter to enforce tenancy.
+- Reconciliation discrepancy reads validate each discrepancy's denormalized orgId against its parent run. Resolution rechecks parent-run ownership and applies the org predicate to the update when an org scope is supplied. The nullable orgId on reconciliation records remains metadata/scope and must not be treated as independent ownership proof.
+
+### Carrier reconciliation and outbox workers
+
+- The scheduled carrier reconciler claims a bounded batch globally with `FOR UPDATE SKIP LOCKED`. Its candidate subquery requires shipment.order_id and shipment.store_id to agree. Before any provider interaction, `resolveShipmentTenantContext` resolves the shipment's canonical store organization and rejects missing org or mismatched order/store lineage.
+- Subsequent shipment state updates and retry/defer operations run under an explicit worker actor context with the resolved active organization; shipment updates include shipment ID and store ID. Retry outbox rows carry the resolved organization and store.
+- The shipping carrier outbox worker uses a worker identity. Before processing create/cancel/label/tracking/retry events it validates the persisted shipment/store relationship and compares event organization/store metadata with the canonical store organization. It then runs tenant-bound worker context for the side effect and state changes.
+- The carrier admin recovery endpoint requires the dedicated recovery permission, validates shipment → order → store equality and store organization against the caller's activeOrg (plus current active membership for non-platform callers), and then invokes reconciliation. The global worker claim is therefore a system operation; it is not an HTTP tenant query and does not authorize arbitrary user-triggered cross-tenant provider calls.
+
+### Residual review items from this pass
+
+1. The financial services intentionally expose optional-org methods for trusted internal use. Complete the call-site inventory across the entire repository (including dynamically imported modules, tests, scripts, and future non-HTTP consumers) before treating the HTTP wrapper as a universal guarantee.
+2. Several internal read helpers (for example return detail/list-all and commission reversal aggregate helpers) are intentionally unscoped and depend on callers to authorize first. Record every caller and its actor context; avoid treating a service method's visibility or private/public modifier alone as authorization.
+3. This pass did not inspect every branch of the financial reconciliation SQL checks, every carrier worker event branch, every webhook callback, or all scheduled/outbox registrations. Continue the method/query/caller matrix for those paths and all remaining sensitive services.
+4. No live database identity, grants, role ownership, RLS behavior, or deployed worker configuration was inspected. The scheduled/worker behavior described here is source-level only.
+
