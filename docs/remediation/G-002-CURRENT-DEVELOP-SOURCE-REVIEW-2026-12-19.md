@@ -130,3 +130,32 @@ Existing source reviews cover important examples, including catalog category/off
 3. This pass did not inspect every branch of the financial reconciliation SQL checks, every carrier worker event branch, every webhook callback, or all scheduled/outbox registrations. Continue the method/query/caller matrix for those paths and all remaining sensitive services.
 4. No live database identity, grants, role ownership, RLS behavior, or deployed worker configuration was inspected. The scheduled/worker behavior described here is source-level only.
 
+
+
+## 6. Payment proof, refund and shipping configuration follow-up
+
+**Continuation baseline:** `a822b9f36a9b5651214b22b37cbb3e47e2dd8840` (2026-12-19). This is a focused trace of payment proof/refund and shipping configuration/worker methods, not an exhaustive review of all payment transitions or provider callbacks.
+
+### Payment proof and refund paths
+
+- Payment proof submission loads the payment and its order under the caller actor context, then checks the order buyer against the authenticated subject (with the explicit tenant-privileged exception). The payment row transition uses payment ID plus expected prior status, and writes the proof event and outbox intent in the same transaction.
+- Managed payment-proof replacement creates/commits durable upload intents in the payment transaction. Old managed objects are scheduled for cleanup transactionally. The cleanup worker claims bounded stale intents using `FOR UPDATE SKIP LOCKED`, lease ownership and retry state; before deleting an object it checks whether **any** payment record still references its storage key. This is a global system-worker lookup by design, not a tenant-facing read. Worker actor context is explicit for claim, reference check, and state changes.
+- Refund creation derives the order from the payment and allows the buyer only for their own order, with a constrained merchant-rejection path that calls the order tenant-access assertion; platform-privileged callers are separately allowed. It locks the payment, checks idempotency under the lock, compares payment/order/currency/amount/reason/requester on replay, and computes prior refunds for that payment ID before inserting a refund tied to the same payment and order.
+- These checks establish the inspected entry and write boundaries, but do not by themselves prove all refund approval, gateway callback, dispute, reconciliation, and recovery callers. Continue tracing each exported method and every caller; confirm that a payment/refund ID is never treated as tenant authorization on its own.
+
+### Shipping methods, zones and carrier configuration
+
+- Shipping method and delivery-zone list/detail/create/update operations run under caller context and validate the selected store's organization and membership before returning or mutating store-scoped records. Mutations that update by resource ID first load and authorize the existing resource; zone-method association changes authorize both the zone and method before inserting/deleting the join row.
+- Carrier configuration list/create/update paths assert organization access. Creation validates that the credential is in the same organization, has the same provider key and is active; a supplied store must belong to the same organization. Updates predicate on both configuration ID and the previously authorized organization ID.
+- Effective carrier configuration resolution is an internal operation: it validates store ID + organization ID, then chooses an active store override or org-wide default and verifies the linked credential's organization/provider/active state. This intentionally runs with internal org context, not a user session; inventory all callers before treating it as safe for any new use.
+- Carrier worker outbox claims are global bounded system operations. Event handlers validate event store/org metadata against shipment store and canonical store organization, and independently verify shipment.order_id resolves to an order with the same store before provider side effects. Webhook retry requires an authenticated credential binding; it checks credential active state/provider match and constrains shipment resolution to the credential organization. Legacy unbound webhook rows are quarantined for manual review.
+- Worker state updates are performed with worker context and lease/ownership predicates in the outbox lifecycle. Some handler updates use shipment/event IDs after the tenant context has been resolved; the proof of scope therefore depends on preserving the preceding canonical lineage validation and worker-context wrapper in every handler branch.
+
+### Remaining checks exposed by this pass
+
+1. Finish the full payment service method inventory: payment detail/list and status transitions, refund approval/rejection, gateway callbacks, disputes, webhook consumers, financial breakdown, and every non-HTTP invocation. Inspect query predicates and caller context at each operation, not only the initial payment/order check.
+2. Enumerate all callers of `resolveForStore`, internal carrier config methods, payment cleanup entrypoints, and worker retry/recovery functions. Confirm registrations, enablement flags, and actor-context construction from source; do not activate workers.
+3. Review every carrier worker event branch and webhook ingress/authentication path, including retry/dead-letter handling and label storage cleanup, for canonical org/store/credential linkage and update predicates.
+4. Review shipping estimates and public/global reads separately from tenant-owned writes; ensure the store context is validated before configuration or provider selection.
+5. Reconcile all remaining source-level findings against Drizzle schema and migrations, and complete the all-workspace caller inventory. No deployed identity/grant or live RLS behavior was tested.
+
