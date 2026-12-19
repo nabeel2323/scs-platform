@@ -397,3 +397,30 @@ This pass extends the caller inventory into the checked-in web, admin, and mobil
 5. Verify admin local state transitions are not presented as externally confirmed refund/settlement outcomes without a corresponding provider/bank acknowledgement or reconciled evidence.
 
 This section is documentation-only and based on client source inspection. No runtime code, schema, migration, database, RLS, roles/grants, deployment, provider call, storage operation, worker activation, or business-data change was made. G-002 remains open.
+
+
+## 6. Existing test coverage and remaining concurrency gaps — 2026-12-20
+
+The existing suite already contains substantial financial, tenant, and carrier coverage. The obligations below are intentionally narrower than a blanket claim that the domains are untested.
+
+### Existing coverage confirmed by source inspection
+
+- `p13-financial-dispute.postgres.spec.ts` documents PostgreSQL-backed coverage for concurrent refund approval and settlement calculation, return/dispute refund races, dispute resolution idempotency, refund/settlement serialization, payment expiry/order transition races, outbox atomicity, multiple outbox dispatcher instances, and settlement-adjustment posting/payout. Its listed scenarios extend through FIN-DSH-69.
+- `p13-returns.postgres.spec.ts` includes buyer ownership, merchant store scope, cross-tenant denial, return lifecycle, refund calculation/caps, and outbox assertions against PostgreSQL.
+- Payment unit tests cover the payment state machine and merchant-rejection refund actor attribution. Order cancellation/rejection actor-context tests verify authenticated actor attribution and transaction boundaries.
+- Carrier worker ownership tests cover carrier-prefix filtering, `FOR UPDATE SKIP LOCKED` claiming, worker actor context, and `locked_by` fencing on event completion and retry.
+- Carrier tracking/reconciliation race-closure tests cover separate create/cancel mutexes, delivered-after-cancel exception handling, and deterministic exception idempotency.
+- Carrier label tests cover validated PDF persistence, SSRF rejection, duplicate-event handling, invalid payloads, provider HTTP failures/timeouts, and object-storage failure before metadata insertion.
+- The generic `WorkerLeaseService` tests cover expiry fencing for the P13 lease implementation. Those tests do not establish the correctness of the separate carrier outbox lease implementation.
+
+### Remaining test gaps evidenced by the inspected implementation/tests
+
+1. **Carrier stale-lease reclaim while a handler is still running.** `recoverStaleLeases` resets every stale PROCESSING event in the carrier namespace; it filters by status, cutoff, and event prefix but not by `locked_by`. Its unit test currently checks prefix/status and worker actor context, but does not assert the cutoff or owner semantics. A provider operation lasting beyond the five-minute lease can therefore overlap a second worker's re-claim. Add a deterministic two-worker PostgreSQL test with a deliberately blocked provider call, lease expiry, reclaim, and idempotency assertion. Decide whether to implement lease heartbeat/extension or an explicit fencing token before claiming the race is closed.
+2. **Carrier label object orphan on metadata insert failure.** The label test covers storage failure before metadata insertion; the source path uploads the object before inserting the DB row. Add a test where object upload succeeds and the subsequent label-row insert fails, then define and verify compensation or durable orphan cleanup/reconciliation. A retry overwriting the deterministic object key is not by itself proof of cleanup.
+3. **Cross-tenant and concurrent carrier cancellation.** Existing tests cover cancellation state transitions and tenant context separately, and the race-closure suite covers tracking/cancel mutex behavior. Add a DB-backed two-tenant test that races user cancellation, worker reconciliation, and a second worker while asserting canonical shipment/order/store lineage and no duplicate external effect.
+4. **External refund execution remains a functional gap, not merely a test gap.** The current PostgreSQL suite thoroughly tests internal refund state, event, idempotency, and settlement accounting. The inspected generic outbox dispatcher still has no generic delivery adapter, and the inspected payment provider registry exposes manual verification rather than a confirmed automatic refund executor. Do not add a fake provider test and call this solved; first define the external execution contract, then test provider idempotency, signed/authenticated outcomes, timeout ambiguity, retry/reconciliation, and separation of local approval from external confirmation.
+5. **Automated payment expiry ownership.** The financial integration suite covers expiry/order transition races, but the inspected PaymentsModule does not register an expiry worker/scheduler. Keep the runtime scheduling/ownership question open until a real registered entrypoint and deployment topology are identified.
+
+### Test execution boundary
+
+This is a source inspection of existing test definitions and implementation paths; no tests were executed in this documentation pass. Passing CI for the documentation PRs does not execute the proposed multi-worker/provider/storage scenarios. No database, provider, storage, or worker runtime was exercised. G-002 remains open.
