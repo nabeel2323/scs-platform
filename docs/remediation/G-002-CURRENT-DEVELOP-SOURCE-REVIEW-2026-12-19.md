@@ -384,7 +384,7 @@ This pass extends the caller inventory into the checked-in web, admin, and mobil
 
 ### Mobile and workspace coverage
 
-- The inspected mobile order-detail client exposes buyer cancellation and tracking reads. The inspected mobile order-list and merchant-order screens did not reveal additional payment/refund/settlement/carrier lifecycle calls in this targeted pass.
+- The mobile API service additionally exposes buyer return list/detail/create/cancel/ship operations, dispute create/list, and merchant/driver fulfillment transitions (prepare, ready, assign driver, pickup, out-for-delivery, deliver). These are mobile API capabilities; the targeted screen inspection does not establish that every method is currently reachable from a visible screen. No mobile payment refund execution, settlement payout, or carrier-provider credential/recovery operation was identified in this service pass.
 - The repository's checked-in non-API sensitive-path inventory includes web and admin entrypoints listed above and the mobile order-detail caller. No separate non-API payment/refund provider worker was identified from the inspected workspace tree.
 - This is not a complete AST-based repository-wide call graph. Generated clients, shared packages, scripts, runtime-loaded modules, dynamic imports, and code outside the selected files still require systematic search and review.
 
