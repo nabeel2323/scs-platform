@@ -241,3 +241,39 @@ Existing source reviews cover important examples, including catalog category/off
 4. Keep gateway integration marked unresolved outside the inspected API module tree; do not infer a missing provider from the absence of a controller in one focused file set.
 
 **Status update:** this pass identified three internal `PaymentsService` consumer services (OrdersService, ReturnsService and DisputesService) plus the PaymentsController. It traced the principal refund/cancellation call boundaries and found only the manual provider registered in PaymentsModule. G-002 remains open; no runtime code, schema, database, RLS, role/grant, deployment, provider or worker activation change was made.
+
+
+## 9. Shipment operation, carrier administration, and provider boundaries
+
+**Continuation baseline:** `87e6b41eaf4226bda3507ad22c44144b7ccc78de` (post-PR #301 develop). This pass inspected `ShipmentOperationsController`, `CarrierAdminController`, `ShippingModule`, `ShippingService`, and the Aramex provider entrypoints. It is a focused API source trace, not a runtime/deployment verification.
+
+### Shipment operations
+
+- Carrier shipment creation is JWT-guarded, permission-gated (`fulfillment:shipments:write`), and runs under `TenantDatabaseContextInterceptor`. It loads the shipment, calls `assertShipmentAccessible`, and writes the shipment PENDING state plus `shipping.carrier.create` outbox row in one transaction. The outbox row carries the resolved organization and store; the provider call is deferred to the worker.
+- Label requests are JWT/permission guarded and tenant-authorize the shipment before checking provider capability. The transaction locks the shipment by ID + store ID, verifies the carrier shipment and provider have not changed, then reuses an existing non-void label or pending/processing label event, otherwise writes a credential/provider-keyed carrier-label outbox event with organization/store metadata.
+- Tracking reads first load and authorize the shipment in caller DB context; local shipment events are also read in caller context. The provider tracking request occurs outside that database context and is based on the authorized shipment's provider/tracking/store fields.
+- Cancellation loads and authorizes the shipment in caller DB context, performs any supported carrier cancellation outside the database actor scope, then persists local cancellation and a shipment event in a user-scoped context. The final update predicate is shipment ID + store ID but the inspected method does not use a status compare-and-set or row lock around the external call. Concurrent cancellation and provider/local outcome reconciliation therefore remain a specific race/partial-failure test obligation; do not assume the remote and local cancellation are atomic.
+- Label reads load the shipment and labels only after tenant authorization in caller context. The full object-storage lifecycle still needs separate verification against the label row's canonical shipment/store and deletion/void transitions.
+
+### Carrier administration and reconciliation
+
+- Credential and configuration routes are JWT + permission guarded and delegate org-scoped authorization to `CarrierCredentialsService` and `CarrierConfigurationsService`; the controller passes caller subject, role and active organization. The controller comments describe masked credential responses, but this pass did not independently re-audit encryption, masking, credential rotation, or every service query.
+- Admin shipment recovery requires `admin:shipping:recovery`. It enters explicit user actor context, verifies the shipment's store organization and independently referenced order's store agree before any privileged-role bypass, checks active organization membership for non-privileged callers, and only permits enumerated recoverable create/cancel states. It marks ADMIN_TRIGGERED with shipment ID + store ID, re-reads, then invokes reconciliation outside the user transaction. A separate audit actor context records the result and prior statuses.
+- `ShippingModule` registers the shipping controller, shipment operations controller, carrier admin and webhook controllers, Aramex/manual providers, carrier outbox worker, reconciliation service and tracking poller. Registration proves source wiring only; deployed process topology and runtime environment flags remain unverified.
+- `CarrierTrackingPoller` starts a timer after module initialization and claims eligible shipment rows with SQL requiring the persisted order's store to equal the shipment store. Before provider work it resolves canonical tenant context; the timer is source-registered, not evidence that any particular production or staging instance currently runs it.
+- `CarrierReconciliationService` uses bounded atomic shipment claims and a lease marker, then resolves canonical shipment/order/store tenant context before provider work. Admin-triggered reconciliation uses the same resolver. Full cancel/create state branches and every storage cleanup path remain outside this pass.
+
+### Provider boundary
+
+- `ShippingService.onModuleInit` registers manual delivery and, when injected, Aramex. `ShippingModule` provides both. Aramex advertises create, label, tracking and pickup operations, but explicitly does not support shipment cancellation.
+- Aramex create receives a shipment ID and store ID from its caller, performs an ID-based shipment idempotency read, then resolves credentials for the supplied store and performs the carrier request. This makes the caller/worker's prior canonical shipment/order/store validation a critical security boundary; the provider method itself must not be treated as a general tenant-authorized entrypoint.
+- No live carrier request, credential read, or worker activation was performed.
+
+### Residual obligations
+
+1. Inspect the complete remaining carrier worker event handlers (create/cancel/label/track), including provider result persistence, label object upload/delete/void, retries, dead-letter transitions, and all update predicates.
+2. Trace every direct caller of reconciliation, tracking poller, provider methods and credential/configuration services across all workspaces, scripts, tests and runtime entrypoints; verify actor context is not lost across detached work.
+3. Add or confirm two-tenant negative tests for create/cancel/label/tracking/admin recovery, including mismatched shipment.order.store, cross-org credential/configuration IDs, duplicate outbox delivery, and concurrent cancel/recovery races.
+4. Verify deployed worker process topology and enablement from approved deployment metadata only; do not infer active timers from Nest provider registration.
+
+**Status update:** this pass documents the authenticated shipment operation boundaries and identifies a concrete cancellation race/partial-failure test obligation. G-002 remains open. No runtime code, schema, database, RLS, role/grant, deployment, provider call, or worker activation change was made.
