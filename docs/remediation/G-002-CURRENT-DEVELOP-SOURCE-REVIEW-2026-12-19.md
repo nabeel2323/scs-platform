@@ -201,3 +201,43 @@ Existing source reviews cover important examples, including catalog category/off
 5. Confirm payment callback/provider integration by full-repository search and DI/module registration; absence from the inspected controller/service files is not proof of absence.
 
 **Status update:** this pass materially extends payment and carrier source coverage. It identifies trusted unscoped payment query helpers and ID-only helper reads whose safety depends on caller authorization; these are explicit caller-inventory obligations, not by themselves proof of an exploitable route. G-002 remains open. No runtime code, schema, database, RLS, role/grant, deployment, provider, or worker activation change was made.
+
+
+## 8. Cross-module payment service callers and provider registration
+
+**Continuation baseline:** `48f5baef9f204a83a28140d09667bedc23c5da2e` (post-PR #300 develop). This pass followed the exported `PaymentsService` into the Orders, Returns and Reviews/Disputes modules, and inspected module/provider registration. It is a source-level caller trace; it does not establish live provider configuration or exhaust all workspaces and dynamic callers.
+
+### OrdersService callers
+
+- Merchant order rejection authorizes the order with `assertOrderAccessible` inside an explicit user actor context, commits the rejection transaction, then performs refund-request creation in a separate user actor context. The payment is resolved from the order, refundable status and positive confirmed amount are checked, and the stable `reject-refund:<orderId>` key is passed to `requestRefund`. The refund is best-effort and non-fatal after the authoritative order rejection. This is not an atomic order-rejection/refund transaction; the separate phase and recovery semantics must remain explicit.
+- Order cancellation first loads and authorizes the order using `assertOrderAccessible` under the caller actor context. Inside the same order transaction, it resolves the payment by order and calls `cancelPayment(payment.id, userId, tx)` only for non-terminal payment statuses. The payment service's cancellation method itself accepts no CallerContext and performs an ID-only initial read; its safety therefore depends on the authenticated order authorization and actor context established by the enclosing OrdersService path. Preserve that caller contract for every future use.
+- The cancellation and rejection call sites are the observed direct OrdersService payment callers. No provider API is invoked by these methods; payment outbox events are written transactionally.
+
+### ReturnsService callers
+
+- Return creation checks that the caller owns the persisted sub-order before loading payment, shipment, order items and financial breakdown. Return refund creation then locks payment → idempotency-key refund, checks payment/order/currency/amount/reason/requester/return linkage, and calls `requestRefund` in the same transaction as return linkage, return state/history and outbox writes.
+- Failed-return recovery locks payment → refund → return, verifies the complete payment/order/buyer/currency/amount/return lineage and current return state, then calls `retryFailedRefundInTransaction`. The helper requires platform-privileged caller context and compare-and-sets FAILED → REQUESTED against refund ID + payment ID.
+- Refund-failure transition follows the same lock order and lineage checks, then calls `failRefundInTransaction`; that helper requires platform privilege and compare-and-sets only retryable refund states to FAILED. The caller-owned transaction also updates return status/history/outbox atomically.
+- Successful return finalization re-locks payment → refund → return, verifies their full lineage, refund success and payment status, then updates the return and settlement/commission ledgers. This is a return-driven internal financial path, not a direct provider refund callback.
+- The `ReturnExpirationWorker` is registered in ReturnsModule and uses an explicit worker lease/actor context for its work. The inspected worker escalates return requests; no call from it to `PaymentsService.expirePayment` was found in the reviewed worker path.
+
+### DisputesService caller
+
+- ReviewsModule provides `DisputesService`; PaymentsModule is global and exports `PaymentsService`. Dispute resolution first requires platform-privileged caller context and locks the dispute row. When a refund is requested by the service caller, it resolves payment by the dispute's persisted order, checks an existing dispute-refund idempotency row against payment/order/amount/reason/requester/currency/dispute lineage, then calls `requestRefund` within the same transaction and links the refund to the dispute. The dispute transition, event and outbox writes share that transaction.
+- The inspected HTTP resolve endpoint currently accepts only a resolution string and does not expose the service's optional refund input. Thus this refund-capable service path is not reachable through that controller signature as inspected; any other direct caller must be identified before relying on this as a route-level boundary.
+- Dispute participant checks protect ordinary reads/evidence/responses; resolution is platform-privileged. The service call passes an explicit admin subject/role to the payment method, while the transaction is owned by the dispute service.
+
+### Payment provider and expiration findings
+
+- `PaymentProvider` is an interface with create/status/cancel/refund and webhook parse/verification methods. The inspected PaymentsModule registers only `ManualVerificationProvider` through `PaymentProviderRegistry`; no concrete digital gateway provider or payment webhook controller was found in the inspected API module tree. This narrows the earlier callback question for this baseline, but does not prove that no provider adapter or callback exists elsewhere in the repository or deployment.
+- `PaymentsService.expirePayment(paymentId)` is an ID-only internal method. It excludes COD, accepts only AWAITING_PAYMENT/AWAITING_VERIFICATION, compare-and-sets the payment status, and cancels the order only if it remains PAYMENT_PENDING. No caller was found in the inspected payment controller/module and worker paths. Complete repository-wide call-site and deployment-scheduler inventory remains required before treating it as dead code or safe to invoke.
+- `cancelPayment` and `expirePayment` do not accept CallerContext. Their methods must not be exposed as general-purpose tenant APIs; preserve their existing authorized caller/worker boundaries and add explicit actor-context/caller checks if a new entrypoint is introduced.
+
+### Residual caller obligations
+
+1. Complete the full-repository, all-workspace search for every `PaymentsService` injection and every call to `expirePayment`, `cancelPayment`, refund helpers and ID-only query helpers, including scripts, tests, generated/dynamic modules and scheduled runtime configuration.
+2. Verify the actual Nest module graph and deployment package entrypoints; source registration alone does not establish which worker instances are deployed or which feature flags are set.
+3. Confirm that all service callers establish the intended DatabaseService actor context for the full transaction and do not pass a transaction across incompatible actor contexts.
+4. Keep gateway integration marked unresolved outside the inspected API module tree; do not infer a missing provider from the absence of a controller in one focused file set.
+
+**Status update:** this pass identified three internal `PaymentsService` consumer services (OrdersService, ReturnsService and DisputesService) plus the PaymentsController. It traced the principal refund/cancellation call boundaries and found only the manual provider registered in PaymentsModule. G-002 remains open; no runtime code, schema, database, RLS, role/grant, deployment, provider or worker activation change was made.
