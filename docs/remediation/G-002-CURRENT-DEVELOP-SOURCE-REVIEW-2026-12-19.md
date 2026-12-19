@@ -360,3 +360,67 @@ This continuation inspected the payment, order, dispute, return, carrier, and wo
 5. Verify deployed worker process topology and environment flags from configuration evidence only; do not activate workers or invoke providers as part of this review.
 
 This continuation is documentation-only. No runtime code, schema, migration, database, RLS, roles/grants, deployment, provider call, storage operation, worker activation, or business-data change was made. G-002 remains open.
+
+
+## 5. Frontend and mobile caller surfaces — 2026-12-20
+
+This pass extends the caller inventory into the checked-in web, admin, and mobile clients. It records which UI surfaces initiate lifecycle operations; it does not treat frontend permission checks or client-supplied identifiers as backend authorization.
+
+### Buyer and merchant web clients
+
+- Buyer order detail uses `POST /v1/orders/:id/cancel`; the client sends a reason and optional notes. It also reads shipment tracking using the master order identifier. Mobile order detail exposes the same cancel operation through `ApiService.cancelOrder`.
+- Merchant order detail exposes reject and cancel actions. Rejection calls `POST /v1/orders/:id/reject`; cancellation calls the order cancel endpoint. These are distinct user flows and must preserve the backend's actor/tenant checks and expected-status concurrency fences.
+- Merchant shipping configuration screens call shipping-method and delivery-zone CRUD endpoints. The client passes `storeId` in list/create requests and uses resource IDs for updates and zone-method associations. A client-supplied store ID is a selector, not proof of store membership or ownership; each server operation must independently resolve canonical store/org lineage.
+- Merchant settlements screen passes a selected `storeId` and optional status/pagination filters to `GET /v1/merchant/settlements`. Server-side active organization, store membership, and settlement-parent lineage remain the security boundary.
+- Buyer dispute UI reads dispute events and submits evidence; it does not itself establish that a dispute is resolved or that any refund provider action occurred.
+
+### Admin web clients
+
+- Admin payments screen uses permission hooks for payment read/verification and refund approval. Its refund approval action calls `POST /admin/refunds/:id/approve`; this is a local admin workflow transition, not evidence of external provider refund execution.
+- Admin settlement screen lists settlements and calls calculate/pay endpoints. The admin API helper routes these to `POST /admin/settlements/:subOrderId/calculate` and `POST /admin/settlements/:settlementId/pay`. Record the payment reference/notes as operator-supplied metadata; do not equate the UI action or local PAID state with independent bank/provider settlement confirmation.
+- Admin settlement-adjustment UI gates approve/reject/post actions with permission hooks and calls the corresponding admin endpoints. Backend permission checks, immutable audit evidence, and cross-record store/payment/settlement linkage remain required.
+- Admin dispute detail gates resolution in the UI and calls `PATCH /disputes/:id/resolve`. Backend privilege checks and resolution-to-refund linkage remain authoritative.
+- Admin carrier console separates carrier credential/configuration visibility (`admin:carrier:read`) from the recovery queue/action (`admin:shipping:recovery`). It reads carrier recovery candidates and invokes recovery through the admin API helper. UI permission hooks are defense in depth only; server-side guards and shipment/order/store lineage validation remain mandatory.
+
+### Mobile and workspace coverage
+
+- The mobile API service additionally exposes buyer return list/detail/create/cancel/ship operations, dispute create/list, and merchant/driver fulfillment transitions (prepare, ready, assign driver, pickup, out-for-delivery, deliver). These are mobile API capabilities; the targeted screen inspection does not establish that every method is currently reachable from a visible screen. No mobile payment refund execution, settlement payout, or carrier-provider credential/recovery operation was identified in this service pass.
+- The repository's checked-in non-API sensitive-path inventory includes web and admin entrypoints listed above and the mobile order-detail caller. No separate non-API payment/refund provider worker was identified from the inspected workspace tree.
+- This is not a complete AST-based repository-wide call graph. Generated clients, shared packages, scripts, runtime-loaded modules, dynamic imports, and code outside the selected files still require systematic search and review.
+
+### Frontend-derived verification obligations
+
+1. Exercise buyer cancellation from both web and mobile against cross-tenant order IDs and concurrent status changes; verify identical server-side denial/fencing.
+2. Exercise merchant rejection and shipping CRUD with a store ID belonging to another org, a non-member user, and stale/deactivated membership.
+3. Exercise merchant settlement queries with a foreign store ID and pagination/status manipulation; verify no cross-store rows or totals leak.
+4. Exercise admin refund approval, settlement pay/adjustment posting, dispute resolution, and carrier recovery with users missing each required permission; verify API-level denial regardless of UI state.
+5. Verify admin local state transitions are not presented as externally confirmed refund/settlement outcomes without a corresponding provider/bank acknowledgement or reconciled evidence.
+
+This section is documentation-only and based on client source inspection. No runtime code, schema, migration, database, RLS, roles/grants, deployment, provider call, storage operation, worker activation, or business-data change was made. G-002 remains open.
+
+
+## 6. Existing test coverage and remaining concurrency gaps — 2026-12-20
+
+The existing suite already contains substantial financial, tenant, and carrier coverage. The obligations below are intentionally narrower than a blanket claim that the domains are untested.
+
+### Existing coverage confirmed by source inspection
+
+- `p13-financial-dispute.postgres.spec.ts` documents PostgreSQL-backed coverage for concurrent refund approval and settlement calculation, return/dispute refund races, dispute resolution idempotency, refund/settlement serialization, payment expiry/order transition races, outbox atomicity, multiple outbox dispatcher instances, and settlement-adjustment posting/payout. Its listed scenarios extend through FIN-DSH-69.
+- `p13-returns.postgres.spec.ts` includes buyer ownership, merchant store scope, cross-tenant denial, return lifecycle, refund calculation/caps, and outbox assertions against PostgreSQL.
+- Payment unit tests cover the payment state machine and merchant-rejection refund actor attribution. Order cancellation/rejection actor-context tests verify authenticated actor attribution and transaction boundaries.
+- Carrier worker ownership tests cover carrier-prefix filtering, `FOR UPDATE SKIP LOCKED` claiming, worker actor context, and `locked_by` fencing on event completion and retry.
+- Carrier tracking/reconciliation race-closure tests cover separate create/cancel mutexes, delivered-after-cancel exception handling, and deterministic exception idempotency.
+- Carrier label tests cover validated PDF persistence, SSRF rejection, duplicate-event handling, invalid payloads, provider HTTP failures/timeouts, and object-storage failure before metadata insertion.
+- The generic `WorkerLeaseService` tests cover expiry fencing for the P13 lease implementation. Those tests do not establish the correctness of the separate carrier outbox lease implementation.
+
+### Remaining test gaps evidenced by the inspected implementation/tests
+
+1. **Carrier stale-lease reclaim while a handler is still running.** `recoverStaleLeases` resets every stale PROCESSING event in the carrier namespace; it filters by status, cutoff, and event prefix but not by `locked_by`. Its unit test currently checks prefix/status and worker actor context, but does not assert the cutoff or owner semantics. A provider operation lasting beyond the five-minute lease can therefore overlap a second worker's re-claim. Add a deterministic two-worker PostgreSQL test with a deliberately blocked provider call, lease expiry, reclaim, and idempotency assertion. Decide whether to implement lease heartbeat/extension or an explicit fencing token before claiming the race is closed.
+2. **Carrier label object orphan on metadata insert failure.** The label test covers storage failure before metadata insertion; the source path uploads the object before inserting the DB row. Add a test where object upload succeeds and the subsequent label-row insert fails, then define and verify compensation or durable orphan cleanup/reconciliation. A retry overwriting the deterministic object key is not by itself proof of cleanup.
+3. **Cross-tenant and concurrent carrier cancellation.** Existing tests cover cancellation state transitions and tenant context separately, and the race-closure suite covers tracking/cancel mutex behavior. Add a DB-backed two-tenant test that races user cancellation, worker reconciliation, and a second worker while asserting canonical shipment/order/store lineage and no duplicate external effect.
+4. **External refund execution remains a functional gap, not merely a test gap.** The current PostgreSQL suite thoroughly tests internal refund state, event, idempotency, and settlement accounting. The inspected generic outbox dispatcher still has no generic delivery adapter, and the inspected payment provider registry exposes manual verification rather than a confirmed automatic refund executor. Do not add a fake provider test and call this solved; first define the external execution contract, then test provider idempotency, signed/authenticated outcomes, timeout ambiguity, retry/reconciliation, and separation of local approval from external confirmation.
+5. **Automated payment expiry ownership.** The financial integration suite covers expiry/order transition races, but the inspected PaymentsModule does not register an expiry worker/scheduler. Keep the runtime scheduling/ownership question open until a real registered entrypoint and deployment topology are identified.
+
+### Test execution boundary
+
+This is a source inspection of existing test definitions and implementation paths; no tests were executed in this documentation pass. Passing CI for the documentation PRs does not execute the proposed multi-worker/provider/storage scenarios. No database, provider, storage, or worker runtime was exercised. G-002 remains open.
