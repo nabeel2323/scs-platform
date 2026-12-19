@@ -424,3 +424,66 @@ The existing suite already contains substantial financial, tenant, and carrier c
 ### Test execution boundary
 
 This is a source inspection of existing test definitions and implementation paths; no tests were executed in this documentation pass. Passing CI for the documentation PRs does not execute the proposed multi-worker/provider/storage scenarios. No database, provider, storage, or worker runtime was exercised. G-002 remains open.
+
+
+## 7. Carrier lease and label persistence remediation design — 2026-12-20
+
+**Design baseline:** `develop` at merge commit `0f138d4f42aab7a0869cbbecdf7d83f25d66787d`. This section defines the implementation sequence for two concrete carrier-worker gaps. It is not evidence that either gap has been fixed.
+
+### 7.1 Carrier outbox lease: required behavior
+
+The current carrier worker claims an event with `locked_at` and `locked_by`, and fences acknowledgement/retry updates by event ID, PROCESSING status, and worker ID. Stale recovery, however, resets every old PROCESSING carrier event without a worker-owner predicate. A long-running provider operation can therefore continue after another worker has reclaimed the event.
+
+Implement only after the following invariants are encoded in tests:
+
+1. A worker may renew a lease only when the event is still PROCESSING and `locked_by` equals that worker's ID. Renewal must not resurrect a lease already transferred to another owner.
+2. Recovery must be an atomic compare-and-set against the stale cutoff and current PROCESSING state. The new claim must replace ownership in the same transaction/update that makes the event eligible for processing.
+3. A worker that loses ownership must not acknowledge, retry, dead-letter, or otherwise mutate the outbox event. Existing owner-fenced completion and retry predicates must remain.
+4. Provider side effects must use a stable event-scoped idempotency key wherever the provider supports it. Lease renewal reduces accidental overlap; it does not by itself make an external side effect exactly once.
+5. If a provider call remains ambiguous after timeout or lease loss, retain an explicit recovery/reconciliation state rather than blindly issuing a non-idempotent duplicate request.
+6. Shutdown must stop new claims and allow bounded in-flight work to finish or relinquish ownership safely; do not add unbounded process shutdown waits.
+
+**Implementation preference:** use an owner-conditional lease heartbeat with a bounded renewal interval and a database-side owner/status predicate; retain a stale-lease compare-and-set recovery path. Before coding, inspect provider idempotency support for create, cancel, and label operations separately. Do not assume all carriers provide equivalent guarantees.
+
+### 7.2 Required carrier lease tests
+
+- PostgreSQL-backed two-worker claim race: exactly one worker owns a pending event.
+- Active-handler renewal: a deliberately blocked handler renews its lease and cannot be reclaimed while renewals succeed.
+- Ownership transfer: after a forced expiry/reclaim, the former owner cannot renew, acknowledge, retry, or dead-letter the event.
+- Renewal failure: a worker that loses ownership does not continue to issue a second provider request; any in-flight request is reconciled using the event's stable idempotency/recovery contract.
+- Crash recovery: a genuinely abandoned lease becomes reclaimable after the cutoff.
+- Boundary timing: test just-before, at, and just-after the lease cutoff using deterministic database time where feasible.
+- Multi-replica behavior: use separate worker instances and separate DB connections; do not substitute a mocked single-process timer test for the concurrency proof.
+
+### 7.3 Label object and metadata atomicity
+
+The current label flow validates and downloads a PDF, uploads it under a deterministic event-scoped object key, then inserts the `shipment_labels` metadata row. A failure in the final insert can leave an object without a metadata row.
+
+The implementation must preserve the ordering that prevents a DB row from pointing to an object that was never uploaded. For the inverse failure (upload succeeded, metadata insert failed):
+
+1. Attempt an idempotent compensating object delete for the exact deterministic key.
+2. If compensation fails, record a durable cleanup obligation that can be retried by a bounded, owner-fenced cleanup process; do not rely only on logs.
+3. Ensure cleanup cannot delete an object referenced by a committed label row. Recheck canonical shipment/event/key linkage before deletion, and make cleanup idempotent.
+4. Keep storage bucket and key prefix fixed by server code; never accept a cleanup key directly from an untrusted event payload.
+5. Preserve the existing event idempotency behavior so retrying the same event can safely recreate or reconcile the same object and metadata.
+
+Before implementation, inspect the StorageService delete contract and the existing cleanup/outbox primitives. Do not invent a storage API or add a new worker until confirming whether an existing durable cleanup mechanism can be reused.
+
+### 7.4 Required label persistence tests
+
+- Upload succeeds and metadata insert fails; assert the exact object key is compensated.
+- Compensation delete fails; assert a durable cleanup obligation is recorded and can be retried.
+- A committed label row prevents cleanup from deleting its referenced object.
+- Replaying the same event after insert failure is idempotent and produces one metadata row and one canonical object.
+- Cross-tenant shipment/store mismatch is rejected before provider or storage side effects.
+- Existing SSRF, PDF signature, content-type, size, timeout, and storage-failure tests remain intact.
+
+### 7.5 Safe implementation order and release boundary
+
+1. Inspect the storage delete API and existing durable cleanup mechanisms; inspect provider idempotency contracts per operation.
+2. Add deterministic failing tests for the current lease-reclaim race and label insert-after-upload failure.
+3. Implement lease renewal/recovery fencing and label compensation/cleanup together with their tests in a focused code PR.
+4. Run targeted unit tests, PostgreSQL concurrency tests, full CI, and post-merge CI. Do not claim multi-worker safety from unit tests alone.
+5. Keep payment refund provider execution and payment-expiry scheduling as separate follow-up designs; do not couple their lifecycle changes to carrier-worker fixes.
+
+No database query, migration, schema/role/grant/RLS change, provider call, storage operation, worker activation, deployment, or business-data write is authorized by this design note. RLS remains deferred and G-002 remains open.
