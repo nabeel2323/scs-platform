@@ -316,3 +316,47 @@ Existing source reviews cover important examples, including catalog category/off
 5. Finish repository-wide worker entrypoint, caller, and deployment topology inventory before concluding which processes run these timers.
 
 **Status update:** the worker's canonical tenant lineage checks and outbox completion fencing are documented. New residual risks include stale-lease duplicate processing for operations exceeding the lease and possible orphan label objects after storage/DB partial failure. G-002 remains open. No runtime code, schema, database, RLS, role/grant, deployment, provider call, storage operation, or worker activation was performed.
+
+
+## 4. Payment and worker caller continuation — 2026-12-19
+
+This continuation inspected the payment, order, dispute, return, carrier, and worker entrypoints on the reviewed develop baseline. It is a bounded API source trace, not a repository-wide proof that no other workspace or dynamic caller exists.
+
+### Payment lifecycle callers and actor context
+
+| Operation | Observed caller(s) | Source-level context / boundary |
+|---|---|---|
+| `requestRefund` | Buyer/admin payment controller; merchant rejection in `OrdersService`; return refund creation in `ReturnsService`; platform dispute resolution in `DisputesService`. | Controller builds caller context and tenant interceptor; merchant rejection runs under authenticated user actor after order access; return path uses a system-shaped caller and a transaction shared with return/refund linkage; dispute path requires platform privilege and passes the caller transaction. The method checks buyer ownership or merchant-rejection order scope before payment lock and persists idempotently. Verify all future callsites preserve this distinction. |
+| `retryFailedRefundInTransaction` / `failRefundInTransaction` | `ReturnsService` refund retry/failure transitions. | Both require a tenant-privileged caller and verify refund/payment/order/currency linkage. They operate inside the caller's payment transaction and append event/outbox records. Add two-tenant and concurrent retry/failure tests for each return state transition. |
+| `cancelPayment` | `OrdersService.cancelOrder` only among the inspected API callers. | Called within the order-cancellation transaction after order access checks; the payment update is ID + expected prior status fenced. It accepts no caller context itself, so correctness depends on the enclosing actor/transaction boundary. |
+| `expirePayment` | No direct API caller was found in the inspected payment, order, return, dispute, and worker paths. | The method has an idempotent payment-state flip and conditionally cancels a PAYMENT_PENDING order, but the inspected PaymentsModule registers no expiration worker or scheduler. The admin stale-payment endpoint only lists candidates. Confirm intended ownership and runtime scheduling before treating expiry as automated. |
+| Settlement calculate/pay and list operations | Payment controller; merchant list methods also exposed through the same service. | Admin routes are permission guarded; merchant list methods derive org scope from active organization and optional store. The unscoped service list/queue methods are admin-facing and must remain behind their controller permissions. |
+| Payment detail / events / refunds | Buyer/admin payment detail route. | Controller reads payment and order, asserts order access, then reads event/refund children. Preserve this order if refactored; the service child-read helpers are ID-only and are not standalone authorization boundaries. |
+
+### Refund delivery and outbox semantics
+
+- `OutboxDispatcher` is a transactional writer only. Its source comment and `onModuleInit` explicitly state there is no generic delivery adapter; it does not poll or mark non-carrier events DISPATCHED, and rows remain `PENDING`.
+- Payment refund request/retry/failure paths publish `payment.refund_requested` and `payment.refund_failed` events, but the inspected generic dispatcher does not execute a provider refund. The merchant-rejection path also documents that its event is logged rather than provider-executed. A persisted refund row/event is therefore not proof of external payment movement.
+- The inspected payment provider interface does not establish an active refund-delivery workflow. A separate, idempotent provider execution/acknowledgement/reconciliation design and explicit operator-visible state are required before claiming refunds are automatically sent or settled.
+- `approveRefund` is an admin state transition in the payment database. Do not equate its local status update with an external provider confirmation unless a verified provider callback/settlement path establishes that evidence.
+
+### Non-HTTP and timer-driven worker topology
+
+| Worker / service | Registration and activation observed | Actor / effect boundary |
+|---|---|---|
+| `PaymentProofCleanupWorker` | Registered in PaymentsModule; disabled unless `PAYMENT_PROOF_CLEANUP_WORKER_ENABLED=true`. | Calls `cleanupStaleProofUploads`, which uses a worker actor and bounded leased cleanup. Do not enable as part of this review. |
+| `AutoCompleteWorker` | Registered in OrdersModule; starts polling after a boot delay without an explicit feature-flag check in the inspected source. | Claims due DELIVERED orders and invokes canonical `OrdersService.completeOrder` under a worker actor. Its lease/fencing and downstream inventory/order effects need inclusion in the runtime actor map. |
+| `ReturnExpirationWorker` | Registered in ReturnsModule; disabled unless `P13_WORKER_ENABLED` is set. | Uses a durable worker lease, renew/fence checks and worker actor. SLA expiry escalates returns to admin review; it does not itself approve, reject, expire, or refund a return. |
+| `CarrierReconciliationService` | Registered in ShippingModule; starts create/cancel timer cycles during module initialization in the inspected source. | Global worker actor; claims shipments and resolves canonical shipment/order/store tenant context before provider work. Confirm deployed process topology and duplicate-instance fencing separately. |
+| `CarrierTrackingPoller` | Registered in ShippingModule; starts polling after a boot delay during module initialization in the inspected source. | Worker actor; validates shipment/order/store context before provider tracking and calls the OrdersService delivery bridge for delivered status. |
+| `ShippingCarrierWorker` | Registered in ShippingModule. | Its event claim, lease, retry, dead-letter, and tenant-lineage details are documented in the merged PR #303 continuation. Registration alone does not prove the worker is enabled in a particular deployment. |
+
+### Follow-up obligations
+
+1. Complete a repository-wide caller search beyond the inspected API modules, including other workspaces, scripts, callbacks, and dynamic imports; this pass must not be treated as proof that the listed caller sets are exhaustive.
+2. Confirm the intended payment-expiration scheduler/worker owner, or explicitly document that expiration is currently operator-driven.
+3. Design a provider refund execution path with durable idempotency, authenticated provider outcome handling, retries, reconciliation, and a distinct external-confirmation state. Do not implement provider calls during this source-only audit.
+4. Add focused tests for order cancellation vs payment transition races; merchant-rejection refund retries; dispute/refund idempotency and caller context; return retry/failure concurrency; and cross-tenant negative cases.
+5. Verify deployed worker process topology and environment flags from configuration evidence only; do not activate workers or invoke providers as part of this review.
+
+This continuation is documentation-only. No runtime code, schema, migration, database, RLS, roles/grants, deployment, provider call, storage operation, worker activation, or business-data change was made. G-002 remains open.
