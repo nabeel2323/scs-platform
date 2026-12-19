@@ -30,6 +30,7 @@ function makeWorker(
   };
   const storage = {
     putObject: vi.fn().mockResolvedValue({ bucket: 'scs-uploads', key: 'label-key' }),
+    deleteObject: vi.fn().mockResolvedValue(undefined),
   };
   const worker = Object.create(ShippingCarrierWorker.prototype) as any;
   worker.db = {
@@ -245,5 +246,38 @@ describe('ShippingCarrierWorker label persistence failures', () => {
       worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }),
     ).rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
     expect(insertValues).not.toHaveBeenCalled();
+  });
+});
+
+describe('ShippingCarrierWorker label metadata compensation', () => {
+  it('deletes the event-scoped object when metadata insertion fails', async () => {
+    const { worker, storage, insertValues } = makeWorker();
+    insertValues.mockRejectedValue(new Error('synthetic metadata failure'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(PDF, {
+      status: 200, headers: { 'content-type': 'application/pdf' },
+    })));
+
+    await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }))
+      .rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
+    expect(storage.putObject).toHaveBeenCalledOnce();
+    expect(storage.deleteObject).toHaveBeenCalledWith(
+      'scs-uploads', `shipping-labels/shipment-1/${EVENT_ID}.pdf`,
+    );
+  });
+
+  it('keeps metadata failure retryable and logs failed compensation', async () => {
+    const { worker, storage, insertValues } = makeWorker();
+    insertValues.mockRejectedValue(new Error('synthetic metadata failure'));
+    storage.deleteObject.mockRejectedValue(new Error('synthetic delete failure'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(PDF, {
+      status: 200, headers: { 'content-type': 'application/pdf' },
+    })));
+
+    await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }))
+      .rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
+    expect(storage.deleteObject).toHaveBeenCalledOnce();
+    expect(worker.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('object may require orphan cleanup'),
+    );
   });
 });
