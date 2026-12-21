@@ -43,7 +43,7 @@ function makeWorker(
         stores: { findFirst: vi.fn().mockResolvedValue({ orgId: 'org-1' }) },
         shipmentLabels: { findFirst: findLabel },
       },
-      insert: () => ({ values: () => (insertCall++ === 0 ? insertValues() : cleanupInsertValues()) }),
+      insert: () => ({ values: (values: unknown) => (insertCall++ === 0 ? insertValues(values) : cleanupInsertValues(values)) }),
     },
     withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
   };
