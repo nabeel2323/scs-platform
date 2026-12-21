@@ -1113,7 +1113,7 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
     } catch {
       // An overlapping retry may have committed the same event's metadata while
       // this insert failed. Never delete an object that a committed row references.
-      let persistedLabel: any;
+      let persistedLabel: any = null;
       try {
         persistedLabel = await this.withWorkerContext(
           () => this.db.db.query.shipmentLabels.findFirst({
