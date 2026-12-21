@@ -12,13 +12,12 @@ function makeWorker(options: { event?: any; reference?: any } = {}) {
   const tx = {
     select: vi.fn(() => ({
       from: () => ({
-        where: () => ({
-          for: () => ({
-            limit: async () => (selectCall++ === 0 ? (options.event === undefined ? [{
-              id: EVENT_ID, eventType: 'shipping.carrier.label', status: 'DEAD_LETTER',
-            }] : options.event ? [options.event] : []) : options.reference ? [options.reference] : []),
-          }),
-        }),
+        where: () => {
+          const rows = async () => (selectCall++ === 0 ? (options.event === undefined ? [{
+            id: EVENT_ID, eventType: 'shipping.carrier.label', status: 'DEAD_LETTER',
+          }] : options.event ? [options.event] : []) : options.reference ? [options.reference] : []);
+          return { limit: rows, for: () => ({ limit: rows }) };
+        },
       }),
     })),
     update: vi.fn(() => ({ set: updateSet })),
@@ -26,6 +25,7 @@ function makeWorker(options: { event?: any; reference?: any } = {}) {
   const storage = { deleteObject: vi.fn().mockResolvedValue(undefined) };
   const worker = Object.create(CarrierLabelCleanupWorker.prototype) as any;
   worker.workerId = 'cleanup-worker-test';
+  worker.timer = null;
   worker.db = {
     db: { transaction: async (operation: (tx: any) => Promise<unknown>) => operation(tx) },
     withActorContext: async (_context: unknown, operation: () => Promise<unknown>) => operation(),
