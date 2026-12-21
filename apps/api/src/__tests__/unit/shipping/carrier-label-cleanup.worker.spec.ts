@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CarrierLabelCleanupWorker } from '../../modules/shipping/carrier-label-cleanup.worker';
+import { CarrierLabelCleanupWorker } from '../../../modules/shipping/carrier-label-cleanup.worker';
 
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
 const SHIPMENT_ID = '22222222-2222-4222-8222-222222222222';
