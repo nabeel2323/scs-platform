@@ -456,6 +456,102 @@ describe('M7.2.3-C — Carrier Operations PostgreSQL', () => {
     expect(parseInt(unrelated.rows[0].attempts)).toBe(1);
   });
 
+  it('C-03B: two independent carrier workers renew, reclaim, and fence an expired lease', async () => {
+    // Each worker gets its own PostgreSQL pool and DatabaseService, so the
+    // ownership transitions are exercised across independent connections.
+    const connectionString = (pool as any).options.connectionString as string;
+    const workerPoolA = new Pool({ connectionString, max: 2 });
+    const workerPoolB = new Pool({ connectionString, max: 2 });
+    try {
+      const workerDbA = new DatabaseService();
+      (workerDbA as any).pool = workerPoolA;
+      (workerDbA as any).db = drizzle(workerPoolA, { schema }) as any;
+      const workerDbB = new DatabaseService();
+      (workerDbB as any).pool = workerPoolB;
+      (workerDbB as any).db = drizzle(workerPoolB, { schema }) as any;
+
+      const workerA = Object.create(ShippingCarrierWorker.prototype) as any;
+      workerA.db = workerDbA;
+      workerA.workerId = 'carrier-worker-a';
+      workerA.logger = { warn: vi.fn(), error: vi.fn() };
+
+      const workerB = Object.create(ShippingCarrierWorker.prototype) as any;
+      workerB.db = workerDbB;
+      workerB.workerId = 'carrier-worker-b';
+      workerB.logger = { warn: vi.fn(), error: vi.fn() };
+
+      const eventId = randomUUID();
+      await pool.query(
+        `INSERT INTO outbox_events (id, event_type, aggregate_id, payload, status, locked_at, locked_by, attempts)
+         VALUES ($1, 'shipping.carrier.create', $2, '{}', 'PROCESSING', NOW() - INTERVAL '4 minutes', 'carrier-worker-a', 0)`,
+        [eventId, randomUUID()],
+      );
+
+      // Simulate the active handler's heartbeat using the production renewal
+      // method. Worker B's stale recovery must not reclaim the refreshed lease.
+      await expect(workerA.renewLease(eventId)).resolves.toBe(true);
+      await workerB.recoverStaleLeases();
+
+      let state = await pool.query(
+        'SELECT status, locked_by, locked_at, attempts FROM outbox_events WHERE id = $1',
+        [eventId],
+      );
+      expect(state.rows[0].status).toBe('PROCESSING');
+      expect(state.rows[0].locked_by).toBe('carrier-worker-a');
+      expect(new Date(state.rows[0].locked_at).getTime()).toBeGreaterThan(
+        Date.now() - 60_000,
+      );
+      expect(Number(state.rows[0].attempts)).toBe(0);
+
+      // Model a crashed former owner by expiring the lease. Worker B recovers
+      // and claims it; the old owner must no longer be able to renew or ack.
+      await pool.query(
+        "UPDATE outbox_events SET locked_at = NOW() - INTERVAL '6 minutes' WHERE id = $1",
+        [eventId],
+      );
+      await workerB.recoverStaleLeases();
+
+      state = await pool.query(
+        'SELECT status, locked_by, attempts FROM outbox_events WHERE id = $1',
+        [eventId],
+      );
+      expect(state.rows[0].status).toBe('PENDING');
+      expect(state.rows[0].locked_by).toBeNull();
+      expect(Number(state.rows[0].attempts)).toBe(1);
+
+      await expect(workerA.renewLease(eventId)).resolves.toBe(false);
+      const claimed = await workerB.claimEvents();
+      expect(claimed.map((event: any) => event.id)).toContain(eventId);
+
+      state = await pool.query(
+        'SELECT status, locked_by, attempts FROM outbox_events WHERE id = $1',
+        [eventId],
+      );
+      expect(state.rows[0].status).toBe('PROCESSING');
+      expect(state.rows[0].locked_by).toBe('carrier-worker-b');
+      expect(Number(state.rows[0].attempts)).toBe(1);
+
+      await expect(workerA.renewLease(eventId)).resolves.toBe(false);
+      const staleAck = await workerPoolA.query(
+        `UPDATE outbox_events SET status = 'DISPATCHED', locked_at = NULL, locked_by = NULL
+         WHERE id = $1 AND status = 'PROCESSING' AND locked_by = 'carrier-worker-a'
+         RETURNING id`,
+        [eventId],
+      );
+      expect(staleAck.rows).toHaveLength(0);
+
+      state = await pool.query(
+        'SELECT status, locked_by FROM outbox_events WHERE id = $1',
+        [eventId],
+      );
+      expect(state.rows[0].status).toBe('PROCESSING');
+      expect(state.rows[0].locked_by).toBe('carrier-worker-b');
+    } finally {
+      await workerPoolA.end();
+      await workerPoolB.end();
+    }
+  }, 30_000);
+
   // ── C-04: Dead-Letter After Max Retries ────────────────────────────────
 
   it('C-04: events are marked DEAD_LETTER after max retries', async () => {
