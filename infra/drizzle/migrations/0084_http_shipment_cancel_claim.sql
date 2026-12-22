@@ -8,4 +8,4 @@ ALTER TABLE shipments
 
 CREATE INDEX IF NOT EXISTS idx_shipments_shipment_cancel_pending
   ON shipments (shipment_cancel_status, shipment_cancel_attempted_at)
-  WHERE shipment_cancel_status IN ('IN_PROGRESS', 'UNKNOWN');
+  WHERE shipment_cancel_status IN ('IN_PROGRESS', 'UNKNOWN', 'FAILED');
