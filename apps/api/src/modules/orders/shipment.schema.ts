@@ -77,7 +77,6 @@ export const shipments = pgTable('shipments', {
   shipmentCancelStatus: varchar('shipment_cancel_status', { length: 24 }),
   shipmentCancelAttemptedAt: timestamp('shipment_cancel_attempted_at', { withTimezone: true }),
   shipmentCancelError: text('shipment_cancel_error'),
-  shipmentCancelIdempotencyKey: varchar('shipment_cancel_idempotency_key', { length: 120 }),
   // M7.2.3-C recovery/reconciliation (0045)
   recoveryStatus: varchar('recovery_status', { length: 24 }),
   nextReconciliationAt: timestamp('next_reconciliation_at', { withTimezone: true }),
