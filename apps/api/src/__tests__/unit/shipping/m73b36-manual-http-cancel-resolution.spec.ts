@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { CarrierAdminController } from '../../../modules/shipping/carrier-admin.controller';
 
@@ -74,7 +74,7 @@ describe('CarrierAdminController manual shipment cancellation resolution', () =>
     await expect(controller.resolveShipmentCancellation(admin, 'shipment-1', {
       resolution: 'NOT_CANCELLED',
       evidence: 'no',
-    })).rejects.toBeInstanceOf(ForbiddenException);
+    })).rejects.toBeInstanceOf(BadRequestException);
 
     expect(db.withActorContext).not.toHaveBeenCalled();
   });
@@ -92,7 +92,7 @@ describe('CarrierAdminController manual shipment cancellation resolution', () =>
     await expect(controller.resolveShipmentCancellation(admin, 'shipment-1', {
       resolution: 'NOT_CANCELLED',
       evidence: 'Carrier portal confirms the shipment remains active.',
-    })).rejects.toBeInstanceOf(ForbiddenException);
+    })).rejects.toBeInstanceOf(ConflictException);
 
     expect(insertValues).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
