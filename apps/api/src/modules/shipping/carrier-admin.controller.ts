@@ -492,7 +492,7 @@ export class CarrierAdminController {
         const cancelled = body.resolution === 'CANCELLED';
         const updated = await this.db.db.update(shipments)
           .set({
-            carrierCancelStatus: cancelled ? 'SUCCEEDED' : 'RECONCILIATION_REQUIRED',
+            carrierCancelStatus: cancelled ? 'SUCCEEDED' : 'FAILED',
             carrierCancelError: cancelled ? null : 'Admin verified carrier pickup was not cancelled.',
             carrierCancelErrorClass: cancelled ? null : 'manual_verification',
             carrierCancelAttemptedAt: completedAt,
@@ -525,7 +525,7 @@ export class CarrierAdminController {
         return {
           shipmentId: id,
           resolution: body.resolution,
-          carrierCancelStatus: cancelled ? 'SUCCEEDED' : 'RECONCILIATION_REQUIRED',
+          carrierCancelStatus: cancelled ? 'SUCCEEDED' : 'FAILED',
           localShipmentCancelled: false,
         };
       },
