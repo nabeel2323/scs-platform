@@ -353,6 +353,7 @@ export class CarrierAdminController {
 
       const eligibleClaim = or(
         eq(shipments.shipmentCancelStatus, 'UNKNOWN'),
+        eq(shipments.shipmentCancelStatus, 'FAILED'),
         and(
           eq(shipments.shipmentCancelStatus, 'IN_PROGRESS'),
           lt(shipments.shipmentCancelAttemptedAt, staleBefore),
@@ -365,14 +366,14 @@ export class CarrierAdminController {
           shipmentCancelStatus: localCancelled ? 'SUCCESS' : 'FAILED',
           shipmentCancelError: localCancelled ? null : 'Admin verified carrier shipment was not cancelled.',
           shipmentCancelAttemptedAt: completedAt,
-          ...(localCancelled ? {
+          ...(localCancelled && !shipment.cancelledAt ? {
             cancelledAt: completedAt,
             cancellationReason: `Carrier cancellation verified by admin: ${evidence.slice(0, 180)}`,
             status: 'CANCELLED',
           } : {}),
           updatedAt: completedAt,
         })
-        .where(and(eq(shipments.id, id), eq(shipments.storeId, shipment.storeId), isNull(shipments.cancelledAt), eligibleClaim))
+        .where(and(eq(shipments.id, id), eq(shipments.storeId, shipment.storeId), eligibleClaim))
         .returning({ id: shipments.id });
       if (updated.length !== 1) {
         throw new ConflictException('Shipment cancellation is not eligible for manual resolution');
@@ -381,13 +382,14 @@ export class CarrierAdminController {
       await this.db.db.insert(shipmentEvents).values({
         id: randomUUID(),
         shipmentId: id,
-        eventType: localCancelled ? 'CANCELLED' : 'CARRIER_CANCEL_REJECTED',
+        eventType: localCancelled ? 'CARRIER_CANCEL_CONFIRMED' : 'CARRIER_CANCEL_REJECTED',
         actorUserId: user.sub,
         actorType: 'ADMIN',
         notes: evidence,
         metadata: {
           resolution: body.resolution,
           previousStatus: shipment.shipmentCancelStatus,
+          previousLocalCancelledAt: shipment.cancelledAt,
           manuallyResolved: true,
         },
       });
@@ -472,6 +474,7 @@ export class CarrierAdminController {
             eq(shipments.carrierCancelStatus, 'UNKNOWN' as any),
             eq(shipments.carrierCancelStatus, 'RECONCILIATION_REQUIRED' as any),
             eq(shipments.shipmentCancelStatus, 'UNKNOWN' as any),
+            eq(shipments.shipmentCancelStatus, 'FAILED' as any),
             and(
               eq(shipments.shipmentCancelStatus, 'IN_PROGRESS' as any),
               lt(shipments.shipmentCancelAttemptedAt, new Date(Date.now() - 10 * 60 * 1000)),
