@@ -167,12 +167,12 @@ describe('CarrierAdminController manual pickup cancellation resolution', () => {
     })).resolves.toEqual({
       shipmentId: 'shipment-1',
       resolution: 'NOT_CANCELLED',
-      carrierCancelStatus: 'RECONCILIATION_REQUIRED',
+      carrierCancelStatus: 'FAILED',
       localShipmentCancelled: false,
     });
 
     expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
-      carrierCancelStatus: 'RECONCILIATION_REQUIRED',
+      carrierCancelStatus: 'FAILED',
       carrierCancelErrorClass: 'manual_verification',
     }));
     expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
