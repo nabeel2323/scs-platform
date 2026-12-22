@@ -13,7 +13,7 @@ import {
   BadRequestException,
   Optional,
 } from '@nestjs/common';
-import { eq, and, desc, asc, or, inArray, sql, ilike } from 'drizzle-orm';
+import { eq, and, desc, asc, or, inArray, sql, ilike, isNull } from 'drizzle-orm';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import {
