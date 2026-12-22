@@ -12,7 +12,8 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { eq, and, or, isNull, inArray } from 'drizzle-orm';
+import { eq, and, or, isNull, inArray, lt } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import {
@@ -33,7 +34,7 @@ import {
 import { CarrierReconciliationService } from './carrier-reconciliation.service';
 import { AuditService } from '../audit/audit.service';
 import { DatabaseService } from '../../common/database/database.service';
-import { shipments } from '../orders/shipment.schema';
+import { shipments, shipmentEvents } from '../orders/shipment.schema';
 import { orders } from '../orders/orders.schema';
 import { stores } from '../merchant/merchant.schema';
 
@@ -291,6 +292,128 @@ export class CarrierAdminController {
     };
   }
   /**
+   * POST /v1/carrier/shipments/:id/cancel-resolution
+   *
+   * Record an operator-verified carrier cancellation outcome. This endpoint
+   * never contacts the carrier and never blindly retries an uncertain request.
+   */
+  @Post('shipments/:id/cancel-resolution')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('admin:shipping:recovery')
+  @HttpCode(200)
+  async resolveShipmentCancellation(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() body: { resolution?: 'CANCELLED' | 'NOT_CANCELLED'; evidence?: string },
+  ) {
+    if (body?.resolution !== 'CANCELLED' && body?.resolution !== 'NOT_CANCELLED') {
+      throw new ForbiddenException('A verified cancellation resolution is required');
+    }
+    const evidence = typeof body.evidence === 'string' ? body.evidence.trim() : '';
+    if (evidence.length < 10 || evidence.length > 1000) {
+      throw new ForbiddenException('Provide 10–1000 characters of verification evidence');
+    }
+
+    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
+    const actorContext = {
+      actorKind: 'user' as const,
+      actorId: user.sub,
+      actorRole: user.role,
+      activeOrgId: typeof user.activeOrg === 'string' ? user.activeOrg : null,
+    };
+
+    const result = await this.db.withActorContext(actorContext, async () => {
+      const shipment = await this.db.db.query.shipments.findFirst({
+        where: eq(shipments.id, id),
+      });
+      if (!shipment) throw new NotFoundException('Shipment not found');
+
+      const [store, order] = await Promise.all([
+        this.db.db.query.stores.findFirst({
+          where: eq(stores.id, shipment.storeId),
+          columns: { orgId: true },
+        }),
+        this.db.db.query.orders.findFirst({
+          where: eq(orders.id, shipment.orderId),
+          columns: { storeId: true },
+        }),
+      ]);
+      if (!store?.orgId || !order || order.storeId !== shipment.storeId) {
+        throw new NotFoundException('Shipment not found');
+      }
+      if (!isTenantPrivileged(caller)) {
+        if (!user.activeOrg || store.orgId !== user.activeOrg) {
+          throw new NotFoundException('Shipment not found');
+        }
+        await assertActiveOrgMembership(this.db, caller, store.orgId);
+      }
+
+      const eligibleClaim = or(
+        eq(shipments.shipmentCancelStatus, 'UNKNOWN'),
+        and(
+          eq(shipments.shipmentCancelStatus, 'IN_PROGRESS'),
+          lt(shipments.shipmentCancelAttemptedAt, staleBefore),
+        ),
+      );
+      const completedAt = new Date();
+      const localCancelled = body.resolution === 'CANCELLED';
+      const updated = await this.db.db.update(shipments)
+        .set({
+          shipmentCancelStatus: localCancelled ? 'SUCCESS' : 'FAILED',
+          shipmentCancelError: localCancelled ? null : 'Admin verified carrier shipment was not cancelled.',
+          shipmentCancelAttemptedAt: completedAt,
+          ...(localCancelled ? {
+            cancelledAt: completedAt,
+            cancellationReason: `Carrier cancellation verified by admin: ${evidence.slice(0, 180)}`,
+            status: 'CANCELLED',
+          } : {}),
+          updatedAt: completedAt,
+        })
+        .where(and(eq(shipments.id, id), eq(shipments.storeId, shipment.storeId), eligibleClaim))
+        .returning({ id: shipments.id });
+      if (updated.length !== 1) {
+        throw new ForbiddenException('Shipment cancellation is not eligible for manual resolution');
+      }
+
+      await this.db.db.insert(shipmentEvents).values({
+        id: randomUUID(),
+        shipmentId: id,
+        eventType: localCancelled ? 'CANCELLED' : 'CARRIER_CANCEL_REJECTED',
+        actorUserId: user.sub,
+        actorType: 'ADMIN',
+        notes: evidence,
+        metadata: {
+          resolution: body.resolution,
+          previousStatus: shipment.shipmentCancelStatus,
+          manuallyResolved: true,
+        },
+      });
+      return {
+        shipmentId: id,
+        resolution: body.resolution,
+        shipmentCancelStatus: localCancelled ? 'SUCCESS' : 'FAILED',
+        localShipmentCancelled: localCancelled,
+      };
+    });
+
+    await this.audit.record({
+      actorType: AuditService.actorTypeForRole(user.role),
+      actorId: user.sub,
+      action: 'carrier.shipment.cancel.resolve',
+      resource: 'shipments',
+      resourceId: id,
+      orgId: user.activeOrg || undefined,
+      metadata: {
+        resolution: body.resolution,
+        evidence,
+        source: 'manual-carrier-verification',
+      },
+    });
+    return result;
+  }
+
+  /**
    * GET /v1/carrier/recovery/queue
    *
    * List shipments needing recovery (RECOVERY_REQUIRED or stuck PENDING/IN_PROGRESS).
@@ -346,6 +469,11 @@ export class CarrierAdminController {
             ),
             eq(shipments.carrierCancelStatus, 'UNKNOWN' as any),
             eq(shipments.carrierCancelStatus, 'RECONCILIATION_REQUIRED' as any),
+            eq(shipments.shipmentCancelStatus, 'UNKNOWN' as any),
+            and(
+              eq(shipments.shipmentCancelStatus, 'IN_PROGRESS' as any),
+              lt(shipments.shipmentCancelAttemptedAt, new Date(Date.now() - 10 * 60 * 1000)),
+            ),
           ),
           orgStoreIds ? inArray(shipments.storeId, orgStoreIds) : undefined,
         );
@@ -360,6 +488,9 @@ export class CarrierAdminController {
             carrierCreateErrorClass: shipments.carrierCreateErrorClass,
             carrierCreateRetries: shipments.carrierCreateRetries,
             carrierCancelStatus: shipments.carrierCancelStatus,
+            shipmentCancelStatus: shipments.shipmentCancelStatus,
+            shipmentCancelAttemptedAt: shipments.shipmentCancelAttemptedAt,
+            shipmentCancelError: shipments.shipmentCancelError,
             carrierCancelError: shipments.carrierCancelError,
             carrierCancelErrorClass: shipments.carrierCancelErrorClass,
             carrierCancelRetries: shipments.carrierCancelRetries,
