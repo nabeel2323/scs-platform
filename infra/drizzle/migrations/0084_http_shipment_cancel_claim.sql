@@ -4,8 +4,7 @@
 ALTER TABLE shipments
   ADD COLUMN IF NOT EXISTS shipment_cancel_status VARCHAR(24),
   ADD COLUMN IF NOT EXISTS shipment_cancel_attempted_at TIMESTAMPTZ,
-  ADD COLUMN IF NOT EXISTS shipment_cancel_error TEXT,
-  ADD COLUMN IF NOT EXISTS shipment_cancel_idempotency_key VARCHAR(120);
+  ADD COLUMN IF NOT EXISTS shipment_cancel_error TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_shipments_shipment_cancel_pending
   ON shipments (shipment_cancel_status, shipment_cancel_attempted_at)
