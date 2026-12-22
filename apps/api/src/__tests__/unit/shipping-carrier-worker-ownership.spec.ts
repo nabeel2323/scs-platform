@@ -158,6 +158,38 @@ describe('ShippingCarrierWorker event ownership', () => {
     expect((failureCall[2] as Error).message).toContain('Unsupported carrier event type');
     expect(update).not.toHaveBeenCalled();
   });
+
+  it('renews a carrier lease only for the current PROCESSING owner', async () => {
+    const returning = vi.fn().mockResolvedValue([{ id: 'event-renew' }]);
+    const where = vi.fn((_condition: unknown) => ({ returning }));
+    const set = vi.fn().mockReturnValue({ where });
+    const update = vi.fn().mockReturnValue({ set });
+    const database = makeActorScopedDb({ update });
+    const worker = Object.create(ShippingCarrierWorker.prototype) as any;
+    worker.db = database;
+    worker.workerId = 'worker-current-owner';
+
+    await expect(worker.renewLease('event-renew')).resolves.toBe(true);
+    const query = new PgDialect().sqlToQuery(where.mock.calls[0]![0] as any);
+    expect(query.sql).toContain('"locked_by"');
+    expect(query.sql).toContain('"status"');
+    expect(query.params).toEqual(expect.arrayContaining([
+      'event-renew', 'PROCESSING', 'worker-current-owner',
+    ]));
+  });
+
+  it('returns false when the carrier lease has transferred to another worker', async () => {
+    const returning = vi.fn().mockResolvedValue([]);
+    const where = vi.fn((_condition: unknown) => ({ returning }));
+    const set = vi.fn().mockReturnValue({ where });
+    const update = vi.fn().mockReturnValue({ set });
+    const database = makeActorScopedDb({ update });
+    const worker = Object.create(ShippingCarrierWorker.prototype) as any;
+    worker.db = database;
+    worker.workerId = 'worker-former-owner';
+
+    await expect(worker.renewLease('event-transferred')).resolves.toBe(false);
+  });
 });
 
   

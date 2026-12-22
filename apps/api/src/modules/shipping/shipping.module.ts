@@ -8,6 +8,7 @@ import { CarrierCredentialsService } from './carrier-credentials.service';
 import { CarrierConfigurationsService } from './carrier-configurations.service';
 import { WebhookSecurityService } from './webhook-security.service';
 import { ShippingCarrierWorker } from './shipping-carrier.worker';
+import { CarrierLabelCleanupWorker } from './carrier-label-cleanup.worker';
 import { CarrierWebhookController } from './carrier-webhook.controller';
 import { CarrierAdminController } from './carrier-admin.controller';
 import { ShipmentOperationsController } from './shipment-operations.controller';
@@ -95,6 +96,7 @@ import { OrdersModule } from '../orders/orders.module';
     WebhookSecurityService,
     CarrierWebhookRoutingService,
     ShippingCarrierWorker,
+    CarrierLabelCleanupWorker,
     // M7.2.3-B.1
     CarrierEmailResolver,
     CarrierConfigValidator,

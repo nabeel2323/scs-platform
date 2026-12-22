@@ -12,6 +12,8 @@ function makeWorker(
   } = {},
 ) {
   const insertValues = vi.fn().mockResolvedValue(undefined);
+  const cleanupInsertValues = vi.fn().mockResolvedValue(undefined);
+  let insertCall = 0;
   const findShipment = vi.fn().mockResolvedValue({
     id: 'shipment-1',
     storeId: 'store-1',
@@ -30,6 +32,7 @@ function makeWorker(
   };
   const storage = {
     putObject: vi.fn().mockResolvedValue({ bucket: 'scs-uploads', key: 'label-key' }),
+    deleteObject: vi.fn().mockResolvedValue(undefined),
   };
   const worker = Object.create(ShippingCarrierWorker.prototype) as any;
   worker.db = {
@@ -40,7 +43,7 @@ function makeWorker(
         stores: { findFirst: vi.fn().mockResolvedValue({ orgId: 'org-1' }) },
         shipmentLabels: { findFirst: findLabel },
       },
-      insert: () => ({ values: insertValues }),
+      insert: () => ({ values: (values: unknown) => (insertCall++ === 0 ? insertValues(values) : cleanupInsertValues(values)) }),
     },
     withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
   };
@@ -59,7 +62,7 @@ function makeWorker(
         port: 443,
       },
     );
-  return { worker, provider, storage, insertValues, findShipment, findLabel, validationSpy };
+  return { worker, provider, storage, insertValues, cleanupInsertValues, findShipment, findLabel, validationSpy };
 }
 
 afterEach(() => {
@@ -245,5 +248,64 @@ describe('ShippingCarrierWorker label persistence failures', () => {
       worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }),
     ).rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
     expect(insertValues).not.toHaveBeenCalled();
+  });
+});
+
+describe('ShippingCarrierWorker durable label cleanup obligations', () => {
+  it('persists a delayed cleanup obligation when metadata insertion fails', async () => {
+    const { worker, storage, insertValues, cleanupInsertValues } = makeWorker();
+    insertValues.mockRejectedValue(new Error('synthetic metadata failure'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(PDF, {
+      status: 200, headers: { 'content-type': 'application/pdf' },
+    })));
+
+    await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }))
+      .rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
+    expect(storage.putObject).toHaveBeenCalledOnce();
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+    expect(cleanupInsertValues).toHaveBeenCalledWith(expect.objectContaining({
+      eventId: EVENT_ID,
+      shipmentId: 'shipment-1',
+      storageBucket: 'scs-uploads',
+      storageKey: `shipping-labels/shipment-1/${EVENT_ID}.pdf`,
+      status: 'PENDING',
+      attemptCount: 0,
+    }));
+  });
+
+  it('does not schedule cleanup when a concurrent retry committed matching metadata', async () => {
+    const { worker, storage, insertValues, cleanupInsertValues, findLabel } = makeWorker();
+    insertValues.mockRejectedValue(new Error('duplicate concurrent insert'));
+    findLabel
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: EVENT_ID,
+        shipmentId: 'shipment-1',
+        storageKey: `shipping-labels/shipment-1/${EVENT_ID}.pdf`,
+      });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(PDF, {
+      status: 200, headers: { 'content-type': 'application/pdf' },
+    })));
+
+    await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' })).resolves.toBeUndefined();
+    expect(storage.putObject).toHaveBeenCalledOnce();
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+    expect(cleanupInsertValues).not.toHaveBeenCalled();
+  });
+
+  it('keeps the event retryable and raises a critical log if the cleanup obligation cannot be stored', async () => {
+    const { worker, storage, insertValues, cleanupInsertValues } = makeWorker();
+    insertValues.mockRejectedValue(new Error('synthetic metadata failure'));
+    cleanupInsertValues.mockRejectedValue(new Error('synthetic obligation insert failure'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(PDF, {
+      status: 200, headers: { 'content-type': 'application/pdf' },
+    })));
+
+    await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }))
+      .rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+    expect(worker.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('CRITICAL: could not persist carrier label cleanup obligation'),
+    );
   });
 });

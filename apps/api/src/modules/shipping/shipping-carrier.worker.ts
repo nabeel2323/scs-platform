@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
-import { eq, and, or, isNull, lt, lte, like, sql } from 'drizzle-orm';
+import { eq, and, or, isNull, lt, lte, like, inArray, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../common/database/database.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { MerchantService } from '../merchant/index';
@@ -10,7 +10,7 @@ import { CarrierConfigurationsService } from './carrier-configurations.service';
 import { outboxEvents } from '../audit/audit.schema';
 import { shipments } from '../orders/shipment.schema';
 import { orders } from '../orders/orders.schema';
-import { carrierWebhookEvents, carrierCredentials, shipmentLabels } from './shipping.schema';
+import { carrierWebhookEvents, carrierCredentials, shipmentLabels, carrierLabelCleanupIntents } from './shipping.schema';
 import {
   generateIdempotencyKey,
   CarrierCreateStatus,
@@ -166,8 +166,6 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
           and(
             eq(outboxEvents.status, 'PROCESSING'),
             lt(outboxEvents.lockedAt, cutoff),
-            // Lease recovery is part of this worker's ownership boundary too.
-            // Never reset another worker's PROCESSING events.
             like(outboxEvents.eventType, ShippingCarrierWorker.CARRIER_EVENT_PREFIX + '%'),
           ),
         )
@@ -179,6 +177,23 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
     } catch (err: any) {
       this.logger.error(`Lease recovery error: ${err?.message}`);
     }
+  }
+
+  /**
+   * Extend a live carrier event lease only while this worker remains its owner.
+   * A failed renewal cannot recreate or take ownership of a transferred lease.
+   */
+  private async renewLease(eventId: string): Promise<boolean> {
+    const renewed = await this.withWorkerContext(() => this.db.db
+      .update(outboxEvents)
+      .set({ lockedAt: new Date() })
+      .where(and(
+        eq(outboxEvents.id, eventId),
+        eq(outboxEvents.status, 'PROCESSING'),
+        eq(outboxEvents.lockedBy, this.workerId),
+      ))
+      .returning({ id: outboxEvents.id }));
+    return renewed.length === 1;
   }
 
   // ── Atomic Claiming ───────────────────────────────────────────────────────
@@ -238,6 +253,26 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
   private async processEvent(event: any): Promise<void> {
     const eventId = event.id as string;
     const eventType = event.eventType as string;
+    let heartbeatBusy = false;
+    let leaseLost = false;
+    const heartbeat = setInterval(() => {
+      if (heartbeatBusy || leaseLost) return;
+      heartbeatBusy = true;
+      void this.renewLease(eventId)
+        .then((renewed) => {
+          if (!renewed) {
+            leaseLost = true;
+            this.logger.warn(`Carrier event ${eventId} lease ownership was lost; acknowledgement remains fenced.`);
+          }
+        })
+        .catch((err: any) => {
+          this.logger.error(`Carrier event ${eventId} lease renewal failed: ${err?.message}`);
+        })
+        .finally(() => {
+          heartbeatBusy = false;
+        });
+    }, Math.floor(ShippingCarrierWorker.LEASE_TIMEOUT_MS / 3));
+    heartbeat.unref?.();
 
     try {
       this.logger.log(`Processing carrier event: ${eventType} (aggregate: ${event.aggregateId})`);
@@ -284,6 +319,8 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
         )));
     } catch (err: any) {
       await this.handleFailure(eventId, event, err);
+    } finally {
+      clearInterval(heartbeat);
     }
   }
 
@@ -662,16 +699,35 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
       });
     }
 
-    // 8. Transition PENDING → IN_PROGRESS
-    await this.withWorkerContext(() => this.db.db
+    // 8. Atomically claim the pickup-cancellation operation. A previous
+    // IN_PROGRESS claim is reclaimable only after the carrier event lease
+    // window has expired; an active event heartbeat prevents that overlap.
+    const claimAt = new Date();
+    const staleClaimBefore = new Date(claimAt.getTime() - ShippingCarrierWorker.LEASE_TIMEOUT_MS);
+    const claimed = await this.withWorkerContext(() => this.db.db
       .update(shipments)
       .set({
         carrierCancelStatus: 'IN_PROGRESS' as any,
-        carrierCancelAttemptedAt: new Date(),
+        carrierCancelAttemptedAt: claimAt,
         carrierCancelIdempotencyKey: `carrier-cancel:${shipmentId}`,
-        updatedAt: new Date(),
+        updatedAt: claimAt,
       })
-      .where(eq(shipments.id, shipmentId)), activeOrgId);
+      .where(and(
+        eq(shipments.id, shipmentId),
+        or(
+          isNull(shipments.carrierCancelStatus),
+          inArray(shipments.carrierCancelStatus, ['PENDING', 'RETRY', 'FAILED']),
+          and(
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            lt(shipments.carrierCancelAttemptedAt, staleClaimBefore),
+          ),
+        ),
+      ))
+      .returning({ id: shipments.id }), activeOrgId);
+    if (claimed.length !== 1) {
+      this.logger.log(`Shipment ${shipmentId} pickup cancellation is already owned or terminal; skipping provider call.`);
+      return;
+    }
 
     // 9. Build CancelPickupRequest
     const cancelRequest: CancelPickupRequest = {
@@ -692,7 +748,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
             carrierCancelAttemptedAt: new Date(),
             updatedAt: new Date(),
           })
-          .where(eq(shipments.id, shipmentId)), activeOrgId);
+          .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
         this.logger.log(`Shipment ${shipmentId} — cancelPickup unsupported → NOT_REQUIRED.`);
         return;
       }
@@ -710,7 +770,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
             cancellationReason: 'Carrier pickup cancelled via worker',
             updatedAt: new Date(),
           })
-          .where(eq(shipments.id, shipmentId)), activeOrgId);
+          .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
 
         this.circuitBreaker.recordSuccess(cbScope);
         this.logger.log(`Shipment ${shipmentId} — carrier cancel SUCCEEDED.`);
@@ -727,7 +791,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
           carrierCancelAttemptedAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(eq(shipments.id, shipmentId)), activeOrgId);
+        .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
 
       this.circuitBreaker.recordFailure(cbScope);
       this.logger.warn(`Shipment ${shipmentId} — carrier cancel FAILED: ${result.reason}`);
@@ -761,7 +829,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
             carrierCancelRetries: 0,
             updatedAt: new Date(),
           })
-          .where(eq(shipments.id, shipmentId)), activeOrgId);
+          .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
         this.logger.warn(
           `Shipment ${shipmentId} — indeterminate cancel (${recoveryToken}), ` +
             `marked UNKNOWN. Reconciliation scheduled.`,
@@ -782,7 +854,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
             carrierCancelAttemptedAt: new Date(),
             updatedAt: new Date(),
           })
-          .where(eq(shipments.id, shipmentId)), activeOrgId);
+          .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
 
         this.logger.error(
           `Shipment ${shipmentId} — cancel terminal error (${classification.decision}): ${classification.safeMessage}`,
@@ -805,7 +881,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
           carrierCancelAttemptedAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(eq(shipments.id, shipmentId)), activeOrgId);
+        .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
 
       this.logger.warn(
         `Shipment ${shipmentId} — cancel retryable error (${classification.decision}), ` +
@@ -1057,27 +1137,82 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
         });
       });
 
-    await this.withWorkerContext(() => this.db.db
-      .insert(shipmentLabels)
-      .values({
-        id: eventId,
-        shipmentId,
-        labelNumber: shipment.carrierShipmentId?.slice(0, 120) || null,
-        storageKey,
-        mimeType: 'application/pdf',
-        sizeBytes: pdf.length,
-        trackingUrl: null,
-        isVoid: false,
-        providerKey,
-        labelType: 'SHIPPING',
-        createdAt: new Date(),
-      })
-      .catch(() => {
-        throw new RetryableCarrierError('Could not persist carrier label metadata', {
+    try {
+      await this.withWorkerContext(() => this.db.db
+        .insert(shipmentLabels)
+        .values({
+          id: eventId,
+          shipmentId,
+          labelNumber: shipment.carrierShipmentId?.slice(0, 120) || null,
+          storageKey,
+          mimeType: 'application/pdf',
+          sizeBytes: pdf.length,
+          trackingUrl: null,
+          isVoid: false,
+          providerKey,
+          labelType: 'SHIPPING',
+          createdAt: new Date(),
+        }), activeOrgId);
+    } catch {
+      // An overlapping retry may have committed the same event's metadata while
+      // this insert failed. Never delete an object that a committed row references.
+      let persistedLabel: any = null;
+      try {
+        persistedLabel = await this.withWorkerContext(
+          () => this.db.db.query.shipmentLabels.findFirst({
+            where: eq(shipmentLabels.id, eventId),
+          }),
+          activeOrgId,
+        );
+      } catch (lookupError: any) {
+        // Metadata state is unknown. Persist a delayed cleanup obligation; the
+        // cleanup worker rechecks every reference while holding the outbox row lock.
+        this.logger.error(
+          `Could not verify carrier label metadata after insert failure for event ${eventId}; scheduling guarded cleanup: ${lookupError?.message}`,
+        );
+      }
+
+      if (persistedLabel) {
+        if (persistedLabel.shipmentId === shipmentId && persistedLabel.storageKey === storageKey) {
+          this.logger.log(`Carrier label event ${eventId} was persisted by a concurrent retry — skipping compensation.`);
+          return;
+        }
+        throw new NonRetryableCarrierError('Carrier label event is already linked to different metadata', {
           providerKey,
           operation: 'persistLabel',
         });
-      }), activeOrgId);
+      }
+
+      try {
+        await this.withWorkerContext(() => this.db.db
+          .insert(carrierLabelCleanupIntents)
+          .values({
+            id: crypto.randomUUID(),
+            eventId,
+            shipmentId,
+            storageBucket: bucket,
+            storageKey,
+            status: 'PENDING',
+            attemptCount: 0,
+            nextAttemptAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .onConflictDoNothing({ target: carrierLabelCleanupIntents.eventId }), activeOrgId);
+      } catch (obligationError: any) {
+        this.logger.error(
+          `CRITICAL: could not persist carrier label cleanup obligation for event ${eventId}; object ${storageKey} may be orphaned: ${obligationError?.message}`,
+        );
+        throw new RetryableCarrierError('Could not persist carrier label cleanup obligation', {
+          providerKey,
+          operation: 'persistLabel',
+        });
+      }
+      throw new RetryableCarrierError('Could not persist carrier label metadata; durable cleanup was scheduled', {
+        providerKey,
+        operation: 'persistLabel',
+      });
+    }
 
     this.logger.log(`Persisted carrier PDF label for shipment ${shipmentId} (${pdf.length} bytes)`);
   }

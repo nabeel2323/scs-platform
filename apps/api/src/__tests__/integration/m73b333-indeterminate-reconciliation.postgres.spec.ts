@@ -552,6 +552,7 @@ describe('M7.3-B.3.3.3 — Indeterminate Outcome Reconciliation (PostgreSQL)', (
 
   // ═══════════════════════════════════════════════════════════════════
   //  Worker Timeout → UNKNOWN (B.3.3.3 core behavior)
+  // The worker now atomically claims PENDING before invoking the carrier.
   // ═══════════════════════════════════════════════════════════════════
 
   it('B333-PG-10: worker timeout → UNKNOWN (not FAILED)', async () => {
@@ -569,7 +570,7 @@ describe('M7.3-B.3.3.3 — Indeterminate Outcome Reconciliation (PostgreSQL)', (
     );
     await pool.query(
       `INSERT INTO shipments (id, order_id, store_id, status, shipping_provider_key, carrier_pickup_id, carrier_create_status, carrier_cancel_status, carrier_cancel_idempotency_key, created_at, updated_at)
-       VALUES ($1, $2, $3, 'PREPARING', $4, 'PU-TIMEOUT', 'SUCCESS', 'IN_PROGRESS', $5, NOW(), NOW())`,
+       VALUES ($1, $2, $3, 'PREPARING', $4, 'PU-TIMEOUT', 'SUCCESS', 'PENDING', $5, NOW(), NOW())`,
       [shipmentId, orderId, storeA, 'timeout-cancel-b333', `carrier-cancel:${shipmentId}`],
     );
 
