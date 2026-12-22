@@ -240,7 +240,9 @@ export class ShipmentOperationsController {
 
     try {
       if (provider && provider.type === 'CARRIER' && shipment.carrierShipmentId) {
-        carrierResult = await provider.cancelShipment(shipment.carrierShipmentId);
+        carrierResult = provider.capabilities.canCancel
+          ? await provider.cancelShipment(shipment.carrierShipmentId)
+          : { supported: false, reason: `${provider.key} does not support shipment cancellation` };
         carrierCancellationStatus = !carrierResult.supported
           ? 'NOT_REQUIRED'
           : carrierResult.cancelled ? 'SUCCESS' : 'FAILED';
