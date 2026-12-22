@@ -379,4 +379,29 @@ describe('M7.3-B.3.3.3 — Carrier HTTP Transport Failure Classification', () =>
     expect(state.recovery_status).toBe('CANCEL_TIMEOUT');
     expect(state.carrier_cancel_error_class).toBe('timeout');
   });
+  it('B333-HTTP-08: concurrent HTTP cancellation claims have exactly one PostgreSQL winner', async () => {
+    const shipmentId = await createShipmentForHttpTest('http-claim-race');
+    const claim = () => pool.query(
+      `UPDATE shipments
+       SET shipment_cancel_status = 'IN_PROGRESS',
+           shipment_cancel_attempted_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $1
+         AND cancelled_at IS NULL
+         AND shipment_cancel_status IS NULL
+       RETURNING id`,
+      [shipmentId],
+    );
+
+    const results = await Promise.all([claim(), claim()]);
+    const winners = results.reduce((total, result) => total + (result.rowCount ?? 0), 0);
+    expect(winners).toBe(1);
+
+    const state = await pool.query(
+      'SELECT shipment_cancel_status FROM shipments WHERE id = $1',
+      [shipmentId],
+    );
+    expect(state.rows[0].shipment_cancel_status).toBe('IN_PROGRESS');
+  });
+
 });

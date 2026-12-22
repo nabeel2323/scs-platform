@@ -13,7 +13,7 @@ import {
   BadRequestException,
   Optional,
 } from '@nestjs/common';
-import { eq, and, desc, asc, or, inArray, sql, ilike } from 'drizzle-orm';
+import { eq, and, desc, asc, or, inArray, sql, ilike, isNull } from 'drizzle-orm';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import {
@@ -65,9 +65,9 @@ interface ShipmentListQuery {
  *   GET  /v1/shipments/:id/labels    — list labels for a shipment
  *
  * IMPORTANT:
- *   - These endpoints prepare/queue carrier work but do NOT perform
- *     external HTTP calls synchronously.
  *   - Carrier creation goes through the outbox → ShippingCarrierWorker.
+ *   - Shipment cancellation calls the provider synchronously after acquiring
+ *     a durable database claim; ambiguous outcomes are fenced for reconciliation.
  */
 @Controller('shipments')
 @UseGuards(JwtAuthGuard)
@@ -175,7 +175,6 @@ export class ShipmentOperationsController {
       return current;
     });
 
-    // Already cancelled?
     if (shipment.cancelledAt) {
       return {
         shipmentId: id,
@@ -183,33 +182,111 @@ export class ShipmentOperationsController {
         alreadyCancelled: true,
         cancelledAt: shipment.cancelledAt,
         reason: shipment.cancellationReason,
+        carrierCancellationStatus: shipment.shipmentCancelStatus ?? 'NOT_REQUIRED',
       };
     }
 
     const reason = body?.reason || 'Cancelled by user';
-
-    // Try carrier cancellation if applicable
-    const providerKey = shipment.shippingProviderKey || 'manual-driver';
-    const provider = this.registry.findProvider(providerKey);
-
-    let carrierResult: CancelShipmentResult | null = null;
-    if (provider && provider.type === 'CARRIER' && shipment.carrierShipmentId) {
-      carrierResult = await provider.cancelShipment(shipment.carrierShipmentId);
-    }
-
-    // Persist the local state and audit event in one user-scoped transaction.
-    // The carrier HTTP call above is deliberately outside the database actor scope.
-    await this.withCallerDatabaseContext(user, async () => {
-      await this.db.db
+    const claimAt = new Date();
+    const claimed = await this.withCallerDatabaseContext(user, () =>
+      this.db.db
         .update(shipments)
         .set({
-          cancelledAt: new Date(),
+          shipmentCancelStatus: 'IN_PROGRESS',
+          shipmentCancelAttemptedAt: claimAt,
+          shipmentCancelError: null,
+          updatedAt: claimAt,
+        })
+        .where(and(
+          eq(shipments.id, id),
+          eq(shipments.storeId, shipment.storeId),
+          sql`${shipments.cancelledAt} IS NULL`,
+          or(isNull(shipments.shipmentCancelStatus), eq(shipments.shipmentCancelStatus, 'FAILED')),
+        ))
+        .returning({ id: shipments.id }),
+    );
+
+    if (claimed.length !== 1) {
+      const latest = await this.withCallerDatabaseContext(user, async () => {
+        const current = await this.db.db.query.shipments.findFirst({
+          where: eq(shipments.id, id),
+        });
+        if (!current) throw new NotFoundException('Shipment not found');
+        await this.assertShipmentAccessible(current, caller);
+        return current;
+      });
+      if (latest.cancelledAt) {
+        return {
+          shipmentId: id,
+          cancelled: true,
+          alreadyCancelled: true,
+          cancelledAt: latest.cancelledAt,
+          reason: latest.cancellationReason,
+          carrierCancellationStatus: latest.shipmentCancelStatus ?? 'NOT_REQUIRED',
+        };
+      }
+      return {
+        shipmentId: id,
+        cancelled: false,
+        cancellationPending: true,
+        carrierCancellationStatus: latest.shipmentCancelStatus ?? 'IN_PROGRESS',
+      };
+    }
+
+    const providerKey = shipment.shippingProviderKey || 'manual-driver';
+    const provider = this.registry.findProvider(providerKey);
+    let carrierResult: CancelShipmentResult | null = null;
+    let carrierCancellationStatus = 'NOT_REQUIRED';
+
+    try {
+      if (provider && provider.type === 'CARRIER' && shipment.carrierShipmentId) {
+        carrierResult = provider.capabilities.canCancel
+          ? await provider.cancelShipment(shipment.carrierShipmentId)
+          : { supported: false, reason: `${provider.key} does not support shipment cancellation` };
+        carrierCancellationStatus = !carrierResult.supported
+          ? 'NOT_REQUIRED'
+          : carrierResult.cancelled ? 'SUCCESS' : 'FAILED';
+      }
+    } catch (error) {
+      const safeMessage = 'Carrier cancellation outcome unknown; manual reconciliation is required.';
+      await this.withCallerDatabaseContext(user, () =>
+        this.db.db.update(shipments)
+          .set({
+            shipmentCancelStatus: 'UNKNOWN',
+            shipmentCancelError: safeMessage,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(shipments.id, id),
+            eq(shipments.shipmentCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.shipmentCancelAttemptedAt, claimAt),
+          )),
+      );
+      throw error;
+    }
+
+    const completedAt = new Date();
+    const persisted = await this.withCallerDatabaseContext(user, async () => {
+      const rows = await this.db.db.update(shipments)
+        .set({
+          cancelledAt: completedAt,
           cancellationReason: reason,
           status: 'CANCELLED',
-          updatedAt: new Date(),
+          shipmentCancelStatus: carrierCancellationStatus,
+          shipmentCancelError: carrierResult && carrierResult.supported && !carrierResult.cancelled
+            ? 'Carrier rejected shipment cancellation.'
+            : null,
+          updatedAt: completedAt,
         })
-        .where(and(eq(shipments.id, id), eq(shipments.storeId, shipment.storeId)));
-
+        .where(and(
+          eq(shipments.id, id),
+          eq(shipments.storeId, shipment.storeId),
+          eq(shipments.shipmentCancelStatus, 'IN_PROGRESS'),
+          eq(shipments.shipmentCancelAttemptedAt, claimAt),
+          sql`${shipments.cancelledAt} IS NULL`,
+        ))
+        .returning({ id: shipments.id });
+      if (rows.length !== 1) return false;
       await this.db.db.insert(shipmentEvents).values({
         id: crypto.randomUUID(),
         shipmentId: id,
@@ -218,13 +295,24 @@ export class ShipmentOperationsController {
         actorType: 'MERCHANT',
         notes: reason,
       });
+      return true;
     });
+
+    if (!persisted) {
+      return {
+        shipmentId: id,
+        cancelled: false,
+        cancellationPending: true,
+        carrierCancellationStatus: 'IN_PROGRESS',
+      };
+    }
 
     return {
       shipmentId: id,
       cancelled: true,
       reason,
       carrierResult: carrierResult || { supported: false, reason: 'Manual provider' },
+      carrierCancellationStatus,
     };
   }
 
