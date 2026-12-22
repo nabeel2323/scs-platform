@@ -16,6 +16,7 @@ import { PaymentsController } from './payments.controller';
 import { PaymentProviderRegistry } from './payments.provider-registry';
 import { ManualVerificationProvider } from './manual-verification.provider';
 import { PaymentProofCleanupWorker } from './payment-proof-cleanup.worker';
+import { PaymentExpiryWorker } from './payment-expiry.worker';
 
 @Global()
 @Module({
@@ -23,6 +24,7 @@ import { PaymentProofCleanupWorker } from './payment-proof-cleanup.worker';
   providers: [
     PaymentsService,
     PaymentProofCleanupWorker,
+    PaymentExpiryWorker,
     PaymentProviderRegistry,
     ManualVerificationProvider,
     {
