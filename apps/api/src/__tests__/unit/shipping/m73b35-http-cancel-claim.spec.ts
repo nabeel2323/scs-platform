@@ -46,6 +46,7 @@ function buildController() {
   };
   const provider = {
     type: 'CARRIER',
+    capabilities: { canCancel: true },
     cancelShipment: vi.fn().mockResolvedValue({ supported: true, cancelled: true }),
   };
   const controller = Object.create(ShipmentOperationsController.prototype) as any;
