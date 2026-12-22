@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
-import { eq, and, or, isNull, lt, lte, like, sql } from 'drizzle-orm';
+import { eq, and, or, isNull, lt, lte, like, inArray, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../common/database/database.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { MerchantService } from '../merchant/index';
@@ -699,16 +699,35 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
       });
     }
 
-    // 8. Transition PENDING → IN_PROGRESS
-    await this.withWorkerContext(() => this.db.db
+    // 8. Atomically claim the pickup-cancellation operation. A previous
+    // IN_PROGRESS claim is reclaimable only after the carrier event lease
+    // window has expired; an active event heartbeat prevents that overlap.
+    const claimAt = new Date();
+    const staleClaimBefore = new Date(claimAt.getTime() - ShippingCarrierWorker.LEASE_TIMEOUT_MS);
+    const claimed = await this.withWorkerContext(() => this.db.db
       .update(shipments)
       .set({
         carrierCancelStatus: 'IN_PROGRESS' as any,
-        carrierCancelAttemptedAt: new Date(),
+        carrierCancelAttemptedAt: claimAt,
         carrierCancelIdempotencyKey: `carrier-cancel:${shipmentId}`,
-        updatedAt: new Date(),
+        updatedAt: claimAt,
       })
-      .where(eq(shipments.id, shipmentId)), activeOrgId);
+      .where(and(
+        eq(shipments.id, shipmentId),
+        or(
+          isNull(shipments.carrierCancelStatus),
+          inArray(shipments.carrierCancelStatus, ['PENDING', 'RETRY', 'FAILED']),
+          and(
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            lt(shipments.carrierCancelAttemptedAt, staleClaimBefore),
+          ),
+        ),
+      ))
+      .returning({ id: shipments.id }), activeOrgId);
+    if (claimed.length !== 1) {
+      this.logger.log(`Shipment ${shipmentId} pickup cancellation is already owned or terminal; skipping provider call.`);
+      return;
+    }
 
     // 9. Build CancelPickupRequest
     const cancelRequest: CancelPickupRequest = {
@@ -729,7 +748,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
             carrierCancelAttemptedAt: new Date(),
             updatedAt: new Date(),
           })
-          .where(eq(shipments.id, shipmentId)), activeOrgId);
+          .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
         this.logger.log(`Shipment ${shipmentId} — cancelPickup unsupported → NOT_REQUIRED.`);
         return;
       }
@@ -747,7 +770,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
             cancellationReason: 'Carrier pickup cancelled via worker',
             updatedAt: new Date(),
           })
-          .where(eq(shipments.id, shipmentId)), activeOrgId);
+          .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
 
         this.circuitBreaker.recordSuccess(cbScope);
         this.logger.log(`Shipment ${shipmentId} — carrier cancel SUCCEEDED.`);
@@ -764,7 +791,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
           carrierCancelAttemptedAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(eq(shipments.id, shipmentId)), activeOrgId);
+        .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
 
       this.circuitBreaker.recordFailure(cbScope);
       this.logger.warn(`Shipment ${shipmentId} — carrier cancel FAILED: ${result.reason}`);
@@ -798,7 +829,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
             carrierCancelRetries: 0,
             updatedAt: new Date(),
           })
-          .where(eq(shipments.id, shipmentId)), activeOrgId);
+          .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
         this.logger.warn(
           `Shipment ${shipmentId} — indeterminate cancel (${recoveryToken}), ` +
             `marked UNKNOWN. Reconciliation scheduled.`,
@@ -819,7 +854,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
             carrierCancelAttemptedAt: new Date(),
             updatedAt: new Date(),
           })
-          .where(eq(shipments.id, shipmentId)), activeOrgId);
+          .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
 
         this.logger.error(
           `Shipment ${shipmentId} — cancel terminal error (${classification.decision}): ${classification.safeMessage}`,
@@ -842,7 +881,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
           carrierCancelAttemptedAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(eq(shipments.id, shipmentId)), activeOrgId);
+        .where(and(
+            eq(shipments.id, shipmentId),
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.carrierCancelAttemptedAt, claimAt),
+          )), activeOrgId);
 
       this.logger.warn(
         `Shipment ${shipmentId} — cancel retryable error (${classification.decision}), ` +

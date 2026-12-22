@@ -219,7 +219,7 @@ describe('M7.3-B.3.3.3 — Carrier HTTP Transport Failure Classification', () =>
     );
     await pool.query(
       `INSERT INTO shipments (id, order_id, store_id, status, shipping_provider_key, carrier_pickup_id, carrier_create_status, carrier_cancel_status, carrier_cancel_idempotency_key, created_at, updated_at)
-       VALUES ($1, $2, $3, 'PREPARING', $4, 'PU-HTTP', 'SUCCESS', 'IN_PROGRESS', $5, NOW(), NOW())`,
+       VALUES ($1, $2, $3, 'PREPARING', $4, 'PU-HTTP', 'SUCCESS', 'PENDING', $5, NOW(), NOW())`,
       [shipmentId, orderId, storeA, providerKey, `carrier-cancel:${shipmentId}`],
     );
     return shipmentId;

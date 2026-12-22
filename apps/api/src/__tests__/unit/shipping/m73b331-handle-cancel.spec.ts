@@ -161,7 +161,10 @@ function createMocks(shipment: ShipmentRow) {
           }
         }
         return {
-          where: vi.fn(async () => undefined),
+          where: vi.fn(() => ({
+            returning: vi.fn(async () => [{ id: shipment.id }]),
+            then: (resolve: (value: undefined) => unknown) => Promise.resolve(undefined).then(resolve),
+          })),
         };
       }),
     })),
