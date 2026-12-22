@@ -37,7 +37,7 @@ import {
 } from './payments.schema';
 import { orders, orderFinancialBreakdown, orderStatusHistory } from '../orders/orders.schema';
 import { stores } from '../merchant/merchant.schema';
-import { eq, and, sql, inArray, desc } from 'drizzle-orm';
+import { eq, and, sql, inArray, desc, or, isNull, lte } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import {
   CallerContext,
@@ -2181,13 +2181,19 @@ export class PaymentsService {
    */
   async getStalePayments() {
     const hours = Number(process.env['PAYMENT_EXPIRY_HOURS'] || DEFAULT_PAYMENT_EXPIRY_HOURS);
-    const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000);
+    const now = new Date();
+    const legacyCutoff = new Date(now.getTime() - hours * 60 * 60 * 1000);
 
     return this.db.db.query.paymentRecords.findMany({
       where: and(
         inArray(paymentRecords.status, ['AWAITING_PAYMENT', 'AWAITING_VERIFICATION']),
         sql`${paymentRecords.paymentMethod} IS DISTINCT FROM 'CASH_ON_DELIVERY'`,
-        sql`${paymentRecords.createdAt} < ${cutoff.toISOString()}`,
+        // Prefer the deadline persisted when checkout created the payment. Only
+        // legacy rows without expires_at fall back to created_at + current policy.
+        or(
+          lte(paymentRecords.expiresAt, now),
+          and(isNull(paymentRecords.expiresAt), lte(paymentRecords.createdAt, legacyCutoff)),
+        ),
       ),
       orderBy: [paymentRecords.createdAt],
       limit: 100,

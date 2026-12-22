@@ -150,6 +150,14 @@ describe('B1.1.7 — Carrier HTTP Client Runtime Tests', () => {
           res.writeHead(200);
           res.end('delayed');
         }, 30000);
+      } else if (path === '/slow-body') {
+        // Headers arrive immediately, but the body stalls beyond the request timeout.
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.flushHeaders();
+        res.write('{"status":');
+        setTimeout(() => {
+          if (!res.destroyed) res.end('"ok"}');
+        }, 1000);
       } else if (path === '/malformed') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end('{invalid json');
@@ -279,6 +287,17 @@ describe('B1.1.7 — Carrier HTTP Client Runtime Tests', () => {
       expect(err).toBeDefined();
     }
   }, 10_000);
+
+  it('keeps the request timeout active while consuming a slow response body', async () => {
+    const startedAt = Date.now();
+    await expect(client.request({
+      url: `${baseUrl}/slow-body`,
+      method: 'GET',
+      operation: 'test',
+      timeoutMs: 100,
+    })).rejects.toBeInstanceOf(RetryableCarrierError);
+    expect(Date.now() - startedAt).toBeLessThan(800);
+  }, 5_000);
 
   it('redirect rejection', async () => {
     try {

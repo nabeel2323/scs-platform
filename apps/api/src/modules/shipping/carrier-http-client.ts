@@ -191,14 +191,12 @@ export class CarrierHttpClient {
     let lastError: Error | null = null;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const startTime = Date.now();
-
       try {
-        const response = await this.executeRequest(req, correlationId, attempt);
-        const durationMs = Date.now() - startTime;
+        // Keep the timeout active until the complete response body has been read.
+        // A carrier can send headers promptly and then stall while streaming its body.
+        const { response, rawBody, durationMs } = await this.executeRequest(req, correlationId, attempt);
 
         // Parse response
-        const rawBody = await response.text();
         const body = this.parseBody<T>(rawBody, response.headers.get('content-type'));
         const status = response.status;
 
@@ -285,8 +283,9 @@ export class CarrierHttpClient {
     req: CarrierHttpRequest,
     correlationId: string,
     _attempt: number,
-  ): Promise<Response> {
+  ): Promise<{ response: Response; rawBody: string; durationMs: number }> {
     const timeoutMs = req.timeoutMs ?? this.config.timeoutMs;
+    const startTime = Date.now();
 
     // Build headers
     const headers: Record<string, string> = {
@@ -313,9 +312,13 @@ export class CarrierHttpClient {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
-    // Combine with caller-provided signal
-    if (req.signal) {
-      req.signal.addEventListener('abort', () => controller.abort(), { once: true });
+    // Combine with caller-provided signal and remove the listener after the
+    // complete request lifecycle to avoid retaining completed request closures.
+    const abortFromCaller = () => controller.abort();
+    if (req.signal?.aborted) {
+      controller.abort();
+    } else {
+      req.signal?.addEventListener('abort', abortFromCaller, { once: true });
     }
 
     try {
@@ -332,8 +335,10 @@ export class CarrierHttpClient {
         signal: controller.signal,
         redirect: 'error', // Do NOT follow redirects (SSRF protection)
       });
-
-      return response;
+      // Response.text() consumes the stream; keep AbortController and timeout
+      // alive through this await so slow/trickling carrier bodies are bounded too.
+      const rawBody = await response.text();
+      return { response, rawBody, durationMs: Date.now() - startTime };
     } catch (err: any) {
       if (err.name === 'AbortError') {
         throw new RetryableCarrierError(
@@ -347,6 +352,7 @@ export class CarrierHttpClient {
       );
     } finally {
       clearTimeout(timeout);
+      req.signal?.removeEventListener('abort', abortFromCaller);
     }
   }
 
