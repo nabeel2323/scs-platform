@@ -65,9 +65,9 @@ interface ShipmentListQuery {
  *   GET  /v1/shipments/:id/labels    — list labels for a shipment
  *
  * IMPORTANT:
- *   - These endpoints prepare/queue carrier work but do NOT perform
- *     external HTTP calls synchronously.
  *   - Carrier creation goes through the outbox → ShippingCarrierWorker.
+ *   - Shipment cancellation calls the provider synchronously after acquiring
+ *     a durable database claim; ambiguous outcomes are fenced for reconciliation.
  */
 @Controller('shipments')
 @UseGuards(JwtAuthGuard)
