@@ -8,6 +8,8 @@ function buildController() {
     storeId: 'store-1',
     orderId: 'order-1',
     shipmentCancelStatus: 'UNKNOWN',
+    carrierCancelStatus: 'UNKNOWN',
+    carrierCancelAttemptedAt: new Date(Date.now() - 60_000),
     shipmentCancelAttemptedAt: new Date(Date.now() - 60_000),
     cancelledAt: null,
   };
@@ -114,6 +116,92 @@ describe('CarrierAdminController manual shipment cancellation resolution', () =>
     await expect(controller.resolveShipmentCancellation(admin, 'shipment-1', {
       resolution: 'NOT_CANCELLED',
       evidence: 'Carrier portal confirms the shipment remains active.',
+    })).rejects.toBeInstanceOf(ConflictException);
+
+    expect(insertValues).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('CarrierAdminController manual pickup cancellation resolution', () => {
+  const admin = { sub: 'admin-1', role: 'SUPER_ADMIN', activeOrg: null } as any;
+
+  it('records verified pickup cancellation without cancelling the shipment', async () => {
+    const { controller, db, audit, updateSet, insertValues } = buildController();
+
+    await expect(controller.resolvePickupCancellation(admin, 'shipment-1', {
+      resolution: 'CANCELLED',
+      evidence: 'Carrier portal confirms pickup cancellation reference PU-123.',
+    })).resolves.toEqual({
+      shipmentId: 'shipment-1',
+      resolution: 'CANCELLED',
+      carrierCancelStatus: 'SUCCEEDED',
+      localShipmentCancelled: false,
+    });
+
+    expect(db.withActorContext).toHaveBeenCalledOnce();
+    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
+      carrierCancelStatus: 'SUCCEEDED',
+      carrierCancelError: null,
+    }));
+    expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'CARRIER_PICKUP_CANCEL_CONFIRMED',
+      metadata: expect.objectContaining({
+        manuallyResolved: true,
+        operation: 'pickup-cancellation',
+      }),
+    }));
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'carrier.pickup.cancel.resolve',
+      resourceId: 'shipment-1',
+    }));
+  });
+
+  it('keeps a verified active pickup in reconciliation without retrying', async () => {
+    const { controller, updateSet, insertValues } = buildController();
+
+    await expect(controller.resolvePickupCancellation(admin, 'shipment-1', {
+      resolution: 'NOT_CANCELLED',
+      evidence: 'Carrier portal confirms the pickup remains scheduled.',
+    })).resolves.toEqual({
+      shipmentId: 'shipment-1',
+      resolution: 'NOT_CANCELLED',
+      carrierCancelStatus: 'FAILED',
+      localShipmentCancelled: false,
+    });
+
+    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
+      carrierCancelStatus: 'FAILED',
+      carrierCancelErrorClass: 'manual_verification',
+    }));
+    expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'CARRIER_PICKUP_CANCEL_REJECTED',
+    }));
+  });
+
+  it('rejects missing evidence before opening a database actor context', async () => {
+    const { controller, db } = buildController();
+
+    await expect(controller.resolvePickupCancellation(admin, 'shipment-1', {
+      resolution: 'CANCELLED',
+      evidence: 'no',
+    })).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(db.withActorContext).not.toHaveBeenCalled();
+  });
+
+  it('rejects a lost compare-and-set race without writing an event or audit record', async () => {
+    const { controller, audit, insertValues } = buildController();
+    (controller as any).db.db.update = vi.fn(() => ({
+      set: vi.fn(() => ({
+        where: vi.fn(() => ({ returning: vi.fn().mockResolvedValue([]) })),
+      })),
+    }));
+
+    await expect(controller.resolvePickupCancellation(admin, 'shipment-1', {
+      resolution: 'NOT_CANCELLED',
+      evidence: 'Carrier portal confirms the pickup remains active.',
     })).rejects.toBeInstanceOf(ConflictException);
 
     expect(insertValues).not.toHaveBeenCalled();
