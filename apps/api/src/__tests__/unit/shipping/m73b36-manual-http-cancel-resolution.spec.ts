@@ -158,7 +158,7 @@ describe('CarrierAdminController manual pickup cancellation resolution', () => {
     }));
   });
 
-  it('records a verified not-cancelled outcome as FAILED', async () => {
+  it('keeps a verified active pickup in reconciliation without retrying', async () => {
     const { controller, updateSet, insertValues } = buildController();
 
     await expect(controller.resolvePickupCancellation(admin, 'shipment-1', {
