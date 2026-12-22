@@ -11,6 +11,7 @@ import {
   timestamp,
   numeric,
   uniqueIndex,
+  index,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { stores } from '../merchant/merchant.schema';
@@ -123,6 +124,40 @@ export const shipmentLabels = pgTable('shipment_labels', {
   labelType: varchar('label_type', { length: 24 }).notNull().default('SHIPPING'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ── Durable carrier-label object cleanup obligations ────────────────────────
+// Records an uploaded label object whose metadata insert could not be committed.
+// Cleanup is delayed and fenced against live/replayed outbox work by the worker.
+export const carrierLabelCleanupIntents = pgTable(
+  'carrier_label_cleanup_intents',
+  {
+    id: uuid('id').primaryKey(),
+    eventId: uuid('event_id').notNull(),
+    shipmentId: uuid('shipment_id')
+      .notNull()
+      .references(() => shipments.id, { onDelete: 'restrict' }),
+    storageBucket: varchar('storage_bucket', { length: 120 }).notNull(),
+    storageKey: varchar('storage_key', { length: 500 }).notNull(),
+    status: varchar('status', { length: 24 }).notNull().default('PENDING'),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    leaseOwner: varchar('lease_owner', { length: 120 }),
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+    lastErrorCode: varchar('last_error_code', { length: 80 }),
+    cleanedAt: timestamp('cleaned_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    eventUnique: uniqueIndex('uq_carrier_label_cleanup_event').on(table.eventId),
+    dueIndex: index('idx_carrier_label_cleanup_due').on(
+      table.status,
+      table.nextAttemptAt,
+      table.leaseExpiresAt,
+      table.createdAt,
+    ),
+  }),
+);
 
 // ── Delivery Proofs ─────────────────────────────────────────────────────────
 

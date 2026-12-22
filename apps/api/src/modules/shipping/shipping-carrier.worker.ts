@@ -10,7 +10,7 @@ import { CarrierConfigurationsService } from './carrier-configurations.service';
 import { outboxEvents } from '../audit/audit.schema';
 import { shipments } from '../orders/shipment.schema';
 import { orders } from '../orders/orders.schema';
-import { carrierWebhookEvents, carrierCredentials, shipmentLabels } from './shipping.schema';
+import { carrierWebhookEvents, carrierCredentials, shipmentLabels, carrierLabelCleanupIntents } from './shipping.schema';
 import {
   generateIdempotencyKey,
   CarrierCreateStatus,
@@ -1113,7 +1113,7 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
     } catch {
       // An overlapping retry may have committed the same event's metadata while
       // this insert failed. Never delete an object that a committed row references.
-      let persistedLabel: any;
+      let persistedLabel: any = null;
       try {
         persistedLabel = await this.withWorkerContext(
           () => this.db.db.query.shipmentLabels.findFirst({
@@ -1122,13 +1122,11 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
           activeOrgId,
         );
       } catch (lookupError: any) {
+        // Metadata state is unknown. Persist a delayed cleanup obligation; the
+        // cleanup worker rechecks every reference while holding the outbox row lock.
         this.logger.error(
-          `Could not verify carrier label metadata after insert failure for event ${eventId}; preserving object: ${lookupError?.message}`,
+          `Could not verify carrier label metadata after insert failure for event ${eventId}; scheduling guarded cleanup: ${lookupError?.message}`,
         );
-        throw new RetryableCarrierError('Could not verify carrier label metadata after insert failure', {
-          providerKey,
-          operation: 'persistLabel',
-        });
       }
 
       if (persistedLabel) {
@@ -1143,13 +1141,31 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
       }
 
       try {
-        await this.storage.deleteObject(bucket, storageKey);
-      } catch (cleanupError: any) {
+        await this.withWorkerContext(() => this.db.db
+          .insert(carrierLabelCleanupIntents)
+          .values({
+            id: crypto.randomUUID(),
+            eventId,
+            shipmentId,
+            storageBucket: bucket,
+            storageKey,
+            status: 'PENDING',
+            attemptCount: 0,
+            nextAttemptAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .onConflictDoNothing({ target: carrierLabelCleanupIntents.eventId }), activeOrgId);
+      } catch (obligationError: any) {
         this.logger.error(
-          `Carrier label compensation failed for event ${eventId}; object may require orphan cleanup: ${cleanupError?.message}`,
+          `CRITICAL: could not persist carrier label cleanup obligation for event ${eventId}; object ${storageKey} may be orphaned: ${obligationError?.message}`,
         );
+        throw new RetryableCarrierError('Could not persist carrier label cleanup obligation', {
+          providerKey,
+          operation: 'persistLabel',
+        });
       }
-      throw new RetryableCarrierError('Could not persist carrier label metadata', {
+      throw new RetryableCarrierError('Could not persist carrier label metadata; durable cleanup was scheduled', {
         providerKey,
         operation: 'persistLabel',
       });
