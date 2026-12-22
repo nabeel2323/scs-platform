@@ -73,6 +73,11 @@ export const shipments = pgTable('shipments', {
   carrierCreateAttemptedAt: timestamp('carrier_create_attempted_at', { withTimezone: true }),
   cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   cancellationReason: varchar('cancellation_reason', { length: 300 }),
+  // M7.3-B.6: synchronous carrier shipment-cancellation ownership.
+  shipmentCancelStatus: varchar('shipment_cancel_status', { length: 24 }),
+  shipmentCancelAttemptedAt: timestamp('shipment_cancel_attempted_at', { withTimezone: true }),
+  shipmentCancelError: text('shipment_cancel_error'),
+  shipmentCancelIdempotencyKey: varchar('shipment_cancel_idempotency_key', { length: 120 }),
   // M7.2.3-C recovery/reconciliation (0045)
   recoveryStatus: varchar('recovery_status', { length: 24 }),
   nextReconciliationAt: timestamp('next_reconciliation_at', { withTimezone: true }),
