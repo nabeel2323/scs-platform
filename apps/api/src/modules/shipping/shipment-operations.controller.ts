@@ -194,7 +194,6 @@ export class ShipmentOperationsController {
         .set({
           shipmentCancelStatus: 'IN_PROGRESS',
           shipmentCancelAttemptedAt: claimAt,
-          shipmentCancelIdempotencyKey: `shipment-cancel:${id}`,
           shipmentCancelError: null,
           updatedAt: claimAt,
         })
@@ -208,11 +207,14 @@ export class ShipmentOperationsController {
     );
 
     if (claimed.length !== 1) {
-      const latest = await this.withCallerDatabaseContext(user, () =>
-        this.db.db.query.shipments.findFirst({ where: eq(shipments.id, id) }),
-      );
-      if (!latest) throw new NotFoundException('Shipment not found');
-      await this.assertShipmentAccessible(latest, caller);
+      const latest = await this.withCallerDatabaseContext(user, async () => {
+        const current = await this.db.db.query.shipments.findFirst({
+          where: eq(shipments.id, id),
+        });
+        if (!current) throw new NotFoundException('Shipment not found');
+        await this.assertShipmentAccessible(current, caller);
+        return current;
+      });
       if (latest.cancelledAt) {
         return {
           shipmentId: id,
