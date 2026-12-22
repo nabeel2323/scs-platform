@@ -1637,6 +1637,45 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
     });
   }, 60_000);
 
+  // ── FIN-DSH-71: Persisted payment expiry deadline ────────────────
+
+  it('FIN-DSH-71: uses persisted expires_at and only falls back to created_at for legacy rows', async () => {
+    const expiredOrderId = await createDeliveredOrder(
+      pool,
+      ordersService,
+      buyerA,
+      merchantA,
+      storeA,
+      variantA,
+      offerA,
+      orgA,
+    );
+    const futureDeadlineOrderId = await createDeliveredOrder(
+      pool,
+      ordersService,
+      buyerA,
+      merchantA,
+      storeA,
+      variantA,
+      offerA,
+      orgA,
+    );
+
+    await pool.query(
+      `UPDATE payment_records
+       SET payment_method = 'BANK_TRANSFER',
+           status = 'AWAITING_PAYMENT',
+           created_at = CASE WHEN order_id = $1 THEN now() ELSE now() - interval '365 days' END,
+           expires_at = CASE WHEN order_id = $1 THEN now() - interval '1 minute' ELSE now() + interval '1 day' END
+       WHERE order_id = ANY($2::uuid[])`,
+      [expiredOrderId, [expiredOrderId, futureDeadlineOrderId]],
+    );
+
+    const stale = await paymentsService.getStalePayments();
+    expect(stale.some((payment) => payment.orderId === expiredOrderId)).toBe(true);
+    expect(stale.some((payment) => payment.orderId === futureDeadlineOrderId)).toBe(false);
+  }, 60_000);
+
   // ── FIN-DSH-32: Concurrent return creation serialization ───────
 
   it('FIN-DSH-32: concurrent return requests serialize and only one active request is created', async () => {
