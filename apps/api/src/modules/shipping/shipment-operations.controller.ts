@@ -201,7 +201,7 @@ export class ShipmentOperationsController {
           eq(shipments.id, id),
           eq(shipments.storeId, shipment.storeId),
           sql`${shipments.cancelledAt} IS NULL`,
-          isNull(shipments.shipmentCancelStatus),
+          or(isNull(shipments.shipmentCancelStatus), eq(shipments.shipmentCancelStatus, 'FAILED')),
         ))
         .returning({ id: shipments.id }),
     );
