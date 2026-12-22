@@ -394,7 +394,7 @@ describe('M7.3-B.3.3.3 — Carrier HTTP Transport Failure Classification', () =>
     );
 
     const results = await Promise.all([claim(), claim()]);
-    const winners = results.reduce((total, result) => total + result.rowCount, 0);
+    const winners = results.reduce((total, result) => total + (result.rowCount ?? 0), 0);
     expect(winners).toBe(1);
 
     const state = await pool.query(
