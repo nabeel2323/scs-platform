@@ -9,6 +9,8 @@ import {
   UseGuards,
   HttpCode,
   Logger,
+  BadRequestException,
+  ConflictException,
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
@@ -307,11 +309,11 @@ export class CarrierAdminController {
     @Body() body: { resolution?: 'CANCELLED' | 'NOT_CANCELLED'; evidence?: string },
   ) {
     if (body?.resolution !== 'CANCELLED' && body?.resolution !== 'NOT_CANCELLED') {
-      throw new ForbiddenException('A verified cancellation resolution is required');
+      throw new BadRequestException('A verified cancellation resolution is required');
     }
     const evidence = typeof body.evidence === 'string' ? body.evidence.trim() : '';
     if (evidence.length < 10 || evidence.length > 1000) {
-      throw new ForbiddenException('Provide 10–1000 characters of verification evidence');
+      throw new BadRequestException('Provide 10–1000 characters of verification evidence');
     }
 
     const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
@@ -373,7 +375,7 @@ export class CarrierAdminController {
         .where(and(eq(shipments.id, id), eq(shipments.storeId, shipment.storeId), isNull(shipments.cancelledAt), eligibleClaim))
         .returning({ id: shipments.id });
       if (updated.length !== 1) {
-        throw new ForbiddenException('Shipment cancellation is not eligible for manual resolution');
+        throw new ConflictException('Shipment cancellation is not eligible for manual resolution');
       }
 
       await this.db.db.insert(shipmentEvents).values({
