@@ -36,7 +36,7 @@ function buildController() {
     audit as any,
     db as any,
   );
-  return { controller, db, audit, update, insertValues };
+  return { controller, db, audit, update, updateSet, insertValues };
 }
 
 describe('CarrierAdminController manual shipment cancellation resolution', () => {
@@ -65,6 +65,28 @@ describe('CarrierAdminController manual shipment cancellation resolution', () =>
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
       action: 'carrier.shipment.cancel.resolve',
       resourceId: 'shipment-1',
+    }));
+  });
+
+  it('records NOT_CANCELLED as failed without marking the local shipment cancelled', async () => {
+    const { controller, updateSet, insertValues } = buildController();
+
+    await expect(controller.resolveShipmentCancellation(admin, 'shipment-1', {
+      resolution: 'NOT_CANCELLED',
+      evidence: 'Carrier portal confirms the shipment is still active.',
+    })).resolves.toEqual({
+      shipmentId: 'shipment-1',
+      resolution: 'NOT_CANCELLED',
+      shipmentCancelStatus: 'FAILED',
+      localShipmentCancelled: false,
+    });
+
+    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
+      shipmentCancelStatus: 'FAILED',
+      shipmentCancelError: 'Admin verified carrier shipment was not cancelled.',
+    }));
+    expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'CARRIER_CANCEL_REJECTED',
     }));
   });
 
