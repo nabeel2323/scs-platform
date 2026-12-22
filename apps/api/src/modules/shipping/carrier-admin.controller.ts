@@ -370,7 +370,7 @@ export class CarrierAdminController {
           } : {}),
           updatedAt: completedAt,
         })
-        .where(and(eq(shipments.id, id), eq(shipments.storeId, shipment.storeId), eligibleClaim))
+        .where(and(eq(shipments.id, id), eq(shipments.storeId, shipment.storeId), isNull(shipments.cancelledAt), eligibleClaim))
         .returning({ id: shipments.id });
       if (updated.length !== 1) {
         throw new ForbiddenException('Shipment cancellation is not eligible for manual resolution');
