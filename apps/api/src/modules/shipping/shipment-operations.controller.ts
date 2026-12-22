@@ -175,7 +175,6 @@ export class ShipmentOperationsController {
       return current;
     });
 
-    // Already cancelled?
     if (shipment.cancelledAt) {
       return {
         shipmentId: id,
@@ -183,48 +182,134 @@ export class ShipmentOperationsController {
         alreadyCancelled: true,
         cancelledAt: shipment.cancelledAt,
         reason: shipment.cancellationReason,
+        carrierCancellationStatus: shipment.shipmentCancelStatus ?? 'NOT_REQUIRED',
       };
     }
 
     const reason = body?.reason || 'Cancelled by user';
-
-    // Try carrier cancellation if applicable
-    const providerKey = shipment.shippingProviderKey || 'manual-driver';
-    const provider = this.registry.findProvider(providerKey);
-
-    let carrierResult: CancelShipmentResult | null = null;
-    if (provider && provider.type === 'CARRIER' && shipment.carrierShipmentId) {
-      carrierResult = await provider.cancelShipment(shipment.carrierShipmentId);
-    }
-
-    // Persist the local state and audit event in one user-scoped transaction.
-    // The carrier HTTP call above is deliberately outside the database actor scope.
-    await this.withCallerDatabaseContext(user, async () => {
-      await this.db.db
+    const claimAt = new Date();
+    const claimed = await this.withCallerDatabaseContext(user, () =>
+      this.db.db
         .update(shipments)
         .set({
-          cancelledAt: new Date(),
+          shipmentCancelStatus: 'IN_PROGRESS',
+          shipmentCancelAttemptedAt: claimAt,
+          shipmentCancelIdempotencyKey: `shipment-cancel:${id}`,
+          shipmentCancelError: null,
+          updatedAt: claimAt,
+        })
+        .where(and(
+          eq(shipments.id, id),
+          eq(shipments.storeId, shipment.storeId),
+          sql`${shipments.cancelledAt} IS NULL`,
+          isNull(shipments.shipmentCancelStatus),
+        ))
+        .returning({ id: shipments.id }),
+    );
+
+    if (claimed.length !== 1) {
+      const latest = await this.withCallerDatabaseContext(user, () =>
+        this.db.db.query.shipments.findFirst({ where: eq(shipments.id, id) }),
+      );
+      if (!latest) throw new NotFoundException('Shipment not found');
+      await this.assertShipmentAccessible(latest, caller);
+      if (latest.cancelledAt) {
+        return {
+          shipmentId: id,
+          cancelled: true,
+          alreadyCancelled: true,
+          cancelledAt: latest.cancelledAt,
+          reason: latest.cancellationReason,
+          carrierCancellationStatus: latest.shipmentCancelStatus ?? 'NOT_REQUIRED',
+        };
+      }
+      return {
+        shipmentId: id,
+        cancelled: false,
+        cancellationPending: true,
+        carrierCancellationStatus: latest.shipmentCancelStatus ?? 'IN_PROGRESS',
+      };
+    }
+
+    const providerKey = shipment.shippingProviderKey || 'manual-driver';
+    const provider = this.registry.findProvider(providerKey);
+    let carrierResult: CancelShipmentResult | null = null;
+    let carrierCancellationStatus = 'NOT_REQUIRED';
+
+    try {
+      if (provider && provider.type === 'CARRIER' && shipment.carrierShipmentId) {
+        carrierResult = await provider.cancelShipment(shipment.carrierShipmentId);
+        carrierCancellationStatus = !carrierResult.supported
+          ? 'NOT_REQUIRED'
+          : carrierResult.cancelled ? 'SUCCESS' : 'FAILED';
+      }
+    } catch (error) {
+      const safeMessage = error instanceof Error ? error.message.slice(0, 500) : 'Carrier cancellation outcome unknown';
+      await this.withCallerDatabaseContext(user, () =>
+        this.db.db.update(shipments)
+          .set({
+            shipmentCancelStatus: 'UNKNOWN',
+            shipmentCancelError: safeMessage,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(shipments.id, id),
+            eq(shipments.shipmentCancelStatus, 'IN_PROGRESS'),
+            eq(shipments.shipmentCancelAttemptedAt, claimAt),
+          )),
+      );
+      throw error;
+    }
+
+    const completedAt = new Date();
+    const persisted = await this.withCallerDatabaseContext(user, () =>
+      this.db.db.update(shipments)
+        .set({
+          cancelledAt: completedAt,
           cancellationReason: reason,
           status: 'CANCELLED',
-          updatedAt: new Date(),
+          shipmentCancelStatus: carrierCancellationStatus,
+          shipmentCancelError: carrierResult && carrierResult.supported && !carrierResult.cancelled
+            ? carrierResult.reason.slice(0, 500)
+            : null,
+          updatedAt: completedAt,
         })
-        .where(and(eq(shipments.id, id), eq(shipments.storeId, shipment.storeId)));
+        .where(and(
+          eq(shipments.id, id),
+          eq(shipments.storeId, shipment.storeId),
+          eq(shipments.shipmentCancelStatus, 'IN_PROGRESS'),
+          eq(shipments.shipmentCancelAttemptedAt, claimAt),
+          sql`${shipments.cancelledAt} IS NULL`,
+        ))
+        .returning({ id: shipments.id }),
+    );
 
-      await this.db.db.insert(shipmentEvents).values({
+    if (persisted.length !== 1) {
+      return {
+        shipmentId: id,
+        cancelled: false,
+        cancellationPending: true,
+        carrierCancellationStatus: 'IN_PROGRESS',
+      };
+    }
+
+    await this.withCallerDatabaseContext(user, () =>
+      this.db.db.insert(shipmentEvents).values({
         id: crypto.randomUUID(),
         shipmentId: id,
         eventType: 'CANCELLED',
         actorUserId: caller.sub,
         actorType: 'MERCHANT',
         notes: reason,
-      });
-    });
+      }),
+    );
 
     return {
       shipmentId: id,
       cancelled: true,
       reason,
       carrierResult: carrierResult || { supported: false, reason: 'Manual provider' },
+      carrierCancellationStatus,
     };
   }
 
