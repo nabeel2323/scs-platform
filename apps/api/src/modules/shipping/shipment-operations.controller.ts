@@ -266,39 +266,37 @@ export class ShipmentOperationsController {
     }
 
     const completedAt = new Date();
-    const persisted = await this.withCallerDatabaseContext(user, () =>
-      this.db.db.transaction(async (tx) => {
-        const rows = await tx.update(shipments)
-          .set({
-            cancelledAt: completedAt,
-            cancellationReason: reason,
-            status: 'CANCELLED',
-            shipmentCancelStatus: carrierCancellationStatus,
-            shipmentCancelError: carrierResult && carrierResult.supported && !carrierResult.cancelled
-              ? 'Carrier rejected shipment cancellation.'
-              : null,
-            updatedAt: completedAt,
-          })
-          .where(and(
-            eq(shipments.id, id),
-            eq(shipments.storeId, shipment.storeId),
-            eq(shipments.shipmentCancelStatus, 'IN_PROGRESS'),
-            eq(shipments.shipmentCancelAttemptedAt, claimAt),
-            sql`${shipments.cancelledAt} IS NULL`,
-          ))
-          .returning({ id: shipments.id });
-        if (rows.length !== 1) return false;
-        await tx.insert(shipmentEvents).values({
-          id: crypto.randomUUID(),
-          shipmentId: id,
-          eventType: 'CANCELLED',
-          actorUserId: caller.sub,
-          actorType: 'MERCHANT',
-          notes: reason,
-        });
-        return true;
-      }),
-    );
+    const persisted = await this.withCallerDatabaseContext(user, async () => {
+      const rows = await this.db.db.update(shipments)
+        .set({
+          cancelledAt: completedAt,
+          cancellationReason: reason,
+          status: 'CANCELLED',
+          shipmentCancelStatus: carrierCancellationStatus,
+          shipmentCancelError: carrierResult && carrierResult.supported && !carrierResult.cancelled
+            ? 'Carrier rejected shipment cancellation.'
+            : null,
+          updatedAt: completedAt,
+        })
+        .where(and(
+          eq(shipments.id, id),
+          eq(shipments.storeId, shipment.storeId),
+          eq(shipments.shipmentCancelStatus, 'IN_PROGRESS'),
+          eq(shipments.shipmentCancelAttemptedAt, claimAt),
+          sql`${shipments.cancelledAt} IS NULL`,
+        ))
+        .returning({ id: shipments.id });
+      if (rows.length !== 1) return false;
+      await this.db.db.insert(shipmentEvents).values({
+        id: crypto.randomUUID(),
+        shipmentId: id,
+        eventType: 'CANCELLED',
+        actorUserId: caller.sub,
+        actorType: 'MERCHANT',
+        notes: reason,
+      });
+      return true;
+    });
 
     if (!persisted) {
       return {
