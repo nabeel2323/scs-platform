@@ -58,7 +58,7 @@ describe('CarrierAdminController manual shipment cancellation resolution', () =>
     expect(db.withActorContext).toHaveBeenCalledOnce();
     expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
       shipmentId: 'shipment-1',
-      eventType: 'CANCELLED',
+      eventType: 'CARRIER_CANCEL_CONFIRMED',
       actorType: 'ADMIN',
       metadata: expect.objectContaining({ manuallyResolved: true }),
     }));
