@@ -552,6 +552,7 @@ describe('M7.3-B.3.3.3 — Indeterminate Outcome Reconciliation (PostgreSQL)', (
 
   // ═══════════════════════════════════════════════════════════════════
   //  Worker Timeout → UNKNOWN (B.3.3.3 core behavior)
+  // The worker now atomically claims PENDING before invoking the carrier.
   // ═══════════════════════════════════════════════════════════════════
 
   it('B333-PG-10: worker timeout → UNKNOWN (not FAILED)', async () => {
