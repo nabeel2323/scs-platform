@@ -68,6 +68,30 @@ describe('ShippingCarrierWorker pickup cancellation claim', () => {
     ]));
   });
 
+  it('does not retry a pickup cancellation that an admin manually verified as not cancelled', async () => {
+    const { worker, provider, update } = buildWorker([]);
+    const shipment = {
+      id: 'shipment-cancel-1',
+      orderId: 'order-1',
+      storeId: 'store-1',
+      shippingProviderKey: 'test-carrier',
+      carrierCancelStatus: 'FAILED',
+      carrierCancelErrorClass: 'manual_verification',
+      carrierPickupId: 'pickup-1',
+      carrierCancelRetries: 0,
+    };
+    worker.db.db.query.shipments.findFirst.mockResolvedValue(shipment);
+
+    await worker.handleCancel({
+      aggregateId: 'shipment-cancel-1',
+      storeId: 'store-1',
+      organizationId: 'org-1',
+    });
+
+    expect(provider.cancelPickup).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('calls the carrier only after the atomic claim succeeds', async () => {
     const { worker, provider, update } = buildWorker([{ id: 'shipment-cancel-1' }]);
     await worker.handleCancel({
