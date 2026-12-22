@@ -18,31 +18,25 @@ function buildController() {
     readCount += 1;
     return readCount > 2 ? { ...shipment, shipmentCancelStatus: 'IN_PROGRESS' } : shipment;
   });
-  let claimCount = 0;
-  const update = vi.fn(() => ({
-    set: vi.fn(() => ({
-      where: vi.fn(() => ({
-        returning: vi.fn(async () => {
-          claimCount += 1;
-          return claimCount === 1 ? [{ id: shipment.id }] : [];
-        }),
+  let updateCount = 0;
+  const update = vi.fn(() => {
+    const currentUpdate = ++updateCount;
+    return {
+      set: vi.fn(() => ({
+        where: vi.fn(() => ({
+          returning: vi.fn().mockResolvedValue(
+            currentUpdate === 1 ? [{ id: shipment.id }] :
+              currentUpdate === 2 ? [] : [{ id: shipment.id }],
+          ),
+        })),
       })),
-    })),
-  }));
-  const txUpdate = vi.fn(() => ({
-    set: vi.fn(() => ({
-      where: vi.fn(() => ({
-        returning: vi.fn().mockResolvedValue([{ id: shipment.id }]),
-      })),
-    })),
-  }));
+    };
+  });
   const insertValues = vi.fn().mockResolvedValue(undefined);
   const db = {
     query: { shipments: { findFirst } },
     update,
-    transaction: vi.fn(async (operation: (tx: any) => Promise<unknown>) =>
-      operation({ update: txUpdate, insert: () => ({ values: insertValues }) }),
-    ),
+    insert: () => ({ values: insertValues }),
   };
   const provider = {
     type: 'CARRIER',
@@ -61,12 +55,12 @@ function buildController() {
     activeOrg: 'org-1',
   });
   controller.assertShipmentAccessible = vi.fn().mockResolvedValue('org-1');
-  return { controller, provider, update, txUpdate, insertValues };
+  return { controller, provider, update, insertValues };
 }
 
 describe('HTTP shipment cancellation claim', () => {
   it('allows only one concurrent request to call the carrier and write the cancellation event', async () => {
-    const { controller, provider, txUpdate, insertValues } = buildController();
+    const { controller, provider, update, insertValues } = buildController();
     const user = { sub: 'merchant-1', role: 'MERCHANT_OWNER', activeOrg: 'org-1' };
 
     const results = await Promise.all([
@@ -75,7 +69,7 @@ describe('HTTP shipment cancellation claim', () => {
     ]);
 
     expect(provider.cancelShipment).toHaveBeenCalledOnce();
-    expect(txUpdate).toHaveBeenCalledOnce();
+    expect(update).toHaveBeenCalledTimes(3);
     expect(insertValues).toHaveBeenCalledOnce();
     expect(results.filter((result: any) => result.cancelled)).toHaveLength(1);
     expect(results.filter((result: any) => result.cancellationPending)).toHaveLength(1);
