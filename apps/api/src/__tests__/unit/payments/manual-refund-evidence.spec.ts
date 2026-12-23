@@ -84,7 +84,7 @@ describe('manual refund evidence workflow', () => {
 
     const result = await h.service.approveRefund(h.refund.id, h.caller.sub, h.caller);
 
-    expect(result.status).toBe('APPROVED');
+    expect(result['status']).toBe('APPROVED');
     expect(h.updates).toEqual([expect.objectContaining({ status: 'APPROVED', approvedBy: h.caller.sub })]);
     expect(h.inserts[0]).toEqual(expect.objectContaining({ eventType: 'PAYMENT_REFUND_APPROVED' }));
     expect(h.outbox.publish).toHaveBeenCalledWith(
@@ -95,7 +95,7 @@ describe('manual refund evidence workflow', () => {
       null,
       h.tx,
     );
-    expect(h.updates.some((update) => update.status === 'REFUNDED' || update.status === 'PARTIALLY_REFUNDED')).toBe(false);
+    expect(h.updates.some((update) => update['status'] === 'REFUNDED' || update['status'] === 'PARTIALLY_REFUNDED')).toBe(false);
     expect(h.outbox.publish.mock.calls.some((call) => call[0] === 'payment.refund_succeeded')).toBe(false);
   });
 
