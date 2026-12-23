@@ -80,7 +80,7 @@ afterEach(() => {
 
 describe('ShippingCarrierWorker label persistence (G-010)', () => {
   it('downloads a validated PDF, stores it idempotently, and persists label metadata', async () => {
-    const { worker, provider, storage, insertValues, validationSpy } = makeWorker();
+    const { worker, provider, storage, insertValues, validationSpy, update } = makeWorker();
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(PDF, {
         status: 200,
