@@ -16,6 +16,8 @@ describe('PaymentsController bounded read actor context (G-002)', () => {
     const methods = [
       'getPayment',
       'requestedRefunds',
+      'approvedRefunds',
+      'completeManualRefund',
       'listPayments',
       'verificationQueue',
       'stalePayments',
@@ -43,6 +45,30 @@ describe('PaymentsController merchant listing tenant context (G-030)', () => {
     const controller = new PaymentsController(payments as any, {} as any);
     await expect(controller.requestedRefunds()).resolves.toEqual(requested);
     expect(payments.getRequestedRefunds).toHaveBeenCalledOnce();
+  });
+
+  it('lists approved refunds awaiting manual completion', async () => {
+    const approved = [{ id: 'refund-1', status: 'APPROVED' }];
+    const payments = { getApprovedRefunds: vi.fn().mockResolvedValue(approved) };
+    const controller = new PaymentsController(payments as any, {} as any);
+    await expect(controller.approvedRefunds()).resolves.toEqual(approved);
+    expect(payments.getApprovedRefunds).toHaveBeenCalledOnce();
+  });
+
+  it('passes evidence and authenticated admin context to manual refund completion', async () => {
+    const result = { id: 'refund-1', status: 'SUCCEEDED' };
+    const payments = { completeManualRefund: vi.fn().mockResolvedValue(result) };
+    const controller = new PaymentsController(payments as any, {} as any);
+    const admin = { sub: 'admin-1', role: 'ADMIN', activeOrg: null } as any;
+    await expect(controller.completeManualRefund(admin, 'refund-1', {
+      evidence: 'Bank transfer reference TXN-2026-123456',
+    })).resolves.toEqual(result);
+    expect(payments.completeManualRefund).toHaveBeenCalledWith(
+      'refund-1',
+      'admin-1',
+      { sub: 'admin-1', role: 'ADMIN', activeOrg: null },
+      'Bank transfer reference TXN-2026-123456',
+    );
   });
 
   it('passes the authenticated caller to merchant payment listing', async () => {

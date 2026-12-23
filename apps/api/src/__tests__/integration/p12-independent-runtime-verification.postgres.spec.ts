@@ -399,6 +399,7 @@ describe('P12 Independent Runtime Verification', () => {
       const pid = await seedPayment(oid, 'BANK_TRANSFER', 'CONFIRMED', 10000);
       const { refundId } = await payments.requestRefund(pid, 10000, 'DUPLICATE_CHARGE', buyerA, callerBuyerA);
       await payments.approveRefund(refundId, adminUser, callerAdmin);
+      await payments.completeManualRefund(refundId, adminUser, callerAdmin, 'Manual refund sent; bank transfer reference P12-FULL-REFUND-001');
       const updated = await one<{ status: string }>(pool, `SELECT status FROM payment_records WHERE id=$1`, [pid]);
       expect(updated?.status).toBe('REFUNDED');
     });
@@ -410,6 +411,8 @@ describe('P12 Independent Runtime Verification', () => {
       const r2 = await payments.requestRefund(pid, 3000, 'PRODUCT_NOT_AS_DESCRIBED', buyerA, callerBuyerA);
       await payments.approveRefund(r1.refundId, adminUser, callerAdmin);
       await payments.approveRefund(r2.refundId, adminUser, callerAdmin);
+      await payments.completeManualRefund(r1.refundId, adminUser, callerAdmin, 'Manual partial refund sent; bank transfer reference P12-PARTIAL-001');
+      await payments.completeManualRefund(r2.refundId, adminUser, callerAdmin, 'Manual partial refund sent; bank transfer reference P12-PARTIAL-002');
       const updated = await one<{ status: string }>(pool, `SELECT status FROM payment_records WHERE id=$1`, [pid]);
       expect(updated?.status).toBe('PARTIALLY_REFUNDED');
       const total = await one<{ total: string }>(pool, `SELECT COALESCE(SUM(amount_minor),0)::text AS total FROM refunds WHERE payment_record_id=$1 AND status='SUCCEEDED'`, [pid]);
@@ -532,6 +535,7 @@ describe('P12 Independent Runtime Verification', () => {
       await q(pool, `UPDATE order_financial_breakdown SET commission_minor=600, delivery_fee_minor=400 WHERE order_id=$1`, [oid]);
       const r = await payments.requestRefund(pid, 2000, 'CUSTOMER_REQUEST', buyerA, callerBuyerA);
       await payments.approveRefund(r.refundId, adminUser, callerAdmin);
+      await payments.completeManualRefund(r.refundId, adminUser, callerAdmin, 'Manual refund sent; bank transfer reference P12-SETTLEMENT-001');
       const s = await payments.calculateSettlement(oid, adminUser, callerAdmin);
       expect(Number(s.grossMinor)).toBe(10000);
       expect(Number(s.refundMinor)).toBe(2000);
