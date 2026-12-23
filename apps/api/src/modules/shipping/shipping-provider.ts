@@ -87,6 +87,16 @@ export abstract class ShippingProvider {
   }
 
   /**
+   * Whether repeating CreateShipment with the same idempotency key is guaranteed
+   * by the provider to avoid creating a duplicate shipment. Merely sending a
+   * reference field is not sufficient; providers must override only when their
+   * API contract guarantees deduplication. Conservative default: false.
+   */
+  supportsIdempotentCreateShipmentRetry(): boolean {
+    return false;
+  }
+
+  /**
    * Validate a delivery address.
    * Optional — only providers with address validation implement this.
    */

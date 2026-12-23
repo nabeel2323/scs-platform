@@ -152,6 +152,7 @@ describe('M7.3-B.3.3.3 — Reconciliation Logic', () => {
       db: {
         query: { orders: { findFirst: vi.fn().mockResolvedValue({ storeId: 'store-1' }) } },
         update: vi.fn().mockReturnValue(updateChain),
+        insert: vi.fn(),
         execute: vi.fn().mockResolvedValue({ rows: [] }),
       },
       withActorContext,
@@ -167,6 +168,7 @@ describe('M7.3-B.3.3.3 — Reconciliation Logic', () => {
         if (trackingStatus === null || trackingStatus === undefined) return null;
         return { status: trackingStatus, events: [] };
       }),
+      supportsIdempotentCreateShipmentRetry: vi.fn(() => false),
     };
   }
 
@@ -408,6 +410,48 @@ describe('M7.3-B.3.3.3 — Reconciliation Logic', () => {
         nextReconciliationAt: null,
       }),
     );
+  });
+
+  it('CREATE-RECOVERY-01: deterministic key alone never authorizes an uncertain create retry', async () => {
+    const { service, mockDb, mockProvider } = createServiceWithMocks();
+    const result = await service.reconcileShipment({
+      order_id: 'order-1',
+      store_id: 'store-1',
+      id: 'ship-create-uncertain-01',
+      carrier_create_status: 'RECOVERY_REQUIRED',
+      idempotency_key: 'carrier-create:ship-create-uncertain-01',
+      shipping_provider_key: 'aramex',
+    });
+
+    expect(result.outcome).toBe('not_found_deferred');
+    expect(mockProvider.getTrackingInfo).not.toHaveBeenCalled();
+    expect(mockProvider.supportsIdempotentCreateShipmentRetry).toHaveBeenCalledOnce();
+    expect(mockDb.db.insert).not.toHaveBeenCalled();
+    expect(mockDb.updateChain.set).toHaveBeenCalledWith(expect.objectContaining({
+      recoveryStatus: 'DEFERRED',
+      nextReconciliationAt: expect.any(Date),
+    }));
+  });
+
+  it('CREATE-RECOVERY-02: tracking lookup miss plus deterministic key still defers uncertain create', async () => {
+    const { service, mockDb, mockProvider } = createServiceWithMocks({ trackingStatus: null });
+    const result = await service.reconcileShipment({
+      order_id: 'order-1',
+      store_id: 'store-1',
+      id: 'ship-create-uncertain-02',
+      carrier_create_status: 'PENDING',
+      carrier_tracking_id: 'UNKNOWN-WAYBILL',
+      idempotency_key: 'carrier-create:ship-create-uncertain-02',
+      shipping_provider_key: 'aramex',
+    });
+
+    expect(result.outcome).toBe('not_found_deferred');
+    expect(mockProvider.getTrackingInfo).toHaveBeenCalledWith('UNKNOWN-WAYBILL', 'store-1');
+    expect(mockDb.db.insert).not.toHaveBeenCalled();
+    expect(mockDb.updateChain.set).toHaveBeenCalledWith(expect.objectContaining({
+      recoveryStatus: 'DEFERRED',
+      nextReconciliationAt: expect.any(Date),
+    }));
   });
 });
 

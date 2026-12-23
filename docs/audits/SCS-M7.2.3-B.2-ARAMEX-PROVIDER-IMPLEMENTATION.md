@@ -246,7 +246,7 @@ HTTP-level errors (non-200) are classified by `CarrierHttpClient`:
 - **Same shipment always produces same key** — deterministic
 - **Pre-check:** Query shipment row — if `carrierCreateStatus === 'SUCCESS'` and `carrierShipmentId` exists, return cached result
 - **Transaction.Reference1:** Set to idempotency key in CreateShipments request
-- **No blind retry on timeout:** If uncertain result, attempt trackByReference before retrying
+- **Uncertain create recovery:** tracking is attempted only when a carrier waybill/tracking ID is already known; no implemented lookup-by-Transaction.Reference1 exists. Uncertain creates are deferred unless the provider explicitly guarantees deduplication for repeated CreateShipment requests.
 - **Aramex has NO native idempotency** — SCS-side only
 
 ---
@@ -430,7 +430,7 @@ All 22 tests skip due to testcontainers port-mapping bug in Docker Desktop 4.54.
 
 3. **Sandbox E2E UNAVAILABLE** — No Aramex sandbox credentials are available in this environment. All HTTP tests use a controlled local server. End-to-end testing requires Aramex-provided test credentials.
 
-4. **No native idempotency** — Aramex does not support idempotent API calls. SCS implements client-side idempotency via deterministic reference keys and pre-check queries. If a timeout occurs, the provider does NOT blindly retry — it attempts trackByReference first.
+4. **No native idempotency** — Aramex does not support idempotent API calls. SCS sends a deterministic reference in Transaction.Reference1 and performs a local pre-check, but neither establishes provider-side deduplication. The current adapter has no lookup-by-Reference1 operation. An uncertain create is therefore deferred; automatic retry is not safe until Aramex documents/guarantees deduplication or provides an authoritative lookup contract.
 
 5. **Label URLs are temporary** — Aramex returns temporary PDF URLs. The system must download and persist labels promptly.
 
@@ -500,3 +500,12 @@ All 22 tests skip due to testcontainers port-mapping bug in Docker Desktop 4.54.
 ---
 
 *Report generated 2026-09-28. Base commit: `faab630`.*
+
+
+## 22. Uncertain Create Recovery Safety Addendum (2026-12-24)
+
+A follow-up source audit found that the earlier reference to `trackByReference` was not implemented: the adapter exposes tracking by known waybill only, and `CarrierReconciliationService` previously treated the presence of a deterministic SCS key as sufficient retry safety. That was incorrect because `Transaction.Reference1` is only a request reference; Aramex's native idempotency/deduplication guarantee has not been established.
+
+The reconciliation path now retries an uncertain create only when the provider explicitly opts into `supportsIdempotentCreateShipmentRetry()`. The base implementation returns `false`, and Aramex inherits that conservative default. Missing tracking IDs, tracking lookup misses, and tracking lookup errors therefore defer the shipment rather than publishing another `shipping.carrier.create` event. A future provider may opt in only with documented provider-side deduplication semantics for repeated create requests using the same key.
+
+No live Aramex calls, credentials, migrations, or worker activation were used for this change.

@@ -6,8 +6,8 @@
  * Create reconciliation cases:
  *   A. SUCCESS + carrierShipmentId → nothing (already complete)
  *   B. PENDING + carrier has it   → recover carrierShipmentId → SUCCESS
- *   C. PENDING + carrier doesn't  → safe retry if provider allows
- *   D. RECOVERY_REQUIRED          → lookup, then route through B or C
+ *   C. PENDING + carrier doesn't  → retry only with provider-guaranteed idempotency
+ *   D. RECOVERY_REQUIRED          → lookup, then recover or defer safely
  *
  * Cancel reconciliation cases (B.3.3.3):
  *   CA. SUCCEEDED               → already complete (no-op)
@@ -330,17 +330,25 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
       carrierCreateStatus === 'PENDING' ||
       carrierCreateStatus === 'RECOVERY_REQUIRED'
     ) {
-      // Check if it's safe to retry (idempotency key exists)
-      if (idempotencyKey) {
-        // Schedule a retry via outbox
+      // A locally deterministic key is not proof that the carrier deduplicates
+      // CreateShipment requests. Only retry when the provider explicitly
+      // guarantees idempotency for repeated creates with the same key.
+      if (idempotencyKey && provider.supportsIdempotentCreateShipmentRetry()) {
         await this.scheduleRetry(shipment, orgId, storeId);
-
-        return { shipmentId, outcome: 'retry_safe', detail: 'Retry scheduled via outbox' };
+        return { shipmentId, outcome: 'retry_safe', detail: 'Provider guarantees idempotent create; retry scheduled' };
       }
 
-      // Not safe to retry — defer
+      // Unknown create outcomes must remain deferred unless provider-side
+      // deduplication is contractually guaranteed. A missing tracking result
+      // (or missing tracking ID) is not authoritative proof that create failed.
       await this.deferReconciliation(shipment, orgId, storeId);
-      return { shipmentId, outcome: 'not_found_deferred', detail: 'No idempotency key, deferred' };
+      return {
+        shipmentId,
+        outcome: 'not_found_deferred',
+        detail: idempotencyKey
+          ? 'Provider does not guarantee idempotent create retries; deferred to avoid duplicate shipment'
+          : 'No idempotency key; deferred to avoid duplicate shipment',
+      };
     }
 
     // Case D: IN_PROGRESS or unknown — route through recovery
