@@ -64,7 +64,7 @@ function createHarness(refundStatus: 'REQUESTED' | 'APPROVED' | 'SUCCEEDED', tot
           findFirst: vi.fn(async () => {
             refundReadCount += 1;
             if (refundReadCount === 1) return refund;
-            return { ...refund, ...updates[0], metadata: updates[0]?.metadata ?? refund.metadata };
+            return { ...refund, ...updates[0], metadata: updates[0]?.['metadata'] ?? refund.metadata };
           }),
         },
       },
