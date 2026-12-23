@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { PaymentsService } from '../../../modules/payments/payments.service';
 
-function createHarness(refundStatus: 'REQUESTED' | 'APPROVED', totalRefunded = '500') {
+function createHarness(refundStatus: 'REQUESTED' | 'APPROVED' | 'SUCCEEDED', totalRefunded = '500') {
   const payment = {
     id: 'payment-1',
     orderId: 'order-1',
@@ -139,6 +139,18 @@ describe('manual refund evidence workflow', () => {
     await expect(h.service.completeManualRefund(h.refund.id, h.caller.sub, h.caller, '   '))
       .rejects.toBeInstanceOf(BadRequestException);
     expect(h.db.db.query.refunds.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a legacy SUCCEEDED refund without evidence as a verified manual completion', async () => {
+    const h = createHarness('SUCCEEDED');
+
+    await expect(h.service.completeManualRefund(
+      h.refund.id,
+      h.caller.sub,
+      h.caller,
+      'Bank reference TXN-2026-123456',
+    )).rejects.toThrow('without recorded manual completion evidence');
+    expect(h.updates).toHaveLength(0);
   });
 
   it('does not allow a non-admin to complete a manual refund', async () => {
