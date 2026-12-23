@@ -71,7 +71,7 @@ function createHarness(refundStatus: 'REQUESTED' | 'APPROVED', totalRefunded = '
       transaction: vi.fn(async (operation: (transaction: typeof tx) => Promise<unknown>) => operation(tx)),
     },
   };
-  const outbox = { publish: vi.fn(async () => undefined) };
+  const outbox = { publish: vi.fn(async (..._args: any[]) => undefined) };
   const service = new PaymentsService(db as any, outbox as any, {} as any);
   const caller = { sub: 'admin-1', role: 'ADMIN', activeOrg: null } as any;
 
