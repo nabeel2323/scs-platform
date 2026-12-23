@@ -185,7 +185,7 @@ describe('ShippingCarrierWorker label persistence (G-010)', () => {
     expect(storage.putObject).not.toHaveBeenCalled();
   });
 
-  it('classifies HTTP 5xx responses as retryable without persisting a label', async () => {
+  it('suppresses automatic retries after an uncertain label request when download fails', async () => {
     const { worker, storage, insertValues } = makeWorker();
     vi.stubGlobal(
       'fetch',
@@ -201,6 +201,20 @@ describe('ShippingCarrierWorker label persistence (G-010)', () => {
     ).rejects.toMatchObject({ retryable: false, operation: 'generateLabel' });
     expect(storage.putObject).not.toHaveBeenCalled();
     expect(insertValues).not.toHaveBeenCalled();
+  });
+
+  it('allows label retries only when the provider explicitly guarantees idempotency', async () => {
+    const { worker, provider, update } = makeWorker();
+    provider.supportsIdempotentGenerateLabelRetry.mockReturnValue(true);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('temporary outage', { status: 503 })),
+    );
+
+    await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }))
+      .rejects.toMatchObject({ retryable: true, operation: 'downloadLabel' });
+    expect(provider.generateLabel).toHaveBeenCalledOnce();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('classifies HTTP 4xx responses as terminal without persisting a label', async () => {
@@ -221,7 +235,7 @@ describe('ShippingCarrierWorker label persistence (G-010)', () => {
     expect(insertValues).not.toHaveBeenCalled();
   });
 
-  it('classifies download timeouts as retryable and aborts the request', async () => {
+  it('suppresses automatic retries after an uncertain label request when download times out', async () => {
     vi.useFakeTimers();
     const { worker, storage, insertValues } = makeWorker();
     const fetchMock = vi.fn(
@@ -256,7 +270,7 @@ describe('ShippingCarrierWorker label persistence (G-010)', () => {
 });
 
 describe('ShippingCarrierWorker label persistence failures', () => {
-  it('classifies object-storage failures as retryable and does not insert metadata', async () => {
+  it('does not repeat an uncertain label request after object-storage failure', async () => {
     const { worker, storage, insertValues } = makeWorker();
     storage.putObject.mockRejectedValue(new Error('synthetic S3 failure'));
     vi.stubGlobal(
@@ -277,7 +291,7 @@ describe('ShippingCarrierWorker label persistence failures', () => {
 });
 
 describe('ShippingCarrierWorker durable label cleanup obligations', () => {
-  it('persists a delayed cleanup obligation when metadata insertion fails', async () => {
+  it('persists a cleanup obligation but does not retry uncertain label generation after metadata insertion fails', async () => {
     const { worker, storage, insertValues, cleanupInsertValues } = makeWorker();
     insertValues.mockRejectedValue(new Error('synthetic metadata failure'));
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(PDF, {
@@ -318,7 +332,7 @@ describe('ShippingCarrierWorker durable label cleanup obligations', () => {
     expect(cleanupInsertValues).not.toHaveBeenCalled();
   });
 
-  it('keeps the event retryable and raises a critical log if the cleanup obligation cannot be stored', async () => {
+  it('suppresses uncertain label-generation retry if the cleanup obligation cannot be stored', async () => {
     const { worker, storage, insertValues, cleanupInsertValues } = makeWorker();
     insertValues.mockRejectedValue(new Error('synthetic metadata failure'));
     cleanupInsertValues.mockRejectedValue(new Error('synthetic obligation insert failure'));
