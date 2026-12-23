@@ -1354,7 +1354,7 @@ export class PaymentsService {
           refundRow.metadata && typeof refundRow.metadata === 'object' && !Array.isArray(refundRow.metadata)
             ? (refundRow.metadata as Record<string, unknown>)
             : {};
-        const recordedCompletion = succeededMetadata.manualCompletion as
+        const recordedCompletion = succeededMetadata['manualCompletion'] as
           | { evidence?: unknown }
           | undefined;
         if (
