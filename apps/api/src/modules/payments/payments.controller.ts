@@ -169,6 +169,29 @@ export class PaymentsController {
     return this.payments.approveRefund(id, user.sub, caller);
   }
 
+  /** GET /v1/admin/refunds/approved — refunds approved and awaiting manual completion. */
+  @Get('admin/refunds/approved')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('admin:refunds:approve')
+  async approvedRefunds() {
+    return this.payments.getApprovedRefunds();
+  }
+
+  /** POST /v1/admin/refunds/:id/complete — record evidence of a completed manual refund. */
+  @Post('admin/refunds/:id/complete')
+  @UseInterceptors(TenantDatabaseContextInterceptor)
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('admin:refunds:approve')
+  async completeManualRefund(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() body: { evidence: string },
+  ) {
+    const caller: CallerContext = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    return this.payments.completeManualRefund(id, user.sub, caller, body.evidence);
+  }
+
   /** GET /v1/admin/payments — list all payments (admin). */
   @Get('admin/payments')
   @UseInterceptors(TenantDatabaseContextInterceptor)
