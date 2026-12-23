@@ -1350,6 +1350,22 @@ export class PaymentsService {
         throw new ConflictException('Manual completion evidence is only valid for the manual payment provider');
       }
       if (refundRow.status === 'SUCCEEDED') {
+        const succeededMetadata =
+          refundRow.metadata && typeof refundRow.metadata === 'object' && !Array.isArray(refundRow.metadata)
+            ? (refundRow.metadata as Record<string, unknown>)
+            : {};
+        const recordedCompletion = succeededMetadata.manualCompletion as
+          | { evidence?: unknown }
+          | undefined;
+        if (
+          !recordedCompletion ||
+          typeof recordedCompletion.evidence !== 'string' ||
+          recordedCompletion.evidence.trim().length < 10
+        ) {
+          throw new ConflictException(
+            'Refund is already marked SUCCEEDED without recorded manual completion evidence; reconcile it before further action',
+          );
+        }
         alreadySucceeded = true;
         return;
       }
