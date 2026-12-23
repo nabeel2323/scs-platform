@@ -576,7 +576,9 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
       .rows[0];
 
     const approved = await paymentsService.approveRefund(refundRow.id, adminA, adminCaller);
-    expect(approved.status).toBe('SUCCEEDED');
+    expect(approved.status).toBe('APPROVED');
+    const completed = await paymentsService.completeManualRefund(refundRow.id, adminA, adminCaller, 'Manual dispute refund sent; bank transfer reference FIN-DSH-03-001');
+    expect(completed.status).toBe('SUCCEEDED');
 
     const payment = await pool.query(`SELECT status FROM payment_records WHERE order_id = $1`, [
       orderId,
@@ -1153,7 +1155,9 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
       paymentsService.approveRefund(first.refundId, adminA, adminCaller),
       paymentsService.approveRefund(second.refundId, adminA, adminCaller),
     ]);
-    expect(approved.map((refund) => refund.status)).toEqual(['SUCCEEDED', 'SUCCEEDED']);
+    expect(approved.map((refund) => refund.status)).toEqual(['APPROVED', 'APPROVED']);
+    await paymentsService.completeManualRefund(first.refundId, adminA, adminCaller, 'Manual partial refund sent; bank transfer reference FIN-DSH-11-A');
+    await paymentsService.completeManualRefund(second.refundId, adminA, adminCaller, 'Manual partial refund sent; bank transfer reference FIN-DSH-11-B');
 
     const payment = await pool.query(`SELECT status FROM payment_records WHERE id = $1`, [
       paymentId,
@@ -1422,7 +1426,8 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
     );
 
     const approved = await paymentsService.approveRefund(refund.refundId, adminA, adminCaller);
-    expect(approved.status).toBe('SUCCEEDED');
+    expect(approved.status).toBe('APPROVED');
+    await paymentsService.completeManualRefund(refund.refundId, adminA, adminCaller, 'Manual partial refund sent; bank transfer reference FIN-DSH-21-001');
 
     const state = await pool.query(
       `SELECT o.status, o.payment_status, p.status AS payment_record_status
@@ -1463,7 +1468,8 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
     );
 
     const approved = await paymentsService.approveRefund(refund.refundId, adminA, adminCaller);
-    expect(approved.status).toBe('SUCCEEDED');
+    expect(approved.status).toBe('APPROVED');
+    await paymentsService.completeManualRefund(refund.refundId, adminA, adminCaller, 'Manual full refund sent; bank transfer reference FIN-DSH-22-001');
 
     const state = await pool.query(
       `SELECT o.status, o.payment_status, p.status AS payment_record_status
@@ -1970,6 +1976,7 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
 
     // Now the refund succeeds and the return completes
     await paymentsService.approveRefund(refundId, adminA, adminCaller);
+    await paymentsService.completeManualRefund(refundId, adminA, adminCaller, 'Manual return refund sent; bank transfer reference FIN-DSH-09-001');
     const refunded = await returnsService.transitionReturn(pendingRet.id, 'REFUNDED', adminCaller);
     expect(refunded).toBeDefined();
     expect(refunded!.status).toBe('REFUNDED');
@@ -2042,6 +2049,7 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
     };
 
     await paymentsService.approveRefund(refundId, adminA, adminCaller);
+    await paymentsService.completeManualRefund(refundId, adminA, adminCaller, 'Manual return refund sent; bank transfer reference FIN-DSH-27-001');
 
     const lockClient = await pool.connect();
     let transition: Promise<any> | undefined;
@@ -2149,6 +2157,7 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
       paymentReference: 'USD-SETTLEMENT-FIN-25',
     });
     await paymentsService.approveRefund(refundId, adminA, adminCaller);
+    await paymentsService.completeManualRefund(refundId, adminA, adminCaller, 'Manual return refund sent; bank transfer reference FIN-DSH-26-001');
     await returnsService.transitionReturn(pendingRet.id, 'REFUNDED', adminCaller);
 
     const adjustment = await pool.query(
@@ -2201,6 +2210,7 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
       paymentReference: 'USD-DISCOUNT-REVERSAL-FIN-29',
     });
     await paymentsService.approveRefund(refundId, adminA, adminCaller);
+    await paymentsService.completeManualRefund(refundId, adminA, adminCaller, 'Manual return refund sent; bank transfer reference FIN-DSH-29-001');
     await returnsService.transitionReturn(pendingRet.id, 'REFUNDED', adminCaller);
 
     const reversal = await pool.query(
@@ -2485,6 +2495,7 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
     // Pre-create an in-place-updatable settlement, then succeed the refund
     await paymentsService.calculateSettlement(orderId, adminA, adminCaller);
     await paymentsService.approveRefund(refundId, adminA, adminCaller);
+    await paymentsService.completeManualRefund(refundId, adminA, adminCaller, 'Manual return refund sent; bank transfer reference FIN-DSH-10-001');
 
     const results = await Promise.allSettled([
       returnsService.transitionReturn(pendingRet.id, 'REFUNDED', adminCaller),
@@ -4115,6 +4126,7 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
     adminCaller,
     );
     await paymentsService.approveRefund(ret.refundId, adminA, adminCaller);
+    await paymentsService.completeManualRefund(ret.refundId, adminA, adminCaller, 'Manual return refund sent; bank transfer reference FIN-DSH-62-001');
 
     await pool.query(`UPDATE refunds SET amount_minor = amount_minor + 1 WHERE id = $1`, [
       ret.refundId,
@@ -4384,7 +4396,8 @@ describe('P13 — Dispute/Refund & Settlement Financial Integration (PostgreSQL)
       paymentsService.approveRefund(requested.refundId, adminA, adminCaller),
       paymentsService.approveRefund(requested.refundId, adminA, adminCaller),
     ]);
-    expect(results.map((result: any) => result.status)).toEqual(['SUCCEEDED', 'SUCCEEDED']);
+    expect(results.map((result: any) => result.status)).toEqual(['APPROVED', 'APPROVED']);
+    await paymentsService.completeManualRefund(requested.refundId, adminA, adminCaller, 'Manual refund sent; bank transfer reference FIN-DSH-65-001');
 
     const refundRow = await pool.query(`SELECT status, approved_by FROM refunds WHERE id = $1`, [
       requested.refundId,

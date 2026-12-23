@@ -633,6 +633,13 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
       this.logger.log(`Shipment ${shipmentId} already NOT_REQUIRED — skipping cancel.`);
       return;
     }
+    // A human-verified NOT_CANCELLED result is terminal for this outbox event.
+    // Do not let a stale/replayed event turn operator evidence into another
+    // external cancellation attempt. A separate admin action is required.
+    if (cancelStatus === 'FAILED' && shipment.carrierCancelErrorClass === 'manual_verification') {
+      this.logger.log(`Shipment ${shipmentId} pickup cancellation was manually verified as not cancelled; skipping automatic retry.`);
+      return;
+    }
 
     // 3. Resolve provider
     const providerKey = shipment.shippingProviderKey || 'manual-driver';

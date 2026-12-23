@@ -417,6 +417,136 @@ export class CarrierAdminController {
     return result;
   }
 
+
+  /**
+   * POST /v1/carrier/shipments/:id/pickup-cancel-resolution
+   *
+   * Record an operator-verified pickup cancellation outcome. This is separate
+   * from shipment cancellation: a pickup result must never mark the shipment
+   * itself CANCELLED. No carrier request is made by this endpoint.
+   */
+  @Post('shipments/:id/pickup-cancel-resolution')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('admin:shipping:recovery')
+  @HttpCode(200)
+  async resolvePickupCancellation(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() body: { resolution?: 'CANCELLED' | 'NOT_CANCELLED'; evidence?: string },
+  ) {
+    if (body?.resolution !== 'CANCELLED' && body?.resolution !== 'NOT_CANCELLED') {
+      throw new BadRequestException('A verified pickup cancellation resolution is required');
+    }
+    const evidence = typeof body.evidence === 'string' ? body.evidence.trim() : '';
+    if (evidence.length < 10 || evidence.length > 1000) {
+      throw new BadRequestException('Provide 10–1000 characters of verification evidence');
+    }
+
+    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
+    const result = await this.db.withActorContext(
+      {
+        actorKind: 'user',
+        actorId: user.sub,
+        actorRole: user.role,
+        activeOrgId: typeof user.activeOrg === 'string' ? user.activeOrg : null,
+      },
+      async () => {
+        const shipment = await this.db.db.query.shipments.findFirst({
+          where: eq(shipments.id, id),
+        });
+        if (!shipment) throw new NotFoundException('Shipment not found');
+
+        const [store, order] = await Promise.all([
+          this.db.db.query.stores.findFirst({
+            where: eq(stores.id, shipment.storeId),
+            columns: { orgId: true },
+          }),
+          this.db.db.query.orders.findFirst({
+            where: eq(orders.id, shipment.orderId),
+            columns: { storeId: true },
+          }),
+        ]);
+        if (!store?.orgId || !order || order.storeId !== shipment.storeId) {
+          throw new NotFoundException('Shipment not found');
+        }
+        if (!isTenantPrivileged(caller)) {
+          if (!user.activeOrg || store.orgId !== user.activeOrg) {
+            throw new NotFoundException('Shipment not found');
+          }
+          await assertActiveOrgMembership(this.db, caller, store.orgId);
+        }
+
+        const eligibleClaim = or(
+          inArray(shipments.carrierCancelStatus, [
+            'UNKNOWN',
+            'RECONCILIATION_REQUIRED',
+            'FAILED',
+          ] as any),
+          and(
+            eq(shipments.carrierCancelStatus, 'IN_PROGRESS'),
+            lt(shipments.carrierCancelAttemptedAt, staleBefore),
+          ),
+        );
+        const completedAt = new Date();
+        const cancelled = body.resolution === 'CANCELLED';
+        const updated = await this.db.db.update(shipments)
+          .set({
+            carrierCancelStatus: cancelled ? 'SUCCEEDED' : 'FAILED',
+            carrierCancelError: cancelled ? null : 'Admin verified carrier pickup was not cancelled.',
+            carrierCancelErrorClass: cancelled ? null : 'manual_verification',
+            carrierCancelAttemptedAt: completedAt,
+            updatedAt: completedAt,
+          })
+          .where(and(
+            eq(shipments.id, id),
+            eq(shipments.storeId, shipment.storeId),
+            eligibleClaim,
+          ))
+          .returning({ id: shipments.id });
+        if (updated.length !== 1) {
+          throw new ConflictException('Pickup cancellation is not eligible for manual resolution');
+        }
+
+        await this.db.db.insert(shipmentEvents).values({
+          id: randomUUID(),
+          shipmentId: id,
+          eventType: cancelled ? 'CARRIER_PICKUP_CANCEL_CONFIRMED' : 'CARRIER_PICKUP_CANCEL_REJECTED',
+          actorUserId: user.sub,
+          actorType: 'ADMIN',
+          notes: evidence,
+          metadata: {
+            resolution: body.resolution,
+            previousStatus: shipment.carrierCancelStatus,
+            manuallyResolved: true,
+            operation: 'pickup-cancellation',
+          },
+        });
+        return {
+          shipmentId: id,
+          resolution: body.resolution,
+          carrierCancelStatus: cancelled ? 'SUCCEEDED' : 'FAILED',
+          localShipmentCancelled: false,
+        };
+      },
+    );
+
+    await this.audit.record({
+      actorType: AuditService.actorTypeForRole(user.role),
+      actorId: user.sub,
+      action: 'carrier.pickup.cancel.resolve',
+      resource: 'shipments',
+      resourceId: id,
+      orgId: user.activeOrg || undefined,
+      metadata: {
+        resolution: body.resolution,
+        evidence,
+        source: 'manual-carrier-verification',
+      },
+    });
+    return result;
+  }
+
   /**
    * GET /v1/carrier/recovery/queue
    *

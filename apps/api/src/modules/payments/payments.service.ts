@@ -1214,8 +1214,9 @@ export class PaymentsService {
   }
 
   /**
-   * Approve a refund request. Admin action.
-   * Transitions refund to SUCCEEDED and updates payment status if fully refunded.
+   * Approve a refund request for operational processing.
+   * Approval is not proof that money moved: payment/refund ledgers remain unchanged
+   * until a manual refund is completed with evidence or a provider confirms it.
    */
   async approveRefund(refundId: string, approverId: string, caller: CallerContext) {
     if (!isTenantPrivileged(caller)) {
@@ -1227,19 +1228,14 @@ export class PaymentsService {
     });
     if (!refundSnapshot) throw new NotFoundException('Refund not found');
 
-    let alreadySucceeded = false;
+    let alreadyApproved = false;
     await this.db.db.transaction(async (tx) => {
-      // Serialize all refund approvals for a payment on the same row lock used
-      // by requestRefund. Without this, two partial approvals can both observe
-      // only their own committed amount and leave a fully refunded payment
-      // incorrectly marked PARTIALLY_REFUNDED.
       const [payment] = await tx
         .select()
         .from(paymentRecords)
         .where(eq(paymentRecords.id, refundSnapshot.paymentRecordId))
         .for('update')
         .limit(1);
-
       if (!payment) throw new NotFoundException('Payment not found');
 
       const [refundRow] = await tx
@@ -1248,46 +1244,165 @@ export class PaymentsService {
         .where(and(eq(refunds.id, refundId), eq(refunds.paymentRecordId, payment.id)))
         .for('update')
         .limit(1);
-
       if (!refundRow) throw new NotFoundException('Refund not found');
       if (refundRow.orderId !== payment.orderId || refundRow.currency !== payment.currency) {
         throw new ConflictException('Refund order/currency does not match its payment');
       }
-      // The first approval and its history/outbox commit atomically. A retried
-      // command after a lost response is therefore a read-only success, not a
-      // second approval event or a duplicate notification.
-      if (refundRow.status === 'SUCCEEDED') {
-        alreadySucceeded = true;
+      if (refundRow.status === 'APPROVED' || refundRow.status === 'SUCCEEDED') {
+        alreadyApproved = true;
         return;
       }
       if (refundRow.status !== 'REQUESTED') {
         throw new ConflictException(`Refund is in ${refundRow.status} status — must be REQUESTED`);
       }
-
-      const refundableStatuses = ['CONFIRMED', 'CAPTURED', 'PARTIALLY_REFUNDED'];
-      if (!refundableStatuses.includes(payment.status)) {
+      if (!['CONFIRMED', 'CAPTURED', 'PARTIALLY_REFUNDED'].includes(payment.status)) {
         throw new ConflictException(
           `Cannot approve refund for payment in ${payment.status} status`,
         );
       }
 
-      const confirmedAmount = payment.confirmedAmountMinor ?? payment.amountMinor;
-      const flip = await tx
+      const [updated] = await tx
+        .update(refunds)
+        .set({ status: 'APPROVED', approvedBy: approverId, updatedAt: new Date() })
+        .where(and(eq(refunds.id, refundId), eq(refunds.status, 'REQUESTED')))
+        .returning({ id: refunds.id });
+      if (!updated) throw new ConflictException('Refund status changed before approval was recorded');
+
+      await tx.insert(paymentEvents).values({
+        id: crypto.randomUUID(),
+        paymentRecordId: payment.id,
+        eventType: 'PAYMENT_REFUND_APPROVED',
+        fromStatus: payment.status,
+        toStatus: payment.status,
+        actorId: approverId,
+        actorType: 'ADMIN',
+        amountMinor: refundRow.amountMinor,
+        notes: `Refund approved for processing: ${refundId}`,
+        metadata: { refundId, refundStatus: 'APPROVED' },
+      });
+
+      await this.outbox.publish(
+        'payment.refund_approved',
+        payment.id,
+        {
+          refundId,
+          paymentId: payment.id,
+          orderId: payment.orderId,
+          amountMinor: refundRow.amountMinor,
+          currency: refundRow.currency,
+        },
+        {},
+        null,
+        tx,
+      );
+    });
+
+    if (!alreadyApproved) {
+      this.logger.log(`Refund ${refundId} approved for processing by ${approverId}`);
+    }
+    return this.getRefund(refundId);
+  }
+
+  /**
+   * Complete a manual refund only after an administrator records verifiable
+   * evidence that the money was actually returned outside this application.
+   */
+  async completeManualRefund(
+    refundId: string,
+    completedBy: string,
+    caller: CallerContext,
+    evidence: string,
+  ) {
+    if (!isTenantPrivileged(caller)) {
+      throw new ForbiddenException('Only admins can complete manual refunds');
+    }
+    const normalizedEvidence = typeof evidence === 'string' ? evidence.trim() : '';
+    if (normalizedEvidence.length < 10 || normalizedEvidence.length > 1000) {
+      throw new BadRequestException('Refund completion evidence must be between 10 and 1000 characters');
+    }
+
+    const refundSnapshot = await this.db.db.query.refunds.findFirst({
+      where: eq(refunds.id, refundId),
+    });
+    if (!refundSnapshot) throw new NotFoundException('Refund not found');
+
+    let alreadySucceeded = false;
+    await this.db.db.transaction(async (tx) => {
+      const [payment] = await tx
+        .select()
+        .from(paymentRecords)
+        .where(eq(paymentRecords.id, refundSnapshot.paymentRecordId))
+        .for('update')
+        .limit(1);
+      if (!payment) throw new NotFoundException('Payment not found');
+
+      const [refundRow] = await tx
+        .select()
+        .from(refunds)
+        .where(and(eq(refunds.id, refundId), eq(refunds.paymentRecordId, payment.id)))
+        .for('update')
+        .limit(1);
+      if (!refundRow) throw new NotFoundException('Refund not found');
+      if (refundRow.orderId !== payment.orderId || refundRow.currency !== payment.currency) {
+        throw new ConflictException('Refund order/currency does not match its payment');
+      }
+      if (payment.providerKey !== 'manual') {
+        throw new ConflictException('Manual completion evidence is only valid for the manual payment provider');
+      }
+      if (refundRow.status === 'SUCCEEDED') {
+        const succeededMetadata =
+          refundRow.metadata && typeof refundRow.metadata === 'object' && !Array.isArray(refundRow.metadata)
+            ? (refundRow.metadata as Record<string, unknown>)
+            : {};
+        const recordedCompletion = succeededMetadata['manualCompletion'] as
+          | { evidence?: unknown }
+          | undefined;
+        if (
+          !recordedCompletion ||
+          typeof recordedCompletion.evidence !== 'string' ||
+          recordedCompletion.evidence.trim().length < 10
+        ) {
+          throw new ConflictException(
+            'Refund is already marked SUCCEEDED without recorded manual completion evidence; reconcile it before further action',
+          );
+        }
+        alreadySucceeded = true;
+        return;
+      }
+      if (refundRow.status !== 'APPROVED') {
+        throw new ConflictException(
+          `Refund is in ${refundRow.status} status — it must be APPROVED before manual completion`,
+        );
+      }
+      if (!['CONFIRMED', 'CAPTURED', 'PARTIALLY_REFUNDED'].includes(payment.status)) {
+        throw new ConflictException(
+          `Cannot complete refund for payment in ${payment.status} status`,
+        );
+      }
+
+      const completedAt = new Date();
+      const priorMetadata =
+        refundRow.metadata && typeof refundRow.metadata === 'object' && !Array.isArray(refundRow.metadata)
+          ? refundRow.metadata
+          : {};
+      const manualCompletion = {
+        evidence: normalizedEvidence,
+        completedBy,
+        completedAt: completedAt.toISOString(),
+      };
+      const [updated] = await tx
         .update(refunds)
         .set({
           status: 'SUCCEEDED',
-          approvedBy: approverId,
-          updatedAt: new Date(),
+          providerRefundStatus: 'MANUALLY_CONFIRMED',
+          metadata: { ...priorMetadata, manualCompletion },
+          updatedAt: completedAt,
         })
-        .where(and(eq(refunds.id, refundId), eq(refunds.status, 'REQUESTED')))
+        .where(and(eq(refunds.id, refundId), eq(refunds.status, 'APPROVED')))
         .returning({ id: refunds.id });
+      if (!updated) throw new ConflictException('Refund status changed before completion was recorded');
 
-      if (flip.length === 0) {
-        throw new ConflictException('Refund already processed');
-      }
-
-      // Recompute after acquiring the payment lock so concurrent approvals
-      // contribute to one serialized total.
+      const confirmedAmount = payment.confirmedAmountMinor ?? payment.amountMinor;
       const allRefunds = await tx
         .select({ total: sql<string>`COALESCE(SUM(amount_minor), 0)::text` })
         .from(refunds)
@@ -1297,7 +1412,6 @@ export class PaymentsService {
             inArray(refunds.status, ['SUCCEEDED', 'PROCESSING']),
           ),
         );
-
       const totalRefunded = toSafeMinorUnitTotal(allRefunds[0]?.total, 'Refunded amount');
 
       let newPaymentStatus = payment.status;
@@ -1306,19 +1420,15 @@ export class PaymentsService {
       } else if (totalRefunded > 0) {
         newPaymentStatus = 'PARTIALLY_REFUNDED';
       }
-
       if (newPaymentStatus !== payment.status) {
         await tx
           .update(paymentRecords)
-          .set({ status: newPaymentStatus, updatedAt: new Date() })
+          .set({ status: newPaymentStatus, updatedAt: completedAt })
           .where(eq(paymentRecords.id, payment.id));
       }
-
-      // Keep the denormalized order projection in sync with the authoritative
-      // payment state. Refunds never alter fulfillment/order status.
       await tx
         .update(orders)
-        .set({ paymentStatus: newPaymentStatus, updatedAt: new Date() })
+        .set({ paymentStatus: newPaymentStatus, updatedAt: completedAt })
         .where(eq(orders.id, payment.orderId));
 
       await tx.insert(paymentEvents).values({
@@ -1327,10 +1437,11 @@ export class PaymentsService {
         eventType: 'PAYMENT_REFUND_SUCCEEDED',
         fromStatus: payment.status,
         toStatus: newPaymentStatus,
-        actorId: approverId,
+        actorId: completedBy,
         actorType: 'ADMIN',
         amountMinor: refundRow.amountMinor,
-        notes: `Refund approved: ${refundId}`,
+        notes: `Manual refund completion evidenced: ${refundId}`,
+        metadata: { refundId, manualCompletion },
       });
 
       await this.outbox.publish(
@@ -1341,6 +1452,8 @@ export class PaymentsService {
           paymentId: payment.id,
           orderId: payment.orderId,
           amountMinor: refundRow.amountMinor,
+          currency: refundRow.currency,
+          completionMethod: 'manual',
         },
         {},
         null,
@@ -1349,7 +1462,7 @@ export class PaymentsService {
     });
 
     if (!alreadySucceeded) {
-      this.logger.log(`Refund ${refundId} approved by ${approverId}`);
+      this.logger.log(`Manual refund ${refundId} completion recorded by ${completedBy}`);
     }
     return this.getRefund(refundId);
   }
@@ -2161,6 +2274,15 @@ export class PaymentsService {
     return this.db.db.query.refunds.findMany({
       where: eq(refunds.status, 'REQUESTED'),
       orderBy: [desc(refunds.createdAt)],
+      limit: 100,
+    });
+  }
+
+  /** List refunds approved and awaiting evidence-backed manual completion. */
+  async getApprovedRefunds() {
+    return this.db.db.query.refunds.findMany({
+      where: eq(refunds.status, 'APPROVED'),
+      orderBy: [desc(refunds.updatedAt)],
       limit: 100,
     });
   }
