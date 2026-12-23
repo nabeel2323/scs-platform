@@ -961,7 +961,47 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    const result = await provider.generateLabel(shipmentId);
+    const supportsIdempotentLabelRetry = provider.supportsIdempotentGenerateLabelRetry();
+    const eventPayload = event.payload && typeof event.payload === 'object' && !Array.isArray(event.payload)
+      ? event.payload as Record<string, unknown>
+      : {};
+    const labelGenerationAttempted = !supportsIdempotentLabelRetry;
+
+    if (labelGenerationAttempted) {
+      if (eventPayload['labelGenerationAttempted'] === true) {
+        throw new NonRetryableCarrierError(
+          'Carrier label generation was already attempted for this event but no label was persisted; automatic retry is suppressed pending manual reconciliation.',
+          { providerKey, operation: 'generateLabel' },
+        );
+      }
+
+      const attemptMarker = {
+        labelGenerationAttempted: true,
+        labelGenerationProviderKey: providerKey,
+      };
+      const marked = await this.withWorkerContext(() => this.db.db
+        .update(outboxEvents)
+        .set({
+          payload: sql`COALESCE(${outboxEvents.payload}, '{}'::jsonb) || ${JSON.stringify(attemptMarker)}::jsonb`,
+        })
+        .where(and(
+          eq(outboxEvents.id, eventId),
+          eq(outboxEvents.status, 'PROCESSING'),
+          eq(outboxEvents.lockedBy, this.workerId),
+        ))
+        .returning({ id: outboxEvents.id }), activeOrgId);
+
+      if (!marked.length) {
+        throw new RetryableCarrierError(
+          'Could not persist the label-generation attempt marker; the carrier was not contacted.',
+          { providerKey, operation: 'generateLabel' },
+        );
+      }
+      event.payload = { ...eventPayload, ...attemptMarker };
+    }
+
+    try {
+      const result = await provider.generateLabel(shipmentId);
     if (!result.supported) {
       throw new NonRetryableCarrierError(
         result.reason ?? 'Carrier provider declined label generation',
@@ -1222,6 +1262,15 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
     }
 
     this.logger.log(`Persisted carrier PDF label for shipment ${shipmentId} (${pdf.length} bytes)`);
+    } catch (error) {
+      if (labelGenerationAttempted && error instanceof RetryableCarrierError) {
+        throw new NonRetryableCarrierError(
+          'Carrier label generation was attempted but the label was not persisted; automatic retry is suppressed pending manual reconciliation.',
+          { providerKey, operation: 'generateLabel' },
+        );
+      }
+      throw error;
+    }
   }
 
   /**

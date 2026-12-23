@@ -13,6 +13,10 @@ function makeWorker(
 ) {
   const insertValues = vi.fn().mockResolvedValue(undefined);
   const cleanupInsertValues = vi.fn().mockResolvedValue(undefined);
+  const updateReturning = vi.fn().mockResolvedValue([{ id: EVENT_ID }]);
+  const updateWhere = vi.fn().mockReturnValue({ returning: updateReturning });
+  const updateSet = vi.fn().mockReturnValue({ where: updateWhere });
+  const update = vi.fn().mockReturnValue({ set: updateSet });
   let insertCall = 0;
   const findShipment = vi.fn().mockResolvedValue({
     id: 'shipment-1',
@@ -24,6 +28,7 @@ function makeWorker(
   const findLabel = vi.fn().mockResolvedValue(options.existingLabel ?? null);
   const provider = {
     capabilities: { canGenerateLabel: true },
+    supportsIdempotentGenerateLabelRetry: vi.fn().mockReturnValue(false),
     generateLabel: vi.fn().mockResolvedValue({
       supported: true,
       labelData: 'https://ws.dev.aramex.net/labels/temporary.pdf',
@@ -35,6 +40,7 @@ function makeWorker(
     deleteObject: vi.fn().mockResolvedValue(undefined),
   };
   const worker = Object.create(ShippingCarrierWorker.prototype) as any;
+  worker.workerId = 'worker-test';
   worker.db = {
     db: {
       query: {
@@ -44,6 +50,7 @@ function makeWorker(
         shipmentLabels: { findFirst: findLabel },
       },
       insert: () => ({ values: (values: unknown) => (insertCall++ === 0 ? insertValues(values) : cleanupInsertValues(values)) }),
+      update,
     },
     withActorContext: vi.fn(async (_context: unknown, operation: () => Promise<unknown>) => operation()),
   };
@@ -62,7 +69,7 @@ function makeWorker(
         port: 443,
       },
     );
-  return { worker, provider, storage, insertValues, cleanupInsertValues, findShipment, findLabel, validationSpy };
+  return { worker, provider, storage, insertValues, cleanupInsertValues, findShipment, findLabel, validationSpy, update, updateReturning };
 }
 
 afterEach(() => {
@@ -110,6 +117,7 @@ describe('ShippingCarrierWorker label persistence (G-010)', () => {
         labelType: 'SHIPPING',
       }),
     );
+    expect(update).toHaveBeenCalledOnce();
     expect(provider.generateLabel).toHaveBeenCalledWith('shipment-1');
   });
 
@@ -125,6 +133,23 @@ describe('ShippingCarrierWorker label persistence (G-010)', () => {
     );
     expect(fetchMock).not.toHaveBeenCalled();
     expect(storage.putObject).not.toHaveBeenCalled();
+  });
+
+  it('does not repeat an uncertain provider label request after a worker crash', async () => {
+    const { worker, provider, storage, update } = makeWorker();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(worker.handleLabel({
+      id: EVENT_ID,
+      aggregateId: 'shipment-1',
+      payload: { labelGenerationAttempted: true, labelGenerationProviderKey: 'aramex' },
+    })).rejects.toMatchObject({ retryable: false, operation: 'generateLabel' });
+
+    expect(provider.generateLabel).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(storage.putObject).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('does not redownload or insert a label after the same outbox event already persisted', async () => {
@@ -173,7 +198,7 @@ describe('ShippingCarrierWorker label persistence (G-010)', () => {
 
     await expect(
       worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }),
-    ).rejects.toMatchObject({ retryable: true, operation: 'downloadLabel' });
+    ).rejects.toMatchObject({ retryable: false, operation: 'generateLabel' });
     expect(storage.putObject).not.toHaveBeenCalled();
     expect(insertValues).not.toHaveBeenCalled();
   });
@@ -219,8 +244,8 @@ describe('ShippingCarrierWorker label persistence (G-010)', () => {
     // Attach the rejection observer before advancing fake time; otherwise the
     // timeout rejection can be reported as unhandled before the assertion runs.
     const rejection = expect(pending).rejects.toMatchObject({
-      retryable: true,
-      operation: 'downloadLabel',
+      retryable: false,
+      operation: 'generateLabel',
     });
     await vi.advanceTimersByTimeAsync(15_000);
     await rejection;
@@ -246,7 +271,7 @@ describe('ShippingCarrierWorker label persistence failures', () => {
 
     await expect(
       worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }),
-    ).rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
+    ).rejects.toMatchObject({ retryable: false, operation: 'generateLabel' });
     expect(insertValues).not.toHaveBeenCalled();
   });
 });
@@ -260,7 +285,7 @@ describe('ShippingCarrierWorker durable label cleanup obligations', () => {
     })));
 
     await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }))
-      .rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
+      .rejects.toMatchObject({ retryable: false, operation: 'generateLabel' });
     expect(storage.putObject).toHaveBeenCalledOnce();
     expect(storage.deleteObject).not.toHaveBeenCalled();
     expect(cleanupInsertValues).toHaveBeenCalledWith(expect.objectContaining({
