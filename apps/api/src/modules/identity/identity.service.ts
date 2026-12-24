@@ -1347,6 +1347,7 @@ export class IdentityService {
       where: eq(organizations.inviteCode, normalized),
     });
     if (!org) throw new BadRequestException('Invalid or expired invite code');
+    if (!org.isActive) throw new ForbiddenException('Organization is not active');
 
     const memberRole = await this.db.db.query.roles.findFirst({
       where: eq(roles.key, 'MERCHANT_STAFF'),
