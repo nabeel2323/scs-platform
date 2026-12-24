@@ -186,6 +186,33 @@ describe('merchant organization auxiliary read recovery', () => {
     expect(api.fetchOrgVerifications).toHaveBeenCalledTimes(2);
   });
 
+
+
+  it('keeps deactivated organizations read-only for store/document writes while preserving document reads', async () => {
+    const store = {
+      id: 'store-1', orgId: 'org-1', displayName: 'Example Store',
+      description: null, currency: 'SAR', locale: 'en', address: {},
+    };
+    api.fetchOrganization.mockResolvedValue({ ...organization, isActive: false });
+    api.fetchMyStores.mockResolvedValue([{ id: store.id }]);
+    api.fetchStore.mockResolvedValue(store);
+    api.fetchWarehouses.mockResolvedValue([]);
+    api.fetchOrgDocuments.mockResolvedValue([{
+      id: 'doc-1', orgId: 'org-1', storeId: null, docType: 'COMMERCIAL_REG',
+      fileName: 'registration.pdf', mimeType: 'application/pdf', fileSize: 1024,
+      verificationStatus: 'PENDING', uploadedBy: 'user-1', reviewedBy: null,
+      reviewedAt: null, rejectionReason: null, expiresAt: null,
+      createdAt: '2026-12-01T10:00:00.000Z',
+    }]);
+
+    render(<MerchantOrganizationPage />);
+
+    expect(await screen.findByText('Organization Deactivated')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '+ Upload Document' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save Store Info' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Download registration.pdf' })).toBeTruthy();
+  });
+
   it('does not silently treat a failed update-request read as an empty history', async () => {
     api.fetchOrgUpdateRequests.mockRejectedValueOnce(new Error('Update requests unavailable'));
 

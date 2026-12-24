@@ -59,7 +59,7 @@ footer{padding:22px 48px;background:#f6f9fb;border-top:1px solid var(--line);col
 <tr><td>Verification submission</td><td>Store and organization rows are locked; pending duplicate requests are rejected; organization VERIFIED status is preserved when another store is submitted.</td><td><span class="status pass">Implemented</span></td></tr>
 <tr><td>Admin queue/detail</td><td>Queue, request detail, safe organization/store projections, evidence metadata, reviewer notes, rejection reasons, and document download for reviewers.</td><td><span class="status pass">Implemented</span></td></tr>
 <tr><td>Review decisions</td><td>APPROVED, REJECTED, REVISION; request/store/organization locks; transactional status changes and outbox event. Approval activates only eligible current draft products.</td><td><span class="status pass">Implemented</span></td></tr>
-<tr><td>Merchant feedback</td><td>Organization page displays the latest revision/rejection, reviewer notes and reasons, and offers resubmission.</td><td><span class="status pass">Implemented</span></td></tr>
+<tr><td>Merchant feedback and inactive-org UX</td><td>Organization page displays revision/rejection feedback and resubmission. PR #325 also hides store-write and document-upload controls for deactivated organizations while keeping existing document reads available.</td><td><span class="status pending">PR #325</span></td></tr>
 <tr><td>Invite join retry</td><td>Active existing membership is idempotently returned; revoked membership and inactive organization are not silently restored.</td><td><span class="status pass">PR #324 merged to develop</span></td></tr>
 </tbody></table>
 </section>
@@ -89,7 +89,8 @@ footer{padding:22px 48px;background:#f6f9fb;border-top:1px solid var(--line);col
 <h2>Confirmed defect and remediation</h2>
 <div class="callout warn"><strong>Finding MVR-01 — historical document status could be overwritten.</strong><br>The prior review transaction updated every document belonging to the request's store and shared organization, regardless of its current verification status. A later approval could therefore change an older REJECTED document to VERIFIED, erasing the historical outcome at the document level.</div>
 <p><strong>Fix in PR #325:</strong> constrain the update to <code>verification_status = 'PENDING'</code> as well as the existing store/shared-organization evidence scope. Previously REJECTED and VERIFIED records retain their status. A SQL-predicate regression assertion was added to <code>merchant.service.spec.ts</code>.</p>
-<p><a href="https://github.com/nabeel2323/scs-platform/pull/325">PR #325 — preserve historical document review outcomes</a>. At the time of this report, PR #325 is open and its CI is pending; this remediation is not yet merged.</p>
+<div class="callout"><strong>Finding MVR-03 — inactive-organization controls were misleading in Web UI.</strong><br>The API's ActiveOrgGuard already rejects merchant write operations for a deactivated organization, but the organization page still displayed store-edit and document-upload controls because its permission check did not include organization activation state. PR #325 now hides/disables those write controls and clarifies that existing records remain viewable; a UI regression test covers the inactive state.</div>
+<p><a href="https://github.com/nabeel2323/scs-platform/pull/325">PR #325 — preserve document outcomes and align inactive-org UI</a>. At the time of this report, PR #325 is open and its updated CI is pending; these remediations are not yet merged.</p>
 </section>
 <section>
 <h2>Deployment readiness — staging</h2>

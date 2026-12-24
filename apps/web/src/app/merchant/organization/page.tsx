@@ -624,7 +624,7 @@ export default function MerchantOrganizationPage() {
   };
 
   const canEditOrganization = user?.perms?.includes('identity:organizations:write') === true;
-  const canEditStore = user?.perms?.includes('merchant:stores:write') === true;
+  const canEditStore = user?.perms?.includes('merchant:stores:write') === true && org?.isActive !== false;
 
   const fmtSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
@@ -799,9 +799,9 @@ export default function MerchantOrganizationPage() {
                   Organization Deactivated
                 </div>
                 <div style={{ fontSize: 12, color: '#7f1d1d', marginTop: 2 }}>
-                  Your organization has been deactivated by an administrator. Store, catalog,
-                  document and verification actions are blocked until it is reactivated. Contact
-                  support for assistance.
+                  Your organization has been deactivated by an administrator. Store and catalog
+                  changes, document uploads and verification submissions are blocked until it is
+                  reactivated. Existing organization data and documents remain viewable. Contact support.
                 </div>
               </div>
             </div>
