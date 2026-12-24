@@ -96,35 +96,77 @@ describe('IdentityService organization registration lifecycle', () => {
     expect(db.db.transaction).not.toHaveBeenCalled();
   });
 
-  it('joins an active organization without revoking the current session for switchOrg', async () => {
-    const org = { id: 'org-1', name: 'Example', isActive: true };
+  function joinHarness(options: {
+    org?: { id: string; name: string; isActive: boolean };
+    lockedOrg?: { id: string; name: string; isActive: boolean };
+    membership?: { status: string } | null;
+  } = {}) {
+    const org = options.org ?? { id: 'org-1', name: 'Example', isActive: true };
+    const lockedOrg = options.lockedOrg ?? org;
     const inserts: unknown[] = [];
     const tx = {
+      select: vi.fn(() => {
+        let selectedTable: unknown;
+        const query: any = {
+          from: vi.fn((table: unknown) => { selectedTable = table; return query; }),
+          where: vi.fn(() => query),
+          for: vi.fn(async () => selectedTable === organizations
+            ? [lockedOrg]
+            : options.membership ? [options.membership] : []),
+        };
+        return query;
+      }),
       insert: vi.fn((table: unknown) => ({
         values: vi.fn(async (value: unknown) => { inserts.push({ table, value }); }),
       })),
-      update: vi.fn(),
     };
     const transaction = vi.fn(async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx));
-    const organizationLookup = vi.fn().mockResolvedValueOnce(org).mockResolvedValueOnce(org);
     const db = { db: {
       transaction,
       query: {
-        organizations: { findFirst: organizationLookup },
-        organizationMembers: { findFirst: vi.fn().mockResolvedValue(null) },
+        organizations: { findFirst: vi.fn().mockResolvedValue(org) },
         roles: { findFirst: vi.fn().mockResolvedValue({ id: 'member-role' }) },
       },
     }};
     const service = new IdentityService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-    await expect(service.joinOrgByInvite('user-1', 'ABC123')).resolves.toMatchObject({ id: 'org-1' });
-    expect(transaction).toHaveBeenCalledOnce();
-    expect(tx.update).not.toHaveBeenCalled();
-    expect(inserts).toHaveLength(1);
+    return { service, transaction, tx, inserts };
+  }
+
+  it('joins an active organization transactionally without revoking the current session', async () => {
+    const h = joinHarness();
+    await expect(h.service.joinOrgByInvite('user-1', 'ABC123')).resolves.toMatchObject({ id: 'org-1' });
+    expect(h.transaction).toHaveBeenCalledOnce();
+    expect(h.tx.insert).toHaveBeenCalledWith(organizationMembers);
+    expect(h.inserts).toHaveLength(1);
   });
 
-  it('does not join an inactive organization', async () => {
-    const db = { db: { query: { organizations: { findFirst: vi.fn().mockResolvedValue({ id: 'org-1', isActive: false }) } } } };
-    const service = new IdentityService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-    await expect(service.joinOrgByInvite('user-1', 'ABC123')).rejects.toThrow('Organization is not active');
+  it('returns an existing active membership when a join response is retried', async () => {
+    const h = joinHarness({ membership: { status: 'ACTIVE' } });
+    await expect(h.service.joinOrgByInvite('user-1', 'ABC123')).resolves.toMatchObject({ id: 'org-1' });
+    expect(h.transaction).toHaveBeenCalledOnce();
+    expect(h.tx.insert).not.toHaveBeenCalled();
+    expect(h.inserts).toHaveLength(0);
+  });
+
+  it('does not reactivate a revoked membership through an invite retry', async () => {
+    const h = joinHarness({ membership: { status: 'REVOKED' } });
+    await expect(h.service.joinOrgByInvite('user-1', 'ABC123'))
+      .rejects.toThrow('Existing organization membership is inactive');
+    expect(h.tx.insert).not.toHaveBeenCalled();
+  });
+
+  it('rechecks organization activation under the transaction lock', async () => {
+    const h = joinHarness({
+      org: { id: 'org-1', name: 'Example', isActive: true },
+      lockedOrg: { id: 'org-1', name: 'Example', isActive: false },
+    });
+    await expect(h.service.joinOrgByInvite('user-1', 'ABC123')).rejects.toThrow('Organization is not active');
+    expect(h.tx.insert).not.toHaveBeenCalled();
+  });
+
+  it('does not join an organization that is already inactive', async () => {
+    const h = joinHarness({ org: { id: 'org-1', name: 'Example', isActive: false } });
+    await expect(h.service.joinOrgByInvite('user-1', 'ABC123')).rejects.toThrow('Organization is not active');
+    expect(h.transaction).not.toHaveBeenCalled();
   });
 });
