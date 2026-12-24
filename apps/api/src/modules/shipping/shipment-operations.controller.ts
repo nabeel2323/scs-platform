@@ -400,6 +400,7 @@ export class ShipmentOperationsController {
       | { status: 'AVAILABLE'; labelId: string }
       | { status: 'IN_PROGRESS'; eventId: string }
       | { status: 'QUEUED'; eventId: string }
+      | { status: 'RECOVERY_REQUIRED'; eventId: string }
       | undefined;
 
     // Serialize concurrent label requests for this shipment. The worker also
@@ -430,6 +431,21 @@ export class ShipmentOperationsController {
         .limit(1);
       if (existingLabel) {
         outcome = { status: 'AVAILABLE', labelId: existingLabel.id };
+        return;
+      }
+
+      const [uncertainEvent] = await tx
+        .select({ id: outboxEvents.id })
+        .from(outboxEvents)
+        .where(and(
+          eq(outboxEvents.eventType, 'shipping.carrier.label'),
+          eq(outboxEvents.aggregateId, id),
+          eq(outboxEvents.status, 'DEAD_LETTER'),
+          sql`${outboxEvents.payload}->>'labelGenerationAttempted' = 'true'`,
+        ))
+        .limit(1);
+      if (uncertainEvent) {
+        outcome = { status: 'RECOVERY_REQUIRED', eventId: uncertainEvent.id };
         return;
       }
 
