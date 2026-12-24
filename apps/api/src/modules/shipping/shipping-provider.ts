@@ -77,6 +77,16 @@ export abstract class ShippingProvider {
   }
 
   /**
+   * Whether repeating GenerateLabel after a failed or uncertain attempt is
+   * guaranteed by the provider not to create duplicate label operations.
+   * Providers must opt in only when their API contract guarantees this.
+   * Conservative default: false.
+   */
+  supportsIdempotentGenerateLabelRetry(): boolean {
+    return false;
+  }
+
+  /**
    * Get tracking information.
    *
    * M7.2.3-A: Returns a typed TrackingInfo object.  Providers that do not

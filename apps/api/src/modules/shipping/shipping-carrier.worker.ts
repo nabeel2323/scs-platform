@@ -936,8 +936,8 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
     const activeOrgId = await this.assertOutboxTenantMatchesShipment(event, shipment);
 
     // The outbox event ID is the stable identity for both the object key and
-    // shipment_labels row. A retry after an S3 upload/DB insert interruption
-    // overwrites the same object and cannot create duplicate label rows.
+    // shipment_labels row. Providers must explicitly guarantee idempotent label
+    // generation before retries are allowed to reuse this persistence identity.
     const existingLabel = await this.withWorkerContext(() => this.db.db.query.shipmentLabels.findFirst({
       where: eq(shipmentLabels.id, eventId),
     }), activeOrgId);
@@ -961,149 +961,189 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    const result = await provider.generateLabel(shipmentId);
-    if (!result.supported) {
-      throw new NonRetryableCarrierError(
-        result.reason ?? 'Carrier provider declined label generation',
-        { providerKey, operation: 'generateLabel' },
-      );
-    }
+    const supportsIdempotentLabelRetry = provider.supportsIdempotentGenerateLabelRetry();
+    const eventPayload = event.payload && typeof event.payload === 'object' && !Array.isArray(event.payload)
+      ? event.payload as Record<string, unknown>
+      : {};
+    const labelGenerationAttempted = !supportsIdempotentLabelRetry;
 
-    // Provider label URLs are untrusted input. Reuse the carrier-specific
-    // HTTPS/host/DNS allowlist before downloading; redirects are rejected below.
-    let labelUrl: URL;
-    try {
-      labelUrl = new URL(result.labelData);
-    } catch {
-      throw new NonRetryableCarrierError('Carrier label URL is invalid', {
-        providerKey,
-        operation: 'downloadLabel',
-      });
-    }
-    if (labelUrl.username || labelUrl.password) {
-      throw new NonRetryableCarrierError(
-        'Carrier label URL must not contain embedded credentials',
-        { providerKey, operation: 'downloadLabel' },
-      );
-    }
-    const validation = await carrierEndpointAllowlistRegistry.validateForProvider(
-      result.labelData,
-      providerKey,
-      true,
-    );
-    if (!validation.valid) {
-      // Never include the provider URL or validator reason in logs/errors: a
-      // temporary label URL may contain a signed query token.
-      throw new NonRetryableCarrierError('Carrier label URL failed SSRF validation', {
-        providerKey,
-        operation: 'downloadLabel',
-      });
-    }
-
-    const maxLabelBytes = 10 * 1024 * 1024;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15_000);
-    let pdf: Buffer;
-    try {
-      const response = await fetch(result.labelData, {
-        method: 'GET',
-        headers: { Accept: 'application/pdf, application/octet-stream' },
-        redirect: 'error',
-        signal: controller.signal,
-      });
-
-      if (response.status === 429 || response.status >= 500) {
-        try {
-          await response.body?.cancel();
-        } catch {
-          /* Ignore response cleanup errors. */
-        }
-        throw new RetryableCarrierError(`Carrier label download returned HTTP ${response.status}`, {
-          providerKey,
-          operation: 'downloadLabel',
-        });
-      }
-      if (!response.ok) {
-        try {
-          await response.body?.cancel();
-        } catch {
-          /* Ignore response cleanup errors. */
-        }
+    if (labelGenerationAttempted) {
+      if (eventPayload['labelGenerationAttempted'] === true) {
         throw new NonRetryableCarrierError(
-          `Carrier label download returned HTTP ${response.status}`,
-          { providerKey, operation: 'downloadLabel' },
+          'Carrier label generation was already attempted for this event but no label was persisted; automatic retry is suppressed pending manual reconciliation.',
+          { providerKey, operation: 'generateLabel' },
         );
       }
 
-      const contentType = ((response.headers.get('content-type') || '').split(';')[0] ?? '')
-        .trim()
-        .toLowerCase();
-      if (!['application/pdf', 'application/octet-stream'].includes(contentType)) {
-        try {
-          await response.body?.cancel();
-        } catch {
-          /* Ignore response cleanup errors. */
-        }
-        throw new NonRetryableCarrierError('Carrier label response is not a PDF document', {
-          providerKey,
-          operation: 'downloadLabel',
-        });
+      const attemptMarker = {
+        labelGenerationAttempted: true,
+        labelGenerationProviderKey: providerKey,
+      };
+      const marked = await this.withWorkerContext(() => this.db.db
+        .update(outboxEvents)
+        .set({
+          payload: sql`COALESCE(${outboxEvents.payload}, '{}'::jsonb) || ${JSON.stringify(attemptMarker)}::jsonb`,
+        })
+        .where(and(
+          eq(outboxEvents.id, eventId),
+          eq(outboxEvents.status, 'PROCESSING'),
+          eq(outboxEvents.lockedBy, this.workerId),
+        ))
+        .returning({ id: outboxEvents.id }), activeOrgId);
+
+      if (!marked.length) {
+        throw new RetryableCarrierError(
+          'Could not persist the label-generation attempt marker; the carrier was not contacted.',
+          { providerKey, operation: 'generateLabel' },
+        );
+      }
+      event.payload = { ...eventPayload, ...attemptMarker };
+    }
+
+    try {
+      const result = await provider.generateLabel(shipmentId);
+      if (!result.supported) {
+        throw new NonRetryableCarrierError(
+          result.reason ?? 'Carrier provider declined label generation',
+          { providerKey, operation: 'generateLabel' },
+        );
       }
 
-      const declaredLength = Number(response.headers.get('content-length') || 0);
-      if (declaredLength > maxLabelBytes) {
-        try {
-          await response.body?.cancel();
-        } catch {
-          /* Ignore response cleanup errors. */
-        }
-        throw new NonRetryableCarrierError('Carrier label exceeds the 10 MiB size limit', {
-          providerKey,
-          operation: 'downloadLabel',
-        });
-      }
-      if (!response.body) {
-        throw new NonRetryableCarrierError('Carrier label response has no body', {
-          providerKey,
-          operation: 'downloadLabel',
-        });
-      }
-
-      const reader = response.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let totalBytes = 0;
+      // Provider label URLs are untrusted input. Reuse the carrier-specific
+      // HTTPS/host/DNS allowlist before downloading; redirects are rejected below.
+      let labelUrl: URL;
       try {
-        while (true) {
-          const chunk = await reader.read();
-          if (chunk.done) break;
-          totalBytes += chunk.value.byteLength;
-          if (totalBytes > maxLabelBytes) {
-            try {
-              await reader.cancel();
-            } catch {
-              /* Preserve the size-limit error. */
-            }
-            throw new NonRetryableCarrierError('Carrier label exceeds the 10 MiB size limit', {
-              providerKey,
-              operation: 'downloadLabel',
-            });
-          }
-          chunks.push(chunk.value);
-        }
-      } finally {
-        reader.releaseLock();
+        labelUrl = new URL(result.labelData);
+      } catch {
+        throw new NonRetryableCarrierError('Carrier label URL is invalid', {
+          providerKey,
+          operation: 'downloadLabel',
+        });
       }
-
-      pdf = Buffer.concat(
-        chunks.map((chunk) => Buffer.from(chunk)),
-        totalBytes,
-      );
-      if (pdf.length < 5 || pdf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      if (labelUrl.username || labelUrl.password) {
         throw new NonRetryableCarrierError(
-          'Carrier label payload does not have a valid PDF signature',
+          'Carrier label URL must not contain embedded credentials',
           { providerKey, operation: 'downloadLabel' },
         );
       }
+      const validation = await carrierEndpointAllowlistRegistry.validateForProvider(
+        result.labelData,
+        providerKey,
+        true,
+      );
+      if (!validation.valid) {
+        // Never include the provider URL or validator reason in logs/errors: a
+        // temporary label URL may contain a signed query token.
+        throw new NonRetryableCarrierError('Carrier label URL failed SSRF validation', {
+          providerKey,
+          operation: 'downloadLabel',
+        });
+      }
+
+      const maxLabelBytes = 10 * 1024 * 1024;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15_000);
+      let pdf: Buffer;
+      try {
+        const response = await fetch(result.labelData, {
+          method: 'GET',
+          headers: { Accept: 'application/pdf, application/octet-stream' },
+          redirect: 'error',
+          signal: controller.signal,
+        });
+
+        if (response.status === 429 || response.status >= 500) {
+          try {
+            await response.body?.cancel();
+          } catch {
+            /* Ignore response cleanup errors. */
+          }
+          throw new RetryableCarrierError(`Carrier label download returned HTTP ${response.status}`, {
+            providerKey,
+            operation: 'downloadLabel',
+          });
+        }
+        if (!response.ok) {
+          try {
+            await response.body?.cancel();
+          } catch {
+            /* Ignore response cleanup errors. */
+          }
+          throw new NonRetryableCarrierError(
+            `Carrier label download returned HTTP ${response.status}`,
+            { providerKey, operation: 'downloadLabel' },
+          );
+        }
+
+        const contentType = ((response.headers.get('content-type') || '').split(';')[0] ?? '')
+          .trim()
+          .toLowerCase();
+        if (!['application/pdf', 'application/octet-stream'].includes(contentType)) {
+          try {
+            await response.body?.cancel();
+          } catch {
+            /* Ignore response cleanup errors. */
+          }
+          throw new NonRetryableCarrierError('Carrier label response is not a PDF document', {
+            providerKey,
+            operation: 'downloadLabel',
+          });
+        }
+
+        const declaredLength = Number(response.headers.get('content-length') || 0);
+        if (declaredLength > maxLabelBytes) {
+          try {
+            await response.body?.cancel();
+          } catch {
+            /* Ignore response cleanup errors. */
+          }
+          throw new NonRetryableCarrierError('Carrier label exceeds the 10 MiB size limit', {
+            providerKey,
+            operation: 'downloadLabel',
+          });
+        }
+        if (!response.body) {
+          throw new NonRetryableCarrierError('Carrier label response has no body', {
+            providerKey,
+            operation: 'downloadLabel',
+          });
+        }
+
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let totalBytes = 0;
+        try {
+          while (true) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            totalBytes += chunk.value.byteLength;
+            if (totalBytes > maxLabelBytes) {
+              try {
+                await reader.cancel();
+              } catch {
+                /* Preserve the size-limit error. */
+              }
+              throw new NonRetryableCarrierError('Carrier label exceeds the 10 MiB size limit', {
+                providerKey,
+                operation: 'downloadLabel',
+              });
+            }
+            chunks.push(chunk.value);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+
+        pdf = Buffer.concat(
+          chunks.map((chunk) => Buffer.from(chunk)),
+          totalBytes,
+        );
+        if (pdf.length < 5 || pdf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+          throw new NonRetryableCarrierError(
+            'Carrier label payload does not have a valid PDF signature',
+            { providerKey, operation: 'downloadLabel' },
+          );
+        }
     } catch (error) {
       if (error instanceof NonRetryableCarrierError || error instanceof RetryableCarrierError) {
         throw error;
@@ -1222,6 +1262,15 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
     }
 
     this.logger.log(`Persisted carrier PDF label for shipment ${shipmentId} (${pdf.length} bytes)`);
+    } catch (error) {
+      if (labelGenerationAttempted && error instanceof RetryableCarrierError) {
+        throw new NonRetryableCarrierError(
+          'Carrier label generation was attempted but the label was not persisted; automatic retry is suppressed pending manual reconciliation.',
+          { providerKey, operation: 'generateLabel' },
+        );
+      }
+      throw error;
+    }
   }
 
   /**
