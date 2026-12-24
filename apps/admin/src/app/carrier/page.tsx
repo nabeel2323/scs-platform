@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { useRequirePerms, AccessDenied } from '../../hooks/useRequirePerms';
 import { useAdminResource } from '../../hooks/useAdminTable';
 import { useAdminMutation } from '../../components/EntityActions';
-import { CarrierCredential, CarrierConfiguration, RecoveryQueueRow } from '../../lib/shipops';
+import { CarrierCredential, CarrierConfiguration, RecoveryQueueRow, LabelRecoveryQueueRow } from '../../lib/shipops';
 import { AdminOrg } from '../../lib/api';
 import {
   AdminStatusDot,
@@ -58,6 +58,10 @@ function CarrierConsole() {
   );
   const queue = useAdminResource<{ queue: RecoveryQueueRow[]; count: number }>(
     canRecover ? 'carrier/recovery/queue?limit=100' : null,
+    ready && canRecover,
+  );
+  const labelQueue = useAdminResource<{ queue: LabelRecoveryQueueRow[]; count: number }>(
+    canRecover ? 'carrier/labels/recovery/queue?limit=100' : null,
     ready && canRecover,
   );
 
@@ -161,6 +165,37 @@ function CarrierConsole() {
 
         {canRecover && (
           <AdminDetailSection
+            title={`Uncertain label recovery (${labelQueue.data?.count ?? 0})`}
+            description="Authorize another carrier label request only after verifying in the carrier portal that no label was generated."
+            bare
+          >
+            {labelQueue.loading ? (
+              <div style={{ padding: 16 }}>
+                <SkeletonTable rows={3} cols={5} />
+              </div>
+            ) : labelQueue.error ? (
+              <div style={{ padding: 16 }}>
+                <AdminErrorState message={labelQueue.error} onRetry={labelQueue.reload} />
+              </div>
+            ) : (labelQueue.data?.queue.length ?? 0) === 0 ? (
+              <div style={{ padding: 16 }}>
+                <AdminEmptyState
+                  title="No uncertain labels"
+                  description="No carrier label requests are awaiting manual verification."
+                />
+              </div>
+            ) : (
+              <LabelRecoveryTable
+                rows={labelQueue.data?.queue ?? []}
+                onResolved={labelQueue.reload}
+                canRecover={canRecover}
+              />
+            )}
+          </AdminDetailSection>
+        )}
+
+        {canRecover && (
+          <AdminDetailSection
             title={`Recovery queue (${queue.data?.count ?? 0})`}
             description="Shipments with a stuck or uncertain carrier create/cancel lifecycle."
             bare
@@ -252,6 +287,77 @@ function ConfigTable({ rows }: { rows: CarrierConfiguration[] }) {
     },
   ];
   return <AdminRelatedTable columns={cols} data={rows as unknown as Record<string, unknown>[]} />;
+}
+
+function LabelRecoveryTable({
+  rows,
+  onResolved,
+  canRecover,
+}: {
+  rows: LabelRecoveryQueueRow[];
+  onResolved: () => void;
+  canRecover: boolean;
+}) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12 }}>
+      {rows.map((row) => (
+        <LabelRecoveryRow key={row.eventId} row={row} onResolved={onResolved} canRecover={canRecover} />
+      ))}
+    </div>
+  );
+}
+
+function LabelRecoveryRow({
+  row,
+  onResolved,
+  canRecover,
+}: {
+  row: LabelRecoveryQueueRow;
+  onResolved: () => void;
+  canRecover: boolean;
+}) {
+  const [evidence, setEvidence] = useState('');
+  const action = useAdminMutation(onResolved, () => canRecover);
+  return (
+    <div style={{ border: '1px solid #ead7bd', borderRadius: 8, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
+        <strong>Shipment <Link href={`/shipments/${row.shipmentId}`} style={{ color: '#1e6178' }}>{row.shipmentId.slice(0, 10)}…</Link></strong>
+        <span>Provider: {row.providerKey || '—'}</span>
+        <span>Attempts: {row.attempts}</span>
+        <span>Event: <code>{row.eventId.slice(0, 10)}…</code></span>
+      </div>
+      {row.lastError && <p style={{ margin: 0, fontSize: 12, color: '#8b3b2f' }}>{row.lastError}</p>}
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, color: '#5b6b74' }}>
+        Verification evidence (10–1000 characters)
+        <input
+          value={evidence}
+          onChange={(event) => setEvidence(event.target.value)}
+          placeholder="Carrier portal checked; no label exists for this waybill."
+          maxLength={1000}
+          style={{ ...field, cursor: 'text' }}
+        />
+      </label>
+      {action.error && <div style={{ color: '#b3372f', fontSize: 12 }}>{action.error}</div>}
+      <div>
+        <button
+          type="button"
+          disabled={action.busy || evidence.trim().length < 10}
+          style={{ ...btn, opacity: action.busy ? 0.6 : 1 }}
+          onClick={() => {
+            if (window.confirm('Confirm that the carrier did not generate this label and authorize one new request?')) {
+              action.run(
+                `carrier/labels/recovery/${encodeURIComponent(row.eventId)}/authorize-retry`,
+                'POST',
+                { resolution: 'CONFIRMED_NOT_GENERATED', evidence: evidence.trim() },
+              );
+            }
+          }}
+        >
+          Confirm not generated &amp; authorize retry
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function RecoveryTable({

@@ -113,6 +113,16 @@ export interface CarrierConfiguration {
   [key: string]: unknown;
 }
 
+export interface LabelRecoveryQueueRow {
+  eventId: string;
+  shipmentId: string;
+  storeId: string;
+  providerKey: string | null;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+}
+
 export interface RecoveryQueueRow {
   id: string;
   orderId: string;
