@@ -14,6 +14,7 @@ function makeController(results: unknown[][]) {
       const chain: any = {
         from: () => chain,
         where: () => chain,
+        orderBy: () => chain,
         for: () => Promise.resolve(results.shift() ?? []),
         limit: () => Promise.resolve(results.shift() ?? []),
       };
@@ -77,12 +78,30 @@ describe('ShipmentOperationsController.requestLabel (G-010)', () => {
     const { controller, tx, insertValues } = makeController([
       [{ id: 'shipment-1', carrierShipmentId: 'waybill-1', shippingProviderKey: 'aramex' }],
       [],
+      [],
       [{ id: 'event-1' }],
     ]);
 
     const result = await controller.requestLabel('shipment-1', caller);
 
     expect(result).toEqual({ shipmentId: 'shipment-1', status: 'IN_PROGRESS', eventId: 'event-1' });
+    expect(insertValues).not.toHaveBeenCalled();
+  });
+
+  it('blocks a new label event when a prior uncertain generation needs manual recovery', async () => {
+    const { controller, insertValues } = makeController([
+      [{ id: 'shipment-1', carrierShipmentId: 'waybill-1', shippingProviderKey: 'aramex' }],
+      [],
+      [{ id: 'uncertain-event-1' }],
+    ]);
+
+    const result = await controller.requestLabel('shipment-1', caller);
+
+    expect(result).toEqual({
+      shipmentId: 'shipment-1',
+      status: 'RECOVERY_REQUIRED',
+      eventId: 'uncertain-event-1',
+    });
     expect(insertValues).not.toHaveBeenCalled();
   });
 
