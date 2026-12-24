@@ -49,7 +49,7 @@ describe('ShipmentOperationsController.requestLabel (G-010)', () => {
     const result = await controller.requestLabel('shipment-1', caller);
 
     expect(result).toMatchObject({ shipmentId: 'shipment-1', status: 'QUEUED' });
-    expect(tx.select).toHaveBeenCalledTimes(3);
+    expect(tx.select).toHaveBeenCalledTimes(4);
     expect(tx.insert).toHaveBeenCalledOnce();
     expect(insertValues).toHaveBeenCalledWith(
       expect.objectContaining({
