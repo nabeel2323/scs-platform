@@ -341,7 +341,7 @@ describe('ShippingCarrierWorker durable label cleanup obligations', () => {
     })));
 
     await expect(worker.handleLabel({ id: EVENT_ID, aggregateId: 'shipment-1' }))
-      .rejects.toMatchObject({ retryable: true, operation: 'persistLabel' });
+      .rejects.toMatchObject({ retryable: false, operation: 'generateLabel' });
     expect(storage.deleteObject).not.toHaveBeenCalled();
     expect(worker.logger.error).toHaveBeenCalledWith(
       expect.stringContaining('CRITICAL: could not persist carrier label cleanup obligation'),
