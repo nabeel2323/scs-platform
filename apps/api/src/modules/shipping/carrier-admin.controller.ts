@@ -14,7 +14,7 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { eq, and, or, isNull, inArray, lt } from 'drizzle-orm';
+import { eq, and, or, isNull, inArray, lt, desc, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -39,6 +39,8 @@ import { DatabaseService } from '../../common/database/database.service';
 import { shipments, shipmentEvents } from '../orders/shipment.schema';
 import { orders } from '../orders/orders.schema';
 import { stores } from '../merchant/merchant.schema';
+import { outboxEvents } from '../audit/audit.schema';
+import { shipmentLabels } from './shipping.schema';
 
 /**
  * CarrierAdminController — M7.2.3-A + M7.2.3-C carrier management & recovery.
@@ -545,6 +547,197 @@ export class CarrierAdminController {
       },
     });
     return result;
+  }
+
+
+  @Get('labels/recovery/queue')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('admin:shipping:recovery')
+  async getLabelRecoveryQueue(@CurrentUser() user: JwtPayload, @Query('limit') limit?: string) {
+    const maxItems = Math.min(parseInt(limit || '50', 10) || 50, 200);
+    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    if (!isTenantPrivileged(caller) && !user.activeOrg) {
+      throw new ForbiddenException('An active organization is required to view label recovery');
+    }
+    return this.db.withActorContext(
+      {
+        actorKind: 'user',
+        actorId: user.sub,
+        actorRole: user.role,
+        activeOrgId: typeof user.activeOrg === 'string' ? user.activeOrg : null,
+      },
+      async () => {
+        if (!isTenantPrivileged(caller)) {
+          await assertActiveOrgMembership(this.db, caller, user.activeOrg as string);
+        }
+        const queue = await this.db.db
+          .select({
+            eventId: outboxEvents.id,
+            shipmentId: shipments.id,
+            storeId: shipments.storeId,
+            providerKey: sql<string>`COALESCE(${outboxEvents.payload}->>'labelGenerationProviderKey', ${outboxEvents.metadata}->>'providerKey')`,
+            attempts: outboxEvents.attempts,
+            lastError: outboxEvents.lastError,
+            createdAt: outboxEvents.createdAt,
+          })
+          .from(outboxEvents)
+          .innerJoin(shipments, eq(shipments.id, outboxEvents.aggregateId))
+          .innerJoin(orders, and(eq(orders.id, shipments.orderId), eq(orders.storeId, shipments.storeId)))
+          .innerJoin(stores, eq(stores.id, shipments.storeId))
+          .where(and(
+            eq(outboxEvents.eventType, 'shipping.carrier.label'),
+            eq(outboxEvents.status, 'DEAD_LETTER'),
+            sql`${outboxEvents.payload}->>'labelGenerationAttempted' = 'true'`,
+            isTenantPrivileged(caller) ? undefined : eq(stores.orgId, user.activeOrg as string),
+          ))
+          .orderBy(desc(outboxEvents.createdAt))
+          .limit(maxItems);
+        return { queue, count: queue.length, limit: maxItems };
+      },
+    );
+  }
+
+  @Post('labels/recovery/:eventId/authorize-retry')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission('admin:shipping:recovery')
+  @HttpCode(200)
+  async authorizeLabelRetry(
+    @CurrentUser() user: JwtPayload,
+    @Param('eventId') eventId: string,
+    @Body() body: { resolution?: 'CONFIRMED_NOT_GENERATED'; evidence?: string },
+  ) {
+    if (body?.resolution !== 'CONFIRMED_NOT_GENERATED') {
+      throw new BadRequestException('Confirm that the carrier did not generate the label');
+    }
+    const evidence = typeof body.evidence === 'string' ? body.evidence.trim() : '';
+    if (evidence.length < 10 || evidence.length > 1000) {
+      throw new BadRequestException('Provide 10–1000 characters of verification evidence');
+    }
+    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    const result = await this.db.withActorContext(
+      {
+        actorKind: 'user',
+        actorId: user.sub,
+        actorRole: user.role,
+        activeOrgId: typeof user.activeOrg === 'string' ? user.activeOrg : null,
+      },
+      async () => this.db.db.transaction(async (tx) => {
+        const [event] = await tx.select({
+          id: outboxEvents.id,
+          eventType: outboxEvents.eventType,
+          aggregateId: outboxEvents.aggregateId,
+          payload: outboxEvents.payload,
+          status: outboxEvents.status,
+          attempts: outboxEvents.attempts,
+        }).from(outboxEvents)
+          .where(eq(outboxEvents.id, eventId))
+          .for('update')
+          .limit(1);
+        const payload = event?.payload && typeof event.payload === 'object' && !Array.isArray(event.payload)
+          ? event.payload as Record<string, unknown>
+          : {};
+        if (
+          !event ||
+          event.eventType !== 'shipping.carrier.label' ||
+          event.status !== 'DEAD_LETTER' ||
+          payload['labelGenerationAttempted'] !== true
+        ) {
+          throw new ConflictException('Label event is not awaiting manual recovery');
+        }
+        if (!event.aggregateId) throw new NotFoundException('Shipment not found');
+
+        const [shipment] = await tx.select({
+          id: shipments.id,
+          storeId: shipments.storeId,
+          orderId: shipments.orderId,
+          shippingProviderKey: shipments.shippingProviderKey,
+          carrierShipmentId: shipments.carrierShipmentId,
+        }).from(shipments).where(eq(shipments.id, event.aggregateId)).limit(1);
+        if (!shipment) throw new NotFoundException('Shipment not found');
+
+        const [store] = await tx.select({ orgId: stores.orgId })
+          .from(stores).where(eq(stores.id, shipment.storeId)).limit(1);
+        const [order] = await tx.select({ storeId: orders.storeId })
+          .from(orders).where(eq(orders.id, shipment.orderId)).limit(1);
+        if (!store?.orgId || !order || order.storeId !== shipment.storeId) {
+          throw new NotFoundException('Shipment not found');
+        }
+        if (!isTenantPrivileged(caller)) {
+          if (!user.activeOrg || store.orgId !== user.activeOrg) {
+            throw new NotFoundException('Shipment not found');
+          }
+          await assertActiveOrgMembership(this.db, caller, store.orgId);
+        }
+
+        const [existingLabel] = await tx.select({ id: shipmentLabels.id })
+          .from(shipmentLabels)
+          .where(and(eq(shipmentLabels.shipmentId, shipment.id), eq(shipmentLabels.isVoid, false)))
+          .limit(1);
+        if (existingLabel) {
+          throw new ConflictException('A usable label is already attached to this shipment');
+        }
+        const providerKey = typeof payload['labelGenerationProviderKey'] === 'string'
+          ? payload['labelGenerationProviderKey']
+          : null;
+        if (!providerKey || providerKey !== (shipment.shippingProviderKey || 'manual-driver')) {
+          throw new ConflictException('The shipment provider changed; manual retry is not safe');
+        }
+        if (!shipment.carrierShipmentId) {
+          throw new ConflictException('The carrier shipment no longer exists; manual retry is not safe');
+        }
+
+        const authorizedAt = new Date();
+        const updated = await tx.update(outboxEvents).set({
+          status: 'PENDING',
+          attempts: 0,
+          lastError: null,
+          nextAttemptAt: authorizedAt,
+          lockedAt: null,
+          lockedBy: null,
+          payload: sql`(${outboxEvents.payload} - 'labelGenerationAttempted' - 'labelGenerationProviderKey') || ${JSON.stringify({
+            manualRetryAuthorizedBy: user.sub,
+            manualRetryAuthorizedAt: authorizedAt.toISOString(),
+          })}::jsonb`,
+        }).where(and(
+          eq(outboxEvents.id, eventId),
+          eq(outboxEvents.status, 'DEAD_LETTER'),
+          sql`${outboxEvents.payload}->>'labelGenerationAttempted' = 'true'`,
+        )).returning({ id: outboxEvents.id });
+        if (updated.length !== 1) {
+          throw new ConflictException('Label event changed before manual retry authorization');
+        }
+        return {
+          eventId,
+          shipmentId: shipment.id,
+          providerKey,
+          status: 'RETRY_AUTHORIZED',
+          previousAttempts: event.attempts,
+          orgId: store.orgId,
+        };
+      }),
+    );
+    await this.audit.record({
+      actorType: AuditService.actorTypeForRole(user.role),
+      actorId: user.sub,
+      action: 'carrier.label.retry.authorize',
+      resource: 'outbox_events',
+      resourceId: eventId,
+      orgId: result.orgId,
+      metadata: {
+        shipmentId: result.shipmentId,
+        providerKey: result.providerKey,
+        resolution: body.resolution,
+        evidence,
+        previousAttempts: result.previousAttempts,
+        source: 'manual-carrier-verification',
+      },
+    });
+    return {
+      eventId: result.eventId,
+      shipmentId: result.shipmentId,
+      providerKey: result.providerKey,
+      status: result.status,
+    };
   }
 
   /**
