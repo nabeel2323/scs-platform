@@ -101,7 +101,7 @@ describe('merchant import row savepoints', () => {
     };
     const service = createCatalogService(db);
     const importRow = vi.spyOn(service as any, 'importRow').mockImplementation(
-      async (_storeId, _priceListId, _mapping, row) => {
+      async (_storeId: string, _priceListId: string, _mapping: Record<string, string>, row: { sku: string }) => {
         if (row.sku === 'BAD-1') throw new Error('invalid typed attribute');
         return row.sku === 'GOOD-1' ? 'created' : 'updated';
       },
@@ -124,7 +124,7 @@ describe('merchant import row savepoints', () => {
     expect(rowTransaction).toHaveBeenCalledTimes(3);
     expect(rowRollbacks).toHaveLength(1);
     expect(importRow).toHaveBeenCalledTimes(3);
-    expect(importRow.mock.calls.every((call) => call[5]?.transactionLabel === 'row-savepoint')).toBe(true);
+    expect(importRow.mock.calls.every((call) => (call[5] as any)?.transactionLabel === 'row-savepoint')).toBe(true);
     expect(updatePayloads).toContainEqual(
       expect.objectContaining({
         status: 'COMPLETED',
