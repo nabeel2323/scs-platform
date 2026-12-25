@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { seedPlatformRbac } from '../../../infra/drizzle/seed-pg';
+import { PERMISSIONS, ROLES } from '../../common/database/rbac-seed.data';
 
 /**
  * Platform RBAC seed — integration tests on a disposable PostgreSQL container.
@@ -43,12 +44,11 @@ describe('seedPlatformRbac on PostgreSQL', () => {
     try {
       const result = await seedPlatformRbac(client);
 
-      // 88 permissions seeded (P12 added 6 payment/settlement; P13 added 2 return-oversight;
-      // P13 Phase 3 added 9 financial-correctness: admin:commission:* x2, admin:adjustments:* x3,
-      // admin:reconciliation:* x2, finance:approvals:* x2).
-      expect(result.permissionsTotal).toBe(88);
+      // The CLI seeder consumes the canonical permission catalogue.
+      expect(result.permissionsTotal).toBe(PERMISSIONS.length);
+      expect(result.permissionsTotal).toBe(91);
       // Migration 0069 creates identity:organizations:create before the seed runs.
-      expect(result.newPermissions).toBe(87);
+      expect(result.newPermissions).toBe(90);
 
       // 8 roles seeded (M7.1 added DRIVER; P13 Phase 3 added FINANCE approver).
       expect(result.rolesTotal).toBe(8);
@@ -56,7 +56,7 @@ describe('seedPlatformRbac on PostgreSQL', () => {
 
       // Verify actual DB counts.
       const permCount = await pool.query('SELECT COUNT(*)::int AS cnt FROM permissions');
-      expect(permCount.rows[0].cnt).toBe(88);
+      expect(permCount.rows[0].cnt).toBe(91);
             
       const roleCount = await pool.query(`SELECT COUNT(*)::int AS cnt FROM roles`);
       expect(roleCount.rows[0].cnt).toBe(8);
@@ -83,7 +83,7 @@ describe('seedPlatformRbac on PostgreSQL', () => {
 
       // Counts remain the same.
       const permCount = await pool.query('SELECT COUNT(*)::int AS cnt FROM permissions');
-      expect(permCount.rows[0].cnt).toBe(88);
+      expect(permCount.rows[0].cnt).toBe(91);
             
       const roleCount = await pool.query(`SELECT COUNT(*)::int AS cnt FROM roles`);
       expect(roleCount.rows[0].cnt).toBe(8);
@@ -94,6 +94,29 @@ describe('seedPlatformRbac on PostgreSQL', () => {
     } finally {
       client.release();
     }
+  });
+
+  it('revokes the legacy Finance refund-approval mapping while preserving refund read access', async () => {
+    const finance = await pool.query(`SELECT id FROM roles WHERE key = 'FINANCE'`);
+    const approve = await pool.query(`SELECT id FROM permissions WHERE key = 'admin:refunds:approve'`);
+    expect(finance.rows).toHaveLength(1);
+    expect(approve.rows).toHaveLength(1);
+    await pool.query(
+      `INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [finance.rows[0].id, approve.rows[0].id],
+    );
+    const client = await pool.connect();
+    try {
+      const result = await seedPlatformRbac(client);
+      expect(result.removedMappings).toBe(1);
+    } finally {
+      client.release();
+    }
+    const grants = await pool.query(
+      `SELECT p.key FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE rp.role_id = $1 AND p.key IN ('admin:refunds:read', 'admin:refunds:approve')`,
+      [finance.rows[0].id],
+    );
+    expect(grants.rows.map((row: { key: string }) => row.key)).toEqual(['admin:refunds:read']);
   });
 
   it('preserves existing business data alongside seed data', async () => {
@@ -124,7 +147,7 @@ describe('seedPlatformRbac on PostgreSQL', () => {
 
       // Seed data is also intact.
       const permCount = await pool.query('SELECT COUNT(*)::int AS cnt FROM permissions');
-      expect(permCount.rows[0].cnt).toBe(88);
+      expect(permCount.rows[0].cnt).toBe(91);
     } finally {
       client.release();
     }
@@ -143,19 +166,32 @@ describe('seedPlatformRbac on PostgreSQL', () => {
     const byRole = new Map<string, number>();
     for (const row of result.rows) byRole.set(row.role, row.permission_count);
 
-    expect(byRole.get('SUPER_ADMIN')).toBe(88);
+    expect(byRole.get('SUPER_ADMIN')).toBe(91);
     // P13 Phase 3: ADMIN gains organization creation alongside commission/adjustments/reconciliation (54 -> 62).
-    expect(byRole.get('ADMIN')).toBe(62);
+    expect(byRole.get('ADMIN')).toBe(65);
     // P12: MODERATOR unchanged (23). No P12 permissions added for MODERATOR role.
-    expect(byRole.get('MODERATOR')).toBe(23);
+    expect(byRole.get('MODERATOR')).toBe(25);
     // P13 Phase 3: FINANCE approver role (13 keys).
     expect(byRole.get('FINANCE')).toBe(13);
     // P12: MERCHANT_OWNER gains organization creation alongside merchant:orders:read + admin:settlements:read (32 -> 35).
     expect(byRole.get('MERCHANT_OWNER')).toBe(35);
     // P12: MERCHANT_STAFF gains merchant:orders:read + admin:settlements:read (26 -> 28).
-    expect(byRole.get('MERCHANT_STAFF')).toBe(28);
+    expect(byRole.get('MERCHANT_STAFF')).toBe(29);
     expect(byRole.get('BUYER')).toBe(7); // Includes identity:organizations:create.
     expect(byRole.get('DRIVER')).toBe(6);
+  });
+
+  it('seeds the exact canonical permission and role mappings', async () => {
+    const permissions = await pool.query('SELECT key FROM permissions ORDER BY key');
+    expect(permissions.rows.map((row: { key: string }) => row.key)).toEqual([...PERMISSIONS].sort());
+
+    for (const role of ROLES) {
+      const actual = await pool.query(
+        `SELECT p.key FROM roles r JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE r.key = $1 ORDER BY p.key`,
+        [role.key],
+      );
+      expect(actual.rows.map((row: { key: string }) => row.key)).toEqual([...role.permissions].sort());
+    }
   });
 
   it('rolls back the transaction when a permission insert fails', async () => {

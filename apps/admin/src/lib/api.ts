@@ -2022,6 +2022,18 @@ export async function fetchRequestedRefunds(): Promise<AdminRefund[]> {
   return adminRequest('admin/refunds');
 }
 
+export async function fetchApprovedRefunds(): Promise<AdminRefund[]> {
+  return adminRequest('admin/refunds/approved');
+}
+
+export async function completeManualRefund(refundId: string, evidence: string): Promise<AdminRefund> {
+  return adminRequest(`admin/refunds/${encodeURIComponent(refundId)}/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ evidence }),
+  });
+}
+
 export async function approveRefund(refundId: string): Promise<AdminRefund> {
   return adminRequest(`admin/refunds/${encodeURIComponent(refundId)}/approve`, {
     method: 'POST',

@@ -98,19 +98,18 @@ const callerB = () => ({ sub: merchantOwnerB, role: 'MERCHANT_OWNER', activeOrg:
 const callerBuyerA = () => ({ sub: buyerA, role: 'BUYER', activeOrg: orgA });
 const callerBuyerB = () => ({ sub: buyerB, role: 'BUYER', activeOrg: orgB });
 
-// Role permission counts from seed-pg.ts
+// Role permission counts from the canonical RBAC seed
 const EXPECTED_PERM_COUNTS: Record<string, number> = {
-  SUPER_ADMIN: 88,
-  // P13 Phase 3: ADMIN gains commission/adjustments/reconciliation keys (54 -> 61).
-  ADMIN: 62,
-  // P12: MODERATOR unchanged (23). No P12 permissions added for MODERATOR role.
-  MODERATOR: 23,
-  // P13 Phase 3: Finance Approver role (13 keys).
+  SUPER_ADMIN: 91,
+  // ADMIN receives canonical role-management, product-moderation, and refund-read grants.
+  ADMIN: 65,
+  // MODERATOR receives canonical product-moderation and inventory-write grants.
+  MODERATOR: 25,
+  // Finance retains refund read access, not refund mutation rights.
   FINANCE: 13,
-  // P12: MERCHANT_OWNER gains merchant:orders:read + admin:settlements:read (32 -> 34).
   MERCHANT_OWNER: 35,
-  // P12: MERCHANT_STAFF gains merchant:orders:read + admin:settlements:read (26 -> 28).
-  MERCHANT_STAFF: 28,
+  // Merchant Staff includes the canonical merchant:stores:read grant.
+  MERCHANT_STAFF: 29,
   BUYER: 7,
   DRIVER: 6,
 };
@@ -476,7 +475,7 @@ describe('Phase 3 — RBAC + Tenant Isolation + Security', () => {
       expect(keys).toContain('DRIVER');
     });
 
-    it('permission counts match seed-pg.ts definitions', async () => {
+    it('permission counts match canonical RBAC definitions', async () => {
       for (const [roleKey, expectedCount] of Object.entries(EXPECTED_PERM_COUNTS)) {
         const res = await pool.query(
           `SELECT COUNT(*)::int AS cnt FROM role_permissions rp
@@ -488,9 +487,9 @@ describe('Phase 3 — RBAC + Tenant Isolation + Security', () => {
       }
     });
 
-    it('total permission count is 88', async () => {
+    it('total permission count is 91', async () => {
       const res = await pool.query(`SELECT COUNT(*)::int AS cnt FROM permissions`);
-      expect(res.rows[0].cnt).toBe(88);
+      expect(res.rows[0].cnt).toBe(91);
     });
 
     it('SUPER_ADMIN has every permission', async () => {
