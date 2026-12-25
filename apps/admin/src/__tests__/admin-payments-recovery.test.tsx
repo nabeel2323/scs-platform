@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 const {
   perms,
-  currentRole,
   fetchAdminPayments,
   fetchPaymentVerificationQueue,
   verifyPayment,
@@ -14,7 +13,6 @@ const {
   completeManualRefund,
 } = vi.hoisted(() => ({
   perms: [] as string[],
-  currentRole: 'ADMIN' as string,
   fetchAdminPayments: vi.fn(),
   fetchPaymentVerificationQueue: vi.fn(),
   verifyPayment: vi.fn(),
@@ -24,6 +22,8 @@ const {
   approveRefund: vi.fn(),
   completeManualRefund: vi.fn(),
 }));
+
+const mockState = vi.hoisted(() => ({ currentRole: 'ADMIN' as string }));
 
 vi.mock('../lib/api', () => ({
   fetchAdminPayments: (...args: unknown[]) => fetchAdminPayments(...args),
@@ -35,7 +35,7 @@ vi.mock('../lib/api', () => ({
   approveRefund: (...args: unknown[]) => approveRefund(...args),
   completeManualRefund: (...args: unknown[]) => completeManualRefund(...args),
 }));
-vi.mock('../lib/auth', () => ({ getUser: () => ({ role: currentRole }) }));
+vi.mock('../lib/auth', () => ({ getUser: () => ({ role: mockState.currentRole }) }));
 vi.mock('../hooks/useRequirePerms', () => ({
   useRequirePerms: (required: string[]) => {
     const missingPerms = required.filter((permission) => !perms.includes(permission));
@@ -93,7 +93,7 @@ const payment = {
 
 describe('admin payments read recovery', () => {
   beforeEach(() => {
-    currentRole = 'ADMIN';
+    mockState.currentRole = 'ADMIN';
     perms.splice(
       0,
       perms.length,
@@ -193,7 +193,7 @@ describe('admin payments read recovery', () => {
 
 
   it('keeps manual completion unavailable to Finance even when refund approval is granted', async () => {
-    currentRole = 'FINANCE';
+    mockState.currentRole = 'FINANCE';
     const approvedRefund = {
       id: 'refund-approved-finance',
       paymentRecordId: 'payment-2',
