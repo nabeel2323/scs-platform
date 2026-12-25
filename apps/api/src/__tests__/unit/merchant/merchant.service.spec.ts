@@ -3,6 +3,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MerchantService } from '../../../modules/merchant/merchant.service';
 import { products } from '../../../modules/catalog/catalog.schema';
 import {
+  businessDocuments,
   stores,
   storeMembers,
   verificationRequests,
@@ -102,6 +103,10 @@ describe('MerchantService.reviewVerification', () => {
     expect(test.updates.find((update) => update.table === stores)?.values.updatedAt).toBe(
       result.reviewedAt,
     );
+    const documentUpdate = test.updates.find((update) => update.table === businessDocuments)!;
+    const documentPredicate = new PgDialect().sqlToQuery(documentUpdate.predicate);
+    expect(documentPredicate.params).toEqual(expect.arrayContaining(['PENDING', 'store', 'org']));
+    expect(documentPredicate.sql).toContain('verification_status');
     expect(test.updates.some((update) => update.table === organizations)).toBe(true);
     expect(test.insert).toHaveBeenCalledWith(
       expect.objectContaining({

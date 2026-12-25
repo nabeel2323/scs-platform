@@ -1349,26 +1349,39 @@ export class IdentityService {
     if (!org) throw new BadRequestException('Invalid or expired invite code');
     if (!org.isActive) throw new ForbiddenException('Organization is not active');
 
-    // Prevent duplicate membership
-    const existing = await this.db.db.query.organizationMembers.findFirst({
-      where: and(eq(organizationMembers.orgId, org.id), eq(organizationMembers.userId, userId)),
-    });
-    if (existing) throw new ConflictException('You are already a member of this organization');
-
     const memberRole = await this.db.db.query.roles.findFirst({
       where: eq(roles.key, 'MERCHANT_STAFF'),
     });
     if (!memberRole) throw new NotFoundException('Default member role not found');
 
-    await this.db.db.transaction(async (tx) => {
+    // Lock the organization before checking membership. This serializes two
+    // concurrent joins for the same org, so a retry after a lost response sees
+    // the committed ACTIVE membership instead of surfacing a duplicate error.
+    const joinedOrg = await this.db.db.transaction(async (tx) => {
+      const [lockedOrg] = await tx.select().from(organizations)
+        .where(eq(organizations.id, org.id)).for('update');
+      if (!lockedOrg) throw new NotFoundException('Organization not found');
+      if (!lockedOrg.isActive) throw new ForbiddenException('Organization is not active');
+
+      const [existing] = await tx.select().from(organizationMembers)
+        .where(and(
+          eq(organizationMembers.orgId, org.id),
+          eq(organizationMembers.userId, userId),
+        )).for('update');
+      if (existing) {
+        if (existing.status === 'ACTIVE') return lockedOrg;
+        throw new ConflictException('Existing organization membership is inactive');
+      }
+
       await tx.insert(organizationMembers).values({
         id: crypto.randomUUID(), orgId: org.id, userId,
         roleId: memberRole.id, status: 'ACTIVE',
       });
+      return lockedOrg;
     });
     // switchOrg performs the access-token rotation and prior-JTI invalidation.
 
-    return this.getOrg(org.id);
+    return joinedOrg;
   }
 
   /**
