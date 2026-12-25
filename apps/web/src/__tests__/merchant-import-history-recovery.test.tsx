@@ -12,14 +12,14 @@ vi.mock('next/link', () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock('../../../components/AuthProvider', () => ({
+vi.mock('../components/AuthProvider', () => ({
   useAuth: () => ({
     user: { activeOrgId: 'org-1', perms: ['catalog:products:read', 'merchant:products:write'] },
   }),
 }));
-vi.mock('../../../lib/api', () => ({ fetchMyStores: mocks.fetchMyStores }));
-vi.mock('../../../lib/auth', () => ({ authFetch: mocks.authFetch }));
-vi.mock('../../../lib/merchant-store', () => ({
+vi.mock('../lib/api', () => ({ fetchMyStores: mocks.fetchMyStores }));
+vi.mock('../lib/auth', () => ({ authFetch: mocks.authFetch }));
+vi.mock('../lib/merchant-store', () => ({
   filterStoresByAccess: async (stores: unknown[]) => stores,
   pickStore: (stores: unknown[]) => stores[0] ?? null,
 }));
