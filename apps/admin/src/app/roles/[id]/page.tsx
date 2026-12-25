@@ -224,7 +224,7 @@ function RoleDetailContent({ id }: { id: string }) {
                             : selectedPerms.filter((p) => p !== permission.id);
                           setSelectedPerms(next);
                         }}
-                        disabled={!canWrite || role.key === 'SUPER_ADMIN' || (!checked && (!actorPermissions.includes(permission.key) || (permission.scope === 'PLATFORM' && !isPlatformRole)))}
+                        disabled={!canWrite || role.key === 'SUPER_ADMIN' || (!checked && (!actorPermissions.includes(permission.key) || (permission.scope === 'PLATFORM' && !isPlatformRole) || (permission.key === 'admin:refunds:approve' && role.key === 'FINANCE')))}
                         style={{ accentColor: '#0f766e' }}
                       />
                       <span style={{ color: '#334155' }}>

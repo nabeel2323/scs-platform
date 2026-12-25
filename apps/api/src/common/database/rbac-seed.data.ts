@@ -17,7 +17,7 @@ export const PLATFORM_ONLY_PERMISSION_KEYS: ReadonlySet<string> = new Set([
   'admin:orders:read', 'admin:merchants:read', 'admin:products:moderate',
   'admin:kpis:read', 'admin:audit:read', 'admin:users:read', 'admin:users:write',
   'admin:roles:write', 'admin:carrier:write', 'admin:shipping:recovery',
-  'admin:payments:verify', 'admin:payments:read', 'admin:refunds:approve',
+  'admin:payments:verify', 'admin:payments:read', 'admin:refunds:read', 'admin:refunds:approve',
   'admin:settlements:write', 'admin:returns:read', 'admin:returns:write',
   'admin:commission:read', 'admin:commission:write', 'admin:adjustments:approve',
   'admin:adjustments:read', 'admin:adjustments:write', 'admin:reconciliation:read',
@@ -32,6 +32,9 @@ export function isPlatformRoleKey(roleKey: string): boolean {
 }
 
 export function canRoleReceivePermission(roleKey: string, permissionKey: string): boolean {
+  if (permissionKey === 'admin:refunds:approve') {
+    return ['SUPER_ADMIN', 'ADMIN', 'MODERATOR'].includes(roleKey);
+  }
   return isPlatformRoleKey(roleKey) || !PLATFORM_ONLY_PERMISSION_KEYS.has(permissionKey);
 }
 
@@ -136,6 +139,7 @@ export const PERMISSIONS: string[] = [
   // Payments (admin)
   'admin:payments:verify',
   'admin:payments:read',
+  'admin:refunds:read',
   'admin:refunds:approve',
   'admin:settlements:write',
   'admin:settlements:read',
@@ -225,6 +229,7 @@ export const ROLES: RoleDef[] = [
       'admin:shipping:recovery',
       'admin:payments:verify',
       'admin:payments:read',
+      'admin:refunds:read',
       'admin:refunds:approve',
       'admin:settlements:write',
       'admin:settlements:read',
@@ -280,7 +285,7 @@ export const ROLES: RoleDef[] = [
       'admin:adjustments:read',
       'admin:commission:read',
       'admin:settlements:read',
-      'admin:refunds:approve',
+      'admin:refunds:read',
       'admin:reconciliation:read',
       'admin:reconciliation:write',
       'admin:payments:read',

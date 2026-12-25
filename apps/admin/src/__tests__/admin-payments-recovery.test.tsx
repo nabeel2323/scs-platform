@@ -8,7 +8,9 @@ const {
   verifyPayment,
   fetchStalePayments,
   fetchRequestedRefunds,
+  fetchApprovedRefunds,
   approveRefund,
+  completeManualRefund,
 } = vi.hoisted(() => ({
   perms: [] as string[],
   fetchAdminPayments: vi.fn(),
@@ -16,8 +18,12 @@ const {
   verifyPayment: vi.fn(),
   fetchStalePayments: vi.fn(),
   fetchRequestedRefunds: vi.fn(),
+  fetchApprovedRefunds: vi.fn(),
   approveRefund: vi.fn(),
+  completeManualRefund: vi.fn(),
 }));
+
+const mockState = vi.hoisted(() => ({ currentRole: 'ADMIN' as string }));
 
 vi.mock('../lib/api', () => ({
   fetchAdminPayments: (...args: unknown[]) => fetchAdminPayments(...args),
@@ -25,8 +31,11 @@ vi.mock('../lib/api', () => ({
   verifyPayment: (...args: unknown[]) => verifyPayment(...args),
   fetchStalePayments: (...args: unknown[]) => fetchStalePayments(...args),
   fetchRequestedRefunds: (...args: unknown[]) => fetchRequestedRefunds(...args),
+  fetchApprovedRefunds: (...args: unknown[]) => fetchApprovedRefunds(...args),
   approveRefund: (...args: unknown[]) => approveRefund(...args),
+  completeManualRefund: (...args: unknown[]) => completeManualRefund(...args),
 }));
+vi.mock('../lib/auth', () => ({ getUser: () => ({ role: mockState.currentRole }) }));
 vi.mock('../hooks/useRequirePerms', () => ({
   useRequirePerms: (required: string[]) => {
     const missingPerms = required.filter((permission) => !perms.includes(permission));
@@ -84,11 +93,13 @@ const payment = {
 
 describe('admin payments read recovery', () => {
   beforeEach(() => {
+    mockState.currentRole = 'ADMIN';
     perms.splice(
       0,
       perms.length,
       'admin:payments:read',
       'admin:payments:verify',
+      'admin:refunds:read',
       'admin:refunds:approve',
     );
     fetchAdminPayments.mockReset().mockResolvedValue([]);
@@ -96,10 +107,15 @@ describe('admin payments read recovery', () => {
     verifyPayment.mockReset().mockResolvedValue(payment);
     fetchStalePayments.mockReset().mockResolvedValue([]);
     fetchRequestedRefunds.mockReset().mockResolvedValue([]);
+    fetchApprovedRefunds.mockReset().mockResolvedValue([]);
     approveRefund.mockReset().mockResolvedValue({});
+    completeManualRefund.mockReset().mockResolvedValue({});
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it('preserves the last successful payment rows when a refresh fails', async () => {
     fetchPaymentVerificationQueue
@@ -144,4 +160,84 @@ describe('admin payments read recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry payments' }));
     expect(await screen.findByText('No payments found in this view.')).toBeTruthy();
   });
+
+  it('records evidence for an externally completed manual refund without moving funds', async () => {
+    const approvedRefund = {
+      id: 'refund-approved-1',
+      paymentRecordId: 'payment-1',
+      orderId: 'order-12345678',
+      amountMinor: 12500,
+      currency: 'SAR',
+      status: 'APPROVED',
+      reason: 'CUSTOMER_REQUEST',
+      requestedBy: 'buyer-1',
+      approvedBy: 'admin-1',
+      createdAt: '2026-12-25T10:00:00.000Z',
+    };
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fetchApprovedRefunds.mockReset().mockResolvedValueOnce([approvedRefund]).mockResolvedValueOnce([]);
+    render(<AdminPaymentsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Approved — Manual Completion' }));
+    const evidence = await screen.findByLabelText('Completion evidence for refund refund-approved-1');
+    fireEvent.change(evidence, { target: { value: 'Bank transfer TXN-2026-123 completed 2026-12-25' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record completion' }));
+
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('This does not transfer money'));
+    expect(completeManualRefund).toHaveBeenCalledWith(
+      'refund-approved-1',
+      'Bank transfer TXN-2026-123 completed 2026-12-25',
+    );
+    expect(await screen.findByText('No approved refunds awaiting manual completion.')).toBeTruthy();
+    expect(await screen.findByText('Manual refund completion evidence recorded. No funds were moved by this action.')).toBeTruthy();
+  });
+
+
+  it('keeps manual completion unavailable to Finance while allowing approved-queue read access', async () => {
+    mockState.currentRole = 'FINANCE';
+    perms.splice(0, perms.length, 'admin:refunds:read');
+    const approvedRefund = {
+      id: 'refund-approved-finance',
+      paymentRecordId: 'payment-2',
+      orderId: 'order-87654321',
+      amountMinor: 5000,
+      currency: 'SAR',
+      status: 'APPROVED',
+      reason: 'CUSTOMER_REQUEST',
+      requestedBy: 'buyer-2',
+      approvedBy: 'admin-1',
+      createdAt: '2026-12-25T10:00:00.000Z',
+    };
+    fetchApprovedRefunds.mockReset().mockResolvedValue([approvedRefund]);
+    render(<AdminPaymentsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Approved — Manual Completion' }));
+    expect(await screen.findByText('order-87')).toBeTruthy();
+    expect(screen.getByText('Platform staff only')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Record completion' })).toBeNull();
+  });
+
+
+  it('allows Finance to read refund requests but not approve them', async () => {
+    mockState.currentRole = 'FINANCE';
+    perms.splice(0, perms.length, 'admin:refunds:read');
+    fetchRequestedRefunds.mockReset().mockResolvedValue([{
+      id: 'refund-requested-finance',
+      paymentRecordId: 'payment-3',
+      orderId: 'order-11223344',
+      amountMinor: 7200,
+      currency: 'SAR',
+      status: 'REQUESTED',
+      reason: 'CUSTOMER_REQUEST',
+      requestedBy: 'buyer-3',
+      approvedBy: null,
+      createdAt: '2026-12-25T10:00:00.000Z',
+    }]);
+    render(<AdminPaymentsPage />);
+
+    expect(await screen.findByText('order-11')).toBeTruthy();
+    expect(screen.getByText('Platform staff only')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve refund' })).toBeNull();
+  });
+
 });
