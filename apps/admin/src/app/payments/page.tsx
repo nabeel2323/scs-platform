@@ -7,14 +7,16 @@ import {
   verifyPayment,
   fetchStalePayments,
   fetchRequestedRefunds,
+  fetchApprovedRefunds,
   approveRefund,
+  completeManualRefund,
   type AdminPayment,
   type AdminRefund,
 } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader, Card, Button, colors, radii } from '@scs/ui-kit';
 
-type Tab = 'queue' | 'all' | 'stale' | 'refunds';
+type Tab = 'queue' | 'all' | 'stale' | 'refunds' | 'approved';
 
 const STATUS_COLORS: Record<string, string> = {
   AWAITING_VERIFICATION: '#f59e0b',
@@ -63,16 +65,19 @@ export default function AdminPaymentsPage() {
   const [tab, setTab] = useState<Tab>(canVerifyPayments ? 'queue' : hasAccess ? 'all' : 'refunds');
   const [payments, setPayments] = useState<AdminPayment[]>([]);
   const [refunds, setRefunds] = useState<AdminRefund[]>([]);
+  const [approvedRefunds, setApprovedRefunds] = useState<AdminRefund[]>([]);
+  const [completionEvidence, setCompletionEvidence] = useState<Record<string, string>>({});
   const [loadedTab, setLoadedTab] = useState<Tab | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
   const requestVersion = useRef(0);
   const [acting, setActing] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const canReadCurrentTab =
-      tab === 'queue' ? canVerifyPayments : tab === 'refunds' ? canApproveRefunds : hasAccess;
+      tab === 'queue' ? canVerifyPayments : tab === 'refunds' || tab === 'approved' ? canApproveRefunds : hasAccess;
     if (!canReadCurrentTab) {
       const fallbackTab: Tab | null = canVerifyPayments
         ? 'queue'
@@ -94,6 +99,12 @@ export default function AdminPaymentsPage() {
         const data = await fetchRequestedRefunds();
         if (requestId === requestVersion.current) {
           setRefunds(data);
+          setLoadedTab(tab);
+        }
+      } else if (tab === 'approved') {
+        const data = await fetchApprovedRefunds();
+        if (requestId === requestVersion.current) {
+          setApprovedRefunds(data);
           setLoadedTab(tab);
         }
       } else {
@@ -157,6 +168,36 @@ export default function AdminPaymentsPage() {
     }
   };
 
+  const handleCompleteManualRefund = async (refund: AdminRefund) => {
+    const evidence = (completionEvidence[refund.id] || '').trim();
+    if (!canApproveRefunds || evidence.length < 10 || evidence.length > 1000) {
+      setActionError('Completion evidence must be between 10 and 1000 characters.');
+      return;
+    }
+    const amount = formatMinor(refund.amountMinor, refund.currency);
+    if (!window.confirm(
+      `Record manual completion for ${amount} on order ${refund.orderId.slice(0, 8)}? This does not transfer money. Confirm the refund was already returned outside SCS Platform.`,
+    )) return;
+
+    setActing(refund.id);
+    setActionError('');
+    setActionSuccess('');
+    try {
+      await completeManualRefund(refund.id, evidence);
+      setCompletionEvidence((current) => {
+        const next = { ...current };
+        delete next[refund.id];
+        return next;
+      });
+      await load();
+      setActionSuccess('Manual refund completion evidence recorded. No funds were moved by this action.');
+    } catch (err: any) {
+      setActionError(err.message || 'Manual refund completion failed');
+    } finally {
+      setActing(null);
+    }
+  };
+
   const tabs: { key: Tab; label: string }[] = [
     ...(canVerifyPayments ? [{ key: 'queue' as const, label: 'Verification Queue' }] : []),
     ...(hasAccess
@@ -165,7 +206,12 @@ export default function AdminPaymentsPage() {
           { key: 'stale' as const, label: 'Stale / Expiring' },
         ]
       : []),
-    ...(canApproveRefunds ? [{ key: 'refunds' as const, label: 'Refund Requests' }] : []),
+    ...(canApproveRefunds
+      ? [
+          { key: 'refunds' as const, label: 'Refund Requests' },
+          { key: 'approved' as const, label: 'Approved — Manual Completion' },
+        ]
+      : []),
   ];
 
   const hasLoadedCurrentTab = loadedTab === tab;
@@ -230,6 +276,11 @@ export default function AdminPaymentsPage() {
           <Button size="sm" variant="secondary" onClick={() => void load()}>
             Retry payments
           </Button>
+        </div>
+      )}
+      {actionSuccess && (
+        <div role="status" style={{ padding: '10px 14px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: radii.sm, color: '#065f46', marginBottom: 12, fontSize: 13 }}>
+          {actionSuccess}
         </div>
       )}
       {actionError && (
@@ -302,6 +353,63 @@ export default function AdminPaymentsPage() {
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </Card>
+        )
+      ) : tab === 'approved' ? (
+        approvedRefunds.length === 0 ? (
+          <Card style={{ padding: 32, textAlign: 'center', color: colors.muted }}>
+            No approved refunds awaiting manual completion.
+          </Card>
+        ) : (
+          <Card style={{ overflow: 'auto' }}>
+            <div style={{ padding: '14px 16px', borderBottom: `1px solid ${colors.borderLight}`, fontSize: 13, color: colors.muted }}>
+              Manual completion is an audit record only; this action does not move money. Submit evidence only after confirming the refund was returned outside SCS Platform. Evidence must be 10–1000 characters.
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
+                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>Order</th>
+                  <th style={{ textAlign: 'right', padding: '10px 8px' }}>Refund amount</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>Reason</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px', minWidth: 280 }}>Completion evidence</th>
+                  <th style={{ textAlign: 'center', padding: '10px 8px' }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {approvedRefunds.map((refund) => {
+                  const evidence = completionEvidence[refund.id] || '';
+                  return (
+                    <tr key={refund.id} style={{ borderBottom: `1px solid ${colors.borderLight}` }}>
+                      <td style={{ padding: '10px 8px', fontFamily: 'monospace', fontSize: 11 }}>{refund.orderId.slice(0, 8)}</td>
+                      <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>{formatMinor(refund.amountMinor, refund.currency)}</td>
+                      <td style={{ padding: '10px 8px' }}>{refund.reason.replace(/_/g, ' ')}</td>
+                      <td style={{ padding: '10px 8px' }}>
+                        <textarea
+                          aria-label={`Completion evidence for refund ${refund.id}`}
+                          value={evidence}
+                          maxLength={1000}
+                          rows={3}
+                          onChange={(event) => setCompletionEvidence((current) => ({ ...current, [refund.id]: event.target.value }))}
+                          placeholder="Reference, date, and proof of the external refund…"
+                          style={{ width: '100%', minWidth: 260, padding: 8, border: `1px solid ${colors.border}`, borderRadius: radii.sm, font: 'inherit' }}
+                        />
+                        <div style={{ fontSize: 11, color: colors.muted }}>{evidence.trim().length}/1000 characters (minimum 10)</div>
+                      </td>
+                      <td style={{ padding: '10px 8px', textAlign: 'center' }}>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={acting === refund.id || evidence.trim().length < 10 || evidence.trim().length > 1000}
+                          onClick={() => void handleCompleteManualRefund(refund)}
+                        >
+                          Record completion
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </Card>
