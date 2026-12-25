@@ -99,6 +99,7 @@ describe('admin payments read recovery', () => {
       perms.length,
       'admin:payments:read',
       'admin:payments:verify',
+      'admin:refunds:read',
       'admin:refunds:approve',
     );
     fetchAdminPayments.mockReset().mockResolvedValue([]);
@@ -192,8 +193,9 @@ describe('admin payments read recovery', () => {
   });
 
 
-  it('keeps manual completion unavailable to Finance even when refund approval is granted', async () => {
+  it('keeps manual completion unavailable to Finance while allowing approved-queue read access', async () => {
     mockState.currentRole = 'FINANCE';
+    perms.splice(0, perms.length, 'admin:refunds:read');
     const approvedRefund = {
       id: 'refund-approved-finance',
       paymentRecordId: 'payment-2',
@@ -213,6 +215,29 @@ describe('admin payments read recovery', () => {
     expect(await screen.findByText('order-87')).toBeTruthy();
     expect(screen.getByText('Platform staff only')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Record completion' })).toBeNull();
+  });
+
+
+  it('allows Finance to read refund requests but not approve them', async () => {
+    mockState.currentRole = 'FINANCE';
+    perms.splice(0, perms.length, 'admin:refunds:read');
+    fetchRequestedRefunds.mockReset().mockResolvedValue([{
+      id: 'refund-requested-finance',
+      paymentRecordId: 'payment-3',
+      orderId: 'order-11223344',
+      amountMinor: 7200,
+      currency: 'SAR',
+      status: 'REQUESTED',
+      reason: 'CUSTOMER_REQUEST',
+      requestedBy: 'buyer-3',
+      approvedBy: null,
+      createdAt: '2026-12-25T10:00:00.000Z',
+    }]);
+    render(<AdminPaymentsPage />);
+
+    expect(await screen.findByText('order-11')).toBeTruthy();
+    expect(screen.getByText('Platform staff only')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve refund' })).toBeNull();
   });
 
 });

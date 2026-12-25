@@ -154,7 +154,7 @@ export class PaymentsController {
   @Get('admin/refunds')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard)
-  @RequirePermission('admin:refunds:approve')
+  @RequirePermission('admin:refunds:read')
   async requestedRefunds() {
     return this.payments.getRequestedRefunds();
   }
@@ -173,7 +173,7 @@ export class PaymentsController {
   @Get('admin/refunds/approved')
   @UseInterceptors(TenantDatabaseContextInterceptor)
   @UseGuards(PermissionsGuard)
-  @RequirePermission('admin:refunds:approve')
+  @RequirePermission('admin:refunds:read')
   async approvedRefunds() {
     return this.payments.getApprovedRefunds();
   }

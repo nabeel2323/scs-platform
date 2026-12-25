@@ -56,17 +56,18 @@ function formatMinor(minor: number | null, currency?: string) {
 export default function AdminPaymentsPage() {
   const { hasAccess } = useRequirePerms(['admin:payments:read']);
   const { hasAccess: canVerifyPayments } = useRequirePerms(['admin:payments:verify']);
+  const { hasAccess: canReadRefunds } = useRequirePerms(['admin:refunds:read']);
   const { hasAccess: canApproveRefunds } = useRequirePerms(['admin:refunds:approve']);
   const actorRole = getUser()?.role ?? '';
   const canCompleteManualRefunds =
     canApproveRefunds && ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'SYSTEM'].includes(actorRole);
-  const hasAnyPaymentAccess = hasAccess || canVerifyPayments || canApproveRefunds;
+  const hasAnyPaymentAccess = hasAccess || canVerifyPayments || canReadRefunds;
   const missingPaymentPermissions = [
     ...(!hasAccess ? ['admin:payments:read'] : []),
     ...(!canVerifyPayments ? ['admin:payments:verify'] : []),
-    ...(!canApproveRefunds ? ['admin:refunds:approve'] : []),
+    ...(!canReadRefunds ? ['admin:refunds:read'] : []),
   ];
-  const [tab, setTab] = useState<Tab>(canVerifyPayments ? 'queue' : hasAccess ? 'all' : 'refunds');
+  const [tab, setTab] = useState<Tab>(canVerifyPayments ? 'queue' : hasAccess ? 'all' : canReadRefunds ? 'refunds' : 'all');
   const [payments, setPayments] = useState<AdminPayment[]>([]);
   const [refunds, setRefunds] = useState<AdminRefund[]>([]);
   const [approvedRefunds, setApprovedRefunds] = useState<AdminRefund[]>([]);
@@ -84,14 +85,14 @@ export default function AdminPaymentsPage() {
       tab === 'queue'
         ? canVerifyPayments
         : tab === 'refunds' || tab === 'approved'
-          ? canApproveRefunds
+          ? canReadRefunds
           : hasAccess;
     if (!canReadCurrentTab) {
       const fallbackTab: Tab | null = canVerifyPayments
         ? 'queue'
         : hasAccess
           ? 'all'
-          : canApproveRefunds
+          : canReadRefunds
             ? 'refunds'
             : null;
       if (fallbackTab && fallbackTab !== tab) setTab(fallbackTab);
@@ -158,7 +159,7 @@ export default function AdminPaymentsPage() {
   const handleApproveRefund = async (refund: AdminRefund) => {
     const amount = formatMinor(refund.amountMinor, refund.currency);
     if (
-      !canApproveRefunds ||
+      !canCompleteManualRefunds ||
       !window.confirm(`Approve refund of ${amount} for order ${refund.orderId.slice(0, 8)}?`)
     ) {
       return;
@@ -214,7 +215,7 @@ export default function AdminPaymentsPage() {
           { key: 'stale' as const, label: 'Stale / Expiring' },
         ]
       : []),
-    ...(canApproveRefunds
+    ...(canReadRefunds
       ? [
           { key: 'refunds' as const, label: 'Refund Requests' },
           { key: 'approved' as const, label: 'Approved — Manual Completion' },
@@ -350,14 +351,18 @@ export default function AdminPaymentsPage() {
                       {new Date(refund.createdAt).toLocaleString()}
                     </td>
                     <td style={{ padding: '10px 8px', textAlign: 'center' }}>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        disabled={acting === refund.id}
-                        onClick={() => handleApproveRefund(refund)}
-                      >
-                        Approve refund
-                      </Button>
+                      {canCompleteManualRefunds ? (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={acting === refund.id}
+                          onClick={() => handleApproveRefund(refund)}
+                        >
+                          Approve refund
+                        </Button>
+                      ) : (
+                        <span style={{ fontSize: 12, color: colors.muted }}>Platform staff only</span>
+                      )}
                     </td>
                   </tr>
                 ))}
