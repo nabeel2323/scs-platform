@@ -1,28 +1,54 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  fetchMyStores: vi.fn(),
+  authFetch: vi.fn(),
+}));
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => (
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock('@scs/ui-kit', () => ({
-  PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+vi.mock('../../../components/AuthProvider', () => ({
+  useAuth: () => ({
+    user: { activeOrgId: 'org-1', perms: ['catalog:products:read', 'merchant:products:write'] },
+  }),
+}));
+vi.mock('../../../lib/api', () => ({ fetchMyStores: mocks.fetchMyStores }));
+vi.mock('../../../lib/auth', () => ({ authFetch: mocks.authFetch }));
+vi.mock('../../../lib/merchant-store', () => ({
+  filterStoresByAccess: async (stores: unknown[]) => stores,
+  pickStore: (stores: unknown[]) => stores[0] ?? null,
 }));
 
 import MerchantImportHistoryPage from '../app/merchant/imports/page';
 
-describe('merchant import history availability', () => {
-  afterEach(() => cleanup());
+describe('merchant import history', () => {
+  beforeEach(() => {
+    mocks.fetchMyStores.mockResolvedValue([{
+      id: 'store-1', orgId: 'org-1', displayName: 'Test store',
+    }]);
+    mocks.authFetch.mockResolvedValue({
+      ok: true,
+      json: async () => [],
+    });
+  });
 
-  it('explains that merchant import history is not backed by an API and links to the catalogue', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('loads the active organization store and shows its import history', async () => {
     render(<MerchantImportHistoryPage />);
 
-    expect(screen.getByRole('heading', { name: 'Merchant imports are not available yet' })).toBeTruthy();
-    expect(screen.getByText(/merchant-scoped import API is not implemented/i)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open merchant catalogue' }).getAttribute('href')).toBe(
-      '/merchant/catalog',
+    expect(await screen.findByRole('heading', { name: 'Import history' })).toBeTruthy();
+    expect(await screen.findByText('No import jobs for this store yet.')).toBeTruthy();
+    expect(mocks.authFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/v1/stores/store-1/imports'),
     );
   });
 });
