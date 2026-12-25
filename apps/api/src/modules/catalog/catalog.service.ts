@@ -4166,7 +4166,7 @@ export class CatalogService {
     if (existing) return existing.id;
 
     const id = crypto.randomUUID();
-    const slug = ` ${name.toLowerCase().replace(/\\s+/g, '-').replace(/[^a-z0-9-]/g, '') || 'category'}-${crypto.randomUUID().substring(0, 8)}`;
+    const slug = `${name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') || 'category'}-${crypto.randomUUID().substring(0, 8)}`;
     await db.insert(categories).values({
       id,
       storeId,
