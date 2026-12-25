@@ -69,6 +69,26 @@ describe('admin role permission editor', () => {
     ));
   });
 
+  it('does not allow the Finance role to receive the admin-only refund approval permission', async () => {
+    fetchRoleDetail.mockResolvedValue({
+      id: 'role-1', key: 'FINANCE', name: 'Finance Approver', permissions: [], permissionIds: [], memberCount: 1,
+    });
+    fetchPermissions.mockResolvedValue({
+      total: 1,
+      actorPermissions: ['admin:roles:write', 'admin:refunds:approve'],
+      actorRoleKeys: ['ADMIN'],
+      actorOrgIds: [],
+      actorIsMerchant: false,
+      domains: [{ domain: 'payments', permissions: [
+        { id: 'refund-approve', key: 'admin:refunds:approve', description: 'Approve refunds', scope: 'PLATFORM' },
+      ] }],
+    });
+
+    render(<RoleDetailPage />);
+    const permission = await screen.findByRole('checkbox', { name: /admin:refunds:approve/ });
+    expect(permission).toHaveProperty('disabled', true);
+  });
+
   it('allows clearing every permission from a role', async () => {
     render(<RoleDetailPage />);
 
