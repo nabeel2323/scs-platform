@@ -3758,7 +3758,8 @@ export class CatalogService {
     if (brandName && !brandId) {
       throw new ImportRowError(
         'brand',
-        `Row ${rowNum}: brand "${brandName}" is not in the platform catalog. Ask a platform administrator to add it before importing.`,
+        `Row ${rowNum}: brand "${brandName}" is not in the platform catalog. ` +
+          'Ask a platform administrator to add it before importing.',
       );
     }
 
@@ -4159,7 +4160,7 @@ export class CatalogService {
   /** Find a store category by name, or create it inside the row transaction. */
   private async findOrCreateCategory(storeId: string, name: string, db: any = this.db.db): Promise<string> {
     const existing = await db.query.categories.findFirst({
-      where: and(eq(categories.storeId, storeId), eq(categories.name, name)),
+      where: and(eq(categories.storeId, storeId), sql`lower(${categories.name}) = lower(${name})`),
     });
     if (existing) return existing.id;
 
@@ -4184,7 +4185,7 @@ export class CatalogService {
   /** Resolve a shared platform brand; merchant import cannot create global taxonomy. */
   private async findExistingBrand(name: string, db: any = this.db.db): Promise<string | null> {
     const existing = await db.query.brands.findFirst({
-      where: eq(brands.name, name),
+      where: sql`lower(${brands.name}) = lower(${name})`,
       columns: { id: true },
     });
     return existing?.id ?? null;
