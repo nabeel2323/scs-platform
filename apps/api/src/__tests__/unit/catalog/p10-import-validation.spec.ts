@@ -383,7 +383,7 @@ describe('P10 — ImportValidationService', () => {
 
   // ── P10-A12: Category/Brand reference check ─────────────────────────
 
-  it('A12: unknown category/brand produce REFERENCE_NOT_FOUND warnings', async () => {
+  it('A12: unknown category warns while unknown shared brand blocks the row', async () => {
     const mockDb = makeMockDb({
       categories: [{ id: 'c1', name: 'Electronics' }],
       brands: [{ id: 'b1', name: 'Acme' }],
@@ -399,7 +399,9 @@ describe('P10 — ImportValidationService', () => {
 
     const refErrs = result.errors.filter(e => e.errorCode === 'REFERENCE_NOT_FOUND');
     expect(refErrs.length).toBe(2);
-    expect(refErrs.every(e => e.severity === 'WARNING')).toBe(true);
+    expect(refErrs.find(e => e.field === 'category')?.severity).toBe('WARNING');
+    expect(refErrs.find(e => e.field === 'brand')?.severity).toBe('ERROR');
+    expect(result.validRows).toBe(0);
   });
 
   it('A12b: known category produces no warning', async () => {

@@ -162,7 +162,10 @@ describe('CatalogService import processing actor boundaries (G-002)', () => {
     const update = vi.fn(() => ({ set }));
     const txWhere = vi.fn().mockResolvedValue(undefined);
     const txSet = vi.fn(() => ({ where: txWhere }));
-    const tx = { update: vi.fn(() => ({ set: txSet })) };
+    const tx = {
+      update: vi.fn(() => ({ set: txSet })),
+      transaction: vi.fn(async (operation: (client: typeof tx) => Promise<unknown>) => operation(tx)),
+    };
     const transaction = vi.fn(async (operation: (client: typeof tx) => Promise<unknown>) => operation(tx));
     const db = {
       get currentActorContext() {
@@ -200,6 +203,7 @@ describe('CatalogService import processing actor boundaries (G-002)', () => {
 
     expect(withActorContext).toHaveBeenCalledOnce();
     expect(transaction).toHaveBeenCalledOnce();
+    expect(tx.transaction).toHaveBeenCalledOnce();
     expect(importRow).toHaveBeenCalledOnce();
     expect(update).toHaveBeenCalledOnce();
     expect(tx.update).toHaveBeenCalledOnce();
