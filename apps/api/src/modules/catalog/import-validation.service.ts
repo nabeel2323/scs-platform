@@ -71,7 +71,7 @@ export class ImportValidationService {
     let warningCount = 0;
     const sampleRows: Record<string, string | null>[] = [];
 
-    // Pre-load reference data for the store (read-only)
+    // Pre-load store-scoped categories and shared platform references (read-only)
     const [storeCategories, storeBrands, attrDefs] = await Promise.all([
       this.db.db
         .select({ id: categories.id, name: categories.name })
@@ -238,13 +238,13 @@ export class ImportValidationService {
       // ── Brand reference check ──────────────────────────────────
       const brandName = get(row, 'brand');
       if (brandName && !brandNames.has(brandName.toLowerCase())) {
-        rowWarnings.push({
+        rowErrors.push({
           rowNumber: rowNum,
           field: 'brand',
           errorCode: 'REFERENCE_NOT_FOUND',
-          severity: 'WARNING',
-          message: `Brand "${brandName}" not found in catalog — it will be created during import`,
-          suggestedFix: 'Verify the brand name spelling, or let the import create it automatically',
+          severity: 'ERROR',
+          message: `Brand "${brandName}" is not in the platform catalog`,
+          suggestedFix: 'Ask a platform administrator to add the brand, then re-run the import',
         });
       }
 
