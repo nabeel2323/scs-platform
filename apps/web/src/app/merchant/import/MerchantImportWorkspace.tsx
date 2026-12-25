@@ -45,8 +45,10 @@ function parseCsv(source: string) {
   }
   row.push(cell); if (row.some((v) => v.trim())) matrix.push(row);
   if (matrix.length < 2) throw new Error('CSV must contain a header row and at least one data row.');
+  const headerRow = matrix[0];
+  if (!headerRow) throw new Error('CSV header row is missing.');
   const seen = new Map<string, number>();
-  const headers = matrix[0].map((v) => {
+  const headers = headerRow.map((v) => {
     const name = v.replace(/^\uFEFF/, '').trim();
     if (!name) throw new Error('Every CSV column must have a header.');
     const count = (seen.get(name) || 0) + 1; seen.set(name, count);
