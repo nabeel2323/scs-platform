@@ -566,11 +566,24 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         }
       }
 
+      // Finance retains refund read access but must not receive mutation rights:
+      // the refund service's privileged-role boundary excludes FINANCE.
+      const financeRoleId = roleById.get('FINANCE');
+      const refundApprovePermissionId = permById.get('admin:refunds:approve');
+      let removedMappings = 0;
+      if (financeRoleId && refundApprovePermissionId) {
+        const revoked = await client.query(
+          `DELETE FROM role_permissions WHERE role_id = $1 AND permission_id = $2`,
+          [financeRoleId, refundApprovePermissionId],
+        );
+        removedMappings = revoked.rowCount ?? 0;
+      }
+
       await client.query('COMMIT');
 
-      if (newPerms > 0 || newRoles > 0 || newMappings > 0) {
+      if (newPerms > 0 || newRoles > 0 || newMappings > 0 || removedMappings > 0) {
         DatabaseService.logger.log(
-          `Seed: ${newPerms} new permission(s), ${newRoles} new role(s), ${newMappings} new mapping(s).`,
+          `Seed: ${newPerms} new permission(s), ${newRoles} new role(s), ${newMappings} new mapping(s), ${removedMappings} obsolete mapping(s) revoked.`,
         );
       } else {
         DatabaseService.logger.log('Seed: RBAC data up-to-date.');

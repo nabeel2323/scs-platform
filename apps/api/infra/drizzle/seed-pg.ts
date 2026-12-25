@@ -3,7 +3,8 @@
  *
  * Ensures the system-level RBAC configuration (permissions, roles, and their
  * mappings) exist in the database. Existing rows are preserved and duplicate
- * mappings are avoided; this command does not modify merchant/business records.
+ * mappings are avoided, except the legacy Finance refund-approval grant is revoked
+ * because refund mutations are restricted to platform administrators.
  *
  * Target safety (enforced before seed writes):
  *   SCS_ENVIRONMENT       — explicitly development, test, or staging
@@ -128,6 +129,7 @@ const PERMISSIONS: string[] = [
   // P12: Payment domain permissions
   'admin:payments:verify',
   'admin:payments:read',
+  'admin:refunds:read',
   'admin:refunds:approve',
   'admin:settlements:write',
   'admin:settlements:read',
@@ -228,6 +230,7 @@ const ROLES: RoleDef[] = [
       // P12: Payment verification, refund approval, settlement oversight
       'admin:payments:verify',
       'admin:payments:read',
+      'admin:refunds:read',
       'admin:refunds:approve',
       'admin:settlements:write',
       'admin:settlements:read',
@@ -293,7 +296,7 @@ const ROLES: RoleDef[] = [
       'admin:adjustments:read',
       'admin:commission:read',
       'admin:settlements:read',
-      'admin:refunds:approve',
+      'admin:refunds:read',
       'admin:reconciliation:read',
       'admin:reconciliation:write',
       'admin:payments:read',
@@ -431,6 +434,7 @@ export interface SeedResult {
   newRoles: number;
   mappingsTotal: number;
   newMappings: number;
+  removedMappings: number;
 }
 
 /**
@@ -489,6 +493,19 @@ export async function seedPlatformRbac(client: PoolClient): Promise<SeedResult> 
       }
     }
 
+    // Revoke the legacy Finance refund-approval grant. Finance keeps read access;
+    // approval/completion remain restricted by the service to platform staff.
+    let removedMappings = 0;
+    const financeRoleId = roleById.get('FINANCE');
+    const refundApprovePermissionId = permById.get('admin:refunds:approve');
+    if (financeRoleId && refundApprovePermissionId) {
+      const revoked = await client.query(
+        `DELETE FROM role_permissions WHERE role_id = $1 AND permission_id = $2`,
+        [financeRoleId, refundApprovePermissionId],
+      );
+      removedMappings = revoked.rowCount ?? 0;
+    }
+
     const mappingsTotal = await countExistingMappings(client);
     await client.query('COMMIT');
 
@@ -499,6 +516,7 @@ export async function seedPlatformRbac(client: PoolClient): Promise<SeedResult> 
       newRoles: newRoles,
       mappingsTotal,
       newMappings,
+      removedMappings,
     };
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch { /* ignore */ }
@@ -545,6 +563,10 @@ async function cli(): Promise<void> {
       console.log(`✓ Roles ensured: ${result.rolesTotal} (${result.newRoles} new)`);
     } else {
       console.log(`✓ Existing roles preserved (${result.rolesTotal})`);
+    }
+
+    if (result.removedMappings > 0) {
+      console.log(`✓ Revoked ${result.removedMappings} obsolete role-permission mapping(s)`);
     }
 
     if (result.newMappings > 0) {
