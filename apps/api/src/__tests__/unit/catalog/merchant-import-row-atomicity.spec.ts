@@ -101,7 +101,8 @@ describe('merchant import row savepoints', () => {
     };
     const service = createCatalogService(db);
     const importRow = vi.spyOn(service as any, 'importRow').mockImplementation(
-      async (_storeId: string, _priceListId: string, _mapping: Record<string, string>, row: { sku: string }) => {
+      async (...args: any[]) => {
+        const row = args[3] as { sku: string };
         if (row.sku === 'BAD-1') throw new Error('invalid typed attribute');
         return row.sku === 'GOOD-1' ? 'created' : 'updated';
       },
