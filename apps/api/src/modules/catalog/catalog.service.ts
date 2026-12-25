@@ -3643,13 +3643,18 @@ export class CatalogService {
           for (let i = 0; i < rows.length; i++) {
             const rowNum = chunk['startRow'] + i + 2;
             try {
-              const outcome = await this.importRow(
-                storeId,
-                priceListId,
-                mapping,
-                rows[i]!,
-                rowNum,
-                tx,
+              // Each row gets its own savepoint. A late row error (for example,
+              // an invalid typed attribute after product/variant writes) must roll
+              // back that row without discarding successful sibling rows in the chunk.
+              const outcome = await tx.transaction(async (rowTx: any) =>
+                this.importRow(
+                  storeId,
+                  priceListId,
+                  mapping,
+                  rows[i]!,
+                  rowNum,
+                  rowTx,
+                ),
               );
               if (outcome === 'created') created++;
               else if (outcome === 'updated') updated++;
@@ -3742,11 +3747,19 @@ export class CatalogService {
     const description = get('description') || null;
     const nameAr = get('nameAr') || null;
 
-    // Resolve category / brand (find-or-create by name)
+    // Store categories may be created within this row transaction. Brands are
+    // shared platform taxonomy: merchants may reference existing brands but may
+    // not create global brand records through the product-import permission.
     const categoryName = get('category');
-    const categoryId = categoryName ? await this.findOrCreateCategory(storeId, categoryName) : null;
+    const categoryId = categoryName ? await this.findOrCreateCategory(storeId, categoryName, db) : null;
     const brandName = get('brand');
-    const brandId = brandName ? await this.findOrCreateBrand(brandName) : null;
+    const brandId = brandName ? await this.findExistingBrand(brandName, db) : null;
+    if (brandName && !brandId) {
+      throw new ImportRowError(
+        'brand',
+        `Row ${rowNum}: brand "${brandName}" is not in the platform catalog. Ask a platform administrator to add it before importing.`,
+      );
+    }
 
     // Match existing variant by SKU within this store
     const existing = await db
@@ -4142,9 +4155,9 @@ export class CatalogService {
     return id;
   }
 
-  /** Find a store category by name, or create it at root level. */
-  private async findOrCreateCategory(storeId: string, name: string): Promise<string> {
-    const existing = await this.db.db.query.categories.findFirst({
+  /** Find a store category by name, or create it inside the row transaction. */
+  private async findOrCreateCategory(storeId: string, name: string, db: any = this.db.db): Promise<string> {
+    const existing = await db.query.categories.findFirst({
       where: and(eq(categories.storeId, storeId), eq(categories.name, name)),
     });
     if (existing) return existing.id;
@@ -4156,7 +4169,7 @@ export class CatalogService {
         .replace(/\s+/g, '-')
         .replace(/[^a-z0-9-]/g, '') || 'category'
     }-${crypto.randomUUID().substring(0, 8)}`;
-    await this.db.db.insert(categories).values({
+    await db.insert(categories).values({
       id,
       storeId,
       slug,
@@ -4167,22 +4180,13 @@ export class CatalogService {
     return id;
   }
 
-  /** Find a global brand by name, or create it. */
-  private async findOrCreateBrand(name: string): Promise<string> {
-    const existing = await this.db.db.query.brands.findFirst({
+  /** Resolve a shared platform brand; merchant import cannot create global taxonomy. */
+  private async findExistingBrand(name: string, db: any = this.db.db): Promise<string | null> {
+    const existing = await db.query.brands.findFirst({
       where: eq(brands.name, name),
+      columns: { id: true },
     });
-    if (existing) return existing.id;
-
-    const id = crypto.randomUUID();
-    const slug = `${
-      name
-        .toLowerCase()
-        .replace(/\s+/g, '-')
-        .replace(/[^a-z0-9-]/g, '') || 'brand'
-    }-${crypto.randomUUID().substring(0, 8)}`;
-    await this.db.db.insert(brands).values({ id, name, slug });
-    return id;
+    return existing?.id ?? null;
   }
 
   /** Upsert the min-qty-1 price tier for a variant in a price list. */
