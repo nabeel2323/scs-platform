@@ -79,13 +79,21 @@ footer{color:var(--muted);font-size:13px;padding:10px 2px}
 </section>
 
 <section>
+<h2>3.5 Nearby offers — confirmed contract defect</h2>
+<p><b>Confirmed:</b> <code>GET /v1/offers/nearby</code> is registered in <code>apps/api/src/modules/promotions/promotions.controller.ts</code>. It accepts <code>lat</code>, <code>lng</code>, <code>radiusKm</code> and <code>limit</code>, then forwards those values to <code>PromotionsService.listNearbyOffers()</code>.</p>
+<p>The service in <code>apps/api/src/modules/promotions/promotions.service.ts</code> does not use latitude, longitude or radius. It selects every active promotion, filters only by the promotion date window, and returns the first requested number ordered by creation time. It does not join stores, merchant offers or any location source. Therefore the endpoint currently returns a global active-promotion slice while its route and comments claim proximity. This is a semantic correctness defect, not merely a missing optimization.</p>
+<p>The inspected store schema (<code>apps/api/src/modules/merchant/merchant.schema.ts</code>) has an untyped JSONB <code>address</code> field and no normalized latitude/longitude columns. No explicit coordinate contract or geospatial index is established in the inspected store schema/migration. The endpoint returns promotion records, whereas the separate merchant-offer API is the canonical product/seller offer surface; product semantics must be decided before conflating the two.</p>
+<p><b>Safe remediation:</b> define whether “nearby” means store promotions or merchant product offers; establish a validated coordinate source and coordinate privacy/consent rules; define radius bounds, distance calculation/order, missing-coordinate behavior, and response shape; then implement an indexed distance query (PostGIS only if the extension is explicitly provisioned, otherwise a reviewed bounded calculation). Until then, do not present this global result as nearby and do not silently substitute a global feed. Trace all consumers before changing endpoint compatibility. No schema or runtime change was made in this audit.</p>
+</section>
+
+<section>
 <h2>4. Product and compliance decisions still required</h2>
 <ul>
 <li>Approve the jurisdiction/business-type document matrix before automated onboarding document blocking.</li>
 <li>Approve quarantine retention and cleanup policy before enabling cleanup workers.</li>
 <li>Define merchant import scope and allowed file/template semantics.</li>
 <li>Decide whether chat, feature flags, Arabic/RTL and event-driven external notifications are release requirements or deferred roadmap items.</li>
-<li>Define “nearby” semantics (coordinates, radius, distance ordering, privacy and fallback behavior) before shipping proximity claims.</li>
+<li>Resolve the confirmed nearby-offers contract defect: the current endpoint ignores coordinates/radius and returns a global active-promotion slice. Decide whether proximity applies to promotions or merchant product offers, then define coordinate source, privacy, radius, ordering and missing-location behavior before implementation.</li>
 </ul>
 </section>
 
