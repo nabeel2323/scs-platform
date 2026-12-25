@@ -14,6 +14,7 @@ import {
   type AdminRefund,
 } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
+import { getUser } from '../../lib/auth';
 import { PageHeader, Card, Button, colors, radii } from '@scs/ui-kit';
 
 type Tab = 'queue' | 'all' | 'stale' | 'refunds' | 'approved';
@@ -56,6 +57,8 @@ export default function AdminPaymentsPage() {
   const { hasAccess } = useRequirePerms(['admin:payments:read']);
   const { hasAccess: canVerifyPayments } = useRequirePerms(['admin:payments:verify']);
   const { hasAccess: canApproveRefunds } = useRequirePerms(['admin:refunds:approve']);
+  const actorRole = getUser()?.role ?? '';
+  const canCompleteManualRefunds = canApproveRefunds && ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'SYSTEM'].includes(actorRole);
   const hasAnyPaymentAccess = hasAccess || canVerifyPayments || canApproveRefunds;
   const missingPaymentPermissions = [
     ...(!hasAccess ? ['admin:payments:read'] : []),
@@ -170,7 +173,7 @@ export default function AdminPaymentsPage() {
 
   const handleCompleteManualRefund = async (refund: AdminRefund) => {
     const evidence = (completionEvidence[refund.id] || '').trim();
-    if (!canApproveRefunds || evidence.length < 10 || evidence.length > 1000) {
+    if (!canCompleteManualRefunds || evidence.length < 10 || evidence.length > 1000) {
       setActionError('Completion evidence must be between 10 and 1000 characters.');
       return;
     }
@@ -365,7 +368,7 @@ export default function AdminPaymentsPage() {
         ) : (
           <Card style={{ overflow: 'auto' }}>
             <div style={{ padding: '14px 16px', borderBottom: `1px solid ${colors.borderLight}`, fontSize: 13, color: colors.muted }}>
-              Manual completion is an audit record only; this action does not move money. Submit evidence only after confirming the refund was returned outside SCS Platform. Evidence must be 10–1000 characters.
+              Manual completion is an audit record only; this action does not move money. Submit evidence only after confirming the refund was returned outside SCS Platform. Evidence must be 10–1000 characters. Completion is restricted to platform staff.
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
@@ -386,26 +389,34 @@ export default function AdminPaymentsPage() {
                       <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>{formatMinor(refund.amountMinor, refund.currency)}</td>
                       <td style={{ padding: '10px 8px' }}>{refund.reason.replace(/_/g, ' ')}</td>
                       <td style={{ padding: '10px 8px' }}>
-                        <textarea
-                          aria-label={`Completion evidence for refund ${refund.id}`}
-                          value={evidence}
-                          maxLength={1000}
-                          rows={3}
-                          onChange={(event) => setCompletionEvidence((current) => ({ ...current, [refund.id]: event.target.value }))}
-                          placeholder="Reference, date, and proof of the external refund…"
-                          style={{ width: '100%', minWidth: 260, padding: 8, border: `1px solid ${colors.border}`, borderRadius: radii.sm, font: 'inherit' }}
-                        />
-                        <div style={{ fontSize: 11, color: colors.muted }}>{evidence.trim().length}/1000 characters (minimum 10)</div>
+                        {canCompleteManualRefunds ? (
+                          <>
+                            <textarea
+                              aria-label={`Completion evidence for refund ${refund.id}`}
+                              value={evidence}
+                              maxLength={1000}
+                              rows={3}
+                              onChange={(event) => setCompletionEvidence((current) => ({ ...current, [refund.id]: event.target.value }))}
+                              placeholder="Reference, date, and proof of the external refund…"
+                              style={{ width: '100%', minWidth: 260, padding: 8, border: `1px solid ${colors.border}`, borderRadius: radii.sm, font: 'inherit' }}
+                            />
+                            <div style={{ fontSize: 11, color: colors.muted }}>{evidence.trim().length}/1000 characters (minimum 10)</div>
+                          </>
+                        ) : (
+                          <span style={{ fontSize: 12, color: colors.muted }}>Platform staff only</span>
+                        )}
                       </td>
                       <td style={{ padding: '10px 8px', textAlign: 'center' }}>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          disabled={acting === refund.id || evidence.trim().length < 10 || evidence.trim().length > 1000}
-                          onClick={() => void handleCompleteManualRefund(refund)}
-                        >
-                          Record completion
-                        </Button>
+                        {canCompleteManualRefunds && (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={acting === refund.id || evidence.trim().length < 10 || evidence.trim().length > 1000}
+                            onClick={() => void handleCompleteManualRefund(refund)}
+                          >
+                            Record completion
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   );

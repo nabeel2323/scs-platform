@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 const {
   perms,
+  currentRole,
   fetchAdminPayments,
   fetchPaymentVerificationQueue,
   verifyPayment,
@@ -13,6 +14,7 @@ const {
   completeManualRefund,
 } = vi.hoisted(() => ({
   perms: [] as string[],
+  currentRole: 'ADMIN',
   fetchAdminPayments: vi.fn(),
   fetchPaymentVerificationQueue: vi.fn(),
   verifyPayment: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock('../lib/api', () => ({
   approveRefund: (...args: unknown[]) => approveRefund(...args),
   completeManualRefund: (...args: unknown[]) => completeManualRefund(...args),
 }));
+vi.mock('../lib/auth', () => ({ getUser: () => ({ role: currentRole }) }));
 vi.mock('../hooks/useRequirePerms', () => ({
   useRequirePerms: (required: string[]) => {
     const missingPerms = required.filter((permission) => !perms.includes(permission));
@@ -90,6 +93,7 @@ const payment = {
 
 describe('admin payments read recovery', () => {
   beforeEach(() => {
+    currentRole = 'ADMIN';
     perms.splice(
       0,
       perms.length,
@@ -184,7 +188,31 @@ describe('admin payments read recovery', () => {
       'Bank transfer TXN-2026-123 completed 2026-12-25',
     );
     expect(await screen.findByText('No approved refunds awaiting manual completion.')).toBeTruthy();
-    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(await screen.findByText('Manual refund completion evidence recorded. No funds were moved by this action.')).toBeTruthy();
+  });
+
+
+  it('keeps manual completion unavailable to Finance even when refund approval is granted', async () => {
+    currentRole = 'FINANCE';
+    const approvedRefund = {
+      id: 'refund-approved-finance',
+      paymentRecordId: 'payment-2',
+      orderId: 'order-87654321',
+      amountMinor: 5000,
+      currency: 'SAR',
+      status: 'APPROVED',
+      reason: 'CUSTOMER_REQUEST',
+      requestedBy: 'buyer-2',
+      approvedBy: 'admin-1',
+      createdAt: '2026-12-25T10:00:00.000Z',
+    };
+    fetchApprovedRefunds.mockReset().mockResolvedValue([approvedRefund]);
+    render(<AdminPaymentsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Approved — Manual Completion' }));
+    expect(await screen.findByText('order-87')).toBeTruthy();
+    expect(screen.getByText('Platform staff only')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Record completion' })).toBeNull();
   });
 
 });
