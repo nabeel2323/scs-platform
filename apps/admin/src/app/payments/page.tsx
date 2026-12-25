@@ -133,7 +133,7 @@ export default function AdminPaymentsPage() {
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [tab, hasAccess, canVerifyPayments, canApproveRefunds]);
+  }, [tab, hasAccess, canVerifyPayments, canReadRefunds]);
 
   useEffect(() => {
     if (hasAnyPaymentAccess) void load();
