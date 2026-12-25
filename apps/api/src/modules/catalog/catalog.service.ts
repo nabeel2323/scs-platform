@@ -3699,7 +3699,8 @@ export class CatalogService {
   }
 
   /**
-   * Import a single row: find-or-create category/brand, then either
+   * Import a single row: find-or-create a store category, resolve an existing
+   * shared platform brand, then either
    * update the existing variant (matched by SKU within the store) or
    * create product + variant + base price tier.
    * P8: accepts optional transaction client for chunk atomicity.
