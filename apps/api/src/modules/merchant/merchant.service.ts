@@ -1085,9 +1085,12 @@ export class MerchantService {
           reviewedAt: now,
         })
         .where(
-          or(
-            eq(businessDocuments.storeId, request.storeId),
-            and(eq(businessDocuments.orgId, request.orgId), isNull(businessDocuments.storeId)),
+          and(
+            eq(businessDocuments.verificationStatus, 'PENDING'),
+            or(
+              eq(businessDocuments.storeId, request.storeId),
+              and(eq(businessDocuments.orgId, request.orgId), isNull(businessDocuments.storeId)),
+            ),
           ),
         );
 

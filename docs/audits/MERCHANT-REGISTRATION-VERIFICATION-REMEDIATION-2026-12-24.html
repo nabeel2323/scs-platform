@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Source-level audit and remediation plan for SCS Platform merchant registration, document upload, and verification review.">
+<title>SCS Platform — Merchant Registration &amp; Verification Remediation</title>
+<style>
+:root{color-scheme:light;--ink:#172b3a;--muted:#526575;--line:#d8e1e8;--paper:#fff;--wash:#f3f7fa;--navy:#12344a;--blue:#176b87;--green:#176b4a;--amber:#8a5a00;--red:#a22b32}
+*{box-sizing:border-box}body{margin:0;background:#edf2f6;color:var(--ink);font:15px/1.62 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:32px auto;padding:0 24px 48px}.sheet{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px #17334a0d;overflow:hidden}
+header{padding:42px 48px 34px;background:linear-gradient(135deg,#12344a,#1b6076);color:white}header p{color:#d7e8ef;max-width:780px;margin:12px 0 0}h1{font-size:clamp(28px,4vw,42px);line-height:1.14;margin:0;letter-spacing:-.03em}h2{font-size:22px;line-height:1.25;margin:0 0 14px;color:var(--navy)}h3{font-size:17px;margin:20px 0 8px;color:var(--navy)}
+.meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}.meta span{border:1px solid #ffffff55;border-radius:999px;padding:4px 10px;font-size:12px;color:#eef8fb}
+section{padding:30px 48px;border-top:1px solid var(--line)}p{margin:8px 0 12px}ul,ol{padding-left:22px;margin:8px 0 12px}li{margin:5px 0}
+.lead{font-size:17px;color:#294557}.callout{padding:15px 18px;border-left:4px solid var(--blue);background:#eef6f9;border-radius:8px;margin:14px 0}.callout.warn{border-color:#c18418;background:#fff8e9}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.tile{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}.tile h3{margin:0 0 6px}.status{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.pass{background:#e4f4eb;color:#176b4a}.pending{background:#fff1d6;color:#805400}.risk{background:#fde8e8;color:#9b292f}.info{background:#e7f1f7;color:#155a78}
+table{border-collapse:collapse;width:100%;margin:12px 0 4px;font-size:14px}th,td{text-align:left;vertical-align:top;padding:10px 12px;border:1px solid var(--line)}th{background:var(--wash);color:var(--navy);font-weight:700}
+code{font:.92em ui-monospace,SFMono-Regular,Consolas,monospace;background:#f0f4f7;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:#126487;text-decoration-thickness:1px;text-underline-offset:3px}.small{font-size:13px;color:var(--muted)}.path{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;overflow-wrap:anywhere;color:#425969}
+footer{padding:22px 48px;background:#f6f9fb;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+@media(max-width:720px){main{margin:0;padding:0}.sheet{border-radius:0}.grid{grid-template-columns:1fr}header,section,footer{padding:26px 22px}table{display:block;overflow-x:auto;white-space:normal}}
+@media print{body{background:white}.sheet{border:0;box-shadow:none}main{max-width:none;margin:0;padding:0}header{background:#12344a!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}section{break-inside:avoid;padding:20px 28px}a{color:inherit;text-decoration:none}.tile,.callout{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main><article class="sheet">
+<header>
+<p style="text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700;margin:0;color:#c8e2ec">Engineering audit · SCS Platform</p>
+<h1>Merchant Registration &amp; Verification</h1>
+<p>Source-level completeness review, security controls, confirmed defect, and prioritized remediation plan for the Web onboarding flow, API, Admin review experience, and role permissions.</p>
+<div class="meta"><span>24 December 2026</span><span>Repository: nabeel2323/scs-platform</span><span>Branch baseline: develop</span><span>Audit: source + tests + deployment metadata</span></div>
+</header>
+<section>
+<h2>Executive summary</h2>
+<p class="lead">The core merchant onboarding and verification workflow is implemented across Web, API, and Admin. The main remaining release concern is confirming the private ClamAV runtime configuration before any end-to-end document-upload acceptance. One historical-evidence correctness defect was identified and is being fixed in PR #325.</p>
+<div class="grid">
+<div class="tile"><span class="status pass">Implemented</span><h3>Registration and recovery</h3><p>Five-step onboarding, organization creation or invite join, store/optional warehouse setup, resumable checkpoints, and idempotent operations.</p></div>
+<div class="tile"><span class="status pass">Implemented</span><h3>Admin review and RBAC</h3><p>Read-only queue/detail access is separated from reviewer decision permission; ADMIN and MODERATOR are configured as reviewers.</p></div>
+<div class="tile"><span class="status risk">Needs confirmation</span><h3>ClamAV staging configuration</h3><p>Direct Render service environment-key listing omits <code>CLAMAV_HOST</code> and <code>CLAMAV_VERSION</code>. Linked environment-group variables were not inspectable through the available listing.</p></div>
+<div class="tile"><span class="status pending">PR #325</span><h3>Historical document outcomes</h3><p>Review decisions now target only pending evidence, preventing older rejected/verified records from being rewritten. Await PR CI and merge.</p></div>
+</div>
+</section>
+<section>
+<h2>Scope and method</h2>
+<ul>
+<li>Reviewed Web registration wizard and merchant organization page.</li>
+<li>Reviewed organization identity and merchant API controllers/services, DTO validation, document upload security, and verification lifecycle.</li>
+<li>Reviewed Admin verification queue/detail UI, generic merchant management pages, API client, and role seed definitions.</li>
+<li>Reviewed adopted onboarding/scanning policy documents and read-only Render staging service metadata.</li>
+</ul>
+<p class="small">This is a source-level engineering audit, not a legal compliance opinion, penetration test, production readiness certificate, or authenticated browser acceptance report. No merchant documents were uploaded and no review decisions were performed during this audit.</p>
+</section>
+<section>
+<h2>Workflow completeness</h2>
+<table><thead><tr><th>Area</th><th>Current implementation</th><th>Assessment</th></tr></thead><tbody>
+<tr><td>Web registration</td><td>Five-step flow: profile, organization, store/optional warehouse, documents, review and submit. Supports creating an organization or joining by invite.</td><td><span class="status pass">Implemented</span></td></tr>
+<tr><td>Recovery</td><td>Durable onboarding checkpoint restores organization/store progress; operation keys support retry-safe organization/store/warehouse/document operations. Browser files are reselected after refresh rather than persisted.</td><td><span class="status pass">Implemented</span></td></tr>
+<tr><td>Document upload</td><td>Presigned PUT to quarantine key, API size/metadata checks, signature/structure validation, ClamAV scan, immutable server-generated final key, SHA-256 recheck, then database registration.</td><td><span class="status pending">Runtime config unverified</span></td></tr>
+<tr><td>Verification submission</td><td>Store and organization rows are locked; pending duplicate requests are rejected; organization VERIFIED status is preserved when another store is submitted.</td><td><span class="status pass">Implemented</span></td></tr>
+<tr><td>Admin queue/detail</td><td>Queue, request detail, safe organization/store projections, evidence metadata, reviewer notes, rejection reasons, and document download for reviewers.</td><td><span class="status pass">Implemented</span></td></tr>
+<tr><td>Review decisions</td><td>APPROVED, REJECTED, REVISION; request/store/organization locks; transactional status changes and outbox event. Approval activates only eligible current draft products.</td><td><span class="status pass">Implemented</span></td></tr>
+<tr><td>Merchant feedback and inactive-org UX</td><td>Organization page displays revision/rejection feedback and resubmission. PR #325 also hides store-write and document-upload controls for deactivated organizations while keeping existing document reads available.</td><td><span class="status pending">PR #325</span></td></tr>
+<tr><td>Invite join retry</td><td>Active existing membership is idempotently returned; revoked membership and inactive organization are not silently restored.</td><td><span class="status pass">PR #324 merged to develop</span></td></tr>
+</tbody></table>
+</section>
+<section>
+<h2>Security and policy controls</h2>
+<ul>
+<li><strong>Jurisdiction-specific evidence:</strong> adopted REG-009 deliberately does not define universal mandatory documents. Commercial registration, tax certificate, bank letter, and national ID are evidence categories, not universally required items. Submission can proceed while the country/business matrix is pending; reviewers must give actionable reasons and must not auto-approve based on document presence.</li>
+<li><strong>Upload constraints:</strong> 10 MiB maximum per file; accepted PDF, JPEG, PNG, DOC and DOCX are checked against file extension, declared MIME, and content structure.</li>
+<li><strong>Malware scanning:</strong> ClamAV INSTREAM, 15-second socket timeout, versioned scan result, and fail-closed behavior for missing config, scanner outage, malformed response, or malware detection.</li>
+<li><strong>Immutable storage:</strong> the client only writes to quarantine; successful scans are copied to a new server-generated final key and re-read to verify SHA-256 before document metadata is committed.</li>
+<li><strong>Tenant access:</strong> merchant document and verification history paths check active organization membership; Admin reads and decisions are permission-gated.</li>
+<li><strong>Cleanup:</strong> quarantine cleanup is disabled by default and requires an approved retention period plus both worker settings. Keep it disabled until the retention owner approves the policy.</li>
+</ul>
+</section>
+<section>
+<h2>Role and permission matrix</h2>
+<table><thead><tr><th>Role</th><th>Queue/detail read</th><th>Review decisions</th><th>Reviewer document download</th></tr></thead><tbody>
+<tr><td>SUPER_ADMIN</td><td>Yes (full permission set)</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>ADMIN</td><td><code>admin:merchants:read</code></td><td><code>merchant:verification:review</code></td><td><code>merchant:verification:review</code></td></tr>
+<tr><td>MODERATOR</td><td><code>admin:merchants:read</code></td><td><code>merchant:verification:review</code></td><td><code>merchant:verification:review</code></td></tr>
+<tr><td>FINANCE</td><td>No merchant verification permission in seeded role</td><td>No</td><td>No</td></tr>
+<tr><td>Merchant organization member</td><td>Own organization verification history only</td><td>No</td><td>Own organization documents via member presign path</td></tr>
+</tbody></table>
+<p class="small">Admin queue/detail reads use <code>admin:merchants:read</code>. Decision mutations and reviewer downloads use <code>merchant:verification:review</code>. The Admin UI gates decision controls and downloads with the same reviewer permission.</p>
+</section>
+<section>
+<h2>Confirmed defect and remediation</h2>
+<div class="callout warn"><strong>Finding MVR-01 — historical document status could be overwritten.</strong><br>The prior review transaction updated every document belonging to the request's store and shared organization, regardless of its current verification status. A later approval could therefore change an older REJECTED document to VERIFIED, erasing the historical outcome at the document level.</div>
+<p><strong>Fix in PR #325:</strong> constrain the update to <code>verification_status = 'PENDING'</code> as well as the existing store/shared-organization evidence scope. Previously REJECTED and VERIFIED records retain their status. A SQL-predicate regression assertion was added to <code>merchant.service.spec.ts</code>.</p>
+<div class="callout"><strong>Finding MVR-03 — inactive-organization controls were misleading in Web UI.</strong><br>The API's ActiveOrgGuard already rejects merchant write operations for a deactivated organization, but the organization page still displayed store-edit and document-upload controls because its permission check did not include organization activation state. PR #325 now hides/disables those write controls and clarifies that existing records remain viewable; a UI regression test covers the inactive state.</div>
+<p><a href="https://github.com/nabeel2323/scs-platform/pull/325">PR #325 — preserve document outcomes and align inactive-org UI</a>. At the time of this report, PR #325 is open and its updated CI is pending; these remediations are not yet merged.</p>
+</section>
+<section>
+<h2>Deployment readiness — staging</h2>
+<div class="callout warn"><strong>Finding MVR-02 — scanner runtime configuration is not confirmed.</strong><br>Render service <code>scs-api-staging</code> is configured on <code>develop</code>, with auto-deploy disabled and health path <code>/v1/readyz</code>. Its direct service environment-key list did not include <code>CLAMAV_HOST</code> or <code>CLAMAV_VERSION</code>. Render notes that this listing excludes variables inherited from linked environment groups; those groups could not be inspected with the available read-only tools. The variables may exist in a linked group, so absence is not established.</div>
+<ol>
+<li>In the Render Dashboard, confirm the staging API receives <code>CLAMAV_HOST</code>, <code>CLAMAV_VERSION</code>, and a valid <code>CLAMAV_PORT</code> (default 3310).</li>
+<li>Confirm the ClamAV daemon is maintained, isolated on a private network, reachable from the API, and not exposed publicly.</li>
+<li>Only after configuration is confirmed, perform a controlled staging upload with a benign test document and verify the recorded engine, version, scan timestamp and SHA-256.</li>
+<li>Verify that failed scanner connectivity blocks finalization and that quarantine objects are not downloadable through merchant/Admin document routes.</li>
+</ol>
+<p class="small">Do not invent scanner endpoint/version values, bypass scanning, or alter staging environment variables until the actual private scanner service and values are confirmed.</p>
+</section>
+<section>
+<h2>Prioritized remaining work</h2>
+<table><thead><tr><th>Priority</th><th>Action</th><th>Exit condition</th></tr></thead><tbody>
+<tr><td><span class="status risk">P0</span></td><td>Confirm ClamAV environment-group values and private network reachability in Render staging.</td><td>Host/version/port confirmed; controlled scan succeeds; scanner failure remains fail-closed.</td></tr>
+<tr><td><span class="status pending">P1</span></td><td>Merge PR #325 after all required CI checks pass; verify the resulting develop push CI and staging release.</td><td>PR merged; develop checks, migration/seed, Render deployment and health verification pass.</td></tr>
+<tr><td><span class="status pending">P1</span></td><td>Run authenticated staging acceptance for merchant registration, upload, read-only Admin access, reviewer decisions, and merchant resubmission.</td><td>Each role's positive and negative paths are observed; no cross-tenant evidence leakage; no unscanned document finalized.</td></tr>
+<tr><td><span class="status info">P2</span></td><td>Approve and version a jurisdiction/business-activity document matrix with the responsible legal/compliance owner.</td><td>Approved matrix and ownership/version process exist before mandatory-document enforcement is implemented.</td></tr>
+<tr><td><span class="status info">P2</span></td><td>Approve quarantine retention and cleanup policy.</td><td>Retention period approved; worker settings reviewed; cleanup remains disabled until then.</td></tr>
+<tr><td><span class="status info">Deferred</span></td><td>RLS review.</td><td>Explicitly deferred by project direction; do not treat as completed.</td></tr>
+</tbody></table>
+</section>
+<section>
+<h2>Source references</h2>
+<ul>
+<li><span class="path">apps/web/src/app/merchant/register/page.tsx</span> — five-step onboarding and recovery.</li>
+<li><span class="path">apps/web/src/app/merchant/organization/page.tsx</span> — verification history, correction feedback and resubmission.</li>
+<li><span class="path">apps/api/src/modules/merchant/merchant.controller.ts</span> and <span class="path">merchant.service.ts</span> — API scope, upload finalization, verification lifecycle.</li>
+<li><span class="path">apps/api/src/modules/merchant/document-upload-security.ts</span> — content validation and ClamAV scanner.</li>
+<li><span class="path">apps/admin/src/app/verification/[id]/page.tsx</span>, <span class="path">ManagementPage.tsx</span>, and <span class="path">management-tables.ts</span> — Admin queue/detail and UI permissions.</li>
+<li><span class="path">apps/api/src/common/database/rbac-seed.data.ts</span> — seeded platform role permissions.</li>
+<li><span class="path">docs/policies/MERCHANT-ONBOARDING-VERIFICATION-POLICY.md</span> and <span class="path">MERCHANT-DOCUMENT-SCANNING-DEPLOYMENT.md</span> — adopted controls and operational prerequisites.</li>
+</ul>
+</section>
+<footer><strong>Boundary:</strong> no production database or production deployment changes; no live merchant document uploads or review decisions; no carrier/payment provider calls; no worker activation. Staging-only release validation remains separate from authenticated merchant workflow acceptance. This report should be updated after PR #325, scanner configuration confirmation, and staging acceptance.</footer>
+</article></main>
+</body>
+</html>
