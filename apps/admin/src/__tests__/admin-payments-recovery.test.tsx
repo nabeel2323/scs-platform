@@ -14,7 +14,7 @@ const {
   completeManualRefund,
 } = vi.hoisted(() => ({
   perms: [] as string[],
-  currentRole: 'ADMIN',
+  currentRole: 'ADMIN' as string,
   fetchAdminPayments: vi.fn(),
   fetchPaymentVerificationQueue: vi.fn(),
   verifyPayment: vi.fn(),

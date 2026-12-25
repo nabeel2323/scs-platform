@@ -58,7 +58,8 @@ export default function AdminPaymentsPage() {
   const { hasAccess: canVerifyPayments } = useRequirePerms(['admin:payments:verify']);
   const { hasAccess: canApproveRefunds } = useRequirePerms(['admin:refunds:approve']);
   const actorRole = getUser()?.role ?? '';
-  const canCompleteManualRefunds = canApproveRefunds && ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'SYSTEM'].includes(actorRole);
+  const canCompleteManualRefunds =
+    canApproveRefunds && ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'SYSTEM'].includes(actorRole);
   const hasAnyPaymentAccess = hasAccess || canVerifyPayments || canApproveRefunds;
   const missingPaymentPermissions = [
     ...(!hasAccess ? ['admin:payments:read'] : []),
@@ -80,7 +81,11 @@ export default function AdminPaymentsPage() {
 
   const load = useCallback(async () => {
     const canReadCurrentTab =
-      tab === 'queue' ? canVerifyPayments : tab === 'refunds' || tab === 'approved' ? canApproveRefunds : hasAccess;
+      tab === 'queue'
+        ? canVerifyPayments
+        : tab === 'refunds' || tab === 'approved'
+          ? canApproveRefunds
+          : hasAccess;
     if (!canReadCurrentTab) {
       const fallbackTab: Tab | null = canVerifyPayments
         ? 'queue'
