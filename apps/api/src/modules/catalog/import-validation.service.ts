@@ -71,7 +71,7 @@ export class ImportValidationService {
     let warningCount = 0;
     const sampleRows: Record<string, string | null>[] = [];
 
-    // Pre-load reference data for the store (read-only)
+    // Pre-load store-scoped categories and shared platform references (read-only)
     const [storeCategories, storeBrands, attrDefs] = await Promise.all([
       this.db.db
         .select({ id: categories.id, name: categories.name })
