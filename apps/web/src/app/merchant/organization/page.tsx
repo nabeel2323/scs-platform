@@ -324,7 +324,10 @@ export default function MerchantOrganizationPage() {
           return;
         }
         const fromProfile = profile.organizations?.find((o) => o.id === orgId);
-        const full = fromProfile ? (fromProfile as Organization) : await fetchOrganization(orgId);
+        const full =
+          fromProfile && typeof fromProfile.isActive === 'boolean'
+            ? (fromProfile as Organization)
+            : await fetchOrganization(orgId);
         if (requestId !== orgLoadRequestRef.current) return;
         populate(full);
         await Promise.all([
