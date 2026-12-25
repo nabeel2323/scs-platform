@@ -193,7 +193,10 @@ describe('merchant organization auxiliary read recovery', () => {
       id: 'store-1', orgId: 'org-1', displayName: 'Example Store',
       description: null, currency: 'SAR', locale: 'en', address: {},
     };
-    api.fetchOrganization.mockResolvedValue({ ...organization, isActive: false });
+    api.fetchProfile.mockResolvedValue({
+      activeOrgId: organization.id,
+      organizations: [{ ...organization, isActive: false, membershipStatus: 'ACTIVE' }],
+    });
     api.fetchMyStores.mockResolvedValue([{ id: store.id }]);
     api.fetchStore.mockResolvedValue(store);
     api.fetchWarehouses.mockResolvedValue([]);
