@@ -228,7 +228,7 @@ export default function AdminPaymentsPage() {
   if (!hasAnyPaymentAccess) {
     return (
       <AccessDenied
-        requiredPerms={['admin:payments:read', 'admin:payments:verify', 'admin:refunds:approve']}
+        requiredPerms={['admin:payments:read', 'admin:payments:verify', 'admin:refunds:read']}
         missingPerms={missingPaymentPermissions}
       />
     );
