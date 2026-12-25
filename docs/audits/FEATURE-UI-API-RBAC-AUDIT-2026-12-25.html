@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCS Platform — UI/API/RBAC Completeness Audit — 25 Dec 2026</title>
+<style>
+:root{color-scheme:light;--ink:#17212b;--muted:#526170;--line:#d7e0e8;--paper:#fff;--wash:#f3f6f9;--blue:#155eef;--red:#b42318;--amber:#92400e;--green:#067647}
+*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:#14283d;color:#fff;padding:42px max(24px,calc((100% - 1120px)/2)) 34px}header p{color:#d5e2ef;max-width:850px}
+main{max-width:1120px;margin:28px auto;padding:0 22px 56px}.panel,section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px;margin:16px 0}
+h1{font-size:clamp(27px,4vw,40px);line-height:1.15;margin:0 0 12px}h2{font-size:22px;margin:0 0 14px}h3{font-size:17px;margin:0 0 8px}
+p{margin:8px 0}a{color:var(--blue);overflow-wrap:anywhere}.meta{font-size:13px;color:#d5e2ef}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.metric{background:var(--wash);border:1px solid var(--line);border-radius:10px;padding:15px}.metric strong{display:block;font-size:22px}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#eef2f6;color:#344054}.tag.red{background:#fee4e2;color:var(--red)}.tag.amber{background:#fef0c7;color:var(--amber)}.tag.green{background:#dcfae6;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:10px 9px}th{background:#f7f9fb}
+code{background:#eef2f6;border-radius:4px;padding:1px 4px}ul{padding-left:21px}li{margin:5px 0}.callout{border-left:4px solid var(--blue);padding:10px 14px;background:#eff6ff;border-radius:6px}
+footer{color:var(--muted);font-size:13px;padding:10px 2px}
+@media print{body{background:#fff}header{padding:25px;color:#000;background:#fff;border-bottom:2px solid #333}header p,.meta{color:#333}main{margin:0;max-width:none}.panel,section{break-inside:avoid;box-shadow:none}a{color:#000;text-decoration:underline}}
+</style></head>
+<body>
+<header>
+<div class="meta">SCS PLATFORM / ENGINEERING AUDIT / 25 DECEMBER 2026</div>
+<h1>UI, API & RBAC Completeness Audit</h1>
+<p>Source-based review of the current <code>main</code> tree after promotion commit <code>8bdc014e6ba7f0f88855c904c4266794a3225b23</code>. This report separates implemented capability from gaps, operational dependencies and product decisions. It is not a claim of full authenticated staging acceptance.</p>
+</header>
+<main>
+<div class="panel">
+<h2>Executive view</h2>
+<div class="grid">
+<div class="metric"><strong>Verified</strong><span>Merchant onboarding / verification hardening and manual refund workflow have recent CI coverage.</span></div>
+<div class="metric"><strong>6</strong><span>Priority capability gaps or incomplete integrations identified for follow-up.</span></div>
+<div class="metric"><strong>0</strong><span>Production database or production deployment changes in this audit.</span></div>
+<div class="metric"><strong>Deferred</strong><span>RLS review remains postponed by explicit project direction.</span></div>
+</div>
+<p class="callout"><b>Scope boundary:</b> source and route inspection only. No authenticated browser walkthrough, live provider calls, staging merchant uploads, real payment movement, or production mutation was performed.</p>
+</div>
+
+<section>
+<h2>1. Audit basis and confidence</h2>
+<ul>
+<li>Repository: <a href="https://github.com/nabeel2323/scs-platform">nabeel2323/scs-platform</a>, branch <code>main</code>, commit <code>8bdc014e6ba7f0f88855c904c4266794a3225b23</code>.</li>
+<li>Main CI run <a href="https://github.com/nabeel2323/scs-platform/actions/runs/51804897272">#51804897272</a> completed successfully; required lint/typecheck, mobile, unit/coverage, integration, migration, web/admin, boundary, contract/codegen, build and container smoke jobs passed. k6 and staging release were skipped by workflow design.</li>
+<li>Inspected current source for merchant import, notification service/providers, catalog offer API, Web/Admin root layouts, project policy and existing audit documents.</li>
+<li>Repository tree inspection found no dedicated chat/conversation module or generalized feature-flag module/routes in the current <code>main</code> tree. This is a code-tree finding, not a claim about external systems.</li>
+<li>Older capability matrices dated September 2026 are historical snapshots; do not use their status cells as current truth without revalidation.</li>
+</ul>
+</section>
+
+<section>
+<h2>2. Findings and remediation priorities</h2>
+<table><thead><tr><th>Priority</th><th>Area</th><th>Current evidence / status</th><th>Recommended next action</th></tr></thead><tbody>
+<tr><td><span class="tag red">P1</span></td><td>Nearby offers / geospatial correctness</td><td>Geospatial filtering and a trustworthy proximity contract are not established by the current source audit. A “nearby” result must not silently behave like a global active-offer feed.</td><td>Trace the exact route and consumer contract; implement bounded geo filtering with validated coordinates and distance semantics, or explicitly return “not supported” until implemented. Add tests proving out-of-radius stores are excluded and malformed/missing coordinates are handled safely.</td></tr>
+<tr><td><span class="tag red">P1</span></td><td>Merchant-scoped catalog import</td><td><code>apps/web/src/app/merchant/import/page.tsx</code> deliberately renders an unavailable notice. <code>CatalogImportController</code> exposes <code>/admin/catalog-imports</code> and requires <code>catalog:imports:manage</code> plus ADMIN/SUPER_ADMIN. This is not a merchant import API.</td><td>Design a separate store-scoped import contract: permission, template, preview, validation, idempotency, row-level errors, audit, size limits and tenant isolation. Do not widen the platform-admin endpoint to merchant roles as a shortcut.</td></tr>
+<tr><td><span class="tag amber">P2</span></td><td>Chat / conversations</td><td>No dedicated chat/conversation module, route or app screen was found in the current main repository tree.</td><td>Decide whether conversations are in scope for the next release. If yes, define participant/tenant rules, message retention, moderation/reporting, unread state, attachments and realtime delivery before building the UI/API pair.</td></tr>
+<tr><td><span class="tag amber">P2</span></td><td>General feature flags</td><td>No generalized feature-flag module, API or management UI was found in the current main tree. A test filename containing “flag” is not evidence of a platform feature-flag service.</td><td>Decide whether runtime flags are needed. If approved, implement typed keys, environment/tenant targeting, safe defaults, audit history and admin controls; avoid ad-hoc boolean columns or client-only flags.</td></tr>
+<tr><td><span class="tag amber">P2</span></td><td>Notifications / external channels</td><td>In-app notification UI/service exists. SMTP and Resend implementations are explicitly OTP email providers; Twilio SMS and WhatsApp implementations are also OTP-oriented. Generic event-driven email/SMS/WhatsApp delivery and end-to-end provider readiness are not established by those OTP adapters alone.</td><td>Separate OTP delivery from business-event notifications. Define templates, locale, consent/preferences, retry/outbox semantics, delivery receipts and provider readiness per channel. Test provider-not-configured behavior without making live sends.</td></tr>
+<tr><td><span class="tag amber">P2</span></td><td>Arabic / RTL localization</td><td>Web and Admin root layouts currently hard-code <code>lang="en"</code> and <code>dir="ltr"</code>; no localization/locale resource structure was found in the inspected main tree.</td><td>Introduce a locale strategy and translated message catalogs, then make direction and typography layout-aware. Audit tables, forms, navigation, numbers, dates and mixed Arabic/Latin identifiers in both apps. Do not merely flip <code>dir</code> globally.</td></tr>
+<tr><td><span class="tag amber">P2</span></td><td>ClamAV staging acceptance</td><td>Upload pipeline is fail-closed in source, but linked Render environment-group values and private scanner reachability remain unverified. A missing direct-service key listing is not proof the linked group is unconfigured.</td><td>Verify the linked environment group’s private host/version and network reachability in Render. Then perform a controlled staging-only clean-file and malware-test-file acceptance; never bypass scanning or invent a host/version.</td></tr>
+<tr><td><span class="tag">P3</span></td><td>Analytics / operational reporting</td><td>Admin KPI and offer analytics pages exist, but this audit does not establish complete financial reconciliation, export coverage, or role-specific reporting acceptance.</td><td>Run a separate report-by-report contract audit: source tables, time zone, currency, tenant scope, role visibility, reconciliation and export behavior.</td></tr>
+</tbody></table>
+</section>
+
+<section>
+<h2>3. Confirmed capability notes</h2>
+<h3>Merchant registration and verification</h3>
+<ul>
+<li>The registration flow supports organization/store onboarding and recovery checkpoints; reviewed evidence history is preserved by the recent merchant remediation.</li>
+<li>REG-009 explicitly prohibits inventing a universal mandatory-document list until a jurisdiction × legal-form × business-activity matrix is approved. Submission may proceed to manual review; document presence must never auto-approve a merchant.</li>
+<li>Upload security is designed around quarantine, server-side format validation, malware scan, immutable final object copy and hash verification. Scanner failure must remain fail-closed.</li>
+<li>Admin queue/detail reads are separated from reviewer decision authority. Preserve the read-versus-review permission boundary.</li>
+</ul>
+<h3>Payments and refunds</h3>
+<ul>
+<li>Refund approval and manual completion workflow are implemented. The Admin completion action records evidence that an external refund was already completed; it does not move money or call a payment provider.</li>
+<li>No configured gateway/refund adapter or automated money movement is established. Treat payment integration as a separate product/provider project.</li>
+</ul>
+<h3>Carrier operations</h3>
+<ul><li>Uncertain shipment/label retries are guarded where provider idempotency guarantees are absent. Manual recovery requires explicit evidence; do not add live carrier calls during this audit.</li></ul>
+</section>
+
+<section>
+<h2>4. Product and compliance decisions still required</h2>
+<ul>
+<li>Approve the jurisdiction/business-type document matrix before automated onboarding document blocking.</li>
+<li>Approve quarantine retention and cleanup policy before enabling cleanup workers.</li>
+<li>Define merchant import scope and allowed file/template semantics.</li>
+<li>Decide whether chat, feature flags, Arabic/RTL and event-driven external notifications are release requirements or deferred roadmap items.</li>
+<li>Define “nearby” semantics (coordinates, radius, distance ordering, privacy and fallback behavior) before shipping proximity claims.</li>
+</ul>
+</section>
+
+<section>
+<h2>5. Explicitly out of scope / safeguards</h2>
+<ul>
+<li><b>RLS review:</b> deferred as requested; no changes made.</li>
+<li><b>Production:</b> no production database, deployment or business records changed.</li>
+<li><b>Payments:</b> no real payment/refund actions or money movement.</li>
+<li><b>Carriers:</b> no live carrier/provider calls.</li>
+<li><b>Workers:</b> no worker activation, including payment expiry or merchant cleanup workers.</li>
+<li><b>Staging:</b> no merchant uploads or verification decisions were executed as part of this source audit.</li>
+</ul>
+</section>
+
+<section>
+<h2>6. Suggested implementation sequence</h2>
+<ol>
+<li>Reconfirm nearby-offer route semantics and fix correctness before expanding its UI exposure.</li>
+<li>Implement merchant-scoped import as a separate tenant-scoped workflow with end-to-end tests.</li>
+<li>Close ClamAV configuration and controlled staging acceptance (operational dependency, not a code bypass).</li>
+<li>Build a generic event-notification outbox/provider adapter separately from OTP delivery.</li>
+<li>Deliver Arabic/RTL foundation across Web and Admin.</li>
+<li>Only after product decisions, implement chat and generalized feature flags.</li>
+<li>Run the separate analytics/reporting and authenticated browser acceptance passes.</li>
+</ol>
+</section>
+
+<section>
+<h2>7. Source references</h2>
+<ul>
+<li><a href="https://github.com/nabeel2323/scs-platform/blob/main/apps/web/src/app/merchant/import/page.tsx">Merchant import unavailable page</a></li>
+<li><a href="https://github.com/nabeel2323/scs-platform/blob/main/apps/api/src/modules/catalog-import/catalog-import.controller.ts">Admin catalog import controller and role gates</a></li>
+<li><a href="https://github.com/nabeel2323/scs-platform/blob/main/apps/api/src/modules/notifications/notifications.service.ts">Notification service/templates</a></li>
+<li><a href="https://github.com/nabeel2323/scs-platform/tree/main/apps/api/src/modules/notifications/providers">OTP delivery providers</a></li>
+<li><a href="https://github.com/nabeel2323/scs-platform/blob/main/apps/web/src/app/layout.tsx">Web root layout</a></li>
+<li><a href="https://github.com/nabeel2323/scs-platform/blob/main/apps/admin/src/app/layout.tsx">Admin root layout</a></li>
+<li><a href="https://github.com/nabeel2323/scs-platform/blob/main/docs/policies/MERCHANT-ONBOARDING-VERIFICATION-POLICY.md">Merchant onboarding / verification policy</a></li>
+<li><a href="https://github.com/nabeel2323/scs-platform/actions/runs/51804897272">Main CI run</a></li>
+</ul>
+</section>
+<footer>Prepared from repository source at the stated commit. Statuses describe inspected code, not a certification of regulatory compliance, production readiness or live external-provider delivery. Revalidate source references before implementation.</footer>
+</main></body></html>
