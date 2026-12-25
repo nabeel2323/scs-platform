@@ -705,7 +705,8 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
     it('HA-09: FINANCE holds financial approval rights but no worker/pilot control', async () => {
       const financePerms = await permsOf('FINANCE');
       expect(financePerms).toContain('admin:adjustments:approve');
-      expect(financePerms).toContain('admin:refunds:approve');
+      expect(financePerms).toContain('admin:refunds:read');
+      expect(financePerms).not.toContain('admin:refunds:approve');
       expect(financePerms).not.toContain('admin:returns:read');
       expect(financePerms).not.toContain('admin:returns:write');
 
