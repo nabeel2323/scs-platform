@@ -50,7 +50,7 @@ const validEvent = (worker: MerchantVerificationNotificationWorker) => ({
   organizationId: 'org-1',
   storeId: 'store-1',
   attempts: 0,
-  payload: { schemaVersion: 1, requestId: 'request-1', storeId: 'store-1' },
+  payload: { schemaVersion: 1, requestId: 'request-1', storeId: 'store-1', decision: 'APPROVED' },
   lockedBy: worker.workerId,
 });
 
