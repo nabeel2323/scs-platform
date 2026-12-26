@@ -76,7 +76,7 @@ Source-level review was extended across Orders, Returns, Payments, Disputes, Com
 The verified-merchant-notification-outbox branch adds a deliberately narrow first vertical slice:
 
 - MerchantVerificationNotificationWorker claims only the exact event types merchant.verification.approved.v1, merchant.verification.rejected.v1, and merchant.verification.revision.v1. It never claims shipping.carrier.* or any other outbox family.
-- The worker is disabled unless GENERIC_NOTIFICATION_OUTBOX_ENABLED=true; no environment value is changed and no worker is activated by this source change.
+- The worker requires both MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED=true and MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT=IN_APP_V1; no environment value is changed and no worker is activated by this source change.
 - Merchant verification decision events now carry schemaVersion: 1 plus explicit organization_id and store_id columns. The worker cross-checks those values against the authoritative verification request and its terminal decision before resolving a recipient.
 - Recipient resolution is restricted to the original submitter, and only while that user and their organization membership remain ACTIVE. Unknown versions, mismatched tenant/request data and decision mismatches are dead-lettered through the non-retryable path.
 - Only durable IN_APP rows are created. A nullable source_event_id plus unique (user_id, source_event_id, channel) index provides retry idempotency. Realtime is emitted only after the database transaction commits; REST history remains authoritative.
