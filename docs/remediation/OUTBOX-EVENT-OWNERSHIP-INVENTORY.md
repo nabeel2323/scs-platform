@@ -22,7 +22,9 @@ The scan covers the API module producers inspected for the outbox remediation. D
 | `payment.*` | `PaymentsService` | No generic outbox consumer found | Pending. Observed examples include `payment.proof_submitted`, `payment.confirmed`, `payment.rejected`, `payment.refund_requested`, `payment.refund_succeeded`, `payment.settlement_calculated`, `payment.cancelled` and `payment.expired`. Payment state/provider workflows are separate from outbox notification delivery. |
 | `review.created`, `dispute.*` | `ReviewsService` / `DisputesService` | No generic outbox consumer found | Pending. Observed dispute events include opened, resolved and status-history transitions for evidence/response submission; only opened/resolved currently publish through OutboxDispatcher in the inspected service. |
 | `inventory.low_stock`, `inventory.transferred` | `InventoryService` | No generic outbox consumer found | Pending. |
-| `merchant.store.created`, `merchant.verification.*` | `MerchantService` | No generic outbox consumer found | Pending. Verification events include a direct transactional insert into `outbox_events`. |
+| `merchant.store.created` | `MerchantService` | No generic outbox consumer found | Pending. |
+| `merchant.verification.approved`, `.rejected`, `.revision` | `MerchantService` | `MerchantVerificationNotificationWorker` (exact allowlist; disabled by default) | First durable in-app notification slice. Resolves the original submitter only when the user and organization membership are still ACTIVE; validates event version, request/store/org ownership and decision status. No external provider delivery. |
+| Other `merchant.verification.*` event types | `MerchantService` | No generic outbox consumer found | Pending; unsupported event names are not claimed by the notification worker. |
 | `store_member.*` | `StoreMembershipService` | No generic outbox consumer found | Pending. Observed examples include `store_member.added`, `.removed`, `.role_changed`, `.activated` and `.deactivated`. |
 | `catalog.product.published` | `CatalogService` | No generic outbox consumer found | Pending. |
 
@@ -68,3 +70,16 @@ Source-level review was extended across Orders, Returns, Payments, Disputes, Com
 **Validation:** PR #192 code head db5719fe3beb0e75c7219cd595e2a03e5876b6cf passed all 10 mandatory CI jobs in run #1915. k6 and staging release were skipped by workflow policy. No staging or production database was queried or modified.
 
 **Operating invariant:** OutboxDispatcher remains write-only and events remain PENDING until a real, explicitly owned delivery adapter is approved and registered. Do not re-enable generic polling as part of this remediation.
+
+## 26 December 2026 — first tenant-scoped notification consumer
+
+The verified-merchant-notification-outbox branch adds a deliberately narrow first vertical slice:
+
+- MerchantVerificationNotificationWorker claims only the exact event types merchant.verification.approved, merchant.verification.rejected, and merchant.verification.revision. It never claims shipping.carrier.* or any other outbox family.
+- The worker is disabled unless GENERIC_NOTIFICATION_OUTBOX_ENABLED=true; no environment value is changed and no worker is activated by this source change.
+- Merchant verification decision events now carry schemaVersion: 1 plus explicit organization_id and store_id columns. The worker cross-checks those values against the authoritative verification request and its terminal decision before resolving a recipient.
+- Recipient resolution is restricted to the original submitter, and only while that user and their organization membership remain ACTIVE. Unknown versions, mismatched tenant/request data and decision mismatches are dead-lettered through the non-retryable path.
+- Only durable IN_APP rows are created. A nullable source_event_id plus unique (user_id, source_event_id, channel) index provides retry idempotency. Realtime is emitted only after the database transaction commits; REST history remains authoritative.
+- No SMS, PUSH, WhatsApp, email, carrier, payment, refund, or other external provider call is made. No RLS policy, production configuration, or staging setting is changed.
+
+This is not completion of generic business-event delivery. Order, payment, return, dispute, inventory, catalog, store-membership and all other event families remain outside this worker until their recipient, tenant, payload and ownership contracts are separately implemented and tested. PostgreSQL concurrency/recovery acceptance and a separately authorized staging rollout remain required before enabling the worker.
