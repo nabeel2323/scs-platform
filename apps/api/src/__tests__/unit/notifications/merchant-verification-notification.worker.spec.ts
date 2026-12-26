@@ -87,16 +87,20 @@ describe('MerchantVerificationNotificationWorker', () => {
   });
 
   it('does not start polling unless the explicit worker gate is enabled', () => {
-    const previous = process.env['GENERIC_NOTIFICATION_OUTBOX_ENABLED'];
-    delete process.env['GENERIC_NOTIFICATION_OUTBOX_ENABLED'];
+    const previousEnabled = process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED'];
+    const previousRollout = process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT'];
+    delete process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED'];
+    delete process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT'];
     const timer = vi.spyOn(globalThis, 'setInterval');
     try {
       const { worker } = makeWorker();
       worker.onModuleInit();
       expect(timer).not.toHaveBeenCalled();
     } finally {
-      if (previous === undefined) delete process.env['GENERIC_NOTIFICATION_OUTBOX_ENABLED'];
-      else process.env['GENERIC_NOTIFICATION_OUTBOX_ENABLED'] = previous;
+      if (previousEnabled === undefined) delete process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED'];
+      else process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED'] = previousEnabled;
+      if (previousRollout === undefined) delete process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT'];
+      else process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT'] = previousRollout;
     }
   });
 });
