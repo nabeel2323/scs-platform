@@ -40,9 +40,12 @@ export class MerchantVerificationNotificationWorker implements OnModuleInit, OnM
   }
 
   onModuleInit(): void {
-    if (process.env['GENERIC_NOTIFICATION_OUTBOX_ENABLED'] !== 'true') {
+    if (
+      process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED'] !== 'true' ||
+      process.env['MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT'] !== 'IN_APP_V1'
+    ) {
       this.logger.warn(
-        'Merchant verification notification worker is disabled; set GENERIC_NOTIFICATION_OUTBOX_ENABLED=true only after approved rollout.',
+        'Merchant verification notification worker is disabled; set both MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED=true and MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT=IN_APP_V1 only after approved rollout.',
       );
       return;
     }
@@ -149,7 +152,8 @@ export class MerchantVerificationNotificationWorker implements OnModuleInit, OnM
           !payload ||
           payload['schemaVersion'] !== 1 ||
           payload['requestId'] !== event.aggregateId ||
-          payload['storeId'] !== event.storeId
+          payload['storeId'] !== event.storeId ||
+          payload['decision'] !== contract.decision
         ) {
           throw new NonRetryableNotificationEventError('Verification event payload contract mismatch');
         }
