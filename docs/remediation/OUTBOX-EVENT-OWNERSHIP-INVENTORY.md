@@ -23,7 +23,7 @@ The scan covers the API module producers inspected for the outbox remediation. D
 | `review.created`, `dispute.*` | `ReviewsService` / `DisputesService` | No generic outbox consumer found | Pending. Observed dispute events include opened, resolved and status-history transitions for evidence/response submission; only opened/resolved currently publish through OutboxDispatcher in the inspected service. |
 | `inventory.low_stock`, `inventory.transferred` | `InventoryService` | No generic outbox consumer found | Pending. |
 | `merchant.store.created` | `MerchantService` | No generic outbox consumer found | Pending. |
-| `merchant.verification.approved`, `.rejected`, `.revision` | `MerchantService` | `MerchantVerificationNotificationWorker` (exact allowlist; disabled by default) | First durable in-app notification slice. Resolves the original submitter only when the user and organization membership are still ACTIVE; validates event version, request/store/org ownership and decision status. No external provider delivery. |
+| `merchant.verification.approved.v1`, `.rejected.v1`, `.revision.v1` | `MerchantService` | `MerchantVerificationNotificationWorker` (exact allowlist; disabled by default) | First durable in-app notification slice. Resolves the original submitter only when the user and organization membership are still ACTIVE; validates event version, request/store/org ownership and decision status. No external provider delivery. |
 | Other `merchant.verification.*` event types | `MerchantService` | No generic outbox consumer found | Pending; unsupported event names are not claimed by the notification worker. |
 | `store_member.*` | `StoreMembershipService` | No generic outbox consumer found | Pending. Observed examples include `store_member.added`, `.removed`, `.role_changed`, `.activated` and `.deactivated`. |
 | `catalog.product.published` | `CatalogService` | No generic outbox consumer found | Pending. |
@@ -75,7 +75,7 @@ Source-level review was extended across Orders, Returns, Payments, Disputes, Com
 
 The verified-merchant-notification-outbox branch adds a deliberately narrow first vertical slice:
 
-- MerchantVerificationNotificationWorker claims only the exact event types merchant.verification.approved, merchant.verification.rejected, and merchant.verification.revision. It never claims shipping.carrier.* or any other outbox family.
+- MerchantVerificationNotificationWorker claims only the exact event types merchant.verification.approved.v1, merchant.verification.rejected.v1, and merchant.verification.revision.v1. It never claims shipping.carrier.* or any other outbox family.
 - The worker is disabled unless GENERIC_NOTIFICATION_OUTBOX_ENABLED=true; no environment value is changed and no worker is activated by this source change.
 - Merchant verification decision events now carry schemaVersion: 1 plus explicit organization_id and store_id columns. The worker cross-checks those values against the authoritative verification request and its terminal decision before resolving a recipient.
 - Recipient resolution is restricted to the original submitter, and only while that user and their organization membership remain ACTIVE. Unknown versions, mismatched tenant/request data and decision mismatches are dead-lettered through the non-retryable path.
