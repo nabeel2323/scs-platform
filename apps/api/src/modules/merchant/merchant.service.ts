@@ -1134,6 +1134,7 @@ export class MerchantService {
         eventType: `merchant.verification.${decision.toLowerCase()}`,
         aggregateId: requestId,
         payload: {
+          schemaVersion: 1,
           requestId,
           storeId: request.storeId,
           decision,
@@ -1141,6 +1142,8 @@ export class MerchantService {
           autoActivatedProductCount,
         },
         metadata: { userId: reviewerId },
+        organizationId: request.orgId,
+        storeId: request.storeId,
         status: 'PENDING',
       });
       return { ...updated!, autoActivatedProductCount };
