@@ -66,3 +66,44 @@ describe('NotificationsService — IN_APP channel filter on bell-facing queries'
     expect(dump).toMatch(/IN_APP/);
   });
 });
+
+
+describe('NotificationsService — outbox idempotency', () => {
+  it('inserts an IN_APP row keyed by user, source event and channel', async () => {
+    const returning = vi.fn().mockResolvedValue([{ id: 'notification-1' }]);
+    const onConflictDoNothing = vi.fn().mockReturnValue({ returning });
+    const values = vi.fn().mockReturnValue({ onConflictDoNothing });
+    const insert = vi.fn().mockReturnValue({ values });
+    const svc = new NotificationsService({ db: { insert } } as any);
+
+    const result = await svc.sendInAppFromOutbox(
+      'user-1',
+      'verification.approved',
+      { requestId: 'request-1' },
+      'event-1',
+    );
+
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'user-1',
+      channel: 'IN_APP',
+      sourceEventId: 'event-1',
+      status: 'SENT',
+    }));
+    expect(onConflictDoNothing).toHaveBeenCalled();
+    expect(result).toMatchObject({ created: true, id: 'notification-1' });
+  });
+
+  it('does not emit realtime inside persistence; callers emit only after commit', async () => {
+    const returning = vi.fn().mockResolvedValue([{ id: 'notification-1' }]);
+    const insert = vi.fn().mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        onConflictDoNothing: vi.fn().mockReturnValue({ returning }),
+      }),
+    });
+    const realtime = { emitNotification: vi.fn() };
+    const svc = new NotificationsService({ db: { insert } } as any, realtime as any);
+
+    await svc.sendInAppFromOutbox('user-1', 'verification.approved', {}, 'event-1');
+    expect(realtime.emitNotification).not.toHaveBeenCalled();
+  });
+});
