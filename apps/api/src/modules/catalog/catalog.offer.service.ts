@@ -93,8 +93,13 @@ export class CatalogOfferService {
   }
 
   /** Legacy canonical products remain ACTIVE; merchant products must be approved or published. */
-  private assertOfferableProductStatus(status: string | null | undefined): void {
-    if (status !== 'ACTIVE' && status !== 'APPROVED' && status !== 'PUBLISHED') {
+  private assertOfferableProductStatus(
+    status: string | null | undefined,
+    storeId: string | null | undefined,
+  ): void {
+    const eligibleCanonicalProduct = storeId === null && status === 'ACTIVE';
+    const eligibleMerchantProduct = status === 'APPROVED' || status === 'PUBLISHED';
+    if (!eligibleCanonicalProduct && !eligibleMerchantProduct) {
       throw new ConflictException(
         `Product must be approved or published before an offer can be proposed or activated (current status: ${status ?? 'UNKNOWN'}).`,
       );
@@ -104,10 +109,10 @@ export class CatalogOfferService {
   private async assertOfferableProduct(productId: string): Promise<void> {
     const product = await this.db.db.query.products.findFirst({
       where: and(eq(products.id, productId), isNull(products.deletedAt)),
-      columns: { status: true },
+      columns: { status: true, storeId: true },
     });
     if (!product) throw new NotFoundException('Product not found');
-    this.assertOfferableProductStatus(product.status);
+    this.assertOfferableProductStatus(product.status, product.storeId);
   }
 
   /** Add product publication validation to the same SQL mutation/read statement. */
@@ -116,7 +121,13 @@ export class CatalogOfferService {
       SELECT 1
       FROM ${products} offerable_product
       WHERE offerable_product.id = ${merchantOffers.productId}
-        AND offerable_product.status IN ('ACTIVE', 'APPROVED', 'PUBLISHED')
+        AND (
+          (offerable_product.store_id IS NULL AND offerable_product.status = 'ACTIVE')
+          OR (
+            offerable_product.store_id IS NOT NULL
+            AND offerable_product.status IN ('APPROVED', 'PUBLISHED')
+          )
+        )
         AND offerable_product.deleted_at IS NULL
     )`;
   }
@@ -230,7 +241,7 @@ export class CatalogOfferService {
       ),
     });
     if (!product) throw new NotFoundException('Product not found');
-    if (status === 'PROPOSED') this.assertOfferableProductStatus(product.status);
+    if (status === 'PROPOSED') this.assertOfferableProductStatus(product.status, product.storeId);
 
     if (input.variantId) {
       const variant = await this.db.db.query.productVariants.findFirst({

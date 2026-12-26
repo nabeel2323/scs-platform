@@ -385,6 +385,24 @@ describe('CatalogOfferService — product publication gate (WEB-GOV-001 follow-u
     expect(updated).toHaveLength(0);
   });
 
+  it('does not allow a merchant-owned ACTIVE product to be proposed as published', async () => {
+    const { svc, inserted } = makeHarness({
+      products: { findFirst: { id: 'p1', storeId: 's1', status: 'ACTIVE' } },
+    });
+    await expect(
+      svc.createOffer({ storeId: 's1', productId: 'p1', status: 'PROPOSED' }, caller),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(inserted).toHaveLength(0);
+  });
+
+  it('keeps legacy ACTIVE canonical products eligible for direct proposals', async () => {
+    const { svc, inserted } = makeHarness({
+      products: { findFirst: { id: 'p1', storeId: null, status: 'ACTIVE' } },
+      merchantOffers: { findFirst: [null, { id: 'o1', productId: 'p1', status: 'PROPOSED' }] },
+    });
+    await svc.createOffer({ storeId: 's1', productId: 'p1', status: 'PROPOSED' }, caller);
+    expect(inserted[0]).toMatchObject({ status: 'PROPOSED', productId: 'p1' });
+  });
   it('keeps a published product eligible for a direct offer proposal', async () => {
     const { svc, inserted } = makeHarness({
       products: { findFirst: { id: 'p1', status: 'PUBLISHED' } },
