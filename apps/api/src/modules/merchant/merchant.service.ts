@@ -1131,7 +1131,7 @@ export class MerchantService {
       // The global outbox publisher is not transaction-aware; use this transaction.
       await tx.insert(outboxEvents).values({
         id: crypto.randomUUID(),
-        eventType: `merchant.verification.${decision.toLowerCase()}`,
+        eventType: `merchant.verification.${decision.toLowerCase()}.v1`,
         aggregateId: requestId,
         payload: {
           schemaVersion: 1,
