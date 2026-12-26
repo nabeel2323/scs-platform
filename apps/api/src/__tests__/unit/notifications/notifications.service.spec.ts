@@ -70,9 +70,13 @@ describe('NotificationsService — IN_APP channel filter on bell-facing queries'
 
 describe('NotificationsService — outbox idempotency', () => {
   it('inserts an IN_APP row keyed by user, source event and channel', async () => {
-    const returning = vi.fn().mockResolvedValue([{ id: 'notification-1' }]);
+    let insertedValues: Record<string, unknown> | undefined;
+    const returning = vi.fn().mockImplementation(async () => [{ id: insertedValues?.id }]);
     const onConflictDoNothing = vi.fn().mockReturnValue({ returning });
-    const values = vi.fn().mockReturnValue({ onConflictDoNothing });
+    const values = vi.fn().mockImplementation((value) => {
+      insertedValues = value;
+      return { onConflictDoNothing };
+    });
     const insert = vi.fn().mockReturnValue({ values });
     const svc = new NotificationsService({ db: { insert } } as any);
 
@@ -90,7 +94,9 @@ describe('NotificationsService — outbox idempotency', () => {
       status: 'SENT',
     }));
     expect(onConflictDoNothing).toHaveBeenCalled();
-    expect(result).toMatchObject({ created: true, id: 'notification-1' });
+    expect(result).toMatchObject({ created: true, id: insertedValues?.id });
+    expect(typeof insertedValues?.id).toBe('string');
+    expect(insertedValues?.id).toMatch(/^[0-9a-f-]{36}$/i);
   });
 
   it('does not emit realtime inside persistence; callers emit only after commit', async () => {
