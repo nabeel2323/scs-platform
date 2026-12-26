@@ -18,8 +18,8 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
-import { productVariants } from './catalog.schema';
+import { and, eq, isNull } from 'drizzle-orm';
+import { products, productVariants } from './catalog.schema';
 import {
   CatalogService,
   CreateCategoryInput,
@@ -71,6 +71,20 @@ export class CatalogController {
     private readonly audit: AuditService,
     private readonly governance: ProductGovernanceService,
   ) {}
+
+  /** Resolve governance scope from the persisted product, never from client-supplied storeId. */
+  private async resolveMerchantGovernanceScope(productId: string, user: JwtPayload): Promise<{ storeId: string }> {
+    const product = await this.db.db.query.products.findFirst({
+      where: and(eq(products.id, productId), isNull(products.deletedAt)),
+      columns: { storeId: true },
+    });
+    if (!product?.storeId) throw new NotFoundException('Product not found');
+
+    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
+    await assertStoreInOrg(this.db, caller, product.storeId);
+    await assertStoreMember(this.db, caller, product.storeId);
+    return { storeId: product.storeId };
+  }
 
   private async assertCategoryReadable(user: JwtPayload, categoryId: string): Promise<void> {
     const category = await this.catalogService.getCategory(categoryId);
@@ -388,14 +402,12 @@ export class CatalogController {
   async submitProduct(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { storeId: string; updatedAt?: string },
+    @Body() body: { updatedAt?: string } = {},
   ) {
-    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
-    await assertStoreInOrg(this.db, caller, body.storeId);
-    await assertStoreMember(this.db, caller, body.storeId);
+    const { storeId } = await this.resolveMerchantGovernanceScope(id, user);
     return this.governance.submitProduct({
       productId: id,
-      storeId: body.storeId,
+      storeId,
       actorUserId: user.sub,
       actorRole: user.role || 'MERCHANT',
       clientUpdatedAt: body.updatedAt,
@@ -413,14 +425,12 @@ export class CatalogController {
   async withdrawProduct(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { storeId: string; updatedAt?: string },
+    @Body() body: { updatedAt?: string } = {},
   ) {
-    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
-    await assertStoreInOrg(this.db, caller, body.storeId);
-    await assertStoreMember(this.db, caller, body.storeId);
+    const { storeId } = await this.resolveMerchantGovernanceScope(id, user);
     return this.governance.withdrawProduct({
       productId: id,
-      storeId: body.storeId,
+      storeId,
       actorUserId: user.sub,
       actorRole: user.role || 'MERCHANT',
       clientUpdatedAt: body.updatedAt,
@@ -438,14 +448,12 @@ export class CatalogController {
   async publishProduct(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { storeId: string; updatedAt?: string },
+    @Body() body: { updatedAt?: string } = {},
   ) {
-    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
-    await assertStoreInOrg(this.db, caller, body.storeId);
-    await assertStoreMember(this.db, caller, body.storeId);
+    const { storeId } = await this.resolveMerchantGovernanceScope(id, user);
     return this.governance.publishProduct({
       productId: id,
-      storeId: body.storeId,
+      storeId,
       actorUserId: user.sub,
       actorRole: user.role || 'MERCHANT',
       clientUpdatedAt: body.updatedAt,
@@ -463,14 +471,12 @@ export class CatalogController {
   async unpublishProduct(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { storeId: string; updatedAt?: string },
+    @Body() body: { updatedAt?: string } = {},
   ) {
-    const caller = { sub: user.sub, role: user.role, activeOrg: user.activeOrg };
-    await assertStoreInOrg(this.db, caller, body.storeId);
-    await assertStoreMember(this.db, caller, body.storeId);
+    const { storeId } = await this.resolveMerchantGovernanceScope(id, user);
     return this.governance.unpublishProduct({
       productId: id,
-      storeId: body.storeId,
+      storeId,
       actorUserId: user.sub,
       actorRole: user.role || 'MERCHANT',
       clientUpdatedAt: body.updatedAt,
