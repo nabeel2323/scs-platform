@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  NotImplementedException,
+} from '@nestjs/common';
 import { DatabaseService } from '../../common/database/database.service';
 import { promotions, promotionRedemptions } from './promotions.schema';
 import { orders } from '../orders/orders.schema';
@@ -277,30 +283,19 @@ export class PromotionsService {
   }
 
   /**
-   * List nearby active offers.
-   * Note: PostGIS distance query requires PostGIS extension.
-   * Fallback: returns all active promotions, limited.
+   * The route is intentionally unavailable until proximity has a defined entity,
+   * coordinate source, radius contract and distance query. Returning a global
+   * promotion feed here would misrepresent unrelated records as "nearby".
    */
-  async listNearbyOffers(params: {
+  async listNearbyOffers(_params: {
     lat?: number;
     lng?: number;
     radiusKm?: number;
     limit?: number;
-  }) {
-    const now = new Date();
-    const results = await this.db.db.query.promotions.findMany({
-      where: eq(promotions.isActive, true),
-      orderBy: [desc(promotions.createdAt)],
-    });
-
-    // Filter by date range
-    const active = results.filter(
-      (p) => new Date(p['startsAt']) <= now && new Date(p['endsAt']) >= now,
+  }): Promise<never> {
+    throw new NotImplementedException(
+      'Nearby offers are unavailable until a location-aware contract is implemented',
     );
-
-    // TODO: When PostGIS is available, filter by distance using lat/lng/radiusKm
-    // For now, return all active promotions up to limit
-    return active.slice(0, params.limit || 20);
   }
 }
 
