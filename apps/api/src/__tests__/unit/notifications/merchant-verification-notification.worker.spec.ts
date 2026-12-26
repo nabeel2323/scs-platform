@@ -45,7 +45,7 @@ function makeWorker(overrides: Record<string, unknown> = {}) {
 
 const validEvent = (worker: MerchantVerificationNotificationWorker) => ({
   id: 'event-1',
-  eventType: 'merchant.verification.approved',
+  eventType: 'merchant.verification.approved.v1',
   aggregateId: 'request-1',
   organizationId: 'org-1',
   storeId: 'store-1',
