@@ -27,6 +27,7 @@ import * as schema from '../../drizzle/schema';
 import { DatabaseService } from '../../common/database/database.service';
 import { OutboxDispatcher } from '../../common/outbox/outbox-dispatcher.service';
 import { ShippingCarrierWorker } from '../../modules/shipping/shipping-carrier.worker';
+import { MerchantVerificationNotificationWorker } from '../../modules/notifications/merchant-verification-notification.worker';
 import { seedPlatformRbac } from '../../../infra/drizzle/seed-pg';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -846,4 +847,120 @@ describe('M7.2.3-C — Carrier Operations PostgreSQL', () => {
     `);
     expect(indexes.rows.length).toBe(6);
   });
+  // ── C-12: Merchant verification notification claim/recovery ─────────────
+
+  it('C-12: 100 notification workers claim each supported v1 event once and leave legacy events untouched', async () => {
+    const eventIds: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const id = randomUUID();
+      eventIds.push(id);
+      await pool.query(
+        `INSERT INTO outbox_events
+          (id, event_type, aggregate_id, payload, organization_id, store_id, status)
+         VALUES ($1, 'merchant.verification.approved.v1', $2, $3::jsonb, $4, $5, 'PENDING')`,
+        [
+          id,
+          randomUUID(),
+          JSON.stringify({ schemaVersion: 1, requestId: randomUUID(), storeId: storeA, decision: 'APPROVED' }),
+          orgA,
+          storeA,
+        ],
+      );
+    }
+
+    const legacyId = randomUUID();
+    const unrelatedId = randomUUID();
+    await pool.query(
+      `INSERT INTO outbox_events (id, event_type, aggregate_id, payload, status)
+       VALUES
+         ($1, 'merchant.verification.approved', $3, '{}', 'PENDING'),
+         ($2, 'order.submitted', $4, '{}', 'PENDING')`,
+      [legacyId, unrelatedId, randomUUID(), randomUUID()],
+    );
+
+    const claims = await Promise.all(
+      Array.from({ length: 100 }, (_, index) => {
+        const worker = Object.create(MerchantVerificationNotificationWorker.prototype) as any;
+        worker.db = database;
+        worker.workerId = `merchant-notify-integration-${index}`;
+        worker.logger = { error: vi.fn(), warn: vi.fn(), log: vi.fn() };
+        return worker.claimEvents();
+      }),
+    );
+    const claimed = claims.flat();
+    const claimedIds = new Set(claimed.map((event: any) => event.id));
+
+    expect(claimed.length).toBe(10);
+    expect(claimedIds.size).toBe(10);
+    expect([...claimedIds].sort()).toEqual([...eventIds].sort());
+
+    const rows = await pool.query(
+      `SELECT id, status, locked_by FROM outbox_events WHERE id = ANY($1::uuid[])`,
+      [eventIds],
+    );
+    expect(rows.rows).toHaveLength(10);
+    expect(rows.rows.every((row: any) => row.status === 'PROCESSING')).toBe(true);
+    expect(rows.rows.every((row: any) => row.locked_by.startsWith('merchant-notify-integration-'))).toBe(true);
+
+    const untouched = await pool.query(
+      `SELECT id, status FROM outbox_events WHERE id = ANY($1::uuid[])`,
+      [[legacyId, unrelatedId]],
+    );
+    expect(untouched.rows.every((row: any) => row.status === 'PENDING')).toBe(true);
+  }, 30_000);
+
+  it('C-13: stale verification-notification leases recover only the versioned worker namespace and dead-letter at the retry limit', async () => {
+    const exhaustedId = randomUUID();
+    const legacyId = randomUUID();
+    await pool.query(
+      `INSERT INTO outbox_events
+        (id, event_type, aggregate_id, payload, organization_id, store_id, status, attempts, locked_at, locked_by)
+       VALUES
+        ($1, 'merchant.verification.approved.v1', $3, '{}', $4, $5, 'PROCESSING', 7, NOW() - INTERVAL '10 minutes', 'crashed-worker'),
+        ($2, 'merchant.verification.approved', $6, '{}', $4, $5, 'PROCESSING', 1, NOW() - INTERVAL '10 minutes', 'legacy-worker')`,
+      [exhaustedId, legacyId, randomUUID(), orgA, storeA, randomUUID()],
+    );
+
+    const worker = Object.create(MerchantVerificationNotificationWorker.prototype) as any;
+    worker.db = database;
+    worker.workerId = 'merchant-notify-recovery-integration';
+    await worker.recoverStaleLeases();
+
+    const rows = await pool.query(
+      `SELECT id, status, attempts FROM outbox_events WHERE id = ANY($1::uuid[])`,
+      [[exhaustedId, legacyId]],
+    );
+    const exhausted = rows.rows.find((row: any) => row.id === exhaustedId);
+    const legacy = rows.rows.find((row: any) => row.id === legacyId);
+    expect(exhausted.status).toBe('DEAD_LETTER');
+    expect(Number(exhausted.attempts)).toBe(8);
+    expect(legacy.status).toBe('PROCESSING');
+    expect(Number(legacy.attempts)).toBe(1);
+  });
+
+  it('C-14: source-event unique index prevents duplicate in-app notification rows on retry', async () => {
+    const sourceEventId = randomUUID();
+    const firstId = randomUUID();
+    const duplicateId = randomUUID();
+    await pool.query(
+      `INSERT INTO notifications
+        (id, user_id, type, channel, template, body, source_event_id, status)
+       VALUES ($1, $2, 'TRANSACTIONAL', 'IN_APP', 'verification.approved', 'Store verified', $3, 'SENT')`,
+      [firstId, merchantA, sourceEventId],
+    );
+    await pool.query(
+      `INSERT INTO notifications
+        (id, user_id, type, channel, template, body, source_event_id, status)
+       VALUES ($1, $2, 'TRANSACTIONAL', 'IN_APP', 'verification.approved', 'Store verified', $3, 'SENT')
+       ON CONFLICT (user_id, source_event_id, channel) DO NOTHING`,
+      [duplicateId, merchantA, sourceEventId],
+    );
+    const rows = await pool.query(
+      `SELECT id FROM notifications WHERE user_id = $1 AND source_event_id = $2 AND channel = 'IN_APP'`,
+      [merchantA, sourceEventId],
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0].id).toBe(firstId);
+  });
+
 });
