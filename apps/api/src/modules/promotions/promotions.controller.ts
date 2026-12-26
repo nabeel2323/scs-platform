@@ -70,9 +70,9 @@ export class PromotionsController {
   }
 
   /**
-   * GET /v1/offers/nearby — active promotions within radius.
-   * Note: PostGIS distance query requires PostGIS extension.
-   * Fallback: returns all active promotions across stores.
+   * GET /v1/offers/nearby — currently unavailable (HTTP 501) until a
+   * location-aware entity, coordinate source and radius contract are defined.
+   * Never substitute a global promotions feed for a nearby result.
    */
   @Get('offers/nearby')
   async getNearbyOffers(

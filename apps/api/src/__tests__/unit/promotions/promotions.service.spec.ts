@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotImplementedException,
+} from '@nestjs/common';
 import { PromotionsService } from '../../../modules/promotions/promotions.service';
 
 /**
@@ -471,5 +474,41 @@ describe('PromotionsService redemption order lineage', () => {
     expect(orderFindFirst).not.toHaveBeenCalled();
     expect(insertValues).not.toHaveBeenCalled();
     expect(updateWhere).not.toHaveBeenCalled();
+  });
+});
+
+describe('PromotionsService nearby-offers contract', () => {
+  it(
+    'fails closed instead of returning a global promotion feed when coordinates are supplied',
+    async () => {
+      const findMany = vi.fn();
+      const service = new PromotionsService({
+        db: { query: { promotions: { findMany } } },
+      } as any);
+
+      await expect(
+        service.listNearbyOffers({
+          lat: 33.5138,
+          lng: 36.2765,
+          radiusKm: 10,
+          limit: 20,
+        }),
+      ).rejects.toBeInstanceOf(NotImplementedException);
+
+      expect(findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('also fails closed when location parameters are missing', async () => {
+    const findMany = vi.fn();
+    const service = new PromotionsService({
+      db: { query: { promotions: { findMany } } },
+    } as any);
+
+    await expect(
+      service.listNearbyOffers({}),
+    ).rejects.toBeInstanceOf(NotImplementedException);
+
+    expect(findMany).not.toHaveBeenCalled();
   });
 });
