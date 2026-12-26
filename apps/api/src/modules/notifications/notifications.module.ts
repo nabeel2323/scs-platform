@@ -8,7 +8,13 @@ import { MerchantVerificationNotificationWorker } from './merchant-verification-
 
 @Module({
   controllers: [NotificationsController],
-  providers: [NotificationsService, OtpDeliveryService, ProviderRegistryService, TenantDatabaseContextInterceptor, MerchantVerificationNotificationWorker],
+  providers: [
+    NotificationsService,
+    OtpDeliveryService,
+    ProviderRegistryService,
+    TenantDatabaseContextInterceptor,
+    MerchantVerificationNotificationWorker,
+  ],
   exports: [NotificationsService, OtpDeliveryService, ProviderRegistryService],
 })
 export class NotificationsModule {}
