@@ -8,9 +8,9 @@ import { verificationRequests } from '../merchant/merchant.schema';
 import { NotificationsService } from './notifications.service';
 
 const EVENT_CONTRACTS: Record<string, { decision: string; template: string }> = {
-  'merchant.verification.approved': { decision: 'APPROVED', template: 'verification.approved' },
-  'merchant.verification.rejected': { decision: 'REJECTED', template: 'verification.rejected' },
-  'merchant.verification.revision': { decision: 'REVISION', template: 'verification.revision' },
+  'merchant.verification.approved.v1': { decision: 'APPROVED', template: 'verification.approved' },
+  'merchant.verification.rejected.v1': { decision: 'REJECTED', template: 'verification.rejected' },
+  'merchant.verification.revision.v1': { decision: 'REVISION', template: 'verification.revision' },
 };
 const EVENT_TYPES = Object.keys(EVENT_CONTRACTS);
 const POLL_INTERVAL_MS = 5_000;
@@ -103,9 +103,9 @@ export class MerchantVerificationNotificationWorker implements OnModuleInit, OnM
           FROM outbox_events
           WHERE status = 'PENDING'
             AND event_type IN (
-              'merchant.verification.approved',
-              'merchant.verification.rejected',
-              'merchant.verification.revision'
+              'merchant.verification.approved.v1',
+              'merchant.verification.rejected.v1',
+              'merchant.verification.revision.v1'
             )
             AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())
           ORDER BY created_at
