@@ -77,7 +77,7 @@ export class MerchantVerificationNotificationWorker implements OnModuleInit, OnM
     await this.withWorkerContext(() => this.db.db
       .update(outboxEvents)
       .set({
-        status: 'PENDING',
+        status: sql`CASE WHEN ${outboxEvents.attempts} + 1 >= ${MAX_ATTEMPTS} THEN 'DEAD_LETTER' ELSE 'PENDING' END`,
         attempts: sql`${outboxEvents.attempts} + 1`,
         lastError: 'Merchant notification lease expired',
         nextAttemptAt: new Date(),
@@ -238,7 +238,9 @@ export class MerchantVerificationNotificationWorker implements OnModuleInit, OnM
     const terminal = error instanceof NonRetryableNotificationEventError || attempts >= MAX_ATTEMPTS;
     const status = terminal ? 'DEAD_LETTER' : 'PENDING';
     const delayMs = Math.min(15 * 60_000, 1_000 * (2 ** Math.min(attempts, 10)));
-    const safeMessage = String(error?.message || 'Notification event processing failed').slice(0, 500);
+    const safeMessage = error instanceof NonRetryableNotificationEventError
+      ? error.message.slice(0, 300)
+      : 'Notification event processing failed';
 
     await this.withWorkerContext(() => this.db.db
       .update(outboxEvents)
