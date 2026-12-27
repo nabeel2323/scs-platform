@@ -86,6 +86,7 @@ describe('admin KPI dashboard recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry KPIs' }));
 
     expect(await screen.findByText('Total Revenue:SAR 123.45')).toBeTruthy();
+    expect(screen.getByText(/All-time wholesaler organization funnel/)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
