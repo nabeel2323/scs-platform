@@ -40,6 +40,7 @@ import { randomUUID } from 'node:crypto';
 import { OrdersService } from '../orders/orders.service';
 import { MerchantService } from '../merchant/merchant.service';
 import { resolveCarrierShipmentTenantContext } from './carrier-shipment-tenant-context';
+import { isWorkerEnabled } from '../../common/workers/worker-runtime';
 
 // ── Status Progression ──────────────────────────────────────────────────────
 
@@ -187,6 +188,13 @@ export class CarrierTrackingPoller implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
+    if (!isWorkerEnabled(process.env['CARRIER_TRACKING_POLLER_ENABLED'])) {
+      this.logger.warn(
+        'CarrierTrackingPoller is disabled; set CARRIER_TRACKING_POLLER_ENABLED=true only after an approved rollout.',
+      );
+      return;
+    }
+
     // Start after a delay to let the app bootstrap
     setTimeout(() => this.startPolling(), 15_000);
     this.logger.log('CarrierTrackingPoller registered.');

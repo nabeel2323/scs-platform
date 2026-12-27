@@ -28,6 +28,7 @@ import { CarrierObservabilityService } from './carrier-observability';
 import { CarrierEmailResolver } from './carrier-email-resolver';
 import { CarrierRetryPolicy } from './carrier-retry-policy';
 import { CarrierCircuitBreaker } from './carrier-circuit-breaker';
+import { isWorkerEnabled } from '../../common/workers/worker-runtime';
 
 /**
  * ShippingCarrierWorker — dedicated worker for shipping.carrier.* outbox events.
@@ -92,6 +93,13 @@ export class ShippingCarrierWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
+    if (!isWorkerEnabled(process.env['SHIPPING_CARRIER_WORKER_ENABLED'])) {
+      this.logger.warn(
+        'ShippingCarrierWorker is disabled; carrier outbox events remain pending until SHIPPING_CARRIER_WORKER_ENABLED=true is explicitly approved.',
+      );
+      return;
+    }
+
     setTimeout(() => this.startPolling(), 8000);
     this.logger.log(
       `ShippingCarrierWorker ${this.workerId} registered — polling every 5s for carrier events.`,
