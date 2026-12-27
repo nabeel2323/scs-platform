@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const { fetchCatalogImports, retryCatalogImport } = vi.hoisted(() => ({
   fetchCatalogImports: vi.fn(),
-  retryCatalogImport: (...args: unknown[]) => retryCatalogImport(...args),
+  retryCatalogImport: vi.fn(),
 }));
 
 vi.mock('next/link', () => ({
@@ -16,7 +16,7 @@ vi.mock('../lib/api', () => ({
   fetchCatalogImports: (...args: unknown[]) => fetchCatalogImports(...args),
   fetchCatalogImportPreview: vi.fn(),
   executeCatalogImport: vi.fn(),
-  retryCatalogImport: vi.fn(),
+  retryCatalogImport: (...args: unknown[]) => retryCatalogImport(...args),
   fetchCatalogImportErrors: vi.fn(),
   downloadCatalogTemplate: vi.fn(),
   downloadCatalogImportReport: vi.fn(),
@@ -49,6 +49,7 @@ import CatalogImportPage from '../app/catalog-import/page';
 describe('admin catalog import history recovery', () => {
   beforeEach(() => {
     fetchCatalogImports.mockReset();
+    retryCatalogImport.mockReset();
     fetchCatalogImports.mockResolvedValue([]);
   });
   afterEach(() => {
