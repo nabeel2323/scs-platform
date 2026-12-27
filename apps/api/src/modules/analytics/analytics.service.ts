@@ -166,7 +166,7 @@ export class AnalyticsService {
 
     return this.db.db.select({
       eventType: analyticsEvents.eventType,
-      count: sql<number>`count(*)`,
+      count: sql<string>`count(*)`,
     }).from(analyticsEvents)
       .where(and(
         gte(analyticsEvents.createdAt, dateFrom),

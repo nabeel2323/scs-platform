@@ -70,4 +70,17 @@ describe('admin analytics request ordering and recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry events' }));
     expect(await screen.findByText('new-event')).toBeTruthy();
   });
+  it('sums PostgreSQL bigint string counts numerically instead of concatenating them', async () => {
+    fetchAnalyticsEvents.mockResolvedValue([
+      { eventType: 'search_performed', count: '6' },
+      { eventType: 'product_viewed', count: '2' },
+      { eventType: 'filter_used', count: '1' },
+    ]);
+
+    render(<AnalyticsPage />);
+
+    expect(await screen.findByText(/3 event types · 9 total events/)).toBeTruthy();
+    expect(screen.getByText('6')).toBeTruthy();
+  });
+
 });

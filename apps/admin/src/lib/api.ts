@@ -1682,7 +1682,8 @@ export async function fetchDisputeEvents(disputeId: string): Promise<DisputeEven
 
 export interface AnalyticsEventCount {
   eventType: string;
-  count: number;
+  // PostgreSQL count(*) is returned as a bigint string by node-postgres.
+  count: number | string;
 }
 
 export interface AnalyticsActivityEntry {

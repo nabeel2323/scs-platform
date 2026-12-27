@@ -343,46 +343,93 @@ export class AdminService {
   }
 
   private async computeActivationFunnel() {
-    // Wholesaler funnel: registered → verified → catalog ≥ 20 → first order → repeat ×3
+    // All-time wholesaler organization funnel. Each stage counts the same
+    // organization population; catalog readiness requires 20 buyer-visible
+    // products across active, verified stores, and order steps count distinct
+    // completed master orders from those stores.
     const [registered, verified, catalogReady, firstOrder, repeatThree] = await Promise.all([
-      this.db.db.select({ count: sql<number>`count(*)` }).from(organizations),
+      this.db.db
+        .select({ count: sql<string>`count(*)` })
+        .from(organizations)
+        .where(eq(organizations.type, 'WHOLESALER')),
 
       this.db.db
-        .select({ count: sql<number>`count(*)` })
-        .from(stores)
-        .where(eq(stores.verificationStatus, 'VERIFIED')),
-
-      // Stores with ≥ 20 products
-      this.db.db
-        .select({ count: sql<number>`count(distinct store_id)` })
-        .from(
-          sql`(SELECT store_id, COUNT(*) as product_count FROM products GROUP BY store_id HAVING COUNT(*) >= 20) as qualified`,
+        .select({ count: sql<string>`count(*)` })
+        .from(organizations)
+        .where(
+          and(
+            eq(organizations.type, 'WHOLESALER'),
+            eq(organizations.isActive, true),
+            eq(organizations.verificationStatus, 'VERIFIED'),
+          ),
         ),
 
-      // Users with at least 1 completed order
-      this.db.db
-        .select({ count: sql<number>`count(distinct buyer_id)` })
-        .from(orders)
-        .where(eq(orders.status, 'COMPLETED')),
+      this.db.db.select({ count: sql<string>`count(*)` }).from(sql`(
+        SELECT ${organizations.id}
+        FROM ${organizations}
+        INNER JOIN ${stores} ON ${stores.orgId} = ${organizations.id}
+        INNER JOIN ${products} ON ${products.storeId} = ${stores.id}
+        WHERE ${organizations.type} = 'WHOLESALER'
+          AND ${organizations.isActive} = TRUE
+          AND ${organizations.verificationStatus} = 'VERIFIED'
+          AND ${stores.status} = 'ACTIVE'
+          AND ${stores.verificationStatus} = 'VERIFIED'
+          AND ${products.status} IN ('ACTIVE', 'PUBLISHED')
+          AND ${products.deletedAt} IS NULL
+        GROUP BY ${organizations.id}
+        HAVING COUNT(DISTINCT ${products.id}) >= 20
+      ) AS catalog_ready`),
 
-      // Users with ≥ 3 completed orders
-      this.db.db
-        .select({
-          buyerId: orders.buyerId,
-          orderCount: sql<number>`count(*)`,
-        })
-        .from(orders)
-        .where(eq(orders.status, 'COMPLETED'))
-        .groupBy(orders.buyerId)
-        .having(({ orderCount }: any) => sql`${orderCount} >= 3`),
+      this.db.db.select({ count: sql<string>`count(*)` }).from(sql`(
+        SELECT ${organizations.id}
+        FROM ${organizations}
+        INNER JOIN ${stores} ON ${stores.orgId} = ${organizations.id}
+        INNER JOIN ${products} ON ${products.storeId} = ${stores.id}
+        INNER JOIN ${orders} ON ${orders.storeId} = ${stores.id}
+        WHERE ${organizations.type} = 'WHOLESALER'
+          AND ${organizations.isActive} = TRUE
+          AND ${organizations.verificationStatus} = 'VERIFIED'
+          AND ${stores.status} = 'ACTIVE'
+          AND ${stores.verificationStatus} = 'VERIFIED'
+          AND ${products.status} IN ('ACTIVE', 'PUBLISHED')
+          AND ${products.deletedAt} IS NULL
+          AND ${orders.status} = 'COMPLETED'
+        GROUP BY ${organizations.id}
+        HAVING COUNT(DISTINCT ${products.id}) >= 20
+          AND COUNT(DISTINCT ${orders.masterOrderId}) >= 1
+      ) AS first_order`),
+
+      this.db.db.select({ count: sql<string>`count(*)` }).from(sql`(
+        SELECT ${organizations.id}
+        FROM ${organizations}
+        INNER JOIN ${stores} ON ${stores.orgId} = ${organizations.id}
+        INNER JOIN ${products} ON ${products.storeId} = ${stores.id}
+        INNER JOIN ${orders} ON ${orders.storeId} = ${stores.id}
+        WHERE ${organizations.type} = 'WHOLESALER'
+          AND ${organizations.isActive} = TRUE
+          AND ${organizations.verificationStatus} = 'VERIFIED'
+          AND ${stores.status} = 'ACTIVE'
+          AND ${stores.verificationStatus} = 'VERIFIED'
+          AND ${products.status} IN ('ACTIVE', 'PUBLISHED')
+          AND ${products.deletedAt} IS NULL
+          AND ${orders.status} = 'COMPLETED'
+        GROUP BY ${organizations.id}
+        HAVING COUNT(DISTINCT ${products.id}) >= 20
+          AND COUNT(DISTINCT ${orders.masterOrderId}) >= 3
+      ) AS repeat_three`),
     ]);
 
+    const asCount = (value: string | number | null | undefined): number => {
+      const parsed = Number(value ?? 0);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    };
+
     return {
-      registered: registered[0]?.count || 0,
-      verified: verified[0]?.count || 0,
-      catalogReady: catalogReady[0]?.count || 0,
-      firstOrder: firstOrder[0]?.count || 0,
-      repeatThree: repeatThree.length,
+      registered: asCount(registered[0]?.count),
+      verified: asCount(verified[0]?.count),
+      catalogReady: asCount(catalogReady[0]?.count),
+      firstOrder: asCount(firstOrder[0]?.count),
+      repeatThree: asCount(repeatThree[0]?.count),
     };
   }
 
