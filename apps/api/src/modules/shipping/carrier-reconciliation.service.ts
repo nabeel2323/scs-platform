@@ -36,6 +36,7 @@ import {
 } from './shipping.types';
 import { MerchantService } from '../merchant/merchant.service';
 import { resolveCarrierShipmentTenantContext } from './carrier-shipment-tenant-context';
+import { isWorkerEnabled } from '../../common/workers/worker-runtime';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -124,6 +125,13 @@ export class CarrierReconciliationService implements OnModuleInit, OnModuleDestr
   }
 
   onModuleInit() {
+    if (!isWorkerEnabled(process.env['CARRIER_RECONCILIATION_WORKER_ENABLED'])) {
+      this.logger.warn(
+        'CarrierReconciliationService is disabled; set CARRIER_RECONCILIATION_WORKER_ENABLED=true only after an approved rollout.',
+      );
+      return;
+    }
+
     setTimeout(() => this.startCycle(), 20_000);
     setTimeout(() => this.startCancelCycle(), 25_000);
     this.logger.log('CarrierReconciliationService registered.');

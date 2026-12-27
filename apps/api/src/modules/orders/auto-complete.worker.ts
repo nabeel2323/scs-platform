@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { DatabaseService } from '../../common/database/database.service';
 import { OrdersService } from './orders.service';
+import { isWorkerEnabled } from '../../common/workers/worker-runtime';
 
 @Injectable()
 export class AutoCompleteWorker implements OnModuleInit, OnModuleDestroy {
@@ -36,6 +37,13 @@ export class AutoCompleteWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
+    if (!isWorkerEnabled(process.env['AUTO_COMPLETE_WORKER_ENABLED'])) {
+      this.logger.warn(
+        'AutoCompleteWorker is disabled; set AUTO_COMPLETE_WORKER_ENABLED=true only after an approved rollout.',
+      );
+      return;
+    }
+
     setTimeout(() => this.startPolling(), 30_000);
     this.logger.log(`AutoCompleteWorker registered — polling every ${this.intervalMs}ms.`);
   }
