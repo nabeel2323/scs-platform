@@ -53,6 +53,9 @@ function makeMockDb(
         brands: {
           findMany: async () => opts.brands ?? [],
         },
+        stores: {
+          findMany: async () => [],
+        },
       },
       select: () => ({
         from: () => ({
