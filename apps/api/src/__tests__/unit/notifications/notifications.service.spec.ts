@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { inspect } from 'node:util';
 import { NotificationsService } from '../../../modules/notifications/notifications.service';
 
@@ -64,5 +64,52 @@ describe('NotificationsService — IN_APP channel filter on bell-facing queries'
     const dump = inspect(captured.lastWhere, { depth: 30 });
     expect(dump).toMatch(/channel/);
     expect(dump).toMatch(/IN_APP/);
+  });
+});
+
+
+describe('NotificationsService — outbox idempotency', () => {
+  it('inserts an IN_APP row keyed by user, source event and channel', async () => {
+    let insertedValues: Record<string, unknown> | undefined;
+    const returning = vi.fn().mockImplementation(async () => [{ id: insertedValues?.['id'] }]);
+    const onConflictDoNothing = vi.fn().mockReturnValue({ returning });
+    const values = vi.fn().mockImplementation((value) => {
+      insertedValues = value;
+      return { onConflictDoNothing };
+    });
+    const insert = vi.fn().mockReturnValue({ values });
+    const svc = new NotificationsService({ db: { insert } } as any);
+
+    const result = await svc.sendInAppFromOutbox(
+      'user-1',
+      'verification.approved',
+      { requestId: 'request-1' },
+      'event-1',
+    );
+
+    expect(values).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'user-1',
+      channel: 'IN_APP',
+      sourceEventId: 'event-1',
+      status: 'SENT',
+    }));
+    expect(onConflictDoNothing).toHaveBeenCalled();
+    expect(result).toMatchObject({ created: true, id: insertedValues?.['id'] });
+    expect(typeof insertedValues?.['id']).toBe('string');
+    expect(insertedValues?.['id']).toMatch(/^[0-9a-f-]{36}$/i);
+  });
+
+  it('does not emit realtime inside persistence; callers emit only after commit', async () => {
+    const returning = vi.fn().mockResolvedValue([{ id: 'notification-1' }]);
+    const insert = vi.fn().mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        onConflictDoNothing: vi.fn().mockReturnValue({ returning }),
+      }),
+    });
+    const realtime = { emitNotification: vi.fn() };
+    const svc = new NotificationsService({ db: { insert } } as any, realtime as any);
+
+    await svc.sendInAppFromOutbox('user-1', 'verification.approved', {}, 'event-1');
+    expect(realtime.emitNotification).not.toHaveBeenCalled();
   });
 });

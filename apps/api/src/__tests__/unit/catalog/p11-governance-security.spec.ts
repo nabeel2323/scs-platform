@@ -367,6 +367,28 @@ describe('P11 Security — Rejection Reason Validation', () => {
   });
 });
 
+describe('P11 Product Governance — offer availability during publication changes', () => {
+  it('snapshots and suspends offer availability when a published product is unpublished', async () => {
+    const { svc, mockDb } = makeService(makeProductRow({ status: 'PUBLISHED', storeId: 'store-a' }));
+    const suspend = vi.spyOn(svc, 'snapshotAndSuspendOffersForProduct').mockResolvedValue(undefined);
+
+    await expect(svc.unpublishProduct({ productId: 'product-1', storeId: 'store-a', ...ACTOR }))
+      .resolves.toMatchObject({ status: 'APPROVED' });
+
+    expect(suspend).toHaveBeenCalledWith(mockDb._tx, 'product-1', expect.any(String));
+  });
+
+  it('restores each offer availability snapshot only when a product is republished', async () => {
+    const { svc, mockDb } = makeService(makeProductRow({ status: 'APPROVED', storeId: 'store-a' }));
+    const restore = vi.spyOn(svc, 'restoreOffersFromSnapshot').mockResolvedValue(undefined);
+
+    await expect(svc.publishProduct({ productId: 'product-1', storeId: 'store-a', ...ACTOR }))
+      .resolves.toMatchObject({ status: 'PUBLISHED' });
+
+    expect(restore).toHaveBeenCalledWith(mockDb._tx, 'product-1');
+  });
+});
+
 // ── 4. Invalid Timestamp Validation ─────────────────────────────
 
 describe('P11 Security — Timestamp Validation', () => {

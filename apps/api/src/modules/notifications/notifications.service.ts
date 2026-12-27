@@ -123,6 +123,14 @@ export class NotificationsService implements OnModuleInit {
         body: `Your verification was not approved. Reason: ${data['reason'] || 'Please review your submission.'}`,
       }),
     },
+    'verification.revision': {
+      type: 'TRANSACTIONAL',
+      channels: ['IN_APP'],
+      render: () => ({
+        title: 'Verification Corrections Requested',
+        body: 'Please review the requested corrections in your merchant dashboard and resubmit your verification.',
+      }),
+    },
     'org_update.approved': {
       type: 'TRANSACTIONAL',
       channels: ['IN_APP'],
@@ -323,6 +331,61 @@ export class NotificationsService implements OnModuleInit {
       'whatsapp-unconfigured',
       'WHATSAPP_PROVIDER_NOT_CONFIGURED',
     );
+  }
+
+  /**
+   * Persist one in-app notification from an allowlisted transactional outbox event.
+   * The unique (user, source event, channel) key makes retries idempotent.
+   * Realtime emission is deliberately separate so callers can emit only after
+   * the transaction that also acknowledges the outbox event has committed.
+   */
+  async sendInAppFromOutbox(
+    userId: string,
+    templateName: string,
+    data: Record<string, unknown>,
+    sourceEventId: string,
+  ) {
+    const template = NotificationsService.TEMPLATES[templateName];
+    if (!template || template.type !== 'TRANSACTIONAL') {
+      throw new Error(`Unsupported transactional notification template: ${templateName}`);
+    }
+    const rendered = template.render(data);
+    const id = crypto.randomUUID();
+    const inserted = await this.db.db
+      .insert(notifications)
+      .values({
+        id,
+        userId,
+        type: template.type,
+        channel: 'IN_APP',
+        template: templateName,
+        title: rendered.title || null,
+        body: rendered.body,
+        data,
+        sourceEventId,
+        status: 'SENT',
+        sentAt: new Date(),
+      })
+      .onConflictDoNothing({
+        target: [notifications.userId, notifications.sourceEventId, notifications.channel],
+      })
+      .returning({ id: notifications.id });
+
+    return inserted.length === 1
+      ? { created: true, id, type: template.type, title: rendered.title || '', body: rendered.body }
+      : { created: false, id: null, type: template.type, title: rendered.title || '', body: rendered.body };
+  }
+
+  /** Best-effort realtime hint; the durable notification is already committed. */
+  emitNotificationFromOutbox(
+    userId: string,
+    notification: { id: string; type: string; title: string; body: string },
+  ) {
+    try {
+      this.realtime?.emitNotification(userId, notification);
+    } catch {
+      // REST notification history remains authoritative if realtime is unavailable.
+    }
   }
 
   // ── Preferences ──────────────────────────────────────────────

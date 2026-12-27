@@ -55,6 +55,32 @@ describe('Shipping and carrier tenant context', () => {
     expect(methodFindMany).not.toHaveBeenCalled();
   });
 
+  it('denies shipping configuration reads for a same-organization non-member store', async () => {
+    const storeFindFirst = vi.fn().mockResolvedValue({ orgId: 'org-a' });
+    const orgMembershipFindFirst = vi.fn().mockResolvedValue({ id: 'org-membership-a' });
+    const organizationFindFirst = vi.fn().mockResolvedValue({ id: 'org-a', isActive: true });
+    const storeMembershipFindFirst = vi.fn().mockResolvedValue(null);
+    const methodFindMany = vi.fn();
+    const service = Object.create(ShippingService.prototype) as any;
+    service.db = {
+      db: {
+        query: {
+          stores: { findFirst: storeFindFirst },
+          organizationMembers: { findFirst: orgMembershipFindFirst },
+          organizations: { findFirst: organizationFindFirst },
+          storeMembers: { findFirst: storeMembershipFindFirst },
+          shippingMethods: { findMany: methodFindMany },
+        },
+      },
+    };
+
+    await expect(service.listShippingMethods('sibling-store', caller)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(storeMembershipFindFirst).toHaveBeenCalledOnce();
+    expect(methodFindMany).not.toHaveBeenCalled();
+  });
+
   it('denies carrier credential listing when organization membership is inactive', async () => {
     const organizationFindFirst = vi.fn().mockResolvedValue(null);
     const credentialFindMany = vi.fn();

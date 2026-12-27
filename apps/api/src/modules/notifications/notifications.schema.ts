@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, text, boolean, integer, jsonb, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, text, boolean, integer, jsonb, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { users } from '../identity/identity.schema';
 
 /**
@@ -28,8 +28,15 @@ export const notifications = pgTable('notifications', {
   failureReason: text('failure_reason'),
   retryCount: integer('retry_count').notNull().default(0),
   metadata: jsonb('metadata').notNull().default({}),
+  sourceEventId: uuid('source_event_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => ({
+  sourceEventIdempotency: uniqueIndex('notifications_user_source_event_channel_uidx').on(
+    table.userId,
+    table.sourceEventId,
+    table.channel,
+  ),
+}));
 
 export const notificationPreferences = pgTable('notification_preferences', {
   id: uuid('id').primaryKey(),

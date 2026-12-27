@@ -458,6 +458,11 @@ describe('Catalog Lifecycle E2E — real PostgreSQL', () => {
       // Verify combination keys are unique
       const keys = variants.map((v) => v.combinationKey).filter(Boolean);
       expect(new Set(keys).size).toBe(3);
+
+      // This offer-lifecycle scenario models a merchant product after it has
+      // passed governance and become buyer-published. Offers must not be
+      // proposed while a listing remains DRAFT.
+      await db.update(products).set({ status: 'ACTIVE' }).where(eq(products.id, productId));
     });
   });
 

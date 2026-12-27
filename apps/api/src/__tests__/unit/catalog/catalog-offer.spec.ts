@@ -264,6 +264,10 @@ describe('CatalogOfferService — buyer product offer visibility (G-001)', () =>
     });
     const compiled = new PgDialect().sqlToQuery(query.where as SQL);
     expect(compiled.sql.toLowerCase()).toContain('exists');
+    expect(compiled.sql).toContain('buyer_visible_product.status IN');
+    expect(compiled.sql).toContain("'ACTIVE'");
+    expect(compiled.sql).toContain("'PUBLISHED'");
+    expect(compiled.sql).not.toContain("'APPROVED'");
     expect(compiled.sql).toContain('stores');
     expect(compiled.sql).toContain('organizations');
     expect(compiled.params).toContain('ACTIVE');
@@ -279,6 +283,10 @@ describe('CatalogOfferService — buyer product offer visibility (G-001)', () =>
     const query = findManyCalls[0] as { where?: unknown };
     const compiled = new PgDialect().sqlToQuery(query.where as SQL);
     expect(compiled.sql.toLowerCase()).toContain('exists');
+    expect(compiled.sql).toContain('buyer_visible_product.status IN');
+    expect(compiled.sql).toContain("'ACTIVE'");
+    expect(compiled.sql).toContain("'PUBLISHED'");
+    expect(compiled.sql).not.toContain("'APPROVED'");
     expect(compiled.sql).toContain('stores');
     expect(compiled.sql).toContain('organizations');
     expect(compiled.params).toContain('ACTIVE');
@@ -351,11 +359,71 @@ describe('CatalogOfferService — lifecycle', () => {
   });
 });
 
+
+describe('CatalogOfferService — product publication gate (WEB-GOV-001 follow-up)', () => {
+  it('does not allow a DRAFT product to be created directly as PROPOSED', async () => {
+    const { svc, inserted } = makeHarness({
+      products: { findFirst: { id: 'p1', status: 'DRAFT' } },
+    });
+    await expect(
+      svc.createOffer({ storeId: 's1', productId: 'p1', status: 'PROPOSED' }, caller),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(inserted).toHaveLength(0);
+  });
+
+  it('does not allow a merchant to propose an offer for a DRAFT product', async () => {
+    const offer = { id: 'o1', productId: 'p1', storeId: 's1', status: 'DRAFT' };
+    const { svc, updated } = makeHarness({
+      merchantOffers: { findFirst: offer },
+      products: { findFirst: { id: 'p1', status: 'DRAFT' } },
+    });
+    await expect(svc.proposeOffer('o1', caller)).rejects.toBeInstanceOf(ConflictException);
+    expect(updated).toHaveLength(0);
+  });
+
+  it('does not allow admin approval of an offer on a DRAFT product', async () => {
+    const offer = { id: 'o1', productId: 'p1', storeId: 's1', status: 'PROPOSED' };
+    const { svc, updated } = makeHarness({
+      merchantOffers: { findFirst: offer },
+      products: { findFirst: { id: 'p1', status: 'DRAFT' } },
+    });
+    await expect(svc.approveOffer('o1', 'admin-1')).rejects.toBeInstanceOf(ConflictException);
+    expect(updated).toHaveLength(0);
+  });
+
+  it('allows a merchant-owned ACTIVE product retained from the legacy published lifecycle', async () => {
+    const offer = { id: 'o1', productId: 'p1', storeId: 's1', status: 'DRAFT' };
+    const { svc, updated } = makeHarness({
+      merchantOffers: { findFirst: [offer, offer, { ...offer, status: 'PROPOSED' }] },
+      products: { findFirst: { id: 'p1', storeId: 's1', status: 'ACTIVE' } },
+    });
+    await expect(svc.proposeOffer('o1', caller)).resolves.toMatchObject({ status: 'PROPOSED' });
+    expect(updated).toHaveLength(1);
+  });
+
+  it('keeps legacy ACTIVE canonical products eligible for direct proposals', async () => {
+    const { svc, inserted } = makeHarness({
+      products: { findFirst: { id: 'p1', storeId: null, status: 'ACTIVE' } },
+      merchantOffers: { findFirst: [null, { id: 'o1', productId: 'p1', status: 'PROPOSED' }] },
+    });
+    await svc.createOffer({ storeId: 's1', productId: 'p1', status: 'PROPOSED' }, caller);
+    expect(inserted[0]).toMatchObject({ status: 'PROPOSED', productId: 'p1' });
+  });
+  it('keeps a published product eligible for a direct offer proposal', async () => {
+    const { svc, inserted } = makeHarness({
+      products: { findFirst: { id: 'p1', status: 'PUBLISHED' } },
+      merchantOffers: { findFirst: [null, { id: 'o1', productId: 'p1', status: 'PROPOSED' }] },
+    });
+    await svc.createOffer({ storeId: 's1', productId: 'p1', status: 'PROPOSED' }, caller);
+    expect(inserted[0]).toMatchObject({ status: 'PROPOSED', productId: 'p1' });
+  });
+});
 describe('CatalogOfferService — conditional ownership predicates (G-002)', () => {
   it('uses offer ID, current lifecycle status and owning store for merchant transitions', async () => {
-    const offer = { id: 'o1', storeId: 's1', status: 'DRAFT' };
+    const offer = { id: 'o1', productId: 'p1', storeId: 's1', status: 'DRAFT' };
     const { svc, updateConditions } = makeHarness({
       merchantOffers: { findFirst: [offer, offer, { ...offer, status: 'PROPOSED' }] },
+      products: { findFirst: { id: 'p1', status: 'PUBLISHED' } },
     });
 
     await svc.proposeOffer('o1', caller);
@@ -384,9 +452,10 @@ describe('CatalogOfferService — conditional ownership predicates (G-002)', () 
   });
 
   it('uses the previously-read lifecycle status as a compare-and-set predicate for governance transitions', async () => {
-    const offer = { id: 'o1', storeId: 's1', status: 'PROPOSED' };
+    const offer = { id: 'o1', productId: 'p1', storeId: 's1', status: 'PROPOSED' };
     const { svc, updateConditions } = makeHarness({
       merchantOffers: { findFirst: [offer, { ...offer, status: 'ACTIVE' }] },
+      products: { findFirst: { id: 'p1', status: 'APPROVED' } },
     });
 
     await svc.approveOffer('o1', 'admin-1');
@@ -586,9 +655,10 @@ describe('CatalogOfferService — admin governance audit attribution (G-001)', (
   });
 
   it('records the authenticated reviewer for reactivation', async () => {
-    const offer = { id: 'o1', storeId: 's1', status: 'SUSPENDED' };
+    const offer = { id: 'o1', productId: 'p1', storeId: 's1', status: 'SUSPENDED' };
     const { svc, auditRecords } = makeHarness({
       merchantOffers: { findFirst: [offer, { ...offer, status: 'ACTIVE' }] },
+      products: { findFirst: { id: 'p1', status: 'PUBLISHED' } },
     });
     await svc.reactivateOffer('o1', 'admin-authenticated');
     expect(auditRecords[0]).toMatchObject({
@@ -651,9 +721,10 @@ describe('CatalogOfferService — cross-tenant merchant mutation denial (G-001)'
   });
 
   it('allows an active member to propose and attributes the event to that member', async () => {
-    const offer = { id: 'o1', storeId: 's1', status: 'DRAFT' };
+    const offer = { id: 'o1', productId: 'p1', storeId: 's1', status: 'DRAFT' };
     const { svc, updated, auditRecords } = makeHarness({
       merchantOffers: { findFirst: [offer, offer, { ...offer, status: 'PROPOSED' }] },
+      products: { findFirst: { id: 'p1', storeId: 's1', status: 'ACTIVE' } },
       stores: { findFirst: { orgId: 'org-1' } },
       storeMembers: { findFirst: { id: 'membership-1' } },
     });
@@ -683,8 +754,8 @@ describe('CatalogOfferService — create tenant authorization (G-001)', () => {
 
   it('uses the authenticated caller for proposal and audit attribution', async () => {
     const { svc, inserted, auditRecords } = makeHarness({
-      products: { findFirst: { id: 'p1' } },
-      merchantOffers: { findFirst: [null, { id: 'o1', status: 'PROPOSED', storeId: 's1' }] },
+      products: { findFirst: { id: 'p1', storeId: null, status: 'ACTIVE' } },
+      merchantOffers: { findFirst: [null, { id: 'o1', productId: 'p1', status: 'PROPOSED', storeId: 's1' }] },
     });
     await svc.createOffer(
       { storeId: 's1', productId: 'p1', status: 'PROPOSED', proposedBy: 'forged-user' },
