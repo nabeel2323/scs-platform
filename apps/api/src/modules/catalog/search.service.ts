@@ -106,11 +106,11 @@ export class SearchService {
   }
 
   async search(query: string, options?: SearchOptions) {
-    // Handle missing or empty query — return paginated active products
+    // Handle missing or empty query — return paginated published products (legacy ACTIVE + governed PUBLISHED)
     if (!query || !query.trim()) {
       const limit = options?.limit || 20;
       const offset = options?.offset || 0;
-      const conditions = [isNull(products.deletedAt), eq(products.status, 'ACTIVE'), this.publicStoreEligibilitySql()];
+      const conditions = [isNull(products.deletedAt), sql`${products.status} IN ('ACTIVE', 'PUBLISHED')`, this.publicStoreEligibilitySql()];
       if (options?.storeId) conditions.push(eq(products.storeId, options.storeId));
       if (options?.categoryId) conditions.push(eq(products.categoryId, options.categoryId));
       if (options?.brandId) conditions.push(eq(products.brandId, options.brandId));
@@ -253,7 +253,7 @@ export class SearchService {
       const productConditions = [
         eq(products.id, skuMatch['productId']),
         isNull(products.deletedAt),
-        eq(products.status, 'ACTIVE'),
+        sql`${products.status} IN ('ACTIVE', 'PUBLISHED')`,
         this.publicStoreEligibilitySql(),
       ];
       if (options?.storeId) productConditions.push(eq(products.storeId, options.storeId));
@@ -262,8 +262,8 @@ export class SearchService {
       const product = await this.db.db.query.products.findFirst({
         where: and(...productConditions),
       });
-      // The other two paths filter on status = 'ACTIVE'; the fast path must too,
-      // otherwise scanning the SKU of a DRAFT or SUSPENDED listing exposes it to
+      // The other two paths filter on buyer-published status; the fast path must too,
+      // otherwise scanning the SKU of a DRAFT, SUBMITTED or SUSPENDED listing exposes it to
       // any buyer who happens to have its code.
       if (product) {
         const hasMatchingOffer =
@@ -329,7 +329,7 @@ export class SearchService {
       conditions.push(eq(products.brandId, options.brandId));
     }
     // Buyer search is always publication-gated; client status cannot widen it.
-    conditions.push(eq(products.status, 'ACTIVE'));
+    conditions.push(sql`${products.status} IN ('ACTIVE', 'PUBLISHED')`);
     conditions.push(this.publicStoreEligibilitySql());
 
     // Use raw SQL for trigram similarity + FTS
@@ -396,7 +396,7 @@ export class SearchService {
           ) AS sim_score
         FROM products p
         WHERE p.deleted_at IS NULL
-          AND p.status = 'ACTIVE'
+          AND p.status IN ('ACTIVE', 'PUBLISHED')
           AND ${this.publicStoreEligibilitySql('p')}
           ${options?.storeId ? sql`AND p.store_id = ${options.storeId}` : sql``}
           ${options?.categoryId ? sql`AND p.category_id = ${options.categoryId}` : sql``}
@@ -416,7 +416,7 @@ export class SearchService {
         SELECT count(*) AS total
         FROM products p
         WHERE p.deleted_at IS NULL
-          AND p.status = 'ACTIVE'
+          AND p.status IN ('ACTIVE', 'PUBLISHED')
           AND ${this.publicStoreEligibilitySql('p')}
           ${options?.storeId ? sql`AND p.store_id = ${options.storeId}` : sql``}
           ${options?.categoryId ? sql`AND p.category_id = ${options.categoryId}` : sql``}
@@ -663,7 +663,7 @@ export class SearchService {
         const valueConditions = [
           eq(productAttributeValues.attributeDefinitionId, attr.id),
           inArray(products.productTypeId, typeIds),
-          eq(products.status, 'ACTIVE'),
+          sql`${products.status} IN ('ACTIVE', 'PUBLISHED')`,
           isNull(products.deletedAt),
           this.publicStoreEligibilitySql(),
         ];

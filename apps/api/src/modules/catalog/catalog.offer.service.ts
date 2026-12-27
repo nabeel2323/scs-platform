@@ -92,16 +92,11 @@ export class CatalogOfferService {
     }
   }
 
-  /** Legacy canonical products remain ACTIVE; merchant products must be approved or published. */
-  private assertOfferableProductStatus(
-    status: string | null | undefined,
-    storeId: string | null | undefined,
-  ): void {
-    const eligibleCanonicalProduct = storeId === null && status === 'ACTIVE';
-    const eligibleMerchantProduct = status === 'APPROVED' || status === 'PUBLISHED';
-    if (!eligibleCanonicalProduct && !eligibleMerchantProduct) {
+  /** Existing ACTIVE, approved and published products may carry proposed/active offers. */
+  private assertOfferableProductStatus(status: string | null | undefined): void {
+    if (status !== 'ACTIVE' && status !== 'APPROVED' && status !== 'PUBLISHED') {
       throw new ConflictException(
-        `Product must be approved or published before an offer can be proposed or activated (current status: ${status ?? 'UNKNOWN'}).`,
+        `Product must be active, approved or published before an offer can be proposed or activated (current status: ${status ?? 'UNKNOWN'}).`,
       );
     }
   }
@@ -109,26 +104,31 @@ export class CatalogOfferService {
   private async assertOfferableProduct(productId: string): Promise<void> {
     const product = await this.db.db.query.products.findFirst({
       where: and(eq(products.id, productId), isNull(products.deletedAt)),
-      columns: { status: true, storeId: true },
+      columns: { status: true },
     });
     if (!product) throw new NotFoundException('Product not found');
-    this.assertOfferableProductStatus(product.status, product.storeId);
+    this.assertOfferableProductStatus(product.status);
   }
 
-  /** Add product publication validation to the same SQL mutation/read statement. */
+  /** Atomic lifecycle guard for offer state-changing statements. */
   private offerableProductPredicate() {
     return sql`EXISTS (
       SELECT 1
       FROM ${products} offerable_product
       WHERE offerable_product.id = ${merchantOffers.productId}
-        AND (
-          (offerable_product.store_id IS NULL AND offerable_product.status = 'ACTIVE')
-          OR (
-            offerable_product.store_id IS NOT NULL
-            AND offerable_product.status IN ('APPROVED', 'PUBLISHED')
-          )
-        )
+        AND offerable_product.status IN ('ACTIVE', 'APPROVED', 'PUBLISHED')
         AND offerable_product.deleted_at IS NULL
+    )`;
+  }
+
+  /** Buyer projections must not expose offers until a product is actually published. */
+  private buyerVisibleProductPredicate() {
+    return sql`EXISTS (
+      SELECT 1
+      FROM ${products} buyer_visible_product
+      WHERE buyer_visible_product.id = ${merchantOffers.productId}
+        AND buyer_visible_product.status IN ('ACTIVE', 'PUBLISHED')
+        AND buyer_visible_product.deleted_at IS NULL
     )`;
   }
 
@@ -358,7 +358,7 @@ export class CatalogOfferService {
         eq(merchantOffers.productId, productId),
         eq(merchantOffers.status, 'ACTIVE'),
         eq(merchantOffers.isAvailable, true),
-        this.offerableProductPredicate(),
+        this.buyerVisibleProductPredicate(),
         this.activeStoreVisibilityPredicate(),
       ),
       columns: {
@@ -401,7 +401,7 @@ export class CatalogOfferService {
         eq(merchantOffers.productId, productId),
         eq(merchantOffers.status, 'ACTIVE'),
         eq(merchantOffers.isAvailable, true),
-        this.offerableProductPredicate(),
+        this.buyerVisibleProductPredicate(),
         this.activeStoreVisibilityPredicate(),
       ),
       columns: {
