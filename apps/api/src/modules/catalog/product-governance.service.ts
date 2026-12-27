@@ -579,6 +579,9 @@ export class ProductGovernanceService {
         actorRole,
       });
 
+      // Restore each offer's pre-unpublish availability only after republishing.
+      await this.restoreOffersFromSnapshot(tx, productId);
+
       // Outbox event
       await this.outbox.publish(
         'product.published',
@@ -672,6 +675,10 @@ export class ProductGovernanceService {
         actorUserId,
         actorRole,
       });
+
+      // Keep previously live offers unavailable while the product is unpublished.
+      // Their per-offer availability is restored only when the product is republished.
+      await this.snapshotAndSuspendOffersForProduct(tx, productId, crypto.randomUUID());
 
       // Outbox event
       await this.outbox.publish(

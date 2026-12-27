@@ -31,6 +31,7 @@ import {
 } from './shipping-cost.resolver';
 import {
   assertActiveOrgMembership,
+  assertStoreMember,
   isTenantPrivileged,
   type CallerContext,
 } from '../../common/tenant-scope';
@@ -168,6 +169,7 @@ export class ShippingService implements OnModuleInit {
     }
 
     await assertActiveOrgMembership(this.db, caller, store.orgId);
+    await assertStoreMember(this.db, caller, storeId);
   }
 
   /**

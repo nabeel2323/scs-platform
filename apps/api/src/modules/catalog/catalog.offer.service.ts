@@ -92,6 +92,46 @@ export class CatalogOfferService {
     }
   }
 
+  /** Existing ACTIVE, approved and published products may carry proposed/active offers. */
+  private assertOfferableProductStatus(status: string | null | undefined): void {
+    if (status !== 'ACTIVE' && status !== 'APPROVED' && status !== 'PUBLISHED') {
+      throw new ConflictException(
+        `Product must be active, approved or published before an offer can be proposed or activated (current status: ${status ?? 'UNKNOWN'}).`,
+      );
+    }
+  }
+
+  private async assertOfferableProduct(productId: string): Promise<void> {
+    const product = await this.db.db.query.products.findFirst({
+      where: and(eq(products.id, productId), isNull(products.deletedAt)),
+      columns: { status: true },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+    this.assertOfferableProductStatus(product.status);
+  }
+
+  /** Atomic lifecycle guard for offer state-changing statements. */
+  private offerableProductPredicate() {
+    return sql`EXISTS (
+      SELECT 1
+      FROM ${products} offerable_product
+      WHERE offerable_product.id = ${merchantOffers.productId}
+        AND offerable_product.status IN ('ACTIVE', 'APPROVED', 'PUBLISHED')
+        AND offerable_product.deleted_at IS NULL
+    )`;
+  }
+
+  /** Buyer projections must not expose offers until a product is actually published. */
+  private buyerVisibleProductPredicate() {
+    return sql`EXISTS (
+      SELECT 1
+      FROM ${products} buyer_visible_product
+      WHERE buyer_visible_product.id = ${merchantOffers.productId}
+        AND buyer_visible_product.status IN ('ACTIVE', 'PUBLISHED')
+        AND buyer_visible_product.deleted_at IS NULL
+    )`;
+  }
+
   private async getOrThrow(id: string) {
     const offer = await this.db.db.query.merchantOffers.findFirst({
       where: eq(merchantOffers.id, id),
@@ -110,12 +150,14 @@ export class CatalogOfferService {
     expectedStatus: string,
     updates: Record<string, unknown>,
     expectedStoreId?: string,
+    requireOfferableProduct = false,
   ): Promise<void> {
     const predicates = [
       eq(merchantOffers.id, id),
       eq(merchantOffers.status, expectedStatus),
     ];
     if (expectedStoreId) predicates.push(eq(merchantOffers.storeId, expectedStoreId));
+    if (requireOfferableProduct) predicates.push(this.offerableProductPredicate());
 
     const [updated] = await this.db.db
       .update(merchantOffers)
@@ -199,6 +241,7 @@ export class CatalogOfferService {
       ),
     });
     if (!product) throw new NotFoundException('Product not found');
+    if (status === 'PROPOSED') this.assertOfferableProductStatus(product.status);
 
     if (input.variantId) {
       const variant = await this.db.db.query.productVariants.findFirst({
@@ -315,6 +358,7 @@ export class CatalogOfferService {
         eq(merchantOffers.productId, productId),
         eq(merchantOffers.status, 'ACTIVE'),
         eq(merchantOffers.isAvailable, true),
+        this.buyerVisibleProductPredicate(),
         this.activeStoreVisibilityPredicate(),
       ),
       columns: {
@@ -357,6 +401,7 @@ export class CatalogOfferService {
         eq(merchantOffers.productId, productId),
         eq(merchantOffers.status, 'ACTIVE'),
         eq(merchantOffers.isAvailable, true),
+        this.buyerVisibleProductPredicate(),
         this.activeStoreVisibilityPredicate(),
       ),
       columns: {
@@ -676,6 +721,7 @@ export class CatalogOfferService {
   async proposeOffer(id: string, caller: CallerContext) {
     const offer = await this.getOfferForMerchant(id, caller);
     this.assertTransition(offer.status, 'PROPOSED');
+    await this.assertOfferableProduct(offer.productId);
     await this.updateOfferIfCurrent(
       id,
       offer.status,
@@ -688,6 +734,7 @@ export class CatalogOfferService {
         updatedAt: new Date(),
       },
       offer.storeId,
+      true,
     );
 
     await this.audit.record({
@@ -705,6 +752,7 @@ export class CatalogOfferService {
   async approveOffer(id: string, reviewerId: string) {
     const offer = await this.getOrThrow(id);
     this.assertTransition(offer.status, 'ACTIVE');
+    await this.assertOfferableProduct(offer.productId);
     const now = new Date();
     await this.updateOfferIfCurrent(id, offer.status, {
       status: 'ACTIVE',
@@ -713,7 +761,7 @@ export class CatalogOfferService {
       activatedAt: now,
       rejectionReason: null,
       updatedAt: now,
-    });
+    }, offer.storeId, true);
 
     await this.audit.record({
       actorType: 'ADMIN',
@@ -778,11 +826,12 @@ export class CatalogOfferService {
   async reactivateOffer(id: string, reviewerId: string) {
     const offer = await this.getOrThrow(id);
     this.assertTransition(offer.status, 'ACTIVE');
+    await this.assertOfferableProduct(offer.productId);
     await this.updateOfferIfCurrent(id, offer.status, {
       status: 'ACTIVE',
       activatedAt: new Date(),
       updatedAt: new Date(),
-    });
+    }, offer.storeId, true);
 
     await this.audit.record({
       actorType: 'ADMIN',

@@ -33,7 +33,7 @@ function makeMockDb(
           findFirst: async (config?: { where?: unknown }) => {
             if (config?.where) opts.capturedProductWhere?.push(config.where);
             const candidate = opts.products?.[0] ?? null;
-            return candidate?.['status'] === 'PUBLISHED' ? null : candidate;
+            return candidate?.['status'] === 'ACTIVE' || candidate?.['status'] === 'PUBLISHED' ? candidate : null;
           },
           findMany: async (config?: { where?: unknown }) => {
             if (config?.where) opts.capturedWhere?.push(config.where);
@@ -52,6 +52,9 @@ function makeMockDb(
         },
         brands: {
           findMany: async () => opts.brands ?? [],
+        },
+        stores: {
+          findMany: async () => [],
         },
       },
       select: () => ({
@@ -128,7 +131,7 @@ describe('SearchService — SKU fast path', () => {
 });
 
 describe('SearchService — publication boundary', () => {
-  it('restricts empty-query product rows and counts to ACTIVE products', async () => {
+  it('restricts empty-query product rows and counts to published product states', async () => {
     const capturedWhere: unknown[] = [];
     const svc = makeHarness({ products: [], capturedWhere });
 
@@ -137,12 +140,11 @@ describe('SearchService — publication boundary', () => {
     expect(capturedWhere.length).toBeGreaterThanOrEqual(2);
     for (const where of capturedWhere) {
       const query = new PgDialect().sqlToQuery(where as any);
-      expect(query.params).toContain('ACTIVE');
-      expect(query.params).not.toContain('PUBLISHED');
+      expect(query.sql).toContain("IN ('ACTIVE', 'PUBLISHED')");
     }
   });
 
-  it('restricts full-text search and count SQL to ACTIVE products', async () => {
+  it('restricts full-text search and count SQL to published product states', async () => {
     const executedSql: unknown[] = [];
     const svc = makeHarness({ executedSql });
 
@@ -151,33 +153,35 @@ describe('SearchService — publication boundary', () => {
     expect(executedSql).toHaveLength(2);
     for (const statement of executedSql) {
       const query = new PgDialect().sqlToQuery(statement as any);
-      expect(query.sql).toContain("p.status = 'ACTIVE'");
-      expect(query.sql).not.toContain('PUBLISHED');
+      expect(query.sql).toContain("p.status IN ('ACTIVE', 'PUBLISHED')");
     }
   });
 
-  it('does not return a PUBLISHED-only product through the SKU fast path', async () => {
+  it('returns a governed PUBLISHED product through the SKU fast path', async () => {
     const executedSql: unknown[] = [];
+    const capturedProductWhere: unknown[] = [];
     const svc = makeHarness({
       variants: { id: 'variant-a', productId: 'product-a' },
       products: [
         {
           id: 'product-a',
+          storeId: 'store-a',
           status: 'PUBLISHED',
           deletedAt: null,
         },
       ],
+      capturedProductWhere,
       executedSql,
     });
 
     const result = await svc.search('SKU-PRIVATE');
 
-    expect(result.items).toEqual([]);
-    expect(executedSql).toHaveLength(2);
-    for (const statement of executedSql) {
-      const query = new PgDialect().sqlToQuery(statement as any);
-      expect(query.sql).toContain("p.status = 'ACTIVE'");
-    }
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({ id: 'product-a' });
+    expect(executedSql).toHaveLength(0);
+    expect(capturedProductWhere).toHaveLength(1);
+    const compiled = new PgDialect().sqlToQuery(capturedProductWhere[0] as any);
+    expect(compiled.sql).toContain('PUBLISHED');
   });
 });
 
@@ -349,7 +353,8 @@ describe('SearchService — cached facet actor boundary (G-002)', () => {
 
     const valuesWhere = new PgDialect().sqlToQuery(whereConditions[2] as any);
     expect(valuesWhere.params).toContain('attribute-ram');
-    expect(valuesWhere.params).toContain('ACTIVE');
+    expect(valuesWhere.sql).toContain("'ACTIVE'");
+    expect(valuesWhere.sql).toContain("'PUBLISHED'");
     expect(valuesWhere.params).toContain('platform-category');
     expect(valuesWhere.sql.toLowerCase()).toContain('deleted_at');
     expect(valuesWhere.sql.toLowerCase()).toContain('is null');

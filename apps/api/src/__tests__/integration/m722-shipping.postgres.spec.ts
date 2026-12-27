@@ -86,6 +86,12 @@ describe('M7.2.2 — Shipping CRUD & Tenant Isolation', () => {
     await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-a', 'Store A', 'APPROVED')`, [storeA, orgA]);
     await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-a-2', 'Store A2', 'APPROVED')`, [storeA2, orgA]);
     await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-b', 'Store B', 'APPROVED')`, [storeB, orgB]);
+    // The store_members backfill migration ran before these test-only stores existed.
+    await pool.query(
+      `INSERT INTO store_members (id, store_id, user_id, role, status)
+       VALUES ($1, $2, $3, 'OWNER', 'ACTIVE'), ($4, $5, $6, 'OWNER', 'ACTIVE')`,
+      [randomUUID(), storeA, merchantA, randomUUID(), storeB, merchantB],
+    );
     await pool.query(`INSERT INTO driver_profiles (id, user_id, org_id, is_active) VALUES ($1, $2, $3, TRUE)`, [driverProfileA, driverUserA, orgA]);
 
     const databaseService = new DatabaseService();
@@ -205,6 +211,12 @@ describe('M7.2.2 — Shipping CRUD & Tenant Isolation', () => {
     beforeAll(async () => {
       const methods = await shippingService.listShippingMethods(storeA, callerA);
       storeAMethodId = methods[0]!.id;
+    });
+
+    it('same-organization non-member cannot read a sibling store shipping configuration', async () => {
+      await expect(
+        shippingService.listShippingMethods(storeA2, callerA),
+      ).rejects.toThrow(/not authorized for this store/);
     });
 
     it('Merchant B cannot read Store A methods', async () => {
