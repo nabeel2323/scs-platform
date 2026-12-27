@@ -8,7 +8,7 @@
  */
 import { Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
-import { adminRequest, type AdminRecord } from '../../../lib/api';
+import { adminRequest, downloadCatalogImportReport, type AdminRecord } from '../../../lib/api';
 import { useRequirePerms } from '../../../hooks/useRequirePerms';
 import {
   AdminDetailHeader,
@@ -119,6 +119,34 @@ function ImportJobDetailContent({ id }: { id: string }) {
   const status = String(job['status'] || '');
   const fileName = String(job['fileName'] || 'Unknown file');
   const currentStage = getPipelineStage(status);
+  const asCount = (value: unknown): number => {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const totalRows = asCount(job['totalRows']);
+  const processedRows = asCount(job['processedRows']);
+  const createdRows = asCount(job['createdRows']);
+  const updatedRows = asCount(job['updatedRows']);
+  const unchangedRows = asCount(job['unchangedRows']);
+  const rejectedRows = asCount(job['rejectedRows']);
+  const skippedRows = asCount(job['skippedRows']);
+  const classifiedRows =
+    createdRows + updatedRows + unchangedRows + rejectedRows + skippedRows;
+  const unprocessedRows = totalRows - processedRows;
+  const unclassifiedRows = processedRows - classifiedRows;
+  const validationErrorCount = asCount(job['errorCount']);
+  const validationWarningCount = asCount(job['warningCount']);
+  const rowAccountingIssues: string[] = [];
+  if (unprocessedRows > 0) rowAccountingIssues.push(`${unprocessedRows} rows not processed`);
+  if (unprocessedRows < 0) rowAccountingIssues.push(`${Math.abs(unprocessedRows)} rows over processed`);
+  if (unclassifiedRows > 0) rowAccountingIssues.push(`${unclassifiedRows} processed rows have no outcome`);
+  if (unclassifiedRows < 0) rowAccountingIssues.push(`${Math.abs(unclassifiedRows)} outcome counts exceed processed rows`);
+  const rowAccountingSummary =
+    rowAccountingIssues.length === 0
+      ? totalRows === processedRows
+        ? `All ${totalRows.toLocaleString()} rows have a recorded outcome.`
+        : `${processedRows.toLocaleString()} of ${totalRows.toLocaleString()} rows processed; no outcome mismatch detected.`
+      : rowAccountingIssues.join('; ');
 
   const tabs = [
     { key: 'overview', label: 'Overview' },
@@ -152,13 +180,30 @@ function ImportJobDetailContent({ id }: { id: string }) {
     { key: 'completedAt', label: 'Completed', value: formatDate(job['completedAt'] as string) },
   ];
 
+  const accountingItems: KVItem[] = [
+    { key: 'totalRows', label: 'Total rows', value: totalRows.toLocaleString() },
+    { key: 'processedRows', label: 'Processed rows', value: processedRows.toLocaleString() },
+    { key: 'classifiedRows', label: 'Rows with an outcome', value: classifiedRows.toLocaleString() },
+    { key: 'unprocessedRows', label: 'Rows not processed', value: Math.max(0, unprocessedRows).toLocaleString() },
+    {
+      key: 'outcomeAccounting',
+      label: 'Accounting check',
+      value: (
+        <span style={{ color: rowAccountingIssues.length === 0 ? '#166534' : '#991b1b', fontWeight: 600 }}>
+          {rowAccountingSummary}
+        </span>
+      ),
+    },
+  ];
+
   const summaryItems: KVItem[] = [
-    { key: 'createdRows', label: 'Created', value: String(job['createdRows'] ?? 0) },
-    { key: 'updatedRows', label: 'Updated', value: String(job['updatedRows'] ?? 0) },
-    { key: 'unchangedRows', label: 'Unchanged', value: String(job['unchangedRows'] ?? 0) },
-    { key: 'rejectedRows', label: 'Rejected', value: String(job['rejectedRows'] ?? 0) },
-    { key: 'errorCount', label: 'Errors', value: String(job['errorCount'] ?? 0) },
-    { key: 'warningCount', label: 'Warnings', value: String(job['warningCount'] ?? 0) },
+    { key: 'createdRows', label: 'Created', value: createdRows.toLocaleString() },
+    { key: 'updatedRows', label: 'Updated', value: updatedRows.toLocaleString() },
+    { key: 'unchangedRows', label: 'Unchanged', value: unchangedRows.toLocaleString() },
+    { key: 'rejectedRows', label: 'Rejected', value: rejectedRows.toLocaleString() },
+    { key: 'skippedRows', label: 'Skipped', value: skippedRows.toLocaleString() },
+    { key: 'errorCount', label: 'Validation errors', value: validationErrorCount.toLocaleString() },
+    { key: 'warningCount', label: 'Validation warnings', value: validationWarningCount.toLocaleString() },
   ];
 
   const errorColumns: RelatedColumn[] = [
@@ -275,30 +320,82 @@ function ImportJobDetailContent({ id }: { id: string }) {
         )}
 
         {activeTab === 'summary' && (
-          <AdminDetailSection title="Import Results">
-            <AdminKeyValueGrid items={summaryItems} />
-          </AdminDetailSection>
+          <>
+            <AdminDetailSection title="Row Outcome Accounting">
+              <p style={{ margin: '0 0 12px', color: '#5b6b74', fontSize: 12 }}>
+                Each processed row is classified once as created, updated, unchanged, rejected or skipped.
+                Validation errors and warnings are diagnostic counts; they can overlap with rejected or skipped rows
+                and must not be added to the row-outcome total.
+              </p>
+              <AdminKeyValueGrid items={accountingItems} />
+            </AdminDetailSection>
+            <AdminDetailSection title="Import Results">
+              <AdminKeyValueGrid items={summaryItems} />
+            </AdminDetailSection>
+          </>
         )}
 
         {activeTab === 'errors' && (
-          <AdminDetailSection title={`Execution Issue Records (${errors.length})`}>
+          <AdminDetailSection title={"Persisted Issue Details (" + errors.length + " records)"}>
             {errorsLoading ? (
               <AdminLoadingSkeleton kvRows={4} />
             ) : errorsError ? (
               <AdminErrorState
-                title="Unable to load import errors"
+                title="Unable to load import issue details"
                 message={errorsError}
                 onRetry={loadErrors}
               />
             ) : errors.length > 0 ? (
               <>
-                <p style={{ margin: '0 0 12px', color: '#5b6b74', fontSize: 12 }}>Includes root execution errors and dependent records skipped because of those errors. The Summary tab reports rejected rows separately.</p>
+                <p style={{ margin: '0 0 12px', color: '#5b6b74', fontSize: 12 }}>
+                  These are persisted validation or execution issue records. Row outcomes are reported separately
+                  in the Summary tab; validation error counts are not additional row outcomes.
+                </p>
                 <AdminRelatedTable columns={errorColumns} data={errors} />
               </>
+            ) : validationErrorCount + validationWarningCount > 0 ? (
+              <div
+                role="alert"
+                style={{
+                  padding: 16,
+                  border: '1px solid #fcd34d',
+                  borderRadius: 8,
+                  background: '#fffbeb',
+                  color: '#92400e',
+                }}
+              >
+                <p style={{ margin: '0 0 10px', fontSize: 13 }}>
+                  The import summary reports {validationErrorCount.toLocaleString()} validation errors and
+                  {' '}{validationWarningCount.toLocaleString()} warnings, but the issue-details endpoint returned
+                  no persisted records. Do not treat this empty list as proof that the import had no issues.
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await downloadCatalogImportReport(id);
+                    } catch (err) {
+                      setErrorsError(err instanceof Error ? err.message : 'Failed to download the issue report');
+                    }
+                  }}
+                  style={{
+                    border: '1px solid #b45309',
+                    borderRadius: 6,
+                    padding: '7px 11px',
+                    background: '#fff',
+                    color: '#92400e',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Download issue report
+                </button>
+              </div>
             ) : (
               <AdminEmptyState
-                title="No errors"
-                description="This import job has no recorded errors."
+                title="No recorded issue details"
+                description="The import has no validation errors, warnings or persisted issue records."
               />
             )}
           </AdminDetailSection>
