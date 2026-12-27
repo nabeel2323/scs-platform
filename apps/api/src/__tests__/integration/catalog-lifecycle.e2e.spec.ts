@@ -550,7 +550,7 @@ describe('Catalog Lifecycle E2E — real PostgreSQL', () => {
       expect(publicOffer).not.toHaveProperty('reviewedBy');
       expect(publicOffer).not.toHaveProperty('reviewedAt');
       expect(publicOffer).not.toHaveProperty('rejectionReason');
-      expect(publicOffer).not.toHaveProperty('priceListId');
+      expect(publicOffer).toHaveProperty('priceListId', null);
       expect(publicOffer).not.toHaveProperty('warehouseId');
 
       const ranked = await offerService.listOffersForProductRanked(productId);

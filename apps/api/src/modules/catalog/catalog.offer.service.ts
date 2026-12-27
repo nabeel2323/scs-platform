@@ -269,6 +269,11 @@ export class CatalogOfferService {
       throw new ConflictException('This store already has an offer for the product/variant');
     }
 
+    const store = await this.db.db.query.stores.findFirst({
+      where: eq(stores.id, input.storeId),
+      columns: { currency: true },
+    });
+    if (!store) throw new NotFoundException('Store not found');
     const id = crypto.randomUUID();
     await this.db.db.insert(merchantOffers).values({
       id,
@@ -276,7 +281,7 @@ export class CatalogOfferService {
       productId: input.productId,
       variantId: input.variantId ?? null,
       status,
-      currency: input.currency ?? 'SAR',
+      currency: input.currency?.trim() || store.currency || 'SAR',
       basePriceMinor: input.basePriceMinor ?? null,
       compareAtPriceMinor: input.compareAtPriceMinor ?? null,
       moq,
@@ -369,6 +374,7 @@ export class CatalogOfferService {
         status: true,
         currency: true,
         basePriceMinor: true,
+        priceListId: true,
         compareAtPriceMinor: true,
         moq: true,
         orderIncrement: true,
