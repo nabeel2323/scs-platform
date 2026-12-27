@@ -2732,3 +2732,10 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 ## 27 December 2026 — Main CI terminal result
 - Correction/update to the release checkpoint above: main push CI run #52096118601 completed **SUCCESS** on exact promotion commit `cfdcf4795ffc8479ee9b3ef7149db412f5f1126a`. All mandatory jobs passed: Lint & Typecheck, Flutter analyze/test, Migration Full Apply, Unit Tests + Coverage Gates, Web & Admin App Tests, Boundary Lint (E6), Integration Tests, Build, Contract Spec & Codegen, and Container Build & Smoke Test. k6 and staging release were skipped as expected for a main push.
 - The main source promotion is CI-verified. The later documentation-only PRs #341/#342 do not change application code; their resulting main/develop Git trees are identical. The Vercel Web/Admin deployments and Render staging API remain on the application-code tree validated by run #52096118601.
+
+
+## 27 December 2026 — Staging CORS allowlist update
+- Updated the Render `scs-api-staging` service-level `API_CORS_ORIGINS` variable to the exact comma-separated allowlist `https://scs-platform-web.vercel.app,https://scs-platform-admin.vercel.app`. No wildcard origin was added; no source code or production service changed.
+- Render redeployed synchronized develop commit `b48068acff8ae6d814280b43f1eab66cec8eb6e3`; deploy `dep-dcof5i0ae00c73em1jf0` completed SUCCESS/LIVE at 2026-12-27 11:15:32 UTC. New instance `srv-daklr78ae00c73bstr50-2bg6c` started successfully and repeated `/v1/readyz` health checks returned HTTP 200.
+- The external OPTIONS preflight could not be run from the current execution environment because DNS resolution for `scs-api-staging.onrender.com` failed. Therefore the saved allowlist and healthy deployment are confirmed, but CORS must still be validated by real browser requests from both canonical Web and Admin origins. Do not mark authenticated browser acceptance complete until that is done.
+- `CARRIER_CREDENTIALS_MASTER_KEY` remains unset; carrier credential encryption and carrier credential operations remain disabled.
