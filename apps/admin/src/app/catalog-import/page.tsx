@@ -180,6 +180,12 @@ export default function CatalogImportPage() {
 
   const handleRetryImport = async (importId: string) => {
     if (!hasAccess || importActionPending.current) return;
+    const confirmed = window.confirm(
+      'Retry this import? The saved workbook will be revalidated against the current catalog. ' +
+      'Previously committed matching entities are classified as unchanged rather than blindly recreated. ' +
+      'Failed and dependent rows are attempted again; prior committed rows are not rolled back. Continue?',
+    );
+    if (!confirmed) return;
     importActionPending.current = true;
     setError('');
     setStage('executing');
@@ -565,6 +571,8 @@ function DashboardStage({
                       {(imp.status === 'COMPLETED_WITH_ERRORS' || imp.status === 'FAILED') && (
                         <button
                           onClick={() => onRetryImport(imp.id)}
+                          title="Revalidates the saved workbook; already committed matching entities are classified as unchanged."
+                          aria-label={`Retry import ${imp.fileName} after revalidation`}
                           style={{ ...btnSmall, color: '#92400e', borderColor: '#fde68a' }}
                         >
                           Retry

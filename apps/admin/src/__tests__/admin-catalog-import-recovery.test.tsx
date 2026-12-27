@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const { fetchCatalogImports } = vi.hoisted(() => ({ fetchCatalogImports: vi.fn() }));
+const { fetchCatalogImports, retryCatalogImport } = vi.hoisted(() => ({
+  fetchCatalogImports: vi.fn(),
+  retryCatalogImport: vi.fn(),
+}));
 
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -13,7 +16,7 @@ vi.mock('../lib/api', () => ({
   fetchCatalogImports: (...args: unknown[]) => fetchCatalogImports(...args),
   fetchCatalogImportPreview: vi.fn(),
   executeCatalogImport: vi.fn(),
-  retryCatalogImport: vi.fn(),
+  retryCatalogImport: (...args: unknown[]) => retryCatalogImport(...args),
   fetchCatalogImportErrors: vi.fn(),
   downloadCatalogTemplate: vi.fn(),
   downloadCatalogImportReport: vi.fn(),
@@ -46,9 +49,74 @@ import CatalogImportPage from '../app/catalog-import/page';
 describe('admin catalog import history recovery', () => {
   beforeEach(() => {
     fetchCatalogImports.mockReset();
+    retryCatalogImport.mockReset();
     fetchCatalogImports.mockResolvedValue([]);
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+
+  it('requires an explicit confirmation before retrying a completed-with-errors import', async () => {
+    const confirm = vi.fn().mockReturnValue(false);
+    vi.stubGlobal('confirm', confirm);
+    fetchCatalogImports.mockResolvedValue([
+      {
+        id: 'import-1',
+        fileName: 'catalog.xlsx',
+        status: 'COMPLETED_WITH_ERRORS',
+        totalRows: 10,
+        createdRows: 7,
+        updatedRows: 0,
+        errorCount: 2,
+        createdAt: '2026-12-27T10:00:00.000Z',
+      },
+    ]);
+
+    render(<CatalogImportPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry import catalog.xlsx after revalidation' }));
+
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('Previously committed matching entities are classified as unchanged'),
+    );
+    expect(retryCatalogImport).not.toHaveBeenCalled();
+  });
+
+  it('retries only after confirmation and explains the idempotent revalidation behavior', async () => {
+    const confirm = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('confirm', confirm);
+    fetchCatalogImports.mockResolvedValue([
+      {
+        id: 'import-1',
+        fileName: 'catalog.xlsx',
+        status: 'COMPLETED_WITH_ERRORS',
+        totalRows: 10,
+        createdRows: 7,
+        updatedRows: 0,
+        errorCount: 2,
+        createdAt: '2026-12-27T10:00:00.000Z',
+      },
+    ]);
+    retryCatalogImport.mockResolvedValue({
+      created: 0,
+      updated: 0,
+      unchanged: 7,
+      rejected: 0,
+      skipped: 0,
+      errors: [],
+      entityBreakdown: {},
+      structuredErrors: [],
+    });
+
+    render(<CatalogImportPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry import catalog.xlsx after revalidation' }));
+
+    await waitFor(() => expect(retryCatalogImport).toHaveBeenCalledWith('import-1'));
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
 
   it('does not show a successful empty history after a failed import read and retries', async () => {
     fetchCatalogImports
