@@ -325,11 +325,22 @@ export default function KpiDashboardPage() {
                   ...typeScale.h3,
                   color: colors.brand[700],
                   marginTop: 0,
-                  marginBottom: 24,
+                  marginBottom: 8,
                 }}
               >
                 Activation Funnel
               </h2>
+              <p
+                style={{
+                  fontSize: typeScale.caption.fontSize,
+                  color: colors.muted,
+                  marginTop: 0,
+                  marginBottom: 20,
+                }}
+              >
+                All-time wholesaler organization funnel. Catalog readiness requires 20 published
+                products; order milestones count distinct completed master orders.
+              </p>
 
               {funnelSteps.map((step, i) => {
                 const widthPct = Math.max((step.value / maxFunnel) * 100, 3);

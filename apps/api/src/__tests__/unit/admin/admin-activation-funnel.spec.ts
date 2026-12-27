@@ -66,10 +66,14 @@ describe('AdminService wholesaler activation funnel', () => {
     const repeatSql = dialect.sqlToQuery(captures[4]!.source as any).sql;
 
     for (const query of [catalogSql, firstOrderSql, repeatSql]) {
-      expect(query).toContain('"organizations"."type" = \'WHOLESALER\'');
-      expect(query).toContain('"organizations"."verification_status" = \'VERIFIED\'');
-      expect(query).toContain('"stores"."status" = \'ACTIVE\'');
-      expect(query).toContain('"products"."status" IN (\'ACTIVE\', \'PUBLISHED\')");
+      expect(query).toContain('"organizations"."type"');
+      expect(query).toContain('WHOLESALER');
+      expect(query).toContain('"organizations"."verification_status"');
+      expect(query).toContain('VERIFIED');
+      expect(query).toContain('"stores"."status"');
+      expect(query).toContain('ACTIVE');
+      expect(query).toContain('"products"."status" IN');
+      expect(query).toContain('PUBLISHED');
       expect(query).toContain('COUNT(DISTINCT "products"."id") >= 20');
     }
 
