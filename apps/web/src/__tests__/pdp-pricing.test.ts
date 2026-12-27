@@ -62,12 +62,25 @@ describe('PDP purchase price resolution', () => {
     });
   });
 
-  it('chooses the lowest eligible offer for a canonical product without an owner store', () => {
-    const offers = [makeOffer({ basePriceMinor: 6500 }), makeOffer({
-      id: 'offer-2', storeId: 'store-2', basePriceMinor: 6000,
-    })];
+  it('does not compare canonical-product offer amounts across currencies', () => {
+    const canonicalVariant = { ...variant, pricing: null };
+    const offers = [
+      makeOffer({ basePriceMinor: 6500, currency: 'USD' }),
+      makeOffer({ id: 'offer-2', storeId: 'store-2', basePriceMinor: 6000, currency: 'AED' }),
+      makeOffer({ id: 'offer-3', storeId: 'store-3', basePriceMinor: 6200, currency: 'USD' }),
+    ];
+    expect(resolvePdpVariantPrice(canonicalVariant, offers, null, 1)).toMatchObject({
+      unitPriceMinor: 6200, currency: 'USD', source: 'offer', offer: { id: 'offer-3' },
+    });
+  });
+
+  it('prefers the variant price-list currency when seller offers use multiple currencies', () => {
+    const offers = [
+      makeOffer({ basePriceMinor: 6500, currency: 'USD' }),
+      makeOffer({ id: 'offer-2', storeId: 'store-2', basePriceMinor: 6000, currency: 'AED' }),
+    ];
     expect(resolvePdpVariantPrice(variant, offers, null, 1)).toMatchObject({
-      unitPriceMinor: 6000, currency: 'USD', source: 'offer', offer: { id: 'offer-2' },
+      unitPriceMinor: 6000, currency: 'AED', source: 'offer', offer: { id: 'offer-2' },
     });
   });
 });

@@ -49,9 +49,17 @@ export function resolvePdpVariantPrice(
     if (b.basePriceMinor == null) return -1;
     return a.basePriceMinor - b.basePriceMinor;
   };
-  const exactOffers = eligible.filter((offer) => offer.variantId === variant.id).sort(compareOfferPrice);
-  const productOffers = eligible.filter((offer) => offer.variantId === null).sort(compareOfferPrice);
-  const offer = exactOffers[0] ?? productOffers[0] ?? null;
+  const exactOffers = eligible.filter((offer) => offer.variantId === variant.id);
+  const productOffers = eligible.filter((offer) => offer.variantId === null);
+  const candidates = exactOffers.length > 0 ? exactOffers : productOffers;
+  // Never compare minor-unit amounts across currencies. Prefer the resolved
+  // price-list currency, otherwise use the first available offer currency.
+  const preferredCurrency = variant.pricing?.currency ?? candidates[0]?.currency;
+  const comparableOffers = preferredCurrency
+    ? candidates.filter((offer) => offer.currency === preferredCurrency)
+    : candidates;
+  const offer = (comparableOffers.length > 0 ? comparableOffers : candidates)
+    .sort(compareOfferPrice)[0] ?? null;
   const tierPrice = priceListTierFor(variant, quantity);
   const tierMatchesOffer = !offer || (
     offer.priceListId != null && offer.priceListId === variant.pricing?.priceListId
