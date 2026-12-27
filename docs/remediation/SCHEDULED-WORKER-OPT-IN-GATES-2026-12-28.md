@@ -20,7 +20,7 @@ Each worker now requires its own explicit environment opt-in. Only the literal v
 | Carrier tracking polling | `CARRIER_TRACKING_POLLER_ENABLED=true` |
 | Carrier create/cancel reconciliation | `CARRIER_RECONCILIATION_WORKER_ENABLED=true` |
 
-All four are set to `false` in the committed development and production-like environment templates. A missing variable is also disabled by code. No Render environment value was changed by this source change.
+All four are set to `false` in the committed development and production-like environment templates. A missing variable is also disabled by code. These flags are evaluated during module initialization; changing one requires a process restart before its scheduling state changes. No Render environment value was changed by this source change.
 
 ## Operational behavior while disabled
 
