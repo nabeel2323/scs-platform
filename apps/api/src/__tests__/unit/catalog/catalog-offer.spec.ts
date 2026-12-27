@@ -186,8 +186,16 @@ describe('CatalogOfferService — create', () => {
   });
 
   it('defaults a new offer to its persisted store currency when currency is omitted', async () => {
-    const { svc, inserted } = makeHarness({ products: { findFirst: { id: 'p1' } }, stores: { findFirst: { orgId: 'org-1', currency: 'AED' } }, merchantOffers: { findFirst: [null, { id: 'o1', status: 'DRAFT', storeId: 's1' }] } });
+    const { svc, inserted } = makeHarness({
+      products: { findFirst: { id: 'p1' } },
+      stores: { findFirst: { orgId: 'org-1', currency: 'AED' } },
+      merchantOffers: {
+        findFirst: [null, { id: 'o1', status: 'DRAFT', storeId: 's1' }],
+      },
+    });
+
     await svc.createOffer({ storeId: 's1', productId: 'p1' }, caller);
+
     expect(inserted[0]).toMatchObject({ storeId: 's1', currency: 'AED' });
   });
 });

@@ -483,9 +483,21 @@ export default function ProductDetailClient() {
   const activeVariants = variants.filter((v) => v.isActive);
   const inactiveVariants = variants.filter((v) => !v.isActive);
   const store = product.store ?? null;
-  const pdpPrices = activeVariants.map((variant) => ({ resolved: resolvePdpVariantPrice(variant, productOffers, product.storeId ?? null, product.moq || 1) })).filter((entry) => entry.resolved.unitPriceMinor != null);
+  const pdpPrices = activeVariants
+    .map((variant) => ({
+      resolved: resolvePdpVariantPrice(
+        variant,
+        productOffers,
+        product.storeId ?? null,
+        product.moq || 1,
+      ),
+    }))
+    .filter((entry) => entry.resolved.unitPriceMinor != null);
   const baseCurrency = pdpPrices[0]?.resolved.currency ?? store?.currency ?? 'SAR';
-  const cheapestPrice = pdpPrices.filter((entry) => entry.resolved.currency === baseCurrency).sort((a, b) => a.resolved.unitPriceMinor! - b.resolved.unitPriceMinor!)[0]?.resolved.unitPriceMinor;
+  const cheapestPrice = pdpPrices
+    .filter((entry) => entry.resolved.currency === baseCurrency)
+    .sort((a, b) => a.resolved.unitPriceMinor! - b.resolved.unitPriceMinor!)[0]
+    ?.resolved.unitPriceMinor;
 
   // PHASE COS-14: JSON-LD structured data for search engines
   const jsonLd = {
@@ -830,7 +842,12 @@ export default function ProductDetailClient() {
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {activeVariants.map((v) => {
-                        const resolvedPrice = resolvePdpVariantPrice(v, productOffers, product.storeId ?? null, qty);
+                        const resolvedPrice = resolvePdpVariantPrice(
+                          v,
+                          productOffers,
+                          product.storeId ?? null,
+                          qty,
+                        );
                         const currency = resolvedPrice.currency;
                         const unit = resolvedPrice.unitPriceMinor;
                         const tiers = v.pricing?.tiers ?? [];
@@ -969,8 +986,16 @@ export default function ProductDetailClient() {
                                   the seller publishes one
                                 </span>
                               )}
-                              {resolvedPrice.source === 'price-list' && v.pricing?.priceListName && <span style={{ ...typeScale.caption, color: colors.muted }}>Price-list tier fallback: {v.pricing.priceListName}</span>}
-                              {resolvedPrice.source === 'offer' && v.pricing?.priceListName && <span style={{ ...typeScale.caption, color: colors.muted }}>Volume pricing reference: {v.pricing.priceListName}</span>}
+                              {resolvedPrice.source === 'price-list' && v.pricing?.priceListName && (
+                                <span style={{ ...typeScale.caption, color: colors.muted }}>
+                                  Price-list tier fallback: {v.pricing.priceListName}
+                                </span>
+                              )}
+                              {resolvedPrice.source === 'offer' && v.pricing?.priceListName && (
+                                <span style={{ ...typeScale.caption, color: colors.muted }}>
+                                  Volume pricing reference: {v.pricing.priceListName}
+                                </span>
+                              )}
                               {tiers.length > 1 && (
                                 <span style={{ ...typeScale.caption, color: colors.muted }}>
                                   ┬╖ volume:{' '}

@@ -41,7 +41,10 @@ export class PricingService {
   // ── Price Lists ──────────────────────────────────────────────
 
   async createPriceList(input: CreatePriceListInput) {
-    const store = await this.db.db.query.stores.findFirst({ where: eq(stores.id, input.storeId), columns: { currency: true } });
+    const store = await this.db.db.query.stores.findFirst({
+      where: eq(stores.id, input.storeId),
+      columns: { currency: true },
+    });
     if (!store) throw new NotFoundException('Store not found');
     const id = crypto.randomUUID();
     await this.db.db.insert(priceLists).values({

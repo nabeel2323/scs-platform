@@ -642,8 +642,16 @@ export default function MerchantPricingPage() {
                 </label>
                 <label style={label}>
                   Currency
-                  <select value={newListCurrency || storeCurrency} onChange={(e) => setNewListCurrency(e.target.value)} style={input}>
-                    {CURRENCY_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  <select
+                    value={newListCurrency || storeCurrency}
+                    onChange={(e) => setNewListCurrency(e.target.value)}
+                    style={input}
+                  >
+                    {CURRENCY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>

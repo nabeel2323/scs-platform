@@ -102,7 +102,9 @@ export function useOfferComparison(
     return [...competing].sort((a, b) => {
       switch (sortKey) {
         case 'price':
-          return ((a.basePriceMinor ?? Number.POSITIVE_INFINITY) - (b.basePriceMinor ?? Number.POSITIVE_INFINITY)) * dir;
+          if (a.basePriceMinor == null) return b.basePriceMinor == null ? 0 : 1;
+          if (b.basePriceMinor == null) return -1;
+          return (a.basePriceMinor - b.basePriceMinor) * dir;
         case 'moq':
           return (a.moq - b.moq) * dir;
         case 'leadTime': {
