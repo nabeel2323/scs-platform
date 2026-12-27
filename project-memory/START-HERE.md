@@ -2819,3 +2819,13 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - **Acceptance:** authenticated browser acceptance remains NOT ACCEPTED until the local agent's authenticated buyer, merchant and admin workflows and authorization/permission checks are completed. CI and API readiness do not substitute for that browser evidence.
 
 **Next:** manually deploy the merged `develop` revision to Render staging without running the release workflow; verify the exact deployed SHA, `/v1/readyz` and all four disabled-worker startup messages. Only after that gate should `develop` be promoted to `main`.
+
+## 28 December 2026 — PR #354 worker gates deployed and verified on staging
+
+- Render deployment `dep-dcop20vb9u1s73fkr790` completed **LIVE** on exact develop commit `ec9b8c25a6d0f8e2ab0b4d641531f8f84c350895`. Build completed successfully; API started with the configured `pnpm --filter @scs/api start:prod` command. New instance: `srv-daklr78ae00c73bstr50-t5dlz`.
+- Render health checks on the new instance returned HTTP 200 for `GET /v1/readyz` (observed 23–28 ms). Application bootstrap initialized DatabaseModule and RedisModule. The root path returned HTTP 404, as expected for this API-only service; it is not a readiness failure.
+- Read-only startup log inspection on the new instance confirmed all four scheduled workers emitted their disabled warnings: `AutoCompleteWorker` / `AUTO_COMPLETE_WORKER_ENABLED`, `ShippingCarrierWorker` / `SHIPPING_CARRIER_WORKER_ENABLED`, `CarrierReconciliationService` / `CARRIER_RECONCILIATION_WORKER_ENABLED`, and `CarrierTrackingPoller` / `CARRIER_TRACKING_POLLER_ENABLED`. No opt-in was set. Carrier credential master key remains absent, and carrier provider operations remain disabled.
+- No Render environment variables were changed. No migration/seed release workflow, SQL/database write, staging business-data mutation, OTP send, carrier/provider call, worker activation, or production backend/database deployment occurred. This was a normal application deploy only.
+- The develop-to-main promotion PR #355 is open; it must pass exact-head CI and remain unmerged until all required jobs are green. Preserve main-only project-memory entries when resolving any GitHub mergeability issue.
+
+**Next:** complete exact-head validation for PR #355, resolve any GitHub mergeability issue without dropping either branch's project-memory entries, then merge develop-to-main with a merge commit. Keep authenticated browser acceptance NOT ACCEPTED and RLS review deferred.
