@@ -1,6 +1,67 @@
-import type {BuyerProductOffer,ProductVariant} from './buyer-api';
-export type PdpPriceSource='offer'|'price-list'|'none';
-export interface ResolvedPdpPrice{unitPriceMinor:number|undefined;currency:string;source:PdpPriceSource;offer:BuyerProductOffer|null;}
-function tierPrice(v:ProductVariant,q:number):number|undefined{const p=v.pricing;if(!p)return undefined;let best:number|undefined,min=-1;for(const t of p.tiers??[]){if(t.minQty>q||(t.maxQty!==null&&t.maxQty!==undefined&&q>=t.maxQty))continue;if(t.minQty>min){min=t.minQty;best=t.unitPriceMinor;}}return best??p.unitPriceMinor;}
-/** Prefer an active offer; only its matching price-list tier can fill a missing base amount. */
-export function resolvePdpVariantPrice(v:ProductVariant,offers:BuyerProductOffer[],storeId:string|null,q:number):ResolvedPdpPrice{const eligible=offers.filter(o=>o.status==='ACTIVE'&&o.isAvailable&&(!storeId||o.storeId===storeId)&&(o.variantId===v.id||o.variantId===null));const cmp=(a:BuyerProductOffer,b:BuyerProductOffer)=>(a.basePriceMinor??Infinity)-(b.basePriceMinor??Infinity);const exact=eligible.filter(o=>o.variantId===v.id).sort(cmp),product=eligible.filter(o=>o.variantId===null).sort(cmp),offer=exact[0]??product[0]??null,tier=tierPrice(v,q),matches=!offer?.priceListId||offer.priceListId===v.pricing?.priceListId,unitPriceMinor=offer?.basePriceMinor??(matches?tier:undefined);return{unitPriceMinor,currency:offer?.currency??v.pricing?.currency??'SAR',source:offer?.basePriceMinor!=null?'offer':unitPriceMinor!=null?'price-list':'none',offer};}
+import type { BuyerProductOffer, ProductVariant } from './buyer-api';
+
+export type PdpPriceSource = 'offer' | 'price-list' | 'none';
+
+export interface ResolvedPdpPrice {
+  unitPriceMinor: number | undefined;
+  currency: string;
+  source: PdpPriceSource;
+  offer: BuyerProductOffer | null;
+}
+
+function priceListTierFor(variant: ProductVariant, quantity: number): number | undefined {
+  const pricing = variant.pricing;
+  if (!pricing) return undefined;
+
+  let bestPrice: number | undefined;
+  let bestMinQty = -1;
+  for (const tier of pricing.tiers ?? []) {
+    if (tier.minQty > quantity) continue;
+    if (tier.maxQty !== null && tier.maxQty !== undefined && quantity >= tier.maxQty) continue;
+    if (tier.minQty > bestMinQty) {
+      bestMinQty = tier.minQty;
+      bestPrice = tier.unitPriceMinor;
+    }
+  }
+  return bestPrice ?? pricing.unitPriceMinor;
+}
+
+/**
+ * Prefer an active offer. Its linked price-list tier may fill a missing base
+ * amount only when the PDP has resolved that exact price list. With no offer,
+ * the product's normal price-list tier remains the fallback.
+ */
+export function resolvePdpVariantPrice(
+  variant: ProductVariant,
+  offers: BuyerProductOffer[],
+  currentStoreId: string | null,
+  quantity: number,
+): ResolvedPdpPrice {
+  const eligible = offers.filter(
+    (offer) =>
+      offer.status === 'ACTIVE' &&
+      offer.isAvailable &&
+      (!currentStoreId || offer.storeId === currentStoreId) &&
+      (offer.variantId === variant.id || offer.variantId === null),
+  );
+  const compareOfferPrice = (a: BuyerProductOffer, b: BuyerProductOffer) => {
+    if (a.basePriceMinor == null) return b.basePriceMinor == null ? 0 : 1;
+    if (b.basePriceMinor == null) return -1;
+    return a.basePriceMinor - b.basePriceMinor;
+  };
+  const exactOffers = eligible.filter((offer) => offer.variantId === variant.id).sort(compareOfferPrice);
+  const productOffers = eligible.filter((offer) => offer.variantId === null).sort(compareOfferPrice);
+  const offer = exactOffers[0] ?? productOffers[0] ?? null;
+  const tierPrice = priceListTierFor(variant, quantity);
+  const tierMatchesOffer = !offer || (
+    offer.priceListId != null && offer.priceListId === variant.pricing?.priceListId
+  );
+  const unitPriceMinor = offer?.basePriceMinor ?? (tierMatchesOffer ? tierPrice : undefined);
+
+  return {
+    unitPriceMinor,
+    currency: offer?.currency ?? variant.pricing?.currency ?? 'SAR',
+    source: offer?.basePriceMinor != null ? 'offer' : unitPriceMinor != null ? 'price-list' : 'none',
+    offer,
+  };
+}

@@ -82,7 +82,6 @@ export function useOfferComparison(
         variantId: o.variantId,
         currency: o.currency,
         basePriceMinor: o.basePriceMinor,
-        priceListId: o.priceListId,
         moq: o.moq,
         orderIncrement: o.orderIncrement,
         leadTimeDays: o.leadTimeDays,
