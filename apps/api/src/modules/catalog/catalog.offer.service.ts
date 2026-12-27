@@ -241,7 +241,7 @@ export class CatalogOfferService {
       ),
     });
     if (!product) throw new NotFoundException('Product not found');
-    if (status === 'PROPOSED') this.assertOfferableProductStatus(product.status, product.storeId);
+    if (status === 'PROPOSED') this.assertOfferableProductStatus(product.status);
 
     if (input.variantId) {
       const variant = await this.db.db.query.productVariants.findFirst({
