@@ -186,6 +186,11 @@ export default function MerchantOffersPage() {
   }, [authLoading, user, loadStores]);
 
   useEffect(() => {
+    const selectedStore = stores.find((store) => store.id === storeId);
+    if (selectedStore?.currency) setFormCurrency(selectedStore.currency);
+  }, [stores, storeId]);
+
+  useEffect(() => {
     void loadOffers();
   }, [loadOffers]);
 

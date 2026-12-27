@@ -2750,3 +2750,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - The test sandbox was stopped after the checks. No application code, staging business data, database state, provider, worker or production resource was changed by the tests.
 - **Acceptance boundary:** CORS preflight and actual CORS GET are now verified for both canonical Vercel origins. The full browser acceptance report remains **NOT ACCEPTED** until an authenticated browser session exercises buyer, merchant and admin workflows, including Admin's client-side AuthGuard and permission checks. No user credentials/session token were available to this execution; do not manufacture credentials or claim authenticated coverage.
 - At the time of this check, Render's latest staging deployment was `dep-dcog5e5ckfvc738juv70`, LIVE on documentation-only `develop` commit `a3281f7bb5050641ba0936ae2d1c54698666cc68`; the API application source tree remains unchanged from the CI-verified release. The CORS requests were made after that deployment.
+
+
+## Latest continuation — 27 December 2026 (Issue #351 merchant pricing / buyer PDP currency)
+
+- Dedicated branch `fix/merchant-pricing-buyer-pdp-currency-20261227` started from develop SHA `7b8065f7986f5356d44f372d56254572fbcf8570`. Scope follows Issue #351 restrictions: no live staging data changes, DB writes, migrations/seeds, payments/refunds, provider calls, worker activation, product-type publishing, QA artifact cleanup or RLS review.
+- Merchant price-list and offer currency defaults derive from selected/persisted store currency while retaining the shared ISO currency selector. API-created price lists/offers inherit store currency only when currency is omitted; explicit currency remains honored; missing stores fail closed.
+- Buyer PDP price resolution prefers an eligible active offer, uses its linked price-list tier only as a matching-list fallback when base price is absent, and exposes the price-list reference. JSON-LD uses the same resolved purchase amount/currency; cart-side price resolution remains authoritative.
+- Focused web PDP-price and API store-currency regression tests added; browser acceptance register updated without changing its NOT ACCEPTED release verdict.
+- **Current status:** implementation commit and exact-head CI are pending. Next action: verify the branch commit and mandatory CI jobs, fix failures, then open a draft PR to develop only if green. Do not merge until CI and staging release health checks pass.

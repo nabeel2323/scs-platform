@@ -33,28 +33,7 @@ import { VariantSelector } from './components/VariantSelector';
 import { OfferComparisonTable } from './components/OfferComparisonTable';
 import { useOfferComparison } from '../../../hooks/useOfferComparison';
 import { analytics } from '../../../lib/analytics';
-
-/**
- * Mirror of the API's `priceForQty` rule (tiers are minQty <= qty < maxQty, upper
- * bound exclusive, deepest matching tier wins) so the page can re-price as the
- * quantity changes without another round-trip. The cart still owns authority: it
- * re-resolves and snapshots the price on every add.
- */
-function unitPriceFor(variant: ProductVariant, qty: number): number | undefined {
-  const pricing = variant.pricing;
-  if (!pricing) return undefined;
-  let best: number | undefined;
-  let bestMinQty = -1;
-  for (const tier of pricing.tiers ?? []) {
-    if (tier.minQty > qty) continue;
-    if (tier.maxQty !== null && tier.maxQty !== undefined && qty >= tier.maxQty) continue;
-    if (tier.minQty > bestMinQty) {
-      bestMinQty = tier.minQty;
-      best = tier.unitPriceMinor;
-    }
-  }
-  return best ?? pricing.unitPriceMinor;
-}
+import { resolvePdpVariantPrice } from '../../../lib/pdp-pricing';
 
 /**
  * Build the gallery image list for the product.
@@ -504,11 +483,9 @@ export default function ProductDetailClient() {
   const activeVariants = variants.filter((v) => v.isActive);
   const inactiveVariants = variants.filter((v) => !v.isActive);
   const store = product.store ?? null;
-  const cheapestPrice = activeVariants
-    .map((v) => v.pricing?.unitPriceMinor)
-    .filter((p): p is number => p != null)
-    .sort((a, b) => a - b)[0];
-  const baseCurrency = activeVariants[0]?.pricing?.currency ?? store?.currency ?? 'SAR';
+  const pdpPrices = activeVariants.map((variant) => ({ resolved: resolvePdpVariantPrice(variant, productOffers, product.storeId ?? null, product.moq || 1) })).filter((entry) => entry.resolved.unitPriceMinor != null);
+  const baseCurrency = pdpPrices[0]?.resolved.currency ?? store?.currency ?? 'SAR';
+  const cheapestPrice = pdpPrices.filter((entry) => entry.resolved.currency === baseCurrency).sort((a, b) => a.resolved.unitPriceMinor! - b.resolved.unitPriceMinor!)[0]?.resolved.unitPriceMinor;
 
   // PHASE COS-14: JSON-LD structured data for search engines
   const jsonLd = {
@@ -853,8 +830,9 @@ export default function ProductDetailClient() {
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {activeVariants.map((v) => {
-                        const currency = v.pricing?.currency ?? store?.currency ?? 'SAR';
-                        const unit = unitPriceFor(v, qty);
+                        const resolvedPrice = resolvePdpVariantPrice(v, productOffers, product.storeId ?? null, qty);
+                        const currency = resolvedPrice.currency;
+                        const unit = resolvedPrice.unitPriceMinor;
                         const tiers = v.pricing?.tiers ?? [];
                         const outOfStock = (v.stock?.totalAvailable ?? 0) <= 0;
                         return (
@@ -991,6 +969,8 @@ export default function ProductDetailClient() {
                                   the seller publishes one
                                 </span>
                               )}
+                              {resolvedPrice.source === 'price-list' && v.pricing?.priceListName && <span style={{ ...typeScale.caption, color: colors.muted }}>Price-list tier fallback: {v.pricing.priceListName}</span>}
+                              {resolvedPrice.source === 'offer' && v.pricing?.priceListName && <span style={{ ...typeScale.caption, color: colors.muted }}>Volume pricing reference: {v.pricing.priceListName}</span>}
                               {tiers.length > 1 && (
                                 <span style={{ ...typeScale.caption, color: colors.muted }}>
                                   ┬╖ volume:{' '}

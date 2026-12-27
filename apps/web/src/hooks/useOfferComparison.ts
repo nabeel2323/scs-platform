@@ -12,7 +12,7 @@ export interface OfferComparisonRow {
   storeVerified: boolean;
   variantId: string | null;
   currency: string;
-  basePriceMinor: number;
+  basePriceMinor: number | null;
   moq: number;
   orderIncrement: number | null;
   leadTimeDays: number | null;
@@ -82,6 +82,7 @@ export function useOfferComparison(
         variantId: o.variantId,
         currency: o.currency,
         basePriceMinor: o.basePriceMinor,
+        priceListId: o.priceListId,
         moq: o.moq,
         orderIncrement: o.orderIncrement,
         leadTimeDays: o.leadTimeDays,
@@ -102,7 +103,7 @@ export function useOfferComparison(
     return [...competing].sort((a, b) => {
       switch (sortKey) {
         case 'price':
-          return (a.basePriceMinor - b.basePriceMinor) * dir;
+          return ((a.basePriceMinor ?? Number.POSITIVE_INFINITY) - (b.basePriceMinor ?? Number.POSITIVE_INFINITY)) * dir;
         case 'moq':
           return (a.moq - b.moq) * dir;
         case 'leadTime': {
