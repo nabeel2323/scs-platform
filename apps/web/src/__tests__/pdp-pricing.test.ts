@@ -35,7 +35,7 @@ describe('PDP purchase price resolution', () => {
   it('uses the matching referenced price-list tier when the offer has no base amount', () => {
     expect(resolvePdpVariantPrice(
       variant, [makeOffer({ basePriceMinor: null, priceListId: 'list-1' })], 'store-1', 12,
-    )).toMatchObject({ unitPriceMinor: 8000, currency: 'USD', source: 'price-list' });
+    )).toMatchObject({ unitPriceMinor: 8000, currency: 'AED', source: 'price-list' });
   });
 
   it('does not borrow a tier from a different referenced price list', () => {

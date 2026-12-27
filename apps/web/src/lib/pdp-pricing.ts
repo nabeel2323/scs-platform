@@ -58,10 +58,10 @@ export function resolvePdpVariantPrice(
   );
   const unitPriceMinor = offer?.basePriceMinor ?? (tierMatchesOffer ? tierPrice : undefined);
 
-  return {
-    unitPriceMinor,
-    currency: offer?.currency ?? variant.pricing?.currency ?? 'SAR',
-    source: offer?.basePriceMinor != null ? 'offer' : unitPriceMinor != null ? 'price-list' : 'none',
-    offer,
-  };
+  const source: PdpPriceSource = offer?.basePriceMinor != null ? 'offer' : unitPriceMinor != null ? 'price-list' : 'none';
+  const currency = source === 'price-list'
+    ? variant.pricing?.currency ?? offer?.currency ?? 'SAR'
+    : offer?.currency ?? variant.pricing?.currency ?? 'SAR';
+
+  return { unitPriceMinor, currency, source, offer };
 }
