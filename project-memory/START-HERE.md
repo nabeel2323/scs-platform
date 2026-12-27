@@ -2830,3 +2830,15 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 **Next:** complete exact-head validation for PR #355, resolve any GitHub mergeability issue without dropping either branch's project-memory entries, then merge develop-to-main with a merge commit. Keep authenticated browser acceptance NOT ACCEPTED and RLS review deferred.
 - Promotion CI note: the initial PR #355 head inherited a documentation commit marked `[skip ci]`, so no pull-request Actions run was created for that head. This checkpoint is intentionally committed without CI suppression to trigger consolidated exact-head validation; no application source changed after PR #354.
+
+
+## 28 December 2026 — PR #357 merged; main frontends deployed
+
+- Correction/supersession of the earlier pending-promotion notes: PR #357 is **MERGED** to `main` using a merge commit. Merge commit: `c967fb489ba98af76317658fd2c4aec840f89c5a`; it preserves the previous `main` commit `218c31e424fc6141858ab1331d8612f882e9bd02` and verified promotion head `15513ffa3f81ddcb896e63927c46e2cb77f28f0e` as its parents. Main and develop now share the same worker-gate source tree.
+- PR #357 exact-head Actions run `52181994123` completed **SUCCESS**. All required jobs passed: lint/typecheck, mobile, migration full-apply validation in CI, web/admin tests, API unit/coverage, boundary lint, API integration, contract spec/codegen, build, and container build/smoke. The optional k6 smoke and `Trigger Staging Release` jobs were skipped; do not run the release workflow.
+- Vercel production deployments for both `scs-platform-web` and `scs-platform-admin` are **READY** on exact main commit `c967fb489ba98af76317658fd2c4aec840f89c5a`. Deployment IDs: web `dpl_AtptfRubgEr8nD9hhiFpQGWRBPN5`; admin `dpl_2aovjZF7FSPo2RTbkPdjmMWY4rNw`.
+- Render remains staging-only on develop commit `ec9b8c25a6d0f8e2ab0b4d641531f8f84c350895`; the four scheduled workers were confirmed disabled in startup logs. No production API/database was launched. No Render environment changes, DB writes, migrations/seeds outside isolated CI, RLS/grant changes, OTP sends, or provider calls were made.
+- The main-branch push workflow `52186297272` is still running (last observed: lint/typecheck and mobile analysis/test). This does not change the successful exact-head PR validation or the READY Vercel deployments; record its terminal result when available.
+- Authenticated browser acceptance remains **NOT ACCEPTED** until the local agent completes authenticated buyer, merchant, admin, and authorization/permission workflows with evidence. RLS review remains deferred by explicit project decision.
+
+**Next:** monitor main push workflow `52186297272` to completion, then coordinate the outstanding authenticated browser acceptance with the local agent. Do not deploy a production API/database or run release migrations/seeds without a separate reviewed production plan.
