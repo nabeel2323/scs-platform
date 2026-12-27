@@ -2830,3 +2830,5 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 **Next:** complete exact-head validation for PR #355, resolve any GitHub mergeability issue without dropping either branch's project-memory entries, then merge develop-to-main with a merge commit. Keep authenticated browser acceptance NOT ACCEPTED and RLS review deferred.
 - Promotion CI note: the initial PR #355 head inherited a documentation commit marked `[skip ci]`, so no pull-request Actions run was created for that head. This checkpoint is intentionally committed without CI suppression to trigger consolidated exact-head validation; no application source changed after PR #354.
+
+- Promotion PR #356 exact-head validation is required because the main branch promotion combines the source change with the current project-memory checkpoint; the implementation's source-level exact-head CI is already recorded under PR #354.
