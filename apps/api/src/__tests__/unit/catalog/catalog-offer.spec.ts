@@ -270,6 +270,7 @@ describe('CatalogOfferService — buyer product offer visibility (G-001)', () =>
       status: true,
       currency: true,
       basePriceMinor: true,
+      priceListId: true,
       compareAtPriceMinor: true,
       moq: true,
       orderIncrement: true,
