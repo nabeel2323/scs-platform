@@ -7,6 +7,7 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { OutboxDispatcher } from '../../common/outbox/outbox-dispatcher.service';
 import { priceLists, priceTiers } from './pricing.schema';
+import { stores } from '../merchant/merchant.schema';
 import { CatalogPricingLookupService } from '../catalog/catalog-pricing-lookup.service';
 import { eq, and, desc, lte, asc } from 'drizzle-orm';
 import crypto from 'node:crypto';
@@ -40,12 +41,17 @@ export class PricingService {
   // ── Price Lists ──────────────────────────────────────────────
 
   async createPriceList(input: CreatePriceListInput) {
+    const store = await this.db.db.query.stores.findFirst({
+      where: eq(stores.id, input.storeId),
+      columns: { currency: true },
+    });
+    if (!store) throw new NotFoundException('Store not found');
     const id = crypto.randomUUID();
     await this.db.db.insert(priceLists).values({
       id,
       storeId: input.storeId,
       name: input.name,
-      currency: input.currency || 'SAR',
+      currency: input.currency?.trim() || store.currency || 'SAR',
       channel: input.channel || 'B2B',
       audience: input.audience || 'PUBLIC',
       segmentId: input.segmentId || null,

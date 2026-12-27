@@ -19,6 +19,7 @@ import { fetchMyStores } from '../../../lib/api';
 import { filterStoresByAccess, isStoreAccessDenied, pickStore } from '../../../lib/merchant-store';
 import { LoadingSpinner, ErrorBanner, EmptyState } from '../../../components/Shared';
 import { PageHeader } from '@scs/ui-kit';
+import { CURRENCY_OPTIONS } from '../../../lib/reference-data';
 import { TierLadder } from '../../../components/QuantityStepper';
 import { useAuth } from '../../../components/AuthProvider';
 
@@ -40,6 +41,7 @@ export default function MerchantPricingPage() {
   const [showCreateList, setShowCreateList] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [newListCurrency, setNewListCurrency] = useState('SAR');
+  const [storeCurrency, setStoreCurrency] = useState('SAR');
   const [creating, setCreating] = useState(false);
 
   // Add tier dialog
@@ -126,6 +128,9 @@ export default function MerchantPricingPage() {
           setLoading(false);
           return;
         }
+        const currency = s.currency || 'SAR';
+        setStoreCurrency(currency);
+        setNewListCurrency(currency);
         setStoreId(s.id);
         await loadLists(s.id);
       } catch (err: any) {
@@ -638,14 +643,15 @@ export default function MerchantPricingPage() {
                 <label style={label}>
                   Currency
                   <select
-                    value={newListCurrency}
+                    value={newListCurrency || storeCurrency}
                     onChange={(e) => setNewListCurrency(e.target.value)}
                     style={input}
                   >
-                    <option value="SAR">SAR</option>
-                    <option value="AED">AED</option>
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
+                    {CURRENCY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>

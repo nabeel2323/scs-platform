@@ -34,3 +34,10 @@ The report's endpoint comparison was useful, but its conclusion should distingui
 ## Verification state
 
 Branch `fix/browser-acceptance-p0-governance-offers-shipping-20261227` is based on `a271cbb6ded1b1fbefe477079d0766612b40c0c4`. Changes have been prepared as one commit and require exact-head CI before a PR can be merged. No staging deployment, main merge, RLS change, worker activation, live provider operation, payment, refund, or production action was performed as part of this remediation.
+
+## Follow-up remediation — Issue #351 (merchant pricing / buyer PDP currency)
+
+- Merchant price-list creation initializes its ISO currency selector from the selected store's persisted currency and uses shared `CURRENCY_OPTIONS`. Merchant offer creation follows the selected store currency while retaining manual selection.
+- API-created price lists and offers inherit persisted store currency when currency is omitted; explicit currency remains authoritative and missing stores fail closed.
+- Buyer PDP prices prefer active, available offers. If an offer has no base amount, its referenced price-list tier is used only when the PDP tier belongs to the same list. The price-list fallback/reference is visible in the PDP. JSON-LD uses the same resolved amount and currency; cart pricing remains authoritative.
+- Added focused web and API regression coverage. Exact-head CI and staging verification remain pending; this does not change the NOT ACCEPTED browser release verdict. No live staging data, migrations, seeds, payments, provider calls, workers, taxonomy publication, QA cleanup or RLS settings were changed.

@@ -91,7 +91,9 @@ export function OfferComparisonTable({
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ fontWeight: 700, color: colors.brand[700] }}>
-              {formatMinor(currentSellerRow.basePriceMinor, currentSellerRow.currency)}
+              {currentSellerRow.basePriceMinor != null
+                ? formatMinor(currentSellerRow.basePriceMinor, currentSellerRow.currency)
+                : 'See price-list tiers'}
             </span>
             {(currentSellerRow.moq > 1 || currentSellerRow.orderIncrement != null) && (
               <span style={{ ...typeScale.caption, color: colors.muted }}>
@@ -246,7 +248,9 @@ export function OfferComparisonTable({
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {formatMinor(row.basePriceMinor, row.currency)}
+                    {row.basePriceMinor != null
+                      ? formatMinor(row.basePriceMinor, row.currency)
+                      : 'Price-list tiers'}
                   </td>
                   {/* MOQ */}
                   <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -360,7 +364,9 @@ export function OfferComparisonTable({
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontWeight: 700, color: colors.brand[700], fontSize: 15 }}>
-                    {formatMinor(row.basePriceMinor, row.currency)}
+                    {row.basePriceMinor != null
+                      ? formatMinor(row.basePriceMinor, row.currency)
+                      : 'Price-list tiers'}
                   </div>
                   <div style={{ ...typeScale.caption, color: colors.muted }}>
                     MOQ: {row.moq}

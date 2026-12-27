@@ -1805,12 +1805,13 @@ export interface BuyerProductOffer {
   variantId: string | null;
   status: 'ACTIVE';
   currency: string;
-  basePriceMinor: number;
+  basePriceMinor: number | null;
   compareAtPriceMinor: number | null;
   moq: number;
   orderIncrement: number | null;
   leadTimeDays: number | null;
   isAvailable: boolean;
+  priceListId?: string | null;
 }
 
 /** Full merchant-management offer record; do not use this shape for buyer APIs. */
