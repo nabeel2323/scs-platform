@@ -2829,3 +2829,4 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - The develop-to-main promotion PR #355 is open; it must pass exact-head CI and remain unmerged until all required jobs are green. Preserve main-only project-memory entries when resolving any GitHub mergeability issue.
 
 **Next:** complete exact-head validation for PR #355, resolve any GitHub mergeability issue without dropping either branch's project-memory entries, then merge develop-to-main with a merge commit. Keep authenticated browser acceptance NOT ACCEPTED and RLS review deferred.
+- Promotion CI note: the initial PR #355 head inherited a documentation commit marked `[skip ci]`, so no pull-request Actions run was created for that head. This checkpoint is intentionally committed without CI suppression to trigger consolidated exact-head validation; no application source changed after PR #354.
