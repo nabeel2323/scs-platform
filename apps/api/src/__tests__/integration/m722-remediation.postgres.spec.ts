@@ -91,6 +91,17 @@ describe('M7.2.2 Remediation — Zone Enforcement & Multi-Merchant Checkout', ()
     await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-a', 'Store A', 'APPROVED')`, [storeA, orgA]);
     await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'store-b', 'Store B', 'APPROVED')`, [storeB, orgB]);
 
+    // Store-scoped shipping configuration requires explicit active membership;
+    // organization membership alone is intentionally insufficient.
+    await pool.query(
+      `INSERT INTO store_members (id, store_id, user_id, role, status) VALUES ($1, $2, $3, 'OWNER', 'ACTIVE')`,
+      [randomUUID(), storeA, merchantA],
+    );
+    await pool.query(
+      `INSERT INTO store_members (id, store_id, user_id, role, status) VALUES ($1, $2, $3, 'OWNER', 'ACTIVE')`,
+      [randomUUID(), storeB, merchantB],
+    );
+
     const databaseService = { db } as any;
     const registry = new ShippingProviderRegistry();
     const manual = new ManualDeliveryProvider();
@@ -242,6 +253,10 @@ describe('M7.2.2 Remediation — Zone Enforcement & Multi-Merchant Checkout', ()
       // Create a store with no zones
       storeNoZones = randomUUID();
       await pool.query(`INSERT INTO stores (id, org_id, slug, display_name, status) VALUES ($1, $2, 'no-zone-store', 'No Zone Store', 'APPROVED')`, [storeNoZones, orgA]);
+      await pool.query(
+        `INSERT INTO store_members (id, store_id, user_id, role, status) VALUES ($1, $2, $3, 'OWNER', 'ACTIVE')`,
+        [randomUUID(), storeNoZones, merchantA],
+      );
 
       const m = await shippingService.createShippingMethod({
         storeId: storeNoZones, key: 'any-method', name: 'Any Delivery', fulfillmentMethod: 'PLATFORM_DELIVERY',
