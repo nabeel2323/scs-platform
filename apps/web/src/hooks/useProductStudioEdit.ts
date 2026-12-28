@@ -364,9 +364,15 @@ export function useProductStudioEdit(productId: string) {
     (result: { status: string; updatedAt?: string | null }) => {
       const updatedAt = result.updatedAt ?? null;
       if (updatedAt) productUpdatedAtRef.current = updatedAt;
-      setState((prev) =>
-        prev ? applyProductGovernanceResult(prev, { status: result.status, updatedAt }) : prev,
-      );
+      setState((prev) => {
+        if (!prev) return prev;
+        const next = applyProductGovernanceResult(prev, {
+          status: result.status,
+          updatedAt,
+        });
+        cleanStateRef.current = JSON.stringify(next);
+        return next;
+      });
       setSuccess('Product status updated successfully.');
     },
     [],
