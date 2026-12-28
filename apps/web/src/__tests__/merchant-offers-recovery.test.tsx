@@ -138,7 +138,7 @@ describe('merchant offers read recovery', () => {
 
   it('keeps existing offer rows visible after a rejected proposal', async () => {
     auth.user = { id: 'merchant-1', perms: ['catalog:offers:write'] };
-    api.fetchMerchantOffers.mockResolvedValue([offer]);
+    api.fetchMerchantOffers.mockResolvedValue([{ ...offer, status: 'DRAFT' }]);
     api.proposeOffer.mockRejectedValueOnce(new Error('Product must be approved first'));
     render(<MerchantOffersPage />);
     expect(await screen.findByRole('table')).toBeTruthy();
