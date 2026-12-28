@@ -26,9 +26,9 @@ export class UpdateProfileDto {
   @MaxLength(254)
   email?: string;
 
-  @ApiPropertyOptional({ example: 'ar', enum: USER_LOCALES, description: 'Supported application locale' })
+  @ApiPropertyOptional({ example: 'ar', enum: [...USER_LOCALES], description: 'Supported application locale' })
   @IsOptional()
-  @IsIn(USER_LOCALES)
+  @IsIn([...USER_LOCALES])
   locale?: UserLocale;
 }
 
