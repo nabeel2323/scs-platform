@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 import { useState, useMemo } from 'react';
 import { ProductTypeSchemaDetail } from '../../../../lib/buyer-api';
 
@@ -11,6 +13,7 @@ interface VariantMatrixProps {
 }
 
 export default function VariantMatrix({ schema, enabledCombinations, onToggleCombination, onToggleAll }: VariantMatrixProps) {
+  const t = useProductStudioMessages();
   const [search, setSearch] = useState('');
 
   // Extract VARIANT-scope dimensions with their options
@@ -50,7 +53,7 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
     return (
       <div>
         <p style={{ color: '#5b6b74', fontSize: 13 }}>
-          This product type has no variant dimensions defined. Configure variant dimensions in the Product Type Builder.
+          {t('This product type has no variant dimensions defined. Configure variant dimensions in the Product Type Builder.')}
         </p>
       </div>
     );
@@ -61,7 +64,7 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
       {/* Controls */}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
         <input
-          placeholder="Search options…"
+          placeholder={t('Search options…')}
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{ padding: '7px 10px', fontSize: 13, border: '1px solid #d9e2e6', borderRadius: 6, width: 200 }}
@@ -144,7 +147,7 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
 
       {totalCombos > 200 && (
         <p style={{ color: '#5b6b74', fontSize: 13 }}>
-          Too many combinations to display ({totalCombos}). Use "Select All" or reduce variant dimensions.
+          {t('Too many combinations to display (')}{totalCombos}{t('). Use "Select All" or reduce variant dimensions.')}
         </p>
       )}
     </div>

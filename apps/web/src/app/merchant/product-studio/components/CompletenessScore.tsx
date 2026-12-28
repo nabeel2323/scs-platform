@@ -1,12 +1,15 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 interface CompletenessScoreProps {
   score: number; // 0–100
 }
 
 export default function CompletenessScore({ score }: CompletenessScoreProps) {
+  const t = useProductStudioMessages();
   const color = score >= 80 ? '#22c55e' : score >= 50 ? '#f59e0b' : '#ef4444';
-  const label = score >= 80 ? 'Great' : score >= 50 ? 'Good' : 'Incomplete';
+  const label = score >= 80 ? t('Great') : score >= 50 ? t('Good') : t('Incomplete');
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -27,8 +30,8 @@ export default function CompletenessScore({ score }: CompletenessScoreProps) {
         </span>
       </div>
       <div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: '#16232b' }}>{label}</div>
-        <div style={{ fontSize: 11, color: '#5b6b74' }}>Product completeness</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: '#16232b' }}>{t(label)}</div>
+        <div style={{ fontSize: 11, color: '#5b6b74' }}>{t(t('Product completeness'))}</div>
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 import { useState, useRef, useEffect } from 'react';
 import { type StudioState } from '../../../../hooks/useProductStudio';
 import { presignMedia } from '../../../../lib/buyer-api';
@@ -49,6 +51,7 @@ export default function StepMedia({
   onRemoveMedia,
   onReorderMedia,
 }: StepMediaProps) {
+  const t = useProductStudioMessages();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<UploadState[]>([]);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
@@ -65,7 +68,7 @@ export default function StepMedia({
 
   if (state.useExistingProductId) {
     return (
-      <StepCard title="Product Media" subtitle="Canonical product media is shared across merchants">
+      <StepCard title={t('Product Media')} subtitle={t('Canonical product media is shared across merchants')}>
         <p style={{ color: '#5b6b74', margin: 0 }}>
           Media belongs to the selected canonical product and is not changed when creating a
           store-specific offer.
@@ -114,7 +117,7 @@ export default function StepMedia({
       if (file.size < 1 || file.size > MAX_FILE_SIZE) {
         setUploads((prev) => [...prev, {
           id, file, progress: 0, status: 'error', fileName: file.name,
-          error: file.size < 1 ? 'The selected file is empty.' : `File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max 5 MB.`,
+          error: file.size < 1 ? t('The selected file is empty.') : `File too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max 5 MB.`,
         }]);
         continue;
       }
@@ -139,7 +142,7 @@ export default function StepMedia({
 
     try {
       if (!state.productId) {
-        throw new Error('Save the product details before uploading images.');
+        throw new Error(t('Save the product details before uploading images.'));
       }
 
       let storageKey = previousStorageKey;
@@ -163,7 +166,7 @@ export default function StepMedia({
             if (xhr.status >= 200 && xhr.status < 300) resolve();
             else reject(new Error(`Upload failed (${xhr.status})`));
           });
-          xhr.addEventListener('error', () => reject(new Error('Upload failed')));
+          xhr.addEventListener('error', () => reject(new Error(t('Upload failed'))));
           xhr.open('PUT', signed.uploadUrl);
           xhr.setRequestHeader('Content-Type', file.type);
           xhr.send(file);
@@ -177,7 +180,7 @@ export default function StepMedia({
 
       if (editMode) {
         const added = await onAddMedia?.(storageKey, '');
-        if (!added) throw new Error('The uploaded image could not be attached to this product.');
+        if (!added) throw new Error(t('The uploaded image could not be attached to this product.'));
       } else {
         const apiUrl = process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3001';
         const publicUrl = `${apiUrl}/v1/media/${storageKey}`;
@@ -203,7 +206,7 @@ export default function StepMedia({
         ? {
             ...u,
             status: 'error' as const,
-            error: err instanceof Error ? err.message : 'Upload failed',
+            error: err instanceof Error ? err.message : t('Upload failed'),
           }
         : u));
     }
@@ -289,8 +292,8 @@ export default function StepMedia({
 
   return (
     <StepCard
-      title="Product Media"
-      subtitle="Upload images or add URLs. Reorder with arrows. First image is primary."
+      title={t('Product Media')}
+      subtitle={t('Upload images or add URLs. Reorder with arrows. First image is primary.')}
     >
       {/* File upload */}
       <div style={{ marginBottom: 12 }}>
@@ -516,7 +519,7 @@ export default function StepMedia({
                   style={{ padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}
                 >
                   <input
-                    placeholder="Alt text"
+                    placeholder={t('Alt text')}
                     value={item.altText}
                     onChange={(e) => updateAlt(i, e.target.value)}
                     onBlur={(e) => void persistAlt(i, e.currentTarget.value)}
