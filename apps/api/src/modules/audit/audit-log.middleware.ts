@@ -99,9 +99,9 @@ export class AuditLogMiddleware implements NestMiddleware {
 
     // AsyncLocalStorage lets an explicit domain audit event mark this request.
     // The generic middleware event is then a fallback, not a duplicate.
-    this.audit.runWithRequestScope(requestId, () => {
+    this.audit.runWithRequestScope(requestId, (requestScope) => {
       res.on('finish', () => {
-        if (this.audit.hasExplicitRecordForCurrentRequest()) return;
+        if (requestScope.hasExplicitRecord) return;
         if (SERVICE_ATTRIBUTED.includes(path) && res.statusCode < 400) return;
 
         // Guards have run by now, so the authenticated actor is available.

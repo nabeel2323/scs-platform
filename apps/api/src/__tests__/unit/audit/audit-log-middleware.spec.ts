@@ -29,8 +29,8 @@ describe('AuditLogMiddleware', () => {
   it('records rejected mutations with an explicit failure outcome and status', async () => {
     const record = vi.fn().mockResolvedValue(undefined);
     const audit = {
-      runWithRequestScope: (_id: string, operation: () => void) => operation(),
-      hasExplicitRecordForCurrentRequest: () => false,
+      runWithRequestScope: (_id: string, operation: (scope: { hasExplicitRecord: boolean }) => void) =>
+        operation({ hasExplicitRecord: false }),
       record,
     };
     const db = {
@@ -57,8 +57,8 @@ describe('AuditLogMiddleware', () => {
     const record = vi.fn();
     let explicitRecord = false;
     const audit = {
-      runWithRequestScope: (_id: string, operation: () => void) => operation(),
-      hasExplicitRecordForCurrentRequest: () => explicitRecord,
+      runWithRequestScope: (_id: string, operation: (scope: { hasExplicitRecord: boolean }) => void) =>
+        operation({ hasExplicitRecord: explicitRecord }),
       record,
     };
     const db = { withActorContext: vi.fn() };
@@ -68,7 +68,7 @@ describe('AuditLogMiddleware', () => {
     middleware.use(
       makeRequest('/v1/products/00000000-0000-0000-0000-000000000001/attribute-values') as Request,
       response,
-      (() => { explicitRecord = true; }) as NextFunction,
+      ((..._args: unknown[]) => { explicitRecord = true; }) as NextFunction,
     );
     finish();
 

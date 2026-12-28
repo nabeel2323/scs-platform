@@ -77,8 +77,9 @@ export class AuditService {
   constructor(private readonly db: DatabaseService) {}
 
   /** Run the HTTP request pipeline in a scope shared with service-level audit writes. */
-  runWithRequestScope<T>(requestId: string, operation: () => T): T {
-    return this.requestScope.run({ requestId, hasExplicitRecord: false }, operation);
+  runWithRequestScope<T>(requestId: string, operation: (scope: AuditRequestScope) => T): T {
+    const scope = { requestId, hasExplicitRecord: false };
+    return this.requestScope.run(scope, () => operation(scope));
   }
 
   /** True when a domain service has already written the canonical event for this request. */
