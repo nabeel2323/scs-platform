@@ -52,6 +52,22 @@ const USER_AGENT_MAX = 300;
 
 const IP_PATTERN = /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/;
 
+
+interface AuditRequestScope {
+  requestId: string;
+  hasExplicitRecord: boolean;
+}
+
+const RESOURCE_ALIASES: Record<string, string> = {
+  products: 'product',
+  'merchant/offers': 'offer',
+  merchant_offer: 'offer',
+  'admin/product-types': 'product-type',
+  product_types: 'product-type',
+  product_type: 'product-type',
+  product_attribute_values: 'product-attribute-value',
+};
+
 @Injectable()
 export class AuditService {
   private readonly logger = new Logger(AuditService.name);
