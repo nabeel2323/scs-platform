@@ -3,6 +3,7 @@ import {
   DEFAULT_LOCALE,
   commonMessages,
   formatCurrency,
+  formatDate,
   formatNumber,
   getCommonMessage,
   getDirection,
@@ -66,9 +67,14 @@ describe('@scs/i18n shared localization contracts', () => {
     expect(getCommonMessage('en', 'save')).toBe('Save');
   });
 
-  it('formats currency and numbers using the explicit locale', () => {
+  it('formats currency, dates and Arabic digits using explicit locale options', () => {
     expect(formatCurrency(12.5, 'en', 'USD')).toContain('$');
-    expect(formatNumber(1234.5, 'ar')).not.toBe(formatNumber(1234.5, 'en'));
+    expect(formatNumber(1234.5, 'ar', { numberingSystem: 'arab' })).toContain('١');
+    const instant = '2026-01-02T00:00:00.000Z';
+    const dateOptions = { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' } as const;
+    expect(formatDate(instant, 'ar', dateOptions)).not.toBe(
+      formatDate(instant, 'en', dateOptions),
+    );
   });
 
   it('isolates LTR identifiers and strips locale prefixes for legacy route checks', () => {
