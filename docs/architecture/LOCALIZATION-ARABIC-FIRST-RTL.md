@@ -32,7 +32,7 @@ The following are confirmed from the current `main` source at release commit `f1
 - Both use Inter with Latin-only font subsets.
 - Both applications consume the shared `@scs/ui-kit` package.
 - The shared UI kit currently exports design tokens, icons, common controls, layout primitives and toast support, but no localization API was visible in its package entry point.
-- The workspace includes `apps/*` and `mobile/packages/*`; the mobile app's exact package/path and framework were not confirmed in this bounded audit. Do not assume it is Expo or React Native until verified.
+- The Flutter application is under `mobile/` (`mobile/pubspec.yaml`, `mobile/lib/main.dart`, `mobile/lib/core/app.dart`). It uses Flutter SDK >=3.22, Riverpod, GoRouter, `flutter_localizations` and `intl`; `flutter: generate: true` is enabled. `ScsApp` currently builds `MaterialApp.router` without `localizationsDelegates`, `supportedLocales` or a locale preference. No `mobile/l10n.yaml` or standard `lib/l10n/app_*.arb` catalog was found in the bounded audit.
 - The repository's `project-memory/START-HERE.md` exists. The expected separate `HANDOFF.md`, `CURRENT-STATE.md` and `IMPLEMENTATION-ROADMAP.md` paths were not found at those exact paths during this audit; do not invent their contents.
 
 These findings are not a complete source audit. Route structure, middleware, auth flows, product schema, API contracts, mobile runtime and all hard-coded UI strings still require inspection before implementation.
@@ -50,9 +50,9 @@ Create a small shared workspace package, proposed name `@scs/i18n`, for framewor
 - Direction metadata (`ar => rtl`, `en => ltr`).
 - Shared validation helpers and test fixtures.
 
-Do not put Next.js server APIs or React Native APIs in this framework-neutral package.
+Do not put Next.js server APIs or Flutter APIs in this framework-neutral package.
 
-Web and Admin can use a Next.js App Router-compatible adapter (recommended evaluation: `next-intl`, pinned to a version compatible with the repository's Next.js 14 baseline). Mobile must use an adapter appropriate to its actual framework after its package and navigation stack are confirmed. All adapters must consume the same locale identifiers, message-key conventions and approved terminology.
+Web and Admin can use a Next.js App Router-compatible adapter (recommended evaluation: `next-intl`, pinned to a version compatible with the repository's Next.js 14 baseline). Mobile is Flutter, and its existing `flutter_localizations` and `intl` dependencies plus `generate: true` make Flutter's built-in gen-l10n/ARB workflow the preferred starting point. Add `l10n.yaml`, Arabic and English ARB catalogs, generated `AppLocalizations`, `localizationsDelegates`, `supportedLocales` and locale-aware `MaterialApp.router` configuration. Persist mobile locale using the existing preferences layer after its current settings/provider design is audited. All adapters must consume the same locale identifiers, message-key conventions and approved terminology.
 
 Do not add competing localization libraries to each app without a documented reason.
 
@@ -82,7 +82,7 @@ Persist the chosen locale for authenticated users through the existing profile-p
 
 ### 3.4 Translation catalogs
 
-Use typed, namespaced message catalogs. Separate app-specific namespaces (buyer, merchant, admin, mobile) from shared terminology (common, validation, dates, order statuses, currencies). Avoid one enormous dictionary.
+Use typed, namespaced message catalogs. Separate app-specific namespaces (buyer, merchant, admin, mobile) from shared terminology (common, validation, dates, order statuses, currencies). Avoid one enormous dictionary. Establish one canonical translation-key/terminology inventory and a build-time parity check across Next.js catalogs and Flutter ARB output; do not maintain independently edited translations that can drift.
 
 Requirements:
 
@@ -177,7 +177,7 @@ Run existing unit, integration, web/admin, mobile, boundary and build CI suites.
 ## 7. Phased implementation plan
 
 ### Phase 0 — Complete source and product audit (first)
-- Map all applications, actual mobile framework and route trees.
+- Map all applications and route trees; Flutter is confirmed under `mobile/`, so inspect its route, settings and Riverpod preference architecture.
 - Inventory current localization, hard-coded strings, date/currency helpers and CSS left/right usage.
 - Audit auth, cookies, middleware, profile preferences and URL callbacks.
 - Audit product/category/store/attribute schemas, API contracts, search, imports/exports and notification templates.
@@ -213,10 +213,13 @@ Run existing unit, integration, web/admin, mobile, boundary and build CI suites.
 - Add search/indexing and import/export support.
 - Backfill existing content using a controlled, reviewed process; do not invent translations or overwrite merchant text.
 
-### Phase 6 — Mobile
-- Confirm the actual app framework and navigation architecture.
-- Add locale preference, shared terminology, RTL layout, font and localized formatting.
-- Validate device-level layout, keyboard, safe areas, notifications and deep links.
+### Phase 6 — Mobile (Flutter)
+- Add `mobile/l10n.yaml` and canonical Arabic/English ARB catalogs; configure Flutter gen-l10n.
+- Wire generated `AppLocalizations`, `GlobalMaterialLocalizations`, `GlobalWidgetsLocalizations` and `GlobalCupertinoLocalizations` into `MaterialApp.router`.
+- Set supported locales and a locale-aware app delegate/provider; default to Arabic and persist an explicit user choice through the existing settings/preferences pattern.
+- Audit and correct RTL behavior in GoRouter navigation, drawers, forms, cards, lists, dialogs, icons, images, charts and responsive layouts.
+- Use `intl` for locale-aware number/date/currency display while keeping canonical values unchanged.
+- Validate device-level layout, keyboard, safe areas, notifications, push content and deep links in both locales.
 
 ### Phase 7 — Notifications and operational content
 - Localize email, SMS and in-app notifications.
@@ -257,7 +260,7 @@ Localization is complete only when:
 
 ## 10. Open questions to resolve during Phase 0 (not blockers for this architecture)
 
-- Exact mobile app path, framework and navigation package.
+- Whether the existing Flutter app needs a new locale-preference provider or can extend an existing settings provider; exact RTL coverage of current screens.
 - Whether a user locale preference field already exists.
 - Existing product/category/store/attribute schema and current API response contracts.
 - Current search/indexing technology and multilingual analyzer support.
