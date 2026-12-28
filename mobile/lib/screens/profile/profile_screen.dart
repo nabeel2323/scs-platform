@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -125,7 +127,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ref.listen(profileProvider, (previous, next) {
       next.whenData((value) {
         final savedLocale = value.locale == 'en' ? 'en' : 'ar';
-        ref.read(localeProvider.notifier).setLocale(savedLocale);
+        unawaited(ref.read(localeProvider.notifier).setLocale(savedLocale));
       });
     });
     return Scaffold(

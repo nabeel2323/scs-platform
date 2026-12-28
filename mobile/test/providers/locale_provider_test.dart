@@ -14,7 +14,7 @@ void main() {
   test('defaults to Arabic when no saved locale exists', () async {
     final container = ProviderContainer();
     expect(container.read(localeProvider), const Locale('ar'));
-    await Future<void>.delayed(Duration.zero);
+    await container.read(localeProvider.notifier).restorationComplete;
     expect(container.read(localeProvider), const Locale('ar'));
     container.dispose();
   });

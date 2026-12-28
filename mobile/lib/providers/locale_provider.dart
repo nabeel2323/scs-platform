@@ -10,8 +10,10 @@ const localePreferenceKey = 'scs_locale';
 /// device selection is persisted locally and restored on the next launch.
 class LocaleController extends StateNotifier<Locale> {
   LocaleController() : super(const Locale('ar')) {
-    unawaited(_restore());
+    restorationComplete = _restore();
   }
+
+  late final Future<void> restorationComplete;
 
   int _revision = 0;
 
@@ -27,7 +29,7 @@ class LocaleController extends StateNotifier<Locale> {
   Future<void> setLocale(String languageCode) async {
     if (!_isSupported(languageCode)) return;
     _revision++;
-    state = Locale(languageCode!);
+    state = Locale(languageCode);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(localePreferenceKey, languageCode);
   }
