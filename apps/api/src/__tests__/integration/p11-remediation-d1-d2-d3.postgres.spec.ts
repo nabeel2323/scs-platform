@@ -27,6 +27,7 @@ const EXCLUDED = new Set(['0013_analytics.sql', '0018_analytics_retention.sql'])
 
 const outbox = { publish: vi.fn().mockResolvedValue(undefined) } as any;
 const audit = { log: vi.fn().mockResolvedValue(undefined) } as any;
+const redis = { client: { del: vi.fn().mockResolvedValue(0) } } as any;
 
 async function q(pool: Pool, text: string, params?: any[]) { return pool.query(text, params); }
 async function one(pool: Pool, text: string, params?: any[]) { return (await pool.query(text, params)).rows[0]; }
@@ -69,7 +70,7 @@ describe('P11 Remediation — D-1 / D-2 / D-3', () => {
       schema: { products, productModeration, merchantOffers, productOfferReviewState, users, organizations, organizationMembers, stores, outboxEvents },
     }) as unknown as DatabaseService['db'];
     database = { db } as DatabaseService;
-    governance = new ProductGovernanceService(database, outbox, audit);
+    governance = new ProductGovernanceService(database, outbox, audit, redis);
 
     // Seed orgs/stores/users
     await q(pool, `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);
