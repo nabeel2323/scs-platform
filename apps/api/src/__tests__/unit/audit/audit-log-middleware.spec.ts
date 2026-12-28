@@ -55,10 +55,12 @@ describe('AuditLogMiddleware', () => {
 
   it('does not add a generic duplicate when a domain audit event exists', () => {
     const record = vi.fn();
-    let explicitRecord = false;
+    let requestScope: { hasExplicitRecord: boolean } | undefined;
     const audit = {
-      runWithRequestScope: (_id: string, operation: (scope: { hasExplicitRecord: boolean }) => void) =>
-        operation({ hasExplicitRecord: explicitRecord }),
+      runWithRequestScope: (_id: string, operation: (scope: { hasExplicitRecord: boolean }) => void) => {
+        requestScope = { hasExplicitRecord: false };
+        operation(requestScope);
+      },
       record,
     };
     const db = { withActorContext: vi.fn() };
@@ -68,7 +70,7 @@ describe('AuditLogMiddleware', () => {
     middleware.use(
       makeRequest('/v1/products/00000000-0000-0000-0000-000000000001/attribute-values') as Request,
       response,
-      ((..._args: unknown[]) => { explicitRecord = true; }) as NextFunction,
+      (() => { if (requestScope) requestScope.hasExplicitRecord = true; }) as NextFunction,
     );
     finish();
 
