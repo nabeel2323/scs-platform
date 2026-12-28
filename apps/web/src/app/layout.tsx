@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { getDirection, resolveLocale } from '@scs/i18n';
+import { DEFAULT_LOCALE, getDirection, resolveLocale } from '@scs/i18n';
 import { Inter } from 'next/font/google';
 import { Navbar } from '../components/Navbar';
 import { AuthProvider } from '../components/AuthProvider';
@@ -19,8 +19,19 @@ export const metadata: Metadata = {
   icons: { icon: 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛒</text></svg>' },
 };
 
+function getRequestLocale() {
+  try {
+    return resolveLocale({ explicitLocale: headers().get('x-scs-locale') });
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('outside a request scope')) {
+      return DEFAULT_LOCALE;
+    }
+    throw error;
+  }
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = resolveLocale({ explicitLocale: headers().get('x-scs-locale') });
+  const locale = getRequestLocale();
   const direction = getDirection(locale);
 
   return (
