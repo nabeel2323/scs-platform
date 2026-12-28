@@ -11,12 +11,16 @@ import { relations } from 'drizzle-orm';
  * - Sessions track refresh-token chain with rotation + reuse detection
  */
 
+export const USER_LOCALES = ['ar', 'en'] as const;
+export type UserLocale = (typeof USER_LOCALES)[number];
+export const DEFAULT_USER_LOCALE: UserLocale = 'ar';
+
 export const users = pgTable('users', {
   id: uuid('id').primaryKey(),
   phone: varchar('phone', { length: 20 }).unique(), // nullable since 0064 — email-only accounts allowed
   email: varchar('email', { length: 254 }).unique(),
   fullName: varchar('full_name', { length: 160 }).notNull(),
-  locale: varchar('locale', { length: 10 }).notNull().default('en'),
+  locale: varchar('locale', { length: 10 }).notNull().default(DEFAULT_USER_LOCALE),
   status: varchar('status', { length: 12 }).notNull().default('ACTIVE'),
   // Dual authentication fields (migration 0010)
   passwordHash: varchar('password_hash', { length: 255 }),
