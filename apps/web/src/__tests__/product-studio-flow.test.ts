@@ -1,12 +1,65 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildOfferTargetKey,
+  applyProductGovernanceResult,
   continueProductStudioStep,
   matchesExistingProductStudioOffer,
   isValidOfferPriceMinor,
+  parseMajorUnitPriceToMinor,
   persistProductStudioMedia,
   resolveProductPersistenceTarget,
 } from '../lib/product-studio-flow';
+
+describe('applyProductGovernanceResult', () => {
+  it('updates the visible status and optimistic-lock timestamp from the mutation response', () => {
+    const current = {
+      status: 'DRAFT',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+      title: 'Monitor',
+    };
+
+    expect(
+      applyProductGovernanceResult(current, {
+        status: 'SUBMITTED',
+        updatedAt: '2026-12-28T10:05:00.000Z',
+      }),
+    ).toEqual({
+      status: 'SUBMITTED',
+      productUpdatedAt: '2026-12-28T10:05:00.000Z',
+      title: 'Monitor',
+    });
+  });
+
+  it('preserves the previous timestamp when a transition response omits it', () => {
+    const current = {
+      status: 'PUBLISHED',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+    };
+
+    expect(applyProductGovernanceResult(current, { status: 'APPROVED' })).toEqual({
+      status: 'APPROVED',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+    });
+  });
+});
+
+describe('parseMajorUnitPriceToMinor', () => {
+  it('converts a user-facing major-unit amount to the fixed two-decimal minor-unit contract', () => {
+    expect(parseMajorUnitPriceToMinor('999')).toBe(99900);
+    expect(parseMajorUnitPriceToMinor('999.00')).toBe(99900);
+    expect(parseMajorUnitPriceToMinor('12.5')).toBe(1250);
+    expect(parseMajorUnitPriceToMinor('0.01')).toBe(1);
+  });
+
+  it('rejects zero, malformed, over-precision and unsafe values', () => {
+    expect(parseMajorUnitPriceToMinor('')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('0.00')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('1.005')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('-2')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('1e3')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('90071992547410')).toBeNull();
+  });
+});
 
 describe('isValidOfferPriceMinor', () => {
   it('accepts only positive safe integer minor-unit prices', () => {

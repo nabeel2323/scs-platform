@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { type StudioState } from '../../../../hooks/useProductStudio';
-import { isValidOfferPriceMinor } from '../../../../lib/product-studio-flow';
+import { isValidOfferPriceMinor, parseMajorUnitPriceToMinor } from '../../../../lib/product-studio-flow';
 import { StepCard, Field } from './StepIdentity';
 import { ProductVariant } from '../../../../lib/buyer-api';
 import { CURRENCY_OPTIONS } from '../../../../lib/reference-data';
@@ -23,6 +23,9 @@ export default function StepOffer({
   stores = [],
   canWriteOffers = true,
 }: StepOfferProps) {
+  const [priceInput, setPriceInput] = useState(() =>
+    state.basePriceMinor > 0 ? (state.basePriceMinor / 100).toFixed(2) : '',
+  );
   const selectedVariant = existingVariants.find(
     (variant) => variant.id === state.selectedExistingVariantId,
   );
@@ -156,24 +159,30 @@ export default function StepOffer({
             ))}
           </select>
         </Field>
-        <Field label="Base Price (minor units) *">
+        <Field label="Base Price (major units) *">
           <input
             type="number"
-            min={1}
-            step={1}
+            min={0.01}
+            step={0.01}
             required
             aria-invalid={!isValidOfferPriceMinor(state.basePriceMinor)}
-            value={state.basePriceMinor}
-            onChange={(event) =>
-              setState((prev) => ({ ...prev, basePriceMinor: Number(event.target.value) }))
-            }
+            value={priceInput}
+            onChange={(event) => {
+              const nextValue = event.target.value;
+              setPriceInput(nextValue);
+              const minorUnits = parseMajorUnitPriceToMinor(nextValue);
+              setState((prev) => ({
+                ...prev,
+                basePriceMinor: minorUnits ?? Number.NaN,
+              }));
+            }}
           />
           <span style={{ fontSize: 11, color: '#5b6b74' }}>
-            Enter price in the platform's fixed two-decimal minor-unit format (100 units per major unit).
+            Enter a normal price such as 999.00 {state.currency}. The platform stores it as 99900 minor units.
           </span>
           {!isValidOfferPriceMinor(state.basePriceMinor) && (
             <span role="alert" style={{ fontSize: 12, color: '#b91c1c' }}>
-              Enter a positive whole-number price before continuing.
+              Enter a positive price with up to two decimal places before continuing.
             </span>
           )}
         </Field>

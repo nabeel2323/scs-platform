@@ -36,6 +36,7 @@ const EXCLUDED = new Set(['0013_analytics.sql', '0018_analytics_retention.sql'])
 
 const outbox = { publish: vi.fn().mockResolvedValue(undefined) } as any;
 const audit = { log: vi.fn().mockResolvedValue(undefined) } as any;
+const redis = { client: { del: vi.fn().mockResolvedValue(0) } } as any;
 
 // ─── Helpers ──────────────────────────────────────────────────────
 async function q(pool: Pool, text: string, params?: any[]) {
@@ -94,7 +95,7 @@ describe('P11 Independent Runtime Verification', () => {
       schema: { products, productModeration, merchantOffers, users, organizations, organizationMembers, stores, outboxEvents },
     }) as unknown as DatabaseService['db'];
     database = { db } as DatabaseService;
-    governance = new ProductGovernanceService(database, outbox, audit);
+    governance = new ProductGovernanceService(database, outbox, audit, redis);
 
     // ── Seed organizations ──
     await q(pool, `INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Org A', 'SA', 'VERIFIED')`, [orgA]);

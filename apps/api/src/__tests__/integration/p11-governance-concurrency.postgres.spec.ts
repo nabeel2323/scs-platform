@@ -34,6 +34,7 @@ const EXCLUDED = new Set(['0013_analytics.sql', '0018_analytics_retention.sql'])
 
 const outbox = { publish: vi.fn().mockResolvedValue(undefined) } as any;
 const audit = { log: vi.fn().mockResolvedValue(undefined) } as any;
+const redis = { client: { del: vi.fn().mockResolvedValue(0) } } as any;
 
 describe('P11 — Product Governance Concurrency', () => {
   let container: StartedPostgreSqlContainer;
@@ -76,7 +77,7 @@ describe('P11 — Product Governance Concurrency', () => {
     } finally { client.release(); }
 
     database = { db } as DatabaseService;
-    governance = new ProductGovernanceService(database, outbox, audit);
+    governance = new ProductGovernanceService(database, outbox, audit, redis);
 
     // Seed org, store, admin user
     await pool.query(`INSERT INTO organizations (id, type, name, country, verification_status) VALUES ($1, 'WHOLESALER', 'Test Org', 'SA', 'VERIFIED')`, [orgId]);
