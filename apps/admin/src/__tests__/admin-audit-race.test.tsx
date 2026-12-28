@@ -57,9 +57,10 @@ describe('admin audit log query ordering', () => {
     render(<AuditPage />);
     await waitFor(() => expect(fetchAuditLogs).toHaveBeenCalledTimes(1));
 
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'CREATE' } });
+    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'product.updated' } });
     await waitFor(() => expect(fetchAuditLogs).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('new-record')).toBeTruthy();
+    expect(fetchAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'product.updated' }));
 
     await act(async () => {
       resolveFirst({ data: [oldLog], total: 1 });
@@ -79,5 +80,16 @@ describe('admin audit log query ordering', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Audit service unavailable');
     fireEvent.click(screen.getByRole('button', { name: 'Retry audit log' }));
     expect(await screen.findByText('new-record')).toBeTruthy();
+  });
+
+  it('shows failed mutation outcomes from audit metadata in the result column', async () => {
+    fetchAuditLogs.mockResolvedValueOnce({
+      data: [{ ...newLog, metadata: { status: 400 } }],
+      total: 1,
+    });
+
+    render(<AuditPage />);
+
+    expect(await screen.findByText('Failed (400)')).toBeTruthy();
   });
 });

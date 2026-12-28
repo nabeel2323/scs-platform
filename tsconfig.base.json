@@ -25,7 +25,9 @@
       "@scs/env": ["./packages/env/src"],
       "@scs/env/*": ["./packages/env/src/*"],
       "@scs/ui-kit": ["./packages/ui-kit/src"],
-      "@scs/ui-kit/*": ["./packages/ui-kit/src/*"]
+      "@scs/ui-kit/*": ["./packages/ui-kit/src/*"],
+      "@scs/i18n": ["./packages/i18n/src"],
+      "@scs/i18n/*": ["./packages/i18n/src/*"]
     }
   },
   "exclude": ["node_modules", "dist", "build", "coverage", ".next"]

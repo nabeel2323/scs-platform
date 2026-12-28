@@ -1,11 +1,76 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildOfferTargetKey,
+  applyProductGovernanceResult,
   continueProductStudioStep,
   matchesExistingProductStudioOffer,
+  isValidOfferPriceMinor,
+  parseMajorUnitPriceToMinor,
   persistProductStudioMedia,
   resolveProductPersistenceTarget,
 } from '../lib/product-studio-flow';
+
+describe('applyProductGovernanceResult', () => {
+  it('updates the visible status and optimistic-lock timestamp from the mutation response', () => {
+    const current = {
+      status: 'DRAFT',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+      title: 'Monitor',
+    };
+
+    expect(
+      applyProductGovernanceResult(current, {
+        status: 'SUBMITTED',
+        updatedAt: '2026-12-28T10:05:00.000Z',
+      }),
+    ).toEqual({
+      status: 'SUBMITTED',
+      productUpdatedAt: '2026-12-28T10:05:00.000Z',
+      title: 'Monitor',
+    });
+  });
+
+  it('preserves the previous timestamp when a transition response omits it', () => {
+    const current = {
+      status: 'PUBLISHED',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+    };
+
+    expect(applyProductGovernanceResult(current, { status: 'APPROVED' })).toEqual({
+      status: 'APPROVED',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+    });
+  });
+});
+
+describe('parseMajorUnitPriceToMinor', () => {
+  it('converts a user-facing major-unit amount to the fixed two-decimal minor-unit contract', () => {
+    expect(parseMajorUnitPriceToMinor('999')).toBe(99900);
+    expect(parseMajorUnitPriceToMinor('999.00')).toBe(99900);
+    expect(parseMajorUnitPriceToMinor('12.5')).toBe(1250);
+    expect(parseMajorUnitPriceToMinor('0.01')).toBe(1);
+  });
+
+  it('rejects zero, malformed, over-precision and unsafe values', () => {
+    expect(parseMajorUnitPriceToMinor('')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('0.00')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('1.005')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('-2')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('1e3')).toBeNull();
+    expect(parseMajorUnitPriceToMinor('90071992547410')).toBeNull();
+  });
+});
+
+describe('isValidOfferPriceMinor', () => {
+  it('accepts only positive safe integer minor-unit prices', () => {
+    expect(isValidOfferPriceMinor(1)).toBe(true);
+    expect(isValidOfferPriceMinor(12500)).toBe(true);
+    expect(isValidOfferPriceMinor(0)).toBe(false);
+    expect(isValidOfferPriceMinor(-5)).toBe(false);
+    expect(isValidOfferPriceMinor(1.5)).toBe(false);
+    expect(isValidOfferPriceMinor(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+});
 
 describe('matchesExistingProductStudioOffer', () => {
   const desired = {
@@ -172,6 +237,31 @@ describe('continueProductStudioStep', () => {
     ).resolves.toBe(false);
 
     expect(saveProduct).toHaveBeenCalledWith({ includeOffer: false });
+    expect(goNext).not.toHaveBeenCalled();
+  });
+
+  it('blocks an invalid offer price before persisting or advancing', async () => {
+    const saveProduct = vi.fn();
+    const goNext = vi.fn();
+    const setError = vi.fn();
+    await expect(
+      continueProductStudioStep({
+        step: 'offer',
+        saving: false,
+        productId: 'product-a',
+        title: 'Laptop',
+        storeId: 'store-a',
+        requiresOffer: true,
+        offerPriceMinor: -5,
+        saveProduct,
+        setError,
+        goNext,
+      }),
+    ).resolves.toBe(false);
+    expect(setError).toHaveBeenCalledWith(
+      'Enter a valid offer price greater than zero before continuing.',
+    );
+    expect(saveProduct).not.toHaveBeenCalled();
     expect(goNext).not.toHaveBeenCalled();
   });
 

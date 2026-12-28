@@ -46,6 +46,13 @@ export function UserStatusActions({ record, onDone }: { record: AdminRecord; onD
   const { hasAccess } = useRequirePerms(['admin:users:write']);
   const action = useAdminMutation(onDone, () => hasAccess);
   if (!hasAccess) return null;
+  if (getUser()?.id === record.id) {
+    return (
+      <div className={styles['actions']}>
+        <span role="note">Current account — status changes disabled.</span>
+      </div>
+    );
+  }
   return (
     <div>
       <div className={styles['actions']}>

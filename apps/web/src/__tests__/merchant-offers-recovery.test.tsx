@@ -13,7 +13,7 @@ const { api, auth } = vi.hoisted(() => ({
     withdrawOffer: vi.fn(),
   },
   auth: {
-    user: { id: 'merchant-1', perms: [] },
+    user: { id: 'merchant-1', perms: [] as string[] },
     loading: false,
   },
 }));
@@ -101,6 +101,7 @@ const offer = {
 
 describe('merchant offers read recovery', () => {
   beforeEach(() => {
+    auth.user = { id: 'merchant-1', perms: [] };
     Object.values(api).forEach((fn) => fn.mockReset());
     api.fetchMyStores.mockResolvedValue(stores);
     api.fetchMerchantOffers.mockResolvedValue([]);
@@ -133,6 +134,18 @@ describe('merchant offers read recovery', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Offer analytics unavailable');
     const row = screen.getByRole('table').querySelector('tbody tr');
     expect(row?.textContent?.match(/—/g)?.length).toBe(3);
+  });
+
+  it('keeps existing offer rows visible after a rejected proposal', async () => {
+    auth.user = { id: 'merchant-1', perms: ['catalog:offers:write'] };
+    api.fetchMerchantOffers.mockResolvedValue([{ ...offer, status: 'DRAFT' }]);
+    api.proposeOffer.mockRejectedValueOnce(new Error('Product must be approved first'));
+    render(<MerchantOffersPage />);
+    expect(await screen.findByRole('table')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Propose' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Product must be approved first');
+    expect(screen.getByRole('table').querySelector('tbody tr')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Propose' })).toBeTruthy();
   });
 
   it('does not present a failed offers read as a successful empty list', async () => {

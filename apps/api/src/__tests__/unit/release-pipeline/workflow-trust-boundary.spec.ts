@@ -2,12 +2,12 @@
  * Release Trust Boundary — Executable Tests
  *
  * Verifies, against the REAL workflow files, that a pull request can never reach the
- * staging release path and that staging secrets only resolve for a push to develop on
+ * staging release path unless a manual dispatch explicitly opts in on develop in
  * this repository. These assertions read the actual ci.yml / release.yml text and the
  * structural validator's parsed view — they are not re-assertions of local constants.
  *
  * Two enforcement layers are checked:
- *   1. CI caller `if` (primary): push + refs/heads/develop + this repository only.
+ *   1. CI caller `if` (primary): workflow_dispatch + release_staging=true + develop + this repository.
  *   2. Release `determine_sha` (defense in depth): the automated branch rejects any
  *      non-push event, a non-develop ref, and a foreign repository; the manual branch
  *      requires the SHA to be reachable from develop with a matching successful develop
@@ -47,9 +47,12 @@ const check = (name: string) => payload.results.find((r) => r.name === name);
 
 describe('Release trust boundary (real workflow files)', () => {
   describe('CI caller (primary gate): PRs can never trigger', () => {
-    it('restricts the caller to a push event', () => {
-      expect(check('caller-if-push')?.ok).toBe(true);
-      expect(ciRaw).toMatch(/github\.event_name == 'push'/);
+    it('requires an explicit manual dispatch opt-in; ordinary pushes cannot release', () => {
+      expect(check('caller-if-manual-dispatch')?.ok).toBe(true);
+      expect(check('caller-if-not-push')?.ok).toBe(true);
+      expect(ciRaw).toContain("github.event_name == 'workflow_dispatch'");
+      expect(ciRaw).toContain('inputs.release_staging == true');
+      expect(ciRaw).not.toContain("github.event_name == 'push'");
     });
 
     it('restricts the caller to the develop ref', () => {

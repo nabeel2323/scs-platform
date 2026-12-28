@@ -594,10 +594,10 @@ export default function MerchantOffersPage() {
       />
 
       {/* Offers table */}
-      {loading ? (
+      {loading && offers.length === 0 ? (
         <LoadingSpinner />
-      ) : error ? null : offers.length === 0 ? (
-        <EmptyState title="No offers" description="Create an offer to get started." />
+      ) : offers.length === 0 ? (
+        error ? null : <EmptyState title="No offers" description="Create an offer to get started." />
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>

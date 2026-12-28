@@ -4,6 +4,7 @@ import {
   filterMerchantNavigation,
   merchantRoutePermission,
 } from '../lib/merchant-route-permissions';
+import { stripLocalePrefix } from '@scs/i18n';
 
 describe('merchant route permission policy', () => {
   it.each([
@@ -41,6 +42,16 @@ describe('merchant route permission policy', () => {
     expect(merchantRoutePermission('/merchant/register')).toBeNull();
     expect(merchantRoutePermission('/merchant/onboard')).toBeNull();
     expect(merchantRoutePermission('/merchant/success')).toBeNull();
+  });
+
+  it('normalizes locale-prefixed paths before applying the same permission contract', () => {
+    const arabicPath = stripLocalePrefix('/ar/merchant/orders/order-1');
+    const englishPath = stripLocalePrefix('/en/merchant/catalog');
+
+    expect(canAccessMerchantRoute(arabicPath, ['merchant:orders:read'])).toBe(true);
+    expect(canAccessMerchantRoute(arabicPath, [])).toBe(false);
+    expect(canAccessMerchantRoute(englishPath, ['catalog:products:read'])).toBe(true);
+    expect(canAccessMerchantRoute(englishPath, ['merchant:orders:read'])).toBe(false);
   });
 
   it('filters navigation using the active organization permission projection', () => {

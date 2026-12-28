@@ -13,6 +13,7 @@ import { DatabaseService, type DatabaseAuthenticationOperation } from '../../com
 import { RedisService } from '../../common/redis/redis.service';
 import {
   users,
+  DEFAULT_USER_LOCALE,
   organizations,
   organizationMembers,
   organizationUpdateRequests,
@@ -382,7 +383,7 @@ export class IdentityService {
           id: userId,
           phone: normalizedPhone,
           fullName: 'New User',
-          locale: 'en',
+          locale: DEFAULT_USER_LOCALE,
           status: 'ACTIVE',
         });
       }
@@ -809,7 +810,7 @@ export class IdentityService {
           id: userId,
           email,
           fullName: 'New User',
-          locale: 'en',
+          locale: DEFAULT_USER_LOCALE,
           status: 'ACTIVE',
           emailVerifiedAt: new Date(),
         });

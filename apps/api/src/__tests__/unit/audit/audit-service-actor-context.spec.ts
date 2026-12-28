@@ -73,4 +73,35 @@ describe('AuditService database actor boundary (G-002)', () => {
     expect(withActorContext).not.toHaveBeenCalled();
     expect(values).toHaveBeenCalledOnce();
   });
+  it('marks an explicit domain event as the request audit and records its outcome', async () => {
+    const values = vi.fn().mockResolvedValue(undefined);
+    const insert = vi.fn(() => ({ values }));
+    let activeActor: Record<string, unknown> | null = null;
+    const db = {
+      get currentActorContext() { return activeActor; },
+      withActorContext: vi.fn(async (context: Record<string, unknown>, operation: () => Promise<unknown>) => {
+        activeActor = context;
+        try { return await operation(); } finally { activeActor = null; }
+      }),
+      db: { insert },
+    };
+    const service = new AuditService(db as any);
+
+    await service.runWithRequestScope('request-456', async () => {
+      expect(service.hasExplicitRecordForCurrentRequest()).toBe(false);
+      await service.record({
+        actorType: 'MERCHANT',
+        actorId: 'merchant-user',
+        action: 'product.updated',
+        resource: 'products',
+        resourceId: 'product-1',
+      });
+      expect(service.hasExplicitRecordForCurrentRequest()).toBe(true);
+    });
+
+    const written = values.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(written['resource']).toBe('product');
+    expect(written['metadata']).toMatchObject({ requestId: 'request-456', result: 'SUCCESS' });
+  });
+
 });

@@ -1,0 +1,20 @@
+{
+  "@@locale": "en",
+  "appTitle": "SCS Platform",
+  "language": "Language",
+  "arabic": "Arabic",
+  "english": "English",
+  "save": "Save",
+  "cancel": "Cancel",
+  "retry": "Retry",
+  "home": "Home",
+  "search": "Search",
+  "cart": "Cart",
+  "orders": "Orders",
+  "notifications": "Notifications",
+  "myProfile": "My Profile",
+  "merchantDashboard": "Merchant Dashboard",
+  "signOut": "Sign out",
+  "loading": "Loading…",
+  "error": "Error"
+}

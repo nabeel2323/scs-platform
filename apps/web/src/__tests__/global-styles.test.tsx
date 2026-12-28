@@ -36,6 +36,10 @@ const REQUIRED_RESET_DECLARATIONS = [
   '@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}',
 ];
 
+vi.mock('next/headers', () => ({
+  headers: () => new Headers({ 'x-scs-locale': 'ar' }),
+}));
+
 vi.mock('next/font/google', () => ({
   Inter: () => ({ variable: 'font-inter-mock', className: '', style: {} }),
 }));

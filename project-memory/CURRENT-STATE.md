@@ -1,0 +1,155 @@
+# Current continuation checkpoint — 28 December 2026 (PR #375 merged)
+
+**This checkpoint supersedes earlier status sections below. Historical records are retained for chronology.**
+
+## Git and CI
+- Repository: `nabeel2323/scs-platform`.
+- `develop`: `babaac1b256cb2f0511e439c9fda0c23db52ce23`, merge commit for PR #375.
+- `main`: `f14a6916c4ff29230838271f294a9012e3010f8f`; unchanged. Do not promote until Arabic/English localization and authenticated browser/mobile acceptance are complete.
+- PR #374 (project-memory synchronization) and PR #376 (merchant taxonomy refresh on browser-tab focus) are merged.
+- PR #375 (Product Studio governance status/timestamp reconciliation, Redis product-detail cache invalidation after governance transitions, and major-unit offer-price entry with validation) merged at `babaac1b256cb2f0511e439c9fda0c23db52ce23`.
+- PR #375 exact-head CI run `52369596586` passed all required jobs: Build, Container Build & Smoke Test, Contract Spec & Codegen, Unit Tests + Coverage Gates, Web & Admin App Tests, Integration Tests, Boundary Lint, Migration Full Apply, Mobile and Lint & Typecheck. Trigger Staging Release and k6 Smoke Test were skipped.
+- Post-merge develop push CI for `babaac1b` was not yet visible in Actions at last check. Verify terminal result and confirm release is skipped before calling integrated develop CI green.
+- No open PRs were present at last check. Keep feature branches merging to develop; do not update main.
+
+## Acceptance remediation
+- PRs #371–#373 are merged: audit outcome/duplicate suppression and vocabulary, live search category counts, Merchant Offers recovery, Product Studio offer validation, Admin product-type readiness/category labels, signed-in Admin self-lockout affordances, and proper product-page 404 handling.
+- PR #375 applies authoritative governance mutation responses to Product Studio state and optimistic-lock timestamp; invalidates public and studio Redis product-detail cache keys after committed transitions; aligns offer price input to major currency units and converts to the existing two-decimal minor-unit API contract.
+- PR #376 refreshes published product types on browser-tab focus and protects against stale overlapping responses.
+- Attribute Builder tab browser report still needs reproduction; current source uses a native button with click handling. Do not make speculative changes.
+- Local-agent acceptance report remains 39 PASS, 16 FAIL, 1 PARTIAL, 9 BLOCKED out of 65; this is not production acceptance.
+
+## Read-only staging/security investigation
+- Render workspace inspection found one API web service and no separately provisioned Render background-worker service. Scheduled workers are registered inside the API process and depend on explicit opt-in gates.
+- Recent Render logs contained disabled-startup messages for AutoCompleteWorker, ShippingCarrierWorker, CarrierTrackingPoller, CarrierReconciliationService and P13 return-expiration worker. Other cleanup/payment worker messages were also observed; do not infer every worker is disabled solely from service topology.
+- Render service revision inspected: `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6`. Identity, OTP delivery, Twilio, WhatsApp and API main logging files compared byte-identically with current develop at review time.
+- Sampled recent Render logs returned eight successful email OTP delivery entries and no matches for the two searched failure/exception patterns. Reviewed entries showed masked recipient information and challenge identifiers, not OTP values. This does not identify or conclusively disprove the historical plaintext-OTP observation; exact event/revision correlation remains open. Do not send OTPs or invoke providers.
+- Render start command is `pnpm --filter @scs/api start:prod`; package script resolves to `node dist/main`. Migrations and RBAC seeding run in the controlled release workflow, not this API startup command.
+- Fresh read-only Supabase catalog query returned 119 public table/partition relations: 118 ordinary tables and one partitioned table; RLS enabled on 0, disabled on 119. Older counts (111 and 114) are stale snapshots. RLS review remains explicitly deferred; no policy/grant changes are authorized.
+
+## Remaining acceptance gates
+- Buyer registration/login, cart, checkout, order lifecycle and OTP-dependent flows remain blocked pending an approved test OTP mechanism.
+- Staff role matrix and second-organization tenant isolation remain unproven pending operator-provisioned accounts.
+- Admin approval -> merchant publish -> buyer-visible priced offer chain still needs authenticated browser evidence.
+- Attribute Builder tab needs reproducible browser testing; responsive/mobile evidence needs a functioning local-agent browser surface.
+- Staging QA/test records remain; no cleanup has been performed.
+- Historical OTP incident attribution remains open.
+
+## Localization and operational restrictions
+- Binding decisions: Arabic default; supported locales exactly `ar|en`; Buyer Web, Merchant Portal, Admin Web and Flutter Mobile; bilingual product content; Arabic RTL and English LTR; preserve existing saved locales.
+- PRs #360–#370 remain integrated as previously recorded. Broad screen translations, full RTL/accessibility remediation, bilingual catalog/search completion, localized notifications and broad Flutter screen translation remain outstanding.
+- Migration 0086 was applied to staging during unintended release run #52284610195. Do not reapply it or run further staging migrations without a separately reviewed controlled release plan.
+- No staging release, migration/seed/backfill, business-data write, cleanup, OTP/provider/payment/shipping/notification call, worker activation, production launch, database rollback/grant restoration, or RLS/grant/policy change without separate reviewed authorization.
+- PR #366 manual-only staging release gate remains in force. Do not dispatch staging release.
+- Next: verify post-merge develop push CI; continue remaining localization and acceptance work in focused PRs; obtain operator-provisioned test accounts/approved OTP route; keep main unchanged.
+
+---
+
+# Current continuation checkpoint — 28 December 2026 (acceptance remediation merged)
+
+**This is the current checkpoint. Older dated sections below are retained as history and must not be interpreted as current branch/PR state.**
+
+## Git and CI
+- Repository: `nabeel2323/scs-platform`.
+- `main`: `f14a6916c4ff29230838271f294a9012e3010f8f`; unchanged. Keep it unchanged until Arabic/English localization and authenticated browser/mobile acceptance are complete.
+- `develop`: `ac6d6b65a540651bea553aeac436af4069b99c7a`.
+- PR #371 (audit outcome/duplicate suppression, live search category counts, Merchant Offers recovery, Product Studio offer-price validation) merged at `ac438fd4a80dd688b9e5a725c4fbd5f409fab4d5`. Exact-head CI run `52346559015` passed; consolidated develop push run `52351817895` passed all required jobs. Trigger Staging Release was skipped.
+- PR #372 (Admin product-type readiness refresh and human-readable category name) merged at `102c26a29bcd13eaa42f663951ef1348466b1b01`. Exact-head CI run `52352402188` passed all required jobs; staging release was skipped.
+- PR #373 (prevent current Admin user suspend/deactivate actions; make upstream product API 404 become a framework 404 while preserving transient-error recovery) merged at `ac6d6b65a540651bea553aeac436af4069b99c7a`. Exact-head CI run `52352823965` passed all required jobs; staging release was skipped.
+- Consolidated develop push CI after PR #372: run `52356319977` was in progress at checkpoint creation. Push CI after PR #373: run `52356380601` was pending. Verify the latest run to terminal success and confirm Trigger Staging Release is skipped before calling integrated develop green.
+- Do not manually dispatch staging release. PR #366 manual-only gate remains in force.
+
+## Acceptance report and implemented findings
+- Local-agent report for main `f14a6916` recorded 39 PASS, 16 FAIL, 1 PARTIAL and 9 BLOCKED across 65 checks. Its browser viewport limitations and evidence caveats remain relevant; do not treat unexecuted or blocked flows as passed.
+- PR #371 fixed the audit outcome/duplicate issue, action vocabulary/resource normalization, buyer category facet counts, Merchant Offers row recovery after rejected mutation, and Product Studio offer-price validation/no silent skip.
+- PR #372 refreshes server-owned publish readiness after draft attribute/variant configuration save and resolves category IDs to names through a best-effort Admin category lookup.
+- PR #373 hides Suspend/Deactivate affordances on the signed-in administrator's own row and returns framework 404 for a product API 404; transient upstream errors remain on the client recovery path.
+- Still needs browser reproduction/recheck: Attribute Builder tab reported inert by the agent (source uses a button with click handling; no confirmed root cause yet); merchant Product Studio status chip stale after submit; price-unit label mismatch between Studio minor units and Offers major units (do not claim a proven 100x stored-value defect without tracing the actual API values); taxonomy publish latency report was not reproducible and may be staging cold-start.
+- Unknown product 404 and self-lockout source fixes have unit/regression coverage, but authenticated browser acceptance still needs to re-verify actual deployed behavior after an approved staging release. No staging release is authorized now.
+
+## Remaining acceptance gates / blocked workflows
+- Buyer registration/login, cart, checkout, order lifecycle and OTP-dependent flows remain blocked because no approved test OTP route exists.
+- Staff role matrix and second-organization tenant isolation remain unproven because suitable pre-provisioned accounts are unavailable. The single cross-store probe was denied as expected but does not prove the full A/B matrix.
+- Admin approve → merchant publish → buyer-visible priced offer chain remains unverified because the browser harness permission layer blocked the approval action; do not bypass it with direct API writes.
+- Browser viewport/screenshot limitations mean mobile/responsive and some click/keyboard findings require a functioning local-agent browser surface.
+- Staging records created by the acceptance run and pre-existing QA records remain. No cleanup has been performed; do not delete or modify them without a reviewed cleanup plan.
+- The OTP plaintext-log observation is not yet correlated to an exact Render log entry/revision. Do not send OTPs or call providers to reproduce it.
+- RLS review remains explicitly deferred. Do not change RLS policies, grants, roles or security posture as part of these fixes.
+
+## Localization decisions remain binding
+- Arabic default; supported locales exactly `ar|en`; scope Buyer Web, Merchant Portal, Admin Web and Flutter Mobile; bilingual product content; Arabic RTL and English LTR.
+- New visitors/new registrations default to Arabic absent an explicit saved preference. Preserve existing saved locales; no mass update.
+- Shared foundation, routing, API locale contract, Flutter foundation, authenticated locale persistence, manual-only staging release gate, Buyer home/navigation and Admin navigation PRs are integrated (PRs #360–#370 as previously recorded).
+- Migration 0086 was applied to staging during unintended release run #52284610195. Do not reapply or run further staging migrations without a separately reviewed controlled release plan.
+- Broad screen/catalog/notification translation, full RTL/accessibility remediation, Arabic search and bilingual catalog workflows, and mobile screen translation remain incomplete.
+
+## Operational restrictions and next sequence
+- No staging release, migration/seed/backfill, business-data write, cleanup, provider/OTP/payment/shipping/notification call, worker activation, production launch, database rollback/grant restoration, or RLS/grant/policy change without separate reviewed authorization.
+- First verify consolidated develop CI run #52356380601 to terminal status and release-job skip.
+- Then reproduce/fix remaining UI acceptance issues, beginning with Product Studio status freshness, pricing-unit labels/data contract and Attribute Builder browser behavior. Keep source changes in focused feature PRs with exact-head CI.
+- Investigate OTP logging read-only by correlating timestamp, Render service, deployment revision and redacted log event; never expose codes or trigger sends.
+- Arrange operator-provisioned buyer/staff/second-tenant accounts or an approved test OTP mechanism before rerunning blocked authenticated workflows.
+- Keep project memory current after each merge. Feature branches merge to develop; main remains unchanged until all localization and acceptance gates are complete.
+
+---
+
+# Current state — 28 December 2026 (post-merge)
+
+## Git and CI
+| Item | State |
+|---|---|
+| Main | `f14a6916c4ff29230838271f294a9012e3010f8f`; unchanged |
+| Develop | `a3c5cfc9bdb60f22c5279166dbad3844306ef620` |
+| PR #366 | Merged `940c99eb12726ef9eb09351e44825b328a58147a`; exact-head CI #52297916955, 10/10 required jobs passed |
+| PR #365 | Merged `a3c5cfc9bdb60f22c5279166dbad3844306ef620`; exact-head CI #52285251519, 10/10 required jobs passed |
+| Develop push CI | #52300760670 was pending at last check; confirm terminal result and release job skipped |
+
+## Localization
+- Integrated: shared `@scs/i18n`; Buyer/Merchant and Admin locale-prefixed routing, cookie preference and SSR `lang`/`dir`; API `ar|en` locale contract and Arabic defaults for new registrations; Flutter localization delegates/ARB foundation; authenticated locale-switcher persistence.
+- Authenticated shell locale changes persist via `PATCH /v1/me`; guests use the locale cookie. Existing saved user locale preferences are preserved.
+- Migration `0086_users_locale_default_arabic.sql` changes the default for future inserts only. It was applied to staging by unintended release #52284610195; do not reapply or run additional migrations without controlled release review.
+- Outstanding: Buyer/Merchant/Admin screen translations; full RTL logical CSS, Arabic typography and bidi/accessibility audit; bilingual product/category/brand/variant/media edit/display/import/export; Arabic product search; localized notification templates; broad Flutter screen translations; end-to-end acceptance.
+
+## Staging incident
+Two unintended releases occurred because CI automatically invoked release on successful pushes to develop. The second release applied migration 0086, ran RBAC seed, deployed Render and retired runtime roles with grant/default-privilege revocations. See `docs/operations/STAGING-RELEASE-INCIDENT-2026-12-28.md`. PR #366 now requires manual dispatch with explicit opt-in. No rollback or grant restoration has been attempted. Do not manually dispatch the release workflow.
+
+The user-supplied staging audit reports RLS disabled on 111/111 tables, plaintext OTPs in application logs, worker topology requiring tracing, and 55 foreign keys without covering indexes. These are separate workstreams; RLS/grant review remains deferred and no policy/privilege changes are authorized.
+
+## Acceptance / release constraints
+- Authenticated browser acceptance remains NOT ACCEPTED pending local-agent evidence for buyer, merchant, admin and role/permission workflows.
+- Main is the user's testing branch; do not promote incomplete localization.
+- No further staging migrations/seeds/backfills/business-data writes, provider calls, OTP sends, worker activation, production launch, RLS/grant changes or database recovery actions without separate reviewed authorization.
+# SCS Platform current state — 28 December 2026
+
+## Git and CI
+| Item | State |
+|---|---|
+| Main | `f14a6916c4ff29230838271f294a9012e3010f8f` (PR #359); user testing branch |
+| Develop | `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6` |
+| PR #361 | Merged; shared `@scs/i18n`; exact-head CI `52274423601` successful |
+| PR #362 | Merged at `385bdc4a15648194a1ee8ac2f91bf78a2372e3d0`; exact-head CI `52279281561` SUCCESS |
+| PR #363 | Merged at `685115c25459cec37d543c1c8a43c81893f13471`; exact-head CI `52279160945` SUCCESS |
+| PR #364 | Merged at `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6`; exact-head CI `52279407898` SUCCESS |
+| PR #365 | Open/draft; authenticated locale switcher persistence; head `4db732cef68f1f75c059814ae393a5e8165ff9c5`; exact-head CI pending |
+| Develop push CI | Run `52284610195` pending on integrated develop head at last check |
+
+Each PR #362–#364 run passed all 10 mandatory jobs; k6 and Trigger Staging Release were skipped. Do not substitute these PR runs for the pending consolidated develop push result.
+
+## Localization status
+- Owner decisions: Arabic default, English supported, Buyer Web + Merchant Portal + Admin + Flutter Mobile, bilingual product content.
+- Shared `@scs/i18n` package is merged. It defines locales, Arabic default, direction, locale negotiation, bilingual-field fallback, common terminology, Intl formatting and bidi isolation.
+- Web/Admin middleware now provides locale-prefixed `/ar` and `/en` URLs, cookie/browser negotiation, SSR document `lang`/ `dir`, route-preserving switchers and path normalization before permission/nav checks.
+- API profile locale is restricted to `ar|en`; phone and email new-account paths default to Arabic. Buyer account profile changes persist locale only when explicitly selected. Migration `0086` changes the DB default for future inserts only; it has not been applied outside disposable CI validation.
+- Flutter app uses ARB-generated delegates, Arabic-first locale state and SharedPreferences. The initial catalog contains common strings only; most mobile screens remain untranslated.
+- PR #365 adds authenticated profile synchronization to shell switchers; until merged, account-page preference updates persist, but changing locale from the shell only updates the guest cookie.
+- Still outstanding: Buyer/Merchant/Admin page translations, full RTL CSS/font/accessibility remediation, bilingual catalog completion and Arabic search, localized notifications, broad Flutter screen translations and end-to-end acceptance.
+- Existing user locale values are not backfilled or mass-updated.
+
+## Staging and acceptance
+- Render `scs-api-staging` last verified LIVE on develop commit `7bb14d7b719f547b902ac24f2736181a96e5a842`; readiness HTTP 200; all four scheduled worker flags logged disabled.
+- Render auto-deploy is disabled. No localization deployment or migration has occurred.
+- Authenticated browser acceptance remains NOT ACCEPTED until buyer, merchant, admin and authorization workflows are tested by the local agent with evidence.
+- Main remains the user's testing branch; localization must not be promoted to main until complete.
+
+## Non-negotiable boundaries
+No unreviewed DB migrations/seeds/backfills or staging business-data writes; no production API/database launch; no OTP/provider/payment/shipping/notification calls; no worker activation; no RLS/grant/security-policy changes. RLS review remains deferred.

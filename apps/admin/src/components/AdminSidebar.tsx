@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { isAuthenticated, getUser, logout } from '../lib/auth';
 import './AdminSidebar.css';
 import { hasAdminNavAccess } from '../lib/admin-nav-permissions';
+import { DEFAULT_LOCALE, normalizeLocale, stripLocalePrefix, adminNavigationMessages } from '@scs/i18n';
+import { LocaleSwitcher } from './LocaleSwitcher';
 import {
   IconHome,
   IconUsers,
@@ -263,6 +265,10 @@ const COLLAPSED_WIDTH = 56;
 
 export function AdminSidebar() {
   const pathname = usePathname();
+  const routePathname = stripLocalePrefix(pathname);
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const messages = adminNavigationMessages[locale];
+  const isRtl = locale === 'ar';
   const router = useRouter();
   const user = getUser();
   const [collapsed, setCollapsed] = useState(false);
@@ -319,7 +325,7 @@ export function AdminSidebar() {
               SCS Admin
             </div>
             <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
-              Platform Operations
+              {messages.platformOperations}
             </div>
           </div>
         )}
@@ -336,17 +342,22 @@ export function AdminSidebar() {
               cursor: 'pointer',
               padding: 4,
             }}
-            aria-label="Close menu"
+            aria-label={messages.closeMenu}
           >
             <IconX size={20} />
           </button>
         )}
       </div>
 
+      <div style={{ padding: '8px 16px' }}>
+        <LocaleSwitcher />
+      </div>
+
       {/* Navigation */}
       <nav
         className="admin-sidebar-nav"
-        aria-label="Main navigation"
+        aria-label={messages.mainNavigation}
+        dir={isRtl ? "rtl" : "ltr"}
         style={{ flex: 1, padding: '12px 0', overflowY: 'auto' }}
       >
         {navGroups.map((group, groupIndex) => {
@@ -355,15 +366,15 @@ export function AdminSidebar() {
           if (visibleItems.length === 0) return null;
 
           return (
-            <div key={group.label} role="group" aria-label={group.label}>
+            <div key={group.label} role="group" aria-label={messages.groups[group.label as keyof typeof messages.groups]}>
               {!collapsed || isMobile ? (
-                <div className="admin-sidebar-group-label">{group.label}</div>
+                <div className="admin-sidebar-group-label">{messages.groups[group.label as keyof typeof messages.groups]}</div>
               ) : groupIndex > 0 ? (
                 <div className="admin-sidebar-group-divider" aria-hidden="true" />
               ) : null}
               {visibleItems.map((item) => {
                 const isActive =
-                  pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                  routePathname === item.href || (item.href !== '/' && routePathname.startsWith(item.href));
                 return (
                   <Link
                     key={item.href}
@@ -387,9 +398,9 @@ export function AdminSidebar() {
                     >
                       {item.icon}
                     </span>
-                    {(!collapsed || isMobile) && item.label}
+                    {(!collapsed || isMobile) && messages.items[item.label as keyof typeof messages.items]}
                     {collapsed && !isMobile && (
-                      <span className="admin-sidebar-tooltip">{item.label}</span>
+                      <span className="admin-sidebar-tooltip">{messages.items[item.label as keyof typeof messages.items]}</span>
                     )}
                   </Link>
                 );
@@ -451,8 +462,8 @@ export function AdminSidebar() {
                 padding: 4,
                 display: 'flex',
               }}
-              aria-label="Collapse sidebar"
-              title="Collapse sidebar"
+              aria-label={messages.collapseSidebar}
+              title={messages.collapseSidebar}
             >
               <IconMenu size={16} />
             </button>
@@ -468,8 +479,8 @@ export function AdminSidebar() {
                 padding: 4,
                 display: 'flex',
               }}
-              aria-label="Expand sidebar"
-              title="Expand sidebar"
+              aria-label={messages.expandSidebar}
+              title={messages.expandSidebar}
             >
               <IconMenu size={16} />
             </button>
@@ -490,10 +501,10 @@ export function AdminSidebar() {
                 cursor: 'pointer',
                 transition: 'background 0.15s ease',
               }}
-              title="Logout"
+              title={messages.logout}
             >
               <IconLogOut size={14} />
-              {(!collapsed || isMobile) && 'Logout'}
+              {(!collapsed || isMobile) && messages.logout}
             </button>
           )}
         </div>
@@ -512,7 +523,8 @@ export function AdminSidebar() {
             style={{
               position: 'fixed',
               top: 12,
-              left: 12,
+              left: isRtl ? 'auto' : 12,
+              right: isRtl ? 12 : 'auto',
               zIndex: 99,
               width: 40,
               height: 40,
@@ -526,7 +538,7 @@ export function AdminSidebar() {
               justifyContent: 'center',
               boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
             }}
-            aria-label="Open navigation menu"
+            aria-label={messages.openNavigationMenu}
           >
             <IconMenu size={20} />
           </button>
@@ -542,13 +554,15 @@ export function AdminSidebar() {
               style={{
                 position: 'fixed',
                 top: 0,
-                left: 0,
+                left: isRtl ? 'auto' : 0,
+                right: isRtl ? 0 : 'auto',
                 bottom: 0,
                 width: SIDEBAR_WIDTH,
                 background: '#0f3340',
                 color: '#fff',
                 display: 'flex',
                 flexDirection: 'column',
+                direction: isRtl ? 'rtl' : 'ltr',
                 zIndex: 101,
               }}
             >
@@ -569,7 +583,8 @@ export function AdminSidebar() {
       style={{
         position: 'fixed',
         top: 0,
-        left: 0,
+        left: isRtl ? 'auto' : 0,
+        right: isRtl ? 0 : 'auto',
         bottom: 0,
         width: sidebarWidth,
         background: '#0f3340',
@@ -579,6 +594,7 @@ export function AdminSidebar() {
         transition: 'width 0.2s ease',
         zIndex: 100,
         overflow: 'hidden',
+        direction: isRtl ? 'rtl' : 'ltr',
       }}
     >
       {sidebarContent}

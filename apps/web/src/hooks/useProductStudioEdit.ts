@@ -31,6 +31,7 @@ import {
 } from '../lib/buyer-api';
 import { fetchMyStores } from '../lib/api';
 import { generateSku, buildVariantTitle, resolveComboAttributes } from '../lib/sku-utils';
+import { applyProductGovernanceResult } from '../lib/product-studio-flow';
 import { type Step, type StudioState, STEPS } from './useProductStudio';
 
 export type EditLoadStatus = 'loading' | 'ready' | 'forbidden' | 'notfound' | 'error';
@@ -357,6 +358,26 @@ export function useProductStudioEdit(productId: string) {
     }
   }, [productId]);
 
+  // Apply the authoritative mutation response immediately instead of reloading
+  // the cached product-detail endpoint after a governance transition.
+  const applyGovernanceResult = useCallback(
+    (result: { status: string; updatedAt?: string | null }) => {
+      const updatedAt = result.updatedAt ?? null;
+      if (updatedAt) productUpdatedAtRef.current = updatedAt;
+      setState((prev) => {
+        if (!prev) return prev;
+        const next = applyProductGovernanceResult(prev, {
+          status: result.status,
+          updatedAt,
+        });
+        cleanStateRef.current = JSON.stringify(next);
+        return next;
+      });
+      setSuccess('Product status updated successfully.');
+    },
+    [],
+  );
+
   // Discard local changes and reload
   const handleDiscard = useCallback(() => {
     const clean = JSON.parse(cleanStateRef.current) as StudioState;
@@ -674,6 +695,7 @@ export function useProductStudioEdit(productId: string) {
     conflict,
     handleReload,
     handleDiscard,
+    applyGovernanceResult,
     isDirty,
     existingVariants,
     setExistingVariants,

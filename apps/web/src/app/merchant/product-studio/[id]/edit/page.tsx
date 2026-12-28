@@ -26,7 +26,7 @@ export default function ProductStudioEditPage() {
     stores, categories, brands,
     error, setError, saving, success, setSuccess,
     loadStatus, loadError,
-    conflict, handleReload, handleDiscard,
+    conflict, handleReload, handleDiscard, applyGovernanceResult,
     isDirty,
     existingVariants,
     existingMedia,
@@ -189,14 +189,14 @@ export default function ProductStudioEditPage() {
         <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
           {productStatus === 'DRAFT' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('submit'); setError(''); try { await submitProductForReview(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Submit failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('submit'); setError(''); try { const result = await submitProductForReview(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || 'Submit failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'submit' ? 'Submitting…' : 'Submit for Review'}
             </button>
           )}
           {productStatus === 'SUBMITTED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('withdraw'); setError(''); try { await withdrawProductFromReview(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Withdraw failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('withdraw'); setError(''); try { const result = await withdrawProductFromReview(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || 'Withdraw failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: '1px solid #d9e2e6', cursor: 'pointer', background: '#fff', color: '#5b6b74', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'withdraw' ? 'Withdrawing…' : 'Withdraw'}
             </button>
@@ -210,14 +210,14 @@ export default function ProductStudioEditPage() {
           )}
           {productStatus === 'APPROVED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('publish'); setError(''); try { await publishProduct(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Publish failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('publish'); setError(''); try { const result = await publishProduct(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || 'Publish failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#22c55e', color: '#fff', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'publish' ? 'Publishing…' : 'Publish Now'}
             </button>
           )}
           {productStatus === 'PUBLISHED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('unpublish'); setError(''); try { await unpublishProduct(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Unpublish failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('unpublish'); setError(''); try { const result = await unpublishProduct(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || 'Unpublish failed'); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: '1px solid #d9e2e6', cursor: 'pointer', background: '#fff', color: '#5b6b74', fontWeight: 600, fontSize: 12 }}>
               {governanceLoading === 'unpublish' ? 'Unpublishing…' : 'Unpublish'}
             </button>

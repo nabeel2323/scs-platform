@@ -1,3 +1,29 @@
+export function applyProductGovernanceResult<
+  T extends { status?: string; productUpdatedAt?: string | null },
+>(
+  state: T,
+  result: { status: string; updatedAt?: string | null },
+): T {
+  return {
+    ...state,
+    status: result.status,
+    productUpdatedAt: result.updatedAt ?? state.productUpdatedAt,
+  };
+}
+
+export function parseMajorUnitPriceToMinor(value: string): number | null {
+  const normalized = value.trim();
+  if (!/^\d+(?:\.\d{0,2})?$/.test(normalized)) return null;
+
+  const [whole = '0', fraction = ''] = normalized.split('.');
+  const minorUnits = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(minorUnits) && minorUnits > 0 ? minorUnits : null;
+}
+
+export function isValidOfferPriceMinor(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
 export interface ProductStudioOfferTarget {
   storeId: string;
   productId: string;
@@ -87,6 +113,8 @@ export interface ProductStudioContinueOptions {
   productId: string | null;
   title: string;
   storeId: string;
+  requiresOffer?: boolean;
+  offerPriceMinor?: number;
   saveProduct: (options: { includeOffer: false }) => Promise<string | null>;
   setError: (message: string) => void;
   goNext: () => void;
@@ -103,11 +131,18 @@ export async function continueProductStudioStep({
   productId,
   title,
   storeId,
+  requiresOffer = false,
+  offerPriceMinor = 0,
   saveProduct,
   setError,
   goNext,
 }: ProductStudioContinueOptions): Promise<boolean> {
   if (saving) return false;
+
+  if (step === 'offer' && requiresOffer && !isValidOfferPriceMinor(offerPriceMinor)) {
+    setError('Enter a valid offer price greater than zero before continuing.');
+    return false;
+  }
 
   if (step === 'offer' && (!productId || isDirty)) {
     if (!productId && (!storeId || !title.trim())) {

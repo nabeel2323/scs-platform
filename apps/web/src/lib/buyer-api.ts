@@ -2520,32 +2520,44 @@ export interface ModerationHistoryEntry {
   createdAt: string;
 }
 
-export async function submitProductForReview(productId: string): Promise<void> {
+export interface ProductGovernanceMutationResult {
+  id: string;
+  status: string;
+  updatedAt: string;
+  submittedAt?: string;
+  publishedAt?: string;
+}
+
+export async function submitProductForReview(productId: string): Promise<ProductGovernanceMutationResult> {
   const res = await authFetch(`${API_URL}/v1/merchant/products/${productId}/submit`, {
     method: 'POST',
   });
   if (!res.ok) throw await ApiError.from(res, `Submit failed (${res.status})`);
+  return res.json();
 }
 
-export async function withdrawProductFromReview(productId: string): Promise<void> {
+export async function withdrawProductFromReview(productId: string): Promise<ProductGovernanceMutationResult> {
   const res = await authFetch(`${API_URL}/v1/merchant/products/${productId}/withdraw`, {
     method: 'POST',
   });
   if (!res.ok) throw await ApiError.from(res, `Withdraw failed (${res.status})`);
+  return res.json();
 }
 
-export async function publishProduct(productId: string): Promise<void> {
+export async function publishProduct(productId: string): Promise<ProductGovernanceMutationResult> {
   const res = await authFetch(`${API_URL}/v1/merchant/products/${productId}/publish`, {
     method: 'POST',
   });
   if (!res.ok) throw await ApiError.from(res, `Publish failed (${res.status})`);
+  return res.json();
 }
 
-export async function unpublishProduct(productId: string): Promise<void> {
+export async function unpublishProduct(productId: string): Promise<ProductGovernanceMutationResult> {
   const res = await authFetch(`${API_URL}/v1/merchant/products/${productId}/unpublish`, {
     method: 'POST',
   });
   if (!res.ok) throw await ApiError.from(res, `Unpublish failed (${res.status})`);
+  return res.json();
 }
 
 export async function fetchModerationHistory(productId: string): Promise<ModerationHistoryEntry[]> {

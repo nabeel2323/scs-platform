@@ -87,18 +87,45 @@ function makeMockAudit() {
   };
 }
 
+function makeMockRedis() {
+  return {
+    client: {
+      del: vi.fn().mockResolvedValue(1),
+    },
+  };
+}
+
 function makeService(productRow: Row | null = makeProductRow()) {
   const mockDb = makeMockDb(productRow);
   const outbox = makeMockOutbox();
   const audit = makeMockAudit();
-  const svc = new ProductGovernanceService(mockDb as any, outbox as any, audit as any);
-  return { svc, mockDb, outbox, audit };
+  const redis = makeMockRedis();
+  const svc = new ProductGovernanceService(
+    mockDb as any,
+    outbox as any,
+    audit as any,
+    redis as any,
+  );
+  return { svc, mockDb, outbox, audit, redis };
 }
 
 const ACTOR = { actorUserId: 'user-a', actorRole: 'MERCHANT_OWNER' };
 const ADMIN_ACTOR = { actorUserId: 'admin-1', actorRole: 'ADMIN' };
 
 // ── 1. Store Isolation ──────────────────────────────────────────
+
+describe('P11 Product detail cache invalidation', () => {
+  it('invalidates public and studio product detail snapshots after a committed submission', async () => {
+    const { svc, redis } = makeService();
+
+    await svc.submitProduct({ productId: 'product-1', storeId: 'store-a', ...ACTOR });
+
+    expect(redis.client.del).toHaveBeenCalledTimes(3);
+    expect(redis.client.del).toHaveBeenNthCalledWith(1, 'product:detail:product-1:studio');
+    expect(redis.client.del).toHaveBeenNthCalledWith(2, 'product:detail:product-1:public');
+    expect(redis.client.del).toHaveBeenNthCalledWith(3, 'product:detail:product-1');
+  });
+});
 
 describe('P11 Security — Store Isolation', () => {
   it('submitProduct rejects product from another store (403)', async () => {
