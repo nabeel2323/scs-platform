@@ -74,15 +74,37 @@ export default function ProductStudioPage() {
     });
   };
 
-  // Load product types
+  // Load published product types on entry and refresh when the merchant
+  // returns to this tab after an administrator publishes new taxonomy.
   useEffect(() => {
-    fetchProductTypes({ status: 'PUBLISHED' })
-      .then(setProductTypes)
-      .catch((err: unknown) => {
-        setProductTypes([]);
-        setProductTypesError(err instanceof Error ? err.message : 'Unable to load published product types.');
-      })
-      .finally(() => setProductTypesLoading(false));
+    let active = true;
+    let requestVersion = 0;
+
+    const loadPublishedProductTypes = async () => {
+      const currentRequest = ++requestVersion;
+      setProductTypesLoading(true);
+      setProductTypesError('');
+      try {
+        const types = await fetchProductTypes({ status: 'PUBLISHED' });
+        if (active && currentRequest === requestVersion) setProductTypes(types);
+      } catch (err: unknown) {
+        if (active && currentRequest === requestVersion) {
+          setProductTypesError(
+            err instanceof Error ? err.message : 'Unable to load published product types.',
+          );
+        }
+      } finally {
+        if (active && currentRequest === requestVersion) setProductTypesLoading(false);
+      }
+    };
+
+    void loadPublishedProductTypes();
+    window.addEventListener('focus', loadPublishedProductTypes);
+    return () => {
+      active = false;
+      requestVersion += 1;
+      window.removeEventListener('focus', loadPublishedProductTypes);
+    };
   }, []);
 
   return (
