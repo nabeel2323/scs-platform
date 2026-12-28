@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 import { type Step, STEPS } from '../../../../hooks/useProductStudio';
 
 interface ProgressIndicatorProps {
@@ -15,6 +17,7 @@ export default function ProgressIndicator({
   stepIndex,
   disabled = false,
 }: ProgressIndicatorProps) {
+  const t = useProductStudioMessages();
   return (
     <div
       style={{
@@ -57,7 +60,7 @@ export default function ProgressIndicator({
               <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>
                 {isCompleted ? '✓' : s.num}
               </div>
-              {s.label}
+              {t(s.label)}
             </button>
           );
         })}

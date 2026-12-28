@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../../hooks/useProductStudioMessages';
+
 import { useRouter, useParams } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
 import { useProductStudioEdit, EditLoadStatus } from '../../../../../hooks/useProductStudioEdit';
@@ -17,6 +19,7 @@ import StepReview from '../../steps/StepReview';
 const EDIT_STEPS = STEPS.filter((s: { key: Step }) => s.key !== 'offer');
 
 export default function ProductStudioEditPage() {
+  const t = useProductStudioMessages();
   const router = useRouter();
   const params = useParams();
   const productId = (params as Record<string, string>)?.['id'] ?? '';
@@ -90,13 +93,13 @@ export default function ProductStudioEditPage() {
       <div style={{ minHeight: '100vh', background: '#f7f9fa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center', maxWidth: 480, padding: 32 }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>🔒</div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#991b1b', marginBottom: 8 }}>Access Denied</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#991b1b', marginBottom: 8 }}>{t('Access Denied')}</h1>
           <p style={{ fontSize: 14, color: '#5b6b74', marginBottom: 24 }}>
-            You do not have permission to edit this product. Only the store that owns this product can edit it.
+            {t('You do not have permission to edit this product. Only the store that owns this product can edit it.')}
           </p>
           <button onClick={() => router.push('/merchant/catalog')}
             style={{ padding: '10px 24px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600 }}>
-            Back to Catalog
+            {t('Back to Catalog')}
           </button>
         </div>
       </div>
@@ -108,13 +111,13 @@ export default function ProductStudioEditPage() {
       <div style={{ minHeight: '100vh', background: '#f7f9fa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center', maxWidth: 480, padding: 32 }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>📦</div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#16232b', marginBottom: 8 }}>Product Not Found</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#16232b', marginBottom: 8 }}>{t('Product Not Found')}</h1>
           <p style={{ fontSize: 14, color: '#5b6b74', marginBottom: 24 }}>
-            The product you are looking for does not exist or has been deleted.
+            {t('The product you are looking for does not exist or has been deleted.')}
           </p>
           <button onClick={() => router.push('/merchant/catalog')}
             style={{ padding: '10px 24px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600 }}>
-            Back to Catalog
+            {t('Back to Catalog')}
           </button>
         </div>
       </div>
@@ -126,11 +129,11 @@ export default function ProductStudioEditPage() {
       <div style={{ minHeight: '100vh', background: '#f7f9fa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center', maxWidth: 480, padding: 32 }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>⚠️</div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#991b1b', marginBottom: 8 }}>Error Loading Product</h1>
-          <p style={{ fontSize: 14, color: '#5b6b74', marginBottom: 24 }}>{loadError || 'An unexpected error occurred.'}</p>
+          <h1 style={{ fontSize: 24, fontWeight: 700, color: '#991b1b', marginBottom: 8 }}>{t('Error Loading Product')}</h1>
+          <p style={{ fontSize: 14, color: '#5b6b74', marginBottom: 24 }}>{loadError || t('An unexpected error occurred.')}</p>
           <button onClick={() => router.push('/merchant/catalog')}
             style={{ padding: '10px 24px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600 }}>
-            Back to Catalog
+            {t('Back to Catalog')}
           </button>
         </div>
       </div>
@@ -145,30 +148,30 @@ export default function ProductStudioEditPage() {
   const isReadOnly = productStatus === 'SUBMITTED' || productStatus === 'UNDER_REVIEW';
 
   const statusConfig: Record<string, { label: string; color: string; bg: string; icon: string; message: string }> = {
-    DRAFT: { label: 'Draft', color: '#5b6b74', bg: '#f1f5f9', icon: '📝', message: 'This product is a draft. You can edit and submit it for review.' },
-    SUBMITTED: { label: 'Submitted', color: '#92400e', bg: '#fef3c7', icon: '📤', message: 'This product has been submitted for review. Editing is disabled.' },
-    UNDER_REVIEW: { label: 'Under Review', color: '#1e40af', bg: '#dbeafe', icon: '🔍', message: 'This product is currently under review. Editing is disabled.' },
-    APPROVED: { label: 'Approved', color: '#166534', bg: '#dcfce7', icon: '✅', message: 'This product is approved. Editing high-risk fields will send it back for review.' },
-    PUBLISHED: { label: 'Published', color: '#166534', bg: '#dcfce7', icon: '🌐', message: 'This product is live. Editing will unpublish it and send it for re-review.' },
-    REJECTED: { label: 'Rejected', color: '#991b1b', bg: '#fef2f2', icon: '❌', message: 'This product was rejected. Fix the issues and resubmit.' },
+    DRAFT: { label: t('Draft'), color: '#5b6b74', bg: '#f1f5f9', icon: '📝', message: t('This product is a draft. You can edit and submit it for review.') },
+    SUBMITTED: { label: t('Submitted'), color: '#92400e', bg: '#fef3c7', icon: '📤', message: t('This product has been submitted for review. Editing is disabled.') },
+    UNDER_REVIEW: { label: t('Under Review'), color: '#1e40af', bg: '#dbeafe', icon: '🔍', message: t('This product is currently under review. Editing is disabled.') },
+    APPROVED: { label: t('Approved'), color: '#166534', bg: '#dcfce7', icon: '✅', message: t('This product is approved. Editing high-risk fields will send it back for review.') },
+    PUBLISHED: { label: t('Published'), color: '#166534', bg: '#dcfce7', icon: '🌐', message: t('This product is live. Editing will unpublish it and send it for re-review.') },
+    REJECTED: { label: t('Rejected'), color: '#991b1b', bg: '#fef2f2', icon: '❌', message: t('This product was rejected. Fix the issues and resubmit.') },
   };
-  const defaultStatus: { label: string; color: string; bg: string; icon: string; message: string } = { label: 'Draft', color: '#5b6b74', bg: '#f1f5f9', icon: '📝', message: 'This product is a draft. You can edit and submit it for review.' };
+  const defaultStatus: { label: string; color: string; bg: string; icon: string; message: string } = { label: t('Draft'), color: '#5b6b74', bg: '#f1f5f9', icon: '📝', message: t('This product is a draft. You can edit and submit it for review.') };
   const statusInfo: { label: string; color: string; bg: string; icon: string; message: string } = statusConfig[productStatus] !== undefined ? statusConfig[productStatus] : defaultStatus;
 
   return (
     <div style={{ minHeight: '100vh', background: '#f7f9fa' }}>
       <PageHeader
-        title="Edit Product"
-        subtitle={`Editing product — Step ${editStepIndex + 1} of ${EDIT_STEPS.length}`}
+        title={t('Edit Product')}
+        subtitle={t('Step {current} of {total}').replace('{current}', String(editStepIndex + 1)).replace('{total}', String(EDIT_STEPS.length))}
         actions={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {isDirty && (
               <span style={{ fontSize: 11, color: '#f59e0b', fontWeight: 600, background: '#fef3c7', padding: '2px 8px', borderRadius: 4 }}>
-                Unsaved changes
+                {t('Unsaved changes')}
               </span>
             )}
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
-              Step {editStepIndex + 1} of {EDIT_STEPS.length}
+              {t('Step {current} of {total}').replace('{current}', String(editStepIndex + 1)).replace('{total}', String(EDIT_STEPS.length))}
             </span>
           </div>
         }
@@ -189,37 +192,37 @@ export default function ProductStudioEditPage() {
         <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
           {productStatus === 'DRAFT' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('submit'); setError(''); try { const result = await submitProductForReview(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || 'Submit failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('submit'); setError(''); try { const result = await submitProductForReview(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || t('Submit failed')); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600, fontSize: 12 }}>
-              {governanceLoading === 'submit' ? 'Submitting…' : 'Submit for Review'}
+              {governanceLoading === 'submit' ? t('Submitting…') : t('Submit for Review')}
             </button>
           )}
           {productStatus === 'SUBMITTED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('withdraw'); setError(''); try { const result = await withdrawProductFromReview(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || 'Withdraw failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('withdraw'); setError(''); try { const result = await withdrawProductFromReview(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || t('Withdraw failed')); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: '1px solid #d9e2e6', cursor: 'pointer', background: '#fff', color: '#5b6b74', fontWeight: 600, fontSize: 12 }}>
-              {governanceLoading === 'withdraw' ? 'Withdrawing…' : 'Withdraw'}
+              {governanceLoading === 'withdraw' ? t('Withdrawing…') : t('Withdraw')}
             </button>
           )}
           {productStatus === 'REJECTED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('resubmit'); setError(''); try { await submitProductForReview(productId); await handleReload(); } catch (e: any) { setError(e?.message || 'Resubmit failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('resubmit'); setError(''); try { await submitProductForReview(productId); await handleReload(); } catch (e: any) { setError(e?.message || t('Resubmit failed')); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600, fontSize: 12 }}>
-              {governanceLoading === 'resubmit' ? 'Resubmitting…' : 'Resubmit for Review'}
+              {governanceLoading === 'resubmit' ? t('Resubmitting…') : t('Resubmit for Review')}
             </button>
           )}
           {productStatus === 'APPROVED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('publish'); setError(''); try { const result = await publishProduct(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || 'Publish failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('publish'); setError(''); try { const result = await publishProduct(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || t('Publish failed')); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#22c55e', color: '#fff', fontWeight: 600, fontSize: 12 }}>
-              {governanceLoading === 'publish' ? 'Publishing…' : 'Publish Now'}
+              {governanceLoading === 'publish' ? t('Publishing…') : t('Publish Now')}
             </button>
           )}
           {productStatus === 'PUBLISHED' && (
             <button type="button" disabled={!!governanceLoading}
-              onClick={async () => { setGovernanceLoading('unpublish'); setError(''); try { const result = await unpublishProduct(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || 'Unpublish failed'); } finally { setGovernanceLoading(null); } }}
+              onClick={async () => { setGovernanceLoading('unpublish'); setError(''); try { const result = await unpublishProduct(productId); applyGovernanceResult(result); } catch (e: any) { setError(e?.message || t('Unpublish failed')); } finally { setGovernanceLoading(null); } }}
               style={{ padding: '6px 14px', borderRadius: 6, border: '1px solid #d9e2e6', cursor: 'pointer', background: '#fff', color: '#5b6b74', fontWeight: 600, fontSize: 12 }}>
-              {governanceLoading === 'unpublish' ? 'Unpublishing…' : 'Unpublish'}
+              {governanceLoading === 'unpublish' ? t('Unpublishing…') : t('Unpublish')}
             </button>
           )}
         </div>
@@ -359,23 +362,23 @@ export default function ProductStudioEditPage() {
               cursor: (editStepIndex === 0 || isReadOnly) ? 'not-allowed' : 'pointer',
               opacity: (editStepIndex === 0 || isReadOnly) ? 0.5 : 1, background: '#fff',
             }}>
-            Previous
+            {t('Previous')}
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
             {!isReadOnly && step === 'review' ? (
               <button type="button" onClick={async () => {
                 const pid = await handleSaveProduct();
                 if (pid) {
-                  setSuccess?.('Product updated successfully!');
+                  setSuccess?.(t('Product updated successfully!'));
                 }
               }} disabled={saving}
                 style={{ padding: '10px 24px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#22c55e', color: '#fff', fontWeight: 600 }}>
-                {saving ? 'Saving…' : 'Update Product'}
+                {saving ? t('Saving…') : t('Update Product')}
               </button>
             ) : !isReadOnly ? (
               <button type="button" onClick={editGoNext}
                 style={{ padding: '10px 20px', borderRadius: 6, border: 'none', cursor: 'pointer', background: '#0f3340', color: '#fff', fontWeight: 600 }}>
-                Next
+                {t('Next')}
               </button>
             ) : null}
           </div>

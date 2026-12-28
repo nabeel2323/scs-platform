@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 import React, { useState } from 'react';
 import {
   Category,
@@ -51,6 +53,7 @@ export default function StepIdentity({
   onSearchCanonicalFreeText,
   editMode,
 }: StepIdentityProps) {
+  const t = useProductStudioMessages();
   const [searching, setSearching] = useState(false);
   const [freeTextQuery, setFreeTextQuery] = useState('');
   const [freeTextSearching, setFreeTextSearching] = useState(false);
@@ -105,14 +108,14 @@ export default function StepIdentity({
 
   return (
     <StepCard
-      title={editMode ? 'Product Identity' : 'Product Identity'}
+      title={editMode ? t('Product Identity') : t('Product Identity')}
       subtitle={
         editMode
-          ? 'Edit product details. Store and product type cannot be changed.'
-          : 'Choose category, brand, product type, and basic info. Search by GTIN/EAN/MPN to find existing products.'
+          ? t('Edit product details. Store and product type cannot be changed.')
+          : t('Choose category, brand, product type, and basic info. Search by GTIN/EAN/MPN to find existing products.')
       }
     >
-      <Field label="Store *">
+      <Field label={t('Store *')}>
         <select
           value={state.storeId}
           onChange={(e) => {
@@ -125,7 +128,7 @@ export default function StepIdentity({
           }}
           disabled={editMode}
         >
-          <option value="">Select store…</option>
+          <option value="">{t('Select store…')}</option>
           {stores.map((s) => (
             <option key={s.id} value={s.id}>
               {s.displayName}
@@ -135,13 +138,13 @@ export default function StepIdentity({
       </Field>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
-        <Field label="Category">
+        <Field label={t('Category')}>
           <select
             value={state.categoryId}
             onChange={(e) => setState((prev) => ({ ...prev, categoryId: e.target.value }))}
             disabled={usingExistingProduct}
           >
-            <option value="">Select category…</option>
+            <option value="">{t('Select category…')}</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -149,13 +152,13 @@ export default function StepIdentity({
             ))}
           </select>
         </Field>
-        <Field label="Brand">
+        <Field label={t('Brand')}>
           <select
             value={state.brandId}
             onChange={(e) => setState((prev) => ({ ...prev, brandId: e.target.value }))}
             disabled={usingExistingProduct}
           >
-            <option value="">Select brand…</option>
+            <option value="">{t('Select brand…')}</option>
             {brands.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -163,13 +166,13 @@ export default function StepIdentity({
             ))}
           </select>
         </Field>
-        <Field label="Product Type">
+        <Field label={t('Product Type')}>
           <select
             value={state.productTypeId}
             onChange={(e) => setState((prev) => ({ ...prev, productTypeId: e.target.value }))}
             disabled={editMode || usingExistingProduct}
           >
-            <option value="">Select product type…</option>
+            <option value="">{t('Select product type…')}</option>
             {productTypes
               .filter((pt) => !state.categoryId || pt.categoryId === state.categoryId)
               .map((pt) => (
@@ -179,14 +182,14 @@ export default function StepIdentity({
               ))}
           </select>
           {productTypesLoading ? (
-            <p style={{ fontSize: 11, color: '#5b6b74', margin: '6px 0 0' }}>Loading published product types…</p>
+            <p style={{ fontSize: 11, color: '#5b6b74', margin: '6px 0 0' }}>{t('Loading published product types…')}</p>
           ) : productTypesError ? (
             <p role="alert" style={{ fontSize: 11, color: '#991b1b', margin: '6px 0 0' }}>{productTypesError}</p>
           ) : productTypes.filter((pt) => !state.categoryId || pt.categoryId === state.categoryId).length === 0 ? (
             <p style={{ fontSize: 11, color: '#5b6b74', margin: '6px 0 0' }}>
               {productTypes.length === 0
-                ? 'No published product types are available yet. A platform administrator must publish a product type before it can be used here.'
-                : 'No published product types are available for this category.'}
+                ? t('No published product types are available yet. A platform administrator must publish a product type before it can be used here.')
+                : t('No published product types are available for this category.')}
             </p>
           ) : null}
         </Field>
@@ -203,7 +206,7 @@ export default function StepIdentity({
           }}
         >
           <div style={{ fontSize: 12, fontWeight: 600, color: '#16232b', marginBottom: 8 }}>
-            Find Existing Product (optional)
+            {t('Find Existing Product (optional)')}
           </div>
           <div
             style={{
@@ -217,7 +220,7 @@ export default function StepIdentity({
               <input
                 value={state.gtin}
                 onChange={(e) => setState((prev) => ({ ...prev, gtin: e.target.value }))}
-                placeholder="Global Trade Item Number"
+                placeholder={t('Global Trade Item Number')}
               />
             </Field>
             <Field label="EAN">
@@ -230,7 +233,7 @@ export default function StepIdentity({
               <input
                 value={state.mpn}
                 onChange={(e) => setState((prev) => ({ ...prev, mpn: e.target.value }))}
-                placeholder="Manufacturer Part Number"
+                placeholder={t('Manufacturer Part Number')}
               />
             </Field>
             <button
@@ -247,7 +250,7 @@ export default function StepIdentity({
                 fontWeight: 500,
               }}
             >
-              {searching ? 'Searching…' : 'Search'}
+              {searching ? t('Searching…') : t('Search')}
             </button>
           </div>
           {canonicalMatches.length > 0 && (
@@ -287,7 +290,7 @@ export default function StepIdentity({
                       fontWeight: 600,
                     }}
                   >
-                    Use This Product
+                    {t('Use This Product')}
                   </button>
                 </div>
               ))}
@@ -307,12 +310,12 @@ export default function StepIdentity({
           }}
         >
           <div style={{ fontSize: 12, fontWeight: 600, color: '#1e1b4b', marginBottom: 8 }}>
-            Search Existing Canonical Products
+            {t('Search Existing Canonical Products')}
           </div>
           <div
             style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'end' }}
           >
-            <Field label="Search by title, brand, or category">
+            <Field label={t('Search by title, brand, or category')}>
               <input
                 value={freeTextQuery}
                 onChange={(e) => setFreeTextQuery(e.target.value)}
@@ -322,7 +325,7 @@ export default function StepIdentity({
                     handleFreeTextSearch();
                   }
                 }}
-                placeholder="Type to search the canonical catalog…"
+                placeholder={t('Type to search the canonical catalog…')}
               />
             </Field>
             <button
@@ -339,7 +342,7 @@ export default function StepIdentity({
                 fontWeight: 500,
               }}
             >
-              {freeTextSearching ? 'Searching…' : 'Search'}
+              {freeTextSearching ? t('Searching…') : t('Search')}
             </button>
           </div>
           {canonicalSearchResults.length > 0 && (
@@ -395,7 +398,7 @@ export default function StepIdentity({
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      Use This Product
+                      {t('Use This Product')}
                     </button>
                   </div>
                 ))}
@@ -420,15 +423,15 @@ export default function StepIdentity({
         </div>
       )}
 
-      <Field label="Product Title *">
+      <Field label={t('Product Title *')}>
         <input
           value={state.title}
           onChange={(e) => setState((prev) => ({ ...prev, title: e.target.value }))}
-          placeholder="e.g. Dell Latitude 5540 Laptop"
+          placeholder={t('e.g. Dell Latitude 5540 Laptop')}
           disabled={usingExistingProduct}
         />
       </Field>
-      <Field label="Title (Arabic)">
+      <Field label={t('Title (Arabic)')}>
         <input
           value={state.titleAr}
           onChange={(e) => setState((prev) => ({ ...prev, titleAr: e.target.value }))}
@@ -436,16 +439,16 @@ export default function StepIdentity({
           disabled={usingExistingProduct}
         />
       </Field>
-      <Field label="Slug">
+      <Field label={t('Slug')}>
         <input
           value={state.slug}
           onChange={(e) => setState((prev) => ({ ...prev, slug: e.target.value }))}
-          placeholder="auto-generated from title"
+          placeholder={t('auto-generated from title')}
           disabled={usingExistingProduct}
         />
       </Field>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <Field label="Description">
+        <Field label={t('Description')}>
           <textarea
             value={state.description}
             onChange={(e) => setState((prev) => ({ ...prev, description: e.target.value }))}
@@ -453,7 +456,7 @@ export default function StepIdentity({
             disabled={usingExistingProduct}
           />
         </Field>
-        <Field label="Description (Arabic)">
+        <Field label={t('Description (Arabic)')}>
           <textarea
             value={state.descriptionAr}
             onChange={(e) => setState((prev) => ({ ...prev, descriptionAr: e.target.value }))}
@@ -463,15 +466,15 @@ export default function StepIdentity({
           />
         </Field>
       </div>
-      <Field label="Condition">
+      <Field label={t('Condition')}>
         <select
           value={state.condition}
           onChange={(e) => setState((prev) => ({ ...prev, condition: e.target.value }))}
           disabled={usingExistingProduct}
         >
-          <option value="NEW">New</option>
-          <option value="REFURBISHED">Refurbished</option>
-          <option value="USED">Used</option>
+          <option value="NEW">{t('New')}</option>
+          <option value="REFURBISHED">{t('Refurbished')}</option>
+          <option value="USED">{t('Used')}</option>
         </select>
       </Field>
     </StepCard>
