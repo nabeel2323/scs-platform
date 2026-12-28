@@ -46,6 +46,7 @@ export default function AccountPage() {
   const [devices, setDevices] = useState<DeviceToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
+  const [localeTouched, setLocaleTouched] = useState(false);
   const [form, setForm] = useState<{ fullName: string; email: string; locale: Locale }>({ fullName: '', email: '', locale: DEFAULT_LOCALE });
   const [saving, setSaving] = useState(false);
   const [deviceAction, setDeviceAction] = useState<string | null>(null);
@@ -84,11 +85,12 @@ export default function AccountPage() {
       const updated = await updateProfile({
         fullName: form.fullName,
         email: form.email || undefined,
-        locale: form.locale,
+        ...(localeTouched ? { locale: form.locale } : {}),
       });
       setProfile(updated);
       setEditing(false);
-      if (updated.locale === 'ar' || updated.locale === 'en') {
+      setLocaleTouched(false);
+      if (localeTouched && (updated.locale === 'ar' || updated.locale === 'en')) {
         document.cookie = LOCALE_COOKIE_NAME + '=' + updated.locale + '; Path=/; Max-Age=' + LOCALE_COOKIE_MAX_AGE_SECONDS + '; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
         const currentLocale = normalizeLocale(window.location.pathname.split('/')[1]);
         if (currentLocale && currentLocale !== updated.locale) {
@@ -266,7 +268,11 @@ export default function AccountPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h2 style={{ fontSize: 16, fontWeight: 600, color: colors.brand[700], margin: 0 }}>Profile</h2>
           {!editing && (
-            <button onClick={() => { setEditing(true); setForm({ fullName: profile.fullName, email: profile.email || '', locale: profile.locale }); }}
+            <button onClick={() => {
+              setEditing(true);
+              setLocaleTouched(false);
+              setForm({ fullName: profile.fullName, email: profile.email || '', locale: profile.locale === 'en' ? 'en' : 'ar' });
+            }}
               style={{ padding: '6px 14px', fontSize: 12, fontWeight: 600, background: colors.brand[700], color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
               Edit
             </button>
@@ -282,7 +288,10 @@ export default function AccountPage() {
               <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} style={inputStyle} />
             </label>
             <label style={labelStyle}>Locale
-              <select value={form.locale} onChange={e => setForm(f => ({ ...f, locale: e.target.value as Locale }))} style={inputStyle}>
+              <select value={form.locale} onChange={e => {
+                setLocaleTouched(true);
+                setForm(f => ({ ...f, locale: e.target.value as Locale }));
+              }} style={inputStyle}>
                 <option value="en">English</option>
                 <option value="ar">العربية</option>
               </select>
