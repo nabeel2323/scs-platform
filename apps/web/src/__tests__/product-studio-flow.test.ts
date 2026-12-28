@@ -1,12 +1,46 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildOfferTargetKey,
+  applyProductGovernanceResult,
   continueProductStudioStep,
   matchesExistingProductStudioOffer,
   isValidOfferPriceMinor,
   persistProductStudioMedia,
   resolveProductPersistenceTarget,
 } from '../lib/product-studio-flow';
+
+describe('applyProductGovernanceResult', () => {
+  it('updates the visible status and optimistic-lock timestamp from the mutation response', () => {
+    const current = {
+      status: 'DRAFT',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+      title: 'Monitor',
+    };
+
+    expect(
+      applyProductGovernanceResult(current, {
+        status: 'SUBMITTED',
+        updatedAt: '2026-12-28T10:05:00.000Z',
+      }),
+    ).toEqual({
+      status: 'SUBMITTED',
+      productUpdatedAt: '2026-12-28T10:05:00.000Z',
+      title: 'Monitor',
+    });
+  });
+
+  it('preserves the previous timestamp when a transition response omits it', () => {
+    const current = {
+      status: 'PUBLISHED',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+    };
+
+    expect(applyProductGovernanceResult(current, { status: 'APPROVED' })).toEqual({
+      status: 'APPROVED',
+      productUpdatedAt: '2026-12-28T10:00:00.000Z',
+    });
+  });
+});
 
 describe('isValidOfferPriceMinor', () => {
   it('accepts only positive safe integer minor-unit prices', () => {

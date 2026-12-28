@@ -1,3 +1,16 @@
+export function applyProductGovernanceResult<
+  T extends { status?: string; productUpdatedAt?: string | null },
+>(
+  state: T,
+  result: { status: string; updatedAt?: string | null },
+): T {
+  return {
+    ...state,
+    status: result.status,
+    productUpdatedAt: result.updatedAt ?? state.productUpdatedAt,
+  };
+}
+
 export function isValidOfferPriceMinor(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
