@@ -1,17 +1,20 @@
 # Current SCS Platform checkpoint — 28 December 2026
 
 - **Repository:** `nabeel2323/scs-platform`.
-- **Main:** `f14a6916c4ff29230838271f294a9012e3010f8f` (PR #359 promotion). Main remains the user testing branch.
-- **Develop:** `7f6bf38ba024b143eb640018407b3d21c8b7010d` after PR #361.
-- **Localization decisions:** Arabic default; English supported; all Buyer Web, Merchant Portal, Admin and Flutter Mobile; bilingual product content; Arabic RTL / English LTR. Preserve existing user locale preferences.
+- **Main:** `f14a6916c4ff29230838271f294a9012e3010f8f` (PR #359 promotion). Main remains the user's testing branch.
+- **Develop:** `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6`, integrating PRs #362, #363 and #364 after the shared foundation PR #361.
+- **Localization direction:** Arabic default; English supported; Buyer Web, Merchant Portal, Admin Web and Flutter Mobile; bilingual product content; Arabic RTL / English LTR. Preserve existing account preferences.
 - **PR #360** architecture documentation merged to develop.
-- **PR #361** shared `@scs/i18n` foundation merged to develop at `7f6bf38ba024b143eb640018407b3d21c8b7010d`. Exact head `d6d2a8ef3133745f38e8856c08026c9f8d73ed70`; CI run `52274423601` succeeded across all 10 executed jobs. k6 and staging release were skipped.
-- **PR #362** web/admin locale routing and shell direction is open as draft. Branch `feat/web-locale-routing-shell-20261228`; latest head `7249afda444dda3e5ee85bc29a10d5c812730cdd`. Exact-head CI must be checked; run `52277658990` was initially queued on the preceding head `08043641704c70f6937e562dc15277c89c07ffd4`, and no run for the latest head was visible at this checkpoint.
-- PR #362 adds locale-prefixed URL middleware for both Next.js apps, guest locale cookie negotiation, server-rendered `lang`/`dir`, language switchers, and path normalization before merchant/admin guards. It does not move route trees or change permissions. Authenticated profile persistence is not implemented yet.
-- **Staging:** Render API last verified LIVE on `7bb14d7b719f547b902ac24f2736181a96e5a842` with readiness HTTP 200 and all four scheduled worker gates disabled. No new staging deployment was performed for localization. Auto-deploy remains disabled.
-- **Acceptance:** authenticated browser acceptance remains NOT ACCEPTED pending local-agent buyer, merchant, admin and authorization workflows with evidence.
-- **Do not** promote localization to main until the full Arabic/English implementation and acceptance are complete. Do not run migrations, seeds, backfills, staging business-data writes, provider calls, worker activation or production API/database launch. Existing user locales remain unchanged. RLS/grant review remains deferred.
-- The previously requested standalone `HANDOFF.md`, `CURRENT-STATE.md` and `IMPLEMENTATION-ROADMAP.md` files were absent from `project-memory/`; canonical versions are now added below.
+- **PR #361** shared `@scs/i18n` foundation merged to develop; exact-head CI run `52274423601` passed all 10 executed jobs.
+- **PR #362** web/admin locale routing shell merged to develop at `385bdc4a15648194a1ee8ac2f91bf78a2372e3d0`; exact PR head `5c45ceed8f0509df16d6508f60c739bf440b93f5`; CI run `52279281561` passed all 10 mandatory jobs. Locale-prefixed URLs, guest cookie negotiation, SSR `lang`/`dir`, route-preserving switchers and permission-path normalization are integrated.
+- **PR #363** API locale defaults/validation merged to develop at `685115c25459cec37d543c1c8a43c81893f13471`; exact PR head `b8decd6228f6d14ea5be97b35e3ad71188b344d9`; CI run `52279160945` passed all 10 mandatory jobs. Both new-account flows default to Arabic, profile locale is restricted to `ar|en`, and migration `0086_users_locale_default_arabic.sql` changes only the database default for future inserts. It has **not** been applied to staging or production.
+- **PR #364** Flutter localization foundation merged to develop at `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6`; exact PR head `19900b8e6eb17b69092899533904d4e73c402bc9`; CI run `52279407898` passed all 10 mandatory jobs. It wires ARB catalogs, app delegates, Arabic RTL and persisted locale state; translating every mobile screen remains outstanding.
+- **PR #365** authenticated locale-switcher persistence is open/draft on `feat/persist-locale-switcher-preference-20261228`, current head `4db732cef68f1f75c059814ae393a5e8165ff9c5`. It syncs Buyer/Merchant and Admin shell locale changes to `PATCH /v1/me` for authenticated users, keeps guests cookie-only and fails closed if profile save fails. Exact-head CI is pending.
+- **Integrated develop CI:** push run `52284610195` on `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6` was pending at this checkpoint. Intermediate push runs for the earlier PR merge commits were cancelled by the latest push. Do not treat the PR-level green runs as a substitute for recording the consolidated develop push result.
+- **Staging:** Render `scs-api-staging` last verified LIVE on develop commit `7bb14d7b719f547b902ac24f2736181a96e5a842`, readiness HTTP 200, all four scheduled worker gates disabled. No localization deployment has occurred; Render auto-deploy remains disabled.
+- **Acceptance:** authenticated browser acceptance remains NOT ACCEPTED pending local-agent buyer, merchant, admin and authorization/permission workflows with evidence.
+- **Do not** promote localization to `main` until all Arabic/English UI, catalog/search, notifications, RTL/accessibility and acceptance work is complete. Do not run migrations, seeds, backfills, staging business-data writes, provider calls, worker activation or production API/database launch. Existing user locales remain unchanged. RLS/grant review remains deferred.
+- Canonical continuation documents are `project-memory/HANDOFF.md`, `CURRENT-STATE.md`, `IMPLEMENTATION-ROADMAP.md` and `LOCALIZATION-DECISIONS.md`.
 
 ---
 
@@ -2881,3 +2884,15 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Exact-head promotion CI for PR #359 must be observed before merging. Vercel preview statuses continue to report free-plan build-rate-limit failures; treat these as external capacity limits, not application test results.
 
 **Next:** complete PR #359 exact-head CI, merge develop into main with a merge commit, then verify Vercel deployment status. Authenticated browser acceptance remains pending; RLS review remains deferred.
+
+
+## 28 December 2026 — Arabic-first localization foundation integrated to develop
+
+- PR #362 merged with history-preserving merge commit `385bdc4a15648194a1ee8ac2f91bf78a2372e3d0`; exact PR head `5c45ceed8f0509df16d6508f60c739bf440b93f5`; CI run `52279281561` passed all 10 mandatory jobs. The two Next.js apps now negotiate `/ar` and `/en` routes through middleware rewrites, set server-rendered document direction, persist guest cookie choice, and normalize paths before route authorization/navigation checks.
+- PR #363 merged with merge commit `685115c25459cec37d543c1c8a43c81893f13471`; exact PR head `b8decd6228f6d14ea5be97b35e3ad71188b344d9`; CI run `52279160945` passed all 10 mandatory jobs. The API allows only `ar|en`, both phone/email account creation paths use Arabic default, and migration `0086` changes the DB column default only for future inserts. The Buyer account preference update includes locale only when explicitly changed. No existing locale values are backfilled.
+- PR #364 merged with merge commit `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6`; exact PR head `19900b8e6eb17b69092899533904d4e73c402bc9`; CI run `52279407898` passed all 10 mandatory jobs. Flutter `MaterialApp.router` now uses generated ARB localization delegates and a Riverpod/SharedPreferences locale controller; the app defaults to Arabic and switches direction with the locale. This is the foundation only; all mobile screens still need translation.
+- The three PR-level runs each passed all mandatory jobs; k6 and Trigger Staging Release were skipped by workflow conditions. Consolidated develop push run `52284610195` on the merged head was pending at the checkpoint and must be checked before declaring the integrated branch green.
+- PR #365 is the follow-up to persist shell switcher selections to authenticated profiles, while guests remain cookie-only. Its tests cover guest persistence, authenticated API persistence and fail-closed error handling. Exact-head CI is pending.
+- No Render deploy, staging migration, database write/backfill, seed, OTP send, external provider/payment/shipping/notification call, worker activation, production API/database launch or RLS/grant/policy change occurred. Keep RLS review deferred and browser acceptance NOT ACCEPTED.
+
+**Next:** finish exact-head CI for PR #365 and record the consolidated develop push result; merge #365 when green. Then implement the Buyer/Merchant/Admin translation catalogs and shell/page coverage, complete bilingual catalog display/import/search and notification localization, and translate the remaining Flutter screens. Keep all localization work on develop until complete acceptance; do not promote to main or deploy staging yet.
