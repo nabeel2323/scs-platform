@@ -2855,3 +2855,12 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Authenticated browser acceptance remains **NOT ACCEPTED** until the local agent completes authenticated buyer, merchant, admin and authorization/permission workflows with evidence. No production backend/database was launched.
 
 **Next:** preserve both branches' project-memory entries in a two-parent merge, validate the resulting PR #359 head, and promote the staging-verified revision to main only after required checks pass. Keep browser acceptance pending and RLS review deferred.
+
+## 28 December 2026 — develop/main history synchronization for PR #359
+
+- Main-only project-memory checkpoint from PR #357 and the PR #358 develop checkpoint have been reconciled in one history-preserving two-parent merge commit: `74df32b69961de8a4f7a252270e4293a4b075459` (first parent previous develop `7bb14d7b719f547b902ac24f2736181a96e5a842`, second parent previous main `debeceff66a021ad66c1ff9b71085c2503fb3bdf`). The merged memory retains both branches' entries.
+- GitHub compare now reports develop 6 commits ahead of main and 0 behind; the only file differences are the Admin KPI implementation/tests and this consolidated project-memory update. PR #359 is mergeable after the sync.
+- Render staging remains LIVE on the previously verified application tree; this follow-up is documentation-only and does not require another staging deploy.
+- Exact-head promotion CI for PR #359 must be observed before merging. Vercel preview statuses continue to report free-plan build-rate-limit failures; treat these as external capacity limits, not application test results.
+
+**Next:** complete PR #359 exact-head CI, merge develop into main with a merge commit, then verify Vercel deployment status. Authenticated browser acceptance remains pending; RLS review remains deferred.
