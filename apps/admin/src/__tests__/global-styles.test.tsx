@@ -39,6 +39,10 @@ const REQUIRED_RESET_DECLARATIONS = [
   '@media(max-width:1079px){.admin-content{margin-left:0}}',
 ];
 
+vi.mock('next/headers', () => ({
+  headers: () => new Headers({ 'x-scs-locale': 'ar' }),
+}));
+
 vi.mock('next/font/google', () => ({
   Inter: () => ({ variable: 'font-inter-mock', className: '', style: {} }),
 }));
