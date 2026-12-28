@@ -49,8 +49,8 @@ const REQUIRED_SIDEBAR_DECLARATIONS = [
   '.admin-sidebar-link{display:flex;align-items:center;gap:10px;text-decoration:none;transition:background0.15sease,color0.15sease;position:relative}',
   '.admin-sidebar-link:hover{background:rgba(255,255,255,0.08)}',
   '.admin-sidebar-link[data-active="true"]{background:rgba(255,255,255,0.12)}',
-  ".admin-sidebar-link[data-active=\"true\"]::before{content:'';position:absolute;left:0;top:4px;bottom:4px;width:3px;background:#38bdf8;border-radius:02px2px0}",
-  '.admin-sidebar-tooltip{display:none;position:absolute;left:calc(100%+8px);top:50%;transform:translateY(-50%);background:#0c2831;color:#fff;font-size:12px;padding:4px10px;border-radius:4px;white-space:nowrap;z-index:1001;pointer-events:none;box-shadow:02px8pxrgba(0,0,0,0.2)}',
+  ".admin-sidebar-link[data-active=\"true\"]::before{content:'';position:absolute;inset-inline-start:0;top:4px;bottom:4px;width:3px;background:#38bdf8;border-start-end-radius:2px;border-end-end-radius:2px}",
+  '.admin-sidebar-tooltip{display:none;position:absolute;inset-inline-start:calc(100%+8px);top:50%;transform:translateY(-50%);background:#0c2831;color:#fff;font-size:12px;padding:4px10px;border-radius:4px;white-space:nowrap;z-index:1001;pointer-events:none;box-shadow:02px8pxrgba(0,0,0,0.2)}',
   '.admin-sidebar-collapsed .admin-sidebar-link:hover .admin-sidebar-tooltip{display:block}',
 ];
 
