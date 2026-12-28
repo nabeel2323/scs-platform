@@ -90,7 +90,7 @@ const CARDS = [
     icon: '🏢',
     permission: 'merchant:stores:read',
   },
-];
+] as const;
 
 export default function MerchantDashboardPage() {
   const pathname = usePathname() || '/';
