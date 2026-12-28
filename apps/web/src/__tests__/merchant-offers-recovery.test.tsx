@@ -13,7 +13,7 @@ const { api, auth } = vi.hoisted(() => ({
     withdrawOffer: vi.fn(),
   },
   auth: {
-    user: { id: 'merchant-1', perms: [] },
+    user: { id: 'merchant-1', perms: [] as string[] },
     loading: false,
   },
 }));
@@ -101,6 +101,7 @@ const offer = {
 
 describe('merchant offers read recovery', () => {
   beforeEach(() => {
+    auth.user = { id: 'merchant-1', perms: [] };
     Object.values(api).forEach((fn) => fn.mockReset());
     api.fetchMyStores.mockResolvedValue(stores);
     api.fetchMerchantOffers.mockResolvedValue([]);
