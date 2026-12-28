@@ -488,7 +488,6 @@ export class SearchService {
       .where(
         and(
           inArray(products.categoryId, topCategories.map((category) => category.id)),
-          inArray(products.status, ['ACTIVE', 'PUBLISHED']),
           isNull(products.deletedAt),
           storeId ? eq(products.storeId, storeId) : isNull(products.storeId),
         ),
