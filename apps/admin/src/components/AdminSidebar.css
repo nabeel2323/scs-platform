@@ -44,7 +44,7 @@
 .admin-sidebar-link[data-active='true']::before {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 4px;
   bottom: 4px;
   width: 3px;
@@ -55,7 +55,7 @@
 .admin-sidebar-tooltip {
   display: none;
   position: absolute;
-  left: calc(100% + 8px);
+  inset-inline-start: calc(100% + 8px);
   top: 50%;
   transform: translateY(-50%);
   background: #0c2831;
