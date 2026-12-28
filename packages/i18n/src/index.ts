@@ -232,3 +232,6 @@ export * from './admin-navigation-messages';
 export * from './merchant-dashboard-messages';
 
 export * from './merchant-offers-messages';
+
+export { merchantProductStudioMessages, getMerchantProductStudioMessage } from './merchant-product-studio-messages';
+export type { MerchantProductStudioMessageKey } from './merchant-product-studio-messages';
