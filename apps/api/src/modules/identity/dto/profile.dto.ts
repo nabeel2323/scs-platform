@@ -1,4 +1,5 @@
-import { IsString, IsNotEmpty, IsOptional, IsEmail, MinLength, MaxLength } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsEmail, IsIn, MinLength, MaxLength } from 'class-validator';
+import { USER_LOCALES, type UserLocale } from '../identity.schema';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /**
@@ -25,11 +26,10 @@ export class UpdateProfileDto {
   @MaxLength(254)
   email?: string;
 
-  @ApiPropertyOptional({ example: 'en', description: 'BCP-47 locale tag' })
+  @ApiPropertyOptional({ example: 'ar', enum: USER_LOCALES, description: 'Supported application locale' })
   @IsOptional()
-  @IsString()
-  @MaxLength(8)
-  locale?: string;
+  @IsIn(USER_LOCALES)
+  locale?: UserLocale;
 }
 
 /** POST /v1/me/credentials/setup */

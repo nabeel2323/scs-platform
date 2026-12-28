@@ -8,6 +8,7 @@ import { isAuthenticated, switchOrg, hasMerchantAccess, requestEmailOtp, request
 import { ErrorBanner } from '../../components/Shared';
 import { classifyOtpDelivery, type OtpDeliveryOutcome } from '@scs/contracts';
 import { PageHeader, colors, radii } from '@scs/ui-kit';
+import { DEFAULT_LOCALE, LOCALE_COOKIE_MAX_AGE_SECONDS, LOCALE_COOKIE_NAME, normalizeLocale, stripLocalePrefix } from '@scs/i18n';
 
 /**
  * What the user is told when an OTP request was NOT accepted.
@@ -45,7 +46,7 @@ export default function AccountPage() {
   const [devices, setDevices] = useState<DeviceToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ fullName: '', email: '', locale: 'en' });
+  const [form, setForm] = useState({ fullName: '', email: '', locale: DEFAULT_LOCALE });
   const [saving, setSaving] = useState(false);
   const [deviceAction, setDeviceAction] = useState<string | null>(null);
   const [switchingOrg, setSwitchingOrg] = useState<string | null>(null);
@@ -87,6 +88,16 @@ export default function AccountPage() {
       });
       setProfile(updated);
       setEditing(false);
+      if (updated.locale === 'ar' || updated.locale === 'en') {
+        document.cookie = LOCALE_COOKIE_NAME + '=' + updated.locale + '; Path=/; Max-Age=' + LOCALE_COOKIE_MAX_AGE_SECONDS + '; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
+        const currentLocale = normalizeLocale(window.location.pathname.split('/')[1]);
+        if (currentLocale && currentLocale !== updated.locale) {
+          const path = stripLocalePrefix(window.location.pathname);
+          router.push('/' + updated.locale + (path === '/' ? '' : path) + window.location.search + window.location.hash);
+        } else {
+          router.refresh();
+        }
+      }
     } catch { /* ignore */ }
     finally { setSaving(false); }
   };
