@@ -87,7 +87,20 @@ vi.mock('../components/detail', () => ({
       {children}
     </section>
   ),
-  AdminKeyValueGrid: () => null,
+  AdminKeyValueGrid: ({
+    items,
+  }: {
+    items: { key: string; label: string; value: React.ReactNode }[];
+  }) => (
+    <div>
+      {items.map((item) => (
+        <div key={item.key}>
+          <span>{item.label}</span>
+          {item.value}
+        </div>
+      ))}
+    </div>
+  ),
   AdminStatusBadge: ({ status }: { status: string }) => <span>{status}</span>,
   AdminEntityLink: ({ name }: { name: string }) => <span>{name}</span>,
   AdminCopyButton: () => null,
@@ -208,6 +221,29 @@ describe('admin product type product read recovery', () => {
     expect(adminRequest).toHaveBeenCalledTimes(2);
     expect(adminRequest).toHaveBeenLastCalledWith('admin/product-types/type-1/publish-readiness');
     expect(screen.queryByText('Cannot publish — 1 error(s)')).toBeNull();
+  });
+
+  it('shows the category name instead of its identifier', async () => {
+    fetchProductTypeSchema.mockResolvedValueOnce({
+      id: 'type-1',
+      name: 'Laptop',
+      code: 'laptop',
+      status: 'PUBLISHED',
+      version: 1,
+      categoryId: 'category-1',
+      attributes: [],
+      variantDimensions: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    fetchAdminCategories.mockResolvedValueOnce([
+      { id: 'category-1', name: 'Monitors' },
+    ]);
+
+    render(<ProductTypeBuilderPage />);
+    expect(await screen.findByText('Monitors')).toBeTruthy();
+    expect(fetchAdminCategories).toHaveBeenCalledWith({ all: true, includeInactive: true });
+    expect(screen.queryByText('category-1')).toBeNull();
   });
 
   it('does not show an empty product state after a failed product-type read and retries', async () => {

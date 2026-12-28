@@ -155,16 +155,18 @@ export default function ProductTypeBuilderPage() {
       setAllAttributes(allAttrs);
       setCategoryName(null);
       if (schemaData.categoryId) {
-        // Category metadata is best-effort: a taxonomy endpoint outage must not
-        // prevent the product-type builder itself from loading.
-        const categories = await fetchAdminCategories({ all: true, includeInactive: true }).catch(
-          () => [],
-        );
-        if (requestId === schemaRequestVersion.current) {
-          setCategoryName(
-            categories.find((category) => category.id === schemaData.categoryId)?.name ?? null,
-          );
-        }
+        // Category metadata is best-effort and must not delay the builder.
+        void fetchAdminCategories({ all: true, includeInactive: true })
+          .then((categories) => {
+            if (requestId === schemaRequestVersion.current) {
+              setCategoryName(
+                categories.find((category) => category.id === schemaData.categoryId)?.name ?? null,
+              );
+            }
+          })
+          .catch(() => {
+            if (requestId === schemaRequestVersion.current) setCategoryName(null);
+          });
       }
 
       // Initialize working state from schema
