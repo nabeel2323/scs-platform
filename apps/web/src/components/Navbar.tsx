@@ -133,7 +133,7 @@ export function Navbar() {
         .nav-link:hover { color: #0f3340; }
         .nav-menu-item { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; color: #0f3340; text-decoration: none; transition: background 0.15s ease; }
         .nav-menu-item:hover { background: #f7f9fa; }
-        .nav-menu-logout { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; font-size: 13px; color: #991b1b; background: none; border: none; cursor: pointer; text-align: left; transition: background 0.15s ease; }
+        .nav-menu-logout { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; font-size: 13px; color: #991b1b; background: none; border: none; cursor: pointer; text-align: start; transition: background 0.15s ease; }
         .nav-menu-logout:hover { background: #fef2f2; }
         .nav-icon-link { position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; color: #5b6b74; text-decoration: none; transition: background 0.15s ease, color 0.15s ease; }
         .nav-icon-link:hover { background: #f2f5f6; color: #0f3340; }
@@ -245,13 +245,13 @@ export function Navbar() {
                           display: 'flex', alignItems: 'center', gap: 8,
                           width: '100%', padding: '8px 12px',
                           border: 'none', borderBottom: '1px solid #f7f9fa',
-                          cursor: 'pointer', textAlign: 'left',
+                          cursor: 'pointer', textAlign: 'start',
                           background: org.id === user.activeOrgId ? '#f0f9ff' : '#fff',
                           fontWeight: org.id === user.activeOrgId ? 600 : 400,
                         }}
                       >
                         <span style={{ fontSize: 13, color: '#0f3340' }}>{org.name}</span>
-                        <span style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase', marginLeft: 'auto' }}>{org.type}</span>
+                        <span style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase', marginInlineStart: 'auto' }}>{org.type}</span>
                       </button>
                     ))}
                   </div>
@@ -261,7 +261,7 @@ export function Navbar() {
 
             {/* User menu */}
             {user ? (
-              <div style={{ position: 'relative', marginLeft: 4 }} ref={userMenuRef}>
+              <div style={{ position: 'relative', marginInlineStart: 4 }} ref={userMenuRef}>
                 <button
                   onClick={() => setUserMenuOpen(v => !v)}
                   style={{
@@ -284,7 +284,7 @@ export function Navbar() {
                     minWidth: 180, zIndex: 200, overflow: 'hidden',
                   }}>
                     <div style={{ padding: '10px 14px', borderBottom: '1px solid #f0f4f6' }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: '#0f3340' }}>{user.fullName || user.phone || user.email || 'Account'}</div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#0f3340' }}>{user.fullName || user.phone || user.email || messages.account}</div>
                     </div>
                     <Link
                       href="/account"
@@ -357,7 +357,7 @@ export function Navbar() {
                   type="search" value={searchValue}
                   onChange={e => setSearchValue(e.target.value)}
                   placeholder={messages.mobileSearchPlaceholder}
-                  style={{ width: '100%', padding: '8px 12px 8px 32px', fontSize: 14, border: '1px solid #d9e2e6', borderRadius: 8, background: '#f7f9fa' }}
+                  style={{ width: '100%', padding: isRtl ? '8px 32px 8px 12px' : '8px 12px 8px 32px', fontSize: 14, border: '1px solid #d9e2e6', borderRadius: 8, background: '#f7f9fa' }}
                 />
               </div>
             </form>
@@ -399,7 +399,7 @@ export function Navbar() {
                 <button onClick={() => { closeMenu(); handleLogout(); }} style={{
                   padding: '12px 16px', fontSize: 15, fontWeight: 500,
                   color: '#991b1b', background: 'none', border: 'none',
-                  textAlign: 'left', cursor: 'pointer', width: '100%',
+                  textAlign: 'start', cursor: 'pointer', width: '100%',
                 }}>{messages.signOut}</button>
               </>
             ) : (
