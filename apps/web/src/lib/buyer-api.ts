@@ -1992,6 +1992,7 @@ export async function withdrawOffer(offerId: string): Promise<Offer> {
   if (!res.ok) throw await ApiError.from(res, `Withdraw failed (${res.status})`);
   return res.json();
   return res.json();
+  return res.json();
 }
 
 export async function updateOfferPricing(
