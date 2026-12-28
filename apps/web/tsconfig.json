@@ -33,6 +33,12 @@
       ],
       "@scs/env/*": [
         "../../packages/env/src/*"
+      ],
+      "@scs/i18n": [
+        "../../packages/i18n/src"
+      ],
+      "@scs/i18n/*": [
+        "../../packages/i18n/src/*"
       ]
     },
     "plugins": [
