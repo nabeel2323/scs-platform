@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { logout, isMerchantRole, switchOrg } from '../lib/auth';
 import { useAuth } from './AuthProvider';
+import { LocaleSwitcher } from './LocaleSwitcher';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { fetchUnreadCount } from '../lib/buyer-api';
 import { fetchMyOrganizations, type Organization } from '../lib/api';
@@ -184,6 +185,7 @@ export function Navbar() {
 
           {/* Icon Links */}
           <div className="nav-right-desktop" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <LocaleSwitcher />
             {user && (
               <>
                 <Link href="/favorites" className="nav-icon-link" title="Favorites">
@@ -364,6 +366,8 @@ export function Navbar() {
             {user && <Link href="/notifications" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>
               Notifications{unread > 0 ? ` (${unread})` : ''}
             </Link>}
+
+            <div style={{ padding: '8px 16px' }}><LocaleSwitcher /></div>
 
             {/* Organization Switcher — mobile */}
             {user && orgs.length > 1 && (

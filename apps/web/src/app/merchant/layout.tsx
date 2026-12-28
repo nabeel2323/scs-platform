@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { stripLocalePrefix } from '@scs/i18n';
 import { isAuthenticated, isMerchantRole } from '../../lib/auth';
 import { useAuth } from '../../components/AuthProvider';
 import {
@@ -23,6 +24,7 @@ import { colors, typeScale, transitions } from '@scs/ui-kit';
 
 export default function MerchantLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const routePathname = stripLocalePrefix(pathname);
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [checked, setChecked] = useState(false);
@@ -44,7 +46,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
     }
 
     const isOpen = MERCHANT_OPEN_PATHS.some(
-      (path) => pathname === path || pathname.startsWith(`${path}/`),
+      (path) => routePathname === path || routePathname.startsWith(path + '/'),
     );
     if (isOpen) {
       setChecked(true);
@@ -56,14 +58,14 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
       return;
     }
 
-    if (!canAccessMerchantRoute(pathname, user?.perms ?? [])) {
+    if (!canAccessMerchantRoute(routePathname, user?.perms ?? [])) {
       const fallback = user?.perms?.includes('merchant:stores:read') ? '/merchant' : '/search';
       router.replace(fallback);
       return;
     }
 
     setChecked(true);
-  }, [pathname, router, authLoading, user]);
+  }, [pathname, routePathname, router, authLoading, user]);
 
   // Show nothing while checking to avoid a flash of forbidden content
   if (!checked) return null;
@@ -87,7 +89,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
           }}
         >
           {visibleNav.map((item) => {
-            const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+            const isActive = item.exact ? routePathname === item.href : routePathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}

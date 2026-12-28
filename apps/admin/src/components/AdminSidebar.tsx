@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { isAuthenticated, getUser, logout } from '../lib/auth';
 import './AdminSidebar.css';
 import { hasAdminNavAccess } from '../lib/admin-nav-permissions';
+import { stripLocalePrefix } from '@scs/i18n';
+import { LocaleSwitcher } from './LocaleSwitcher';
 import {
   IconHome,
   IconUsers,
@@ -263,6 +265,7 @@ const COLLAPSED_WIDTH = 56;
 
 export function AdminSidebar() {
   const pathname = usePathname();
+  const routePathname = stripLocalePrefix(pathname);
   const router = useRouter();
   const user = getUser();
   const [collapsed, setCollapsed] = useState(false);
@@ -343,6 +346,10 @@ export function AdminSidebar() {
         )}
       </div>
 
+      <div style={{ padding: '8px 16px' }}>
+        <LocaleSwitcher />
+      </div>
+
       {/* Navigation */}
       <nav
         className="admin-sidebar-nav"
@@ -363,7 +370,7 @@ export function AdminSidebar() {
               ) : null}
               {visibleItems.map((item) => {
                 const isActive =
-                  pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                  routePathname === item.href || (item.href !== '/' && routePathname.startsWith(item.href));
                 return (
                   <Link
                     key={item.href}

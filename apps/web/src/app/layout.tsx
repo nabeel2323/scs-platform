@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { getDirection, resolveLocale } from '@scs/i18n';
 import { Inter } from 'next/font/google';
 import { Navbar } from '../components/Navbar';
 import { AuthProvider } from '../components/AuthProvider';
@@ -18,8 +20,11 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = resolveLocale({ explicitLocale: headers().get('x-scs-locale') });
+  const direction = getDirection(locale);
+
   return (
-    <html lang="en" dir="ltr" className={inter.variable} suppressHydrationWarning>
+    <html lang={locale} dir={direction} className={inter.variable} suppressHydrationWarning>
       <body style={{ margin: 0, background: '#f2f5f6' }}>
         <ToastProvider>
           <AuthProvider>

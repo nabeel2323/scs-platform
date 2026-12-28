@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { isAuthenticated } from '../lib/auth';
+import { stripLocalePrefix } from '@scs/i18n';
 
 /**
  * AuthGuard — redirects to /auth/login if not authenticated.
@@ -11,6 +12,7 @@ import { isAuthenticated } from '../lib/auth';
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const routePathname = stripLocalePrefix(pathname);
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     // These routes must be reachable before the first administrator exists.
     // In particular, /bootstrap must not redirect to login: login itself sends
     // uninitialized deployments back to /bootstrap.
-    if (pathname.startsWith('/auth') || pathname === '/bootstrap' || pathname.startsWith('/bootstrap/')) {
+    if (routePathname.startsWith('/auth') || routePathname === '/bootstrap' || routePathname.startsWith('/bootstrap/')) {
       setChecked(true);
       return;
     }
@@ -31,7 +33,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     } else {
       setChecked(true);
     }
-  }, [pathname, router]);
+  }, [pathname, routePathname, router]);
 
   if (!checked) {
     return (
