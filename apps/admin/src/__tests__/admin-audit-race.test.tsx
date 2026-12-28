@@ -80,4 +80,15 @@ describe('admin audit log query ordering', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry audit log' }));
     expect(await screen.findByText('new-record')).toBeTruthy();
   });
+
+  it('shows failed mutation outcomes from audit metadata in the result column', async () => {
+    fetchAuditLogs.mockResolvedValueOnce({
+      data: [{ ...newLog, metadata: { status: 400 } }],
+      total: 1,
+    });
+
+    render(<AuditPage />);
+
+    expect(await screen.findByText('Failed (400)')).toBeTruthy();
+  });
 });
