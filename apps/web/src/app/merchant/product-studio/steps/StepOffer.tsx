@@ -115,7 +115,7 @@ export default function StepOffer({
         >
           Offer attached to variant:{' '}
           <strong style={{ fontFamily: 'monospace' }}>{selectedVariant.sku}</strong> —{' '}
-          {selectedVariant.title || 'Untitled'}
+          {selectedVariant.title || t('Untitled')}
         </div>
       )}
       {state.useExistingProductId && !selectedVariant && (

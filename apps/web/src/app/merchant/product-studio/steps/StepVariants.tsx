@@ -128,7 +128,7 @@ export default function StepVariants({ state, setState, existingVariants = [], o
       if (weight !== undefined) updates.weightGrams = weight;
       const saved = await onSaveVariant(variant.id, updates, variant.updatedAt, attributeDraft);
       if (!saved) {
-        setEditError('Variant details and typed attributes were not saved. Your changes remain here; retry after resolving the error.');
+        setEditError(t('Variant details and typed attributes were not saved. Your changes remain here; retry after resolving the error.'));
         return;
       }
       setEditingId(null);
@@ -210,7 +210,7 @@ export default function StepVariants({ state, setState, existingVariants = [], o
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 600, color: '#16232b', fontFamily: 'monospace' }}>{v.sku}</div>
-                      <div style={{ fontSize: 12, color: '#5b6b74' }}>{v.title || 'Untitled variant'}</div>
+                      <div style={{ fontSize: 12, color: '#5b6b74' }}>{v.title || t('Untitled variant')}</div>
                       {v.barcode && <div style={{ fontSize: 11, color: '#5b6b74' }}>Barcode: {v.barcode}</div>}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -266,7 +266,7 @@ export default function StepVariants({ state, setState, existingVariants = [], o
             </div>
             {selectedVariant && (
               <div style={{ padding: 10, background: '#eaf5ef', color: '#1b7a4b', borderRadius: 6, fontSize: 12 }}>
-                ✓ Selected variant: <strong>{selectedVariant.sku}</strong> — {selectedVariant.title || 'Untitled'}
+                ✓ Selected variant: <strong>{selectedVariant.sku}</strong> — {selectedVariant.title || t('Untitled')}
               </div>
             )}
             <button

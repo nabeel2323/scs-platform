@@ -93,7 +93,7 @@ export default function ProductStudioPage() {
       } catch (err: unknown) {
         if (active && currentRequest === requestVersion) {
           setProductTypesError(
-            err instanceof Error ? err.message : 'Unable to load published product types.',
+            err instanceof Error ? err.message : t('Unable to load published product types.'),
           );
         }
       } finally {

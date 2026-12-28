@@ -81,8 +81,8 @@ export default function ProductStudioEditPage() {
     return (
       <div style={{ minHeight: '100vh', background: '#f7f9fa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center', color: '#5b6b74' }}>
-          <div style={{ fontSize: 24, marginBottom: 8 }}>Loading product…</div>
-          <div style={{ fontSize: 13 }}>Please wait while we load the product data.</div>
+          <div style={{ fontSize: 24, marginBottom: 8 }}>{t('Loading product…')}</div>
+          <div style={{ fontSize: 13 }}>{t('Please wait while we load the product data.')}</div>
         </div>
       </div>
     );
