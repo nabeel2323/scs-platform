@@ -8,6 +8,7 @@ const {
   setProductTypeAttributes,
   setVariantDimensions,
   publishProductType,
+  fetchAdminCategories,
 } = vi.hoisted(() => ({
   fetchProductTypeSchema: vi.fn(),
   fetchAttributes: vi.fn(),
@@ -15,6 +16,7 @@ const {
   setProductTypeAttributes: vi.fn(),
   setVariantDimensions: vi.fn(),
   publishProductType: vi.fn(),
+  fetchAdminCategories: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'type-1' }) }));
@@ -26,6 +28,7 @@ vi.mock('next/link', () => ({
 vi.mock('../lib/api', () => ({
   fetchProductTypeSchema: (...args: unknown[]) => fetchProductTypeSchema(...args),
   fetchAttributes: (...args: unknown[]) => fetchAttributes(...args),
+  fetchAdminCategories: (...args: unknown[]) => fetchAdminCategories(...args),
   adminRequest: (...args: unknown[]) => adminRequest(...args),
   setProductTypeAttributes: (...args: unknown[]) => setProductTypeAttributes(...args),
   setVariantDimensions: (...args: unknown[]) => setVariantDimensions(...args),
@@ -118,6 +121,7 @@ describe('admin product type product read recovery', () => {
   beforeEach(() => {
     fetchProductTypeSchema.mockReset();
     fetchAttributes.mockReset();
+    fetchAdminCategories.mockReset().mockResolvedValue([]);
     adminRequest.mockReset();
     setProductTypeAttributes.mockReset().mockResolvedValue(undefined);
     setVariantDimensions.mockReset().mockResolvedValue(undefined);
@@ -174,6 +178,36 @@ describe('admin product type product read recovery', () => {
     expect(await screen.findByText('Configuration save failed')).toBeTruthy();
     expect(publishProductType).not.toHaveBeenCalled();
     expect(setVariantDimensions).not.toHaveBeenCalled();
+  });
+
+  it('refreshes publish readiness after saving draft attributes', async () => {
+    fetchProductTypeSchema.mockResolvedValueOnce({
+      id: 'type-1',
+      name: 'Laptop',
+      code: 'laptop',
+      status: 'DRAFT',
+      version: 1,
+      attributes: [],
+      groups: [],
+      variantDimensions: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    fetchAttributes.mockResolvedValueOnce([{ id: 'attribute-1', name: 'RAM' }]);
+    adminRequest
+      .mockResolvedValueOnce({ canPublish: false, errors: [{ code: 'NO_ATTRIBUTES', field: 'attributes', message: 'Add an attribute', severity: 'ERROR' }], warnings: [] })
+      .mockResolvedValueOnce({ canPublish: true, errors: [], warnings: [] });
+
+    render(<ProductTypeBuilderPage />);
+    expect(await screen.findByText('Cannot publish — 1 error(s)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Attribute Builder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add test attribute' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Saved successfully')).toBeTruthy();
+    expect(adminRequest).toHaveBeenCalledTimes(2);
+    expect(adminRequest).toHaveBeenLastCalledWith('admin/product-types/type-1/publish-readiness');
+    expect(screen.queryByText('Cannot publish — 1 error(s)')).toBeNull();
   });
 
   it('does not show an empty product state after a failed product-type read and retries', async () => {
