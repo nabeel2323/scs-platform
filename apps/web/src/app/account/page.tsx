@@ -8,7 +8,7 @@ import { isAuthenticated, switchOrg, hasMerchantAccess, requestEmailOtp, request
 import { ErrorBanner } from '../../components/Shared';
 import { classifyOtpDelivery, type OtpDeliveryOutcome } from '@scs/contracts';
 import { PageHeader, colors, radii } from '@scs/ui-kit';
-import { DEFAULT_LOCALE, LOCALE_COOKIE_MAX_AGE_SECONDS, LOCALE_COOKIE_NAME, normalizeLocale, stripLocalePrefix } from '@scs/i18n';
+import { DEFAULT_LOCALE, LOCALE_COOKIE_MAX_AGE_SECONDS, LOCALE_COOKIE_NAME, normalizeLocale, stripLocalePrefix, type Locale } from '@scs/i18n';
 
 /**
  * What the user is told when an OTP request was NOT accepted.
@@ -46,7 +46,7 @@ export default function AccountPage() {
   const [devices, setDevices] = useState<DeviceToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ fullName: '', email: '', locale: DEFAULT_LOCALE });
+  const [form, setForm] = useState<{ fullName: string; email: string; locale: Locale }>({ fullName: '', email: '', locale: DEFAULT_LOCALE });
   const [saving, setSaving] = useState(false);
   const [deviceAction, setDeviceAction] = useState<string | null>(null);
   const [switchingOrg, setSwitchingOrg] = useState<string | null>(null);
@@ -282,7 +282,7 @@ export default function AccountPage() {
               <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} style={inputStyle} />
             </label>
             <label style={labelStyle}>Locale
-              <select value={form.locale} onChange={e => setForm(f => ({ ...f, locale: e.target.value }))} style={inputStyle}>
+              <select value={form.locale} onChange={e => setForm(f => ({ ...f, locale: e.target.value as Locale }))} style={inputStyle}>
                 <option value="en">English</option>
                 <option value="ar">العربية</option>
               </select>
