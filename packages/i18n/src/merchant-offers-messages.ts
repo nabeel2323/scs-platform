@@ -1,3 +1,84 @@
+export type MerchantOfferStatus =
+  | 'DRAFT'
+  | 'PROPOSED'
+  | 'ACTIVE'
+  | 'SUSPENDED'
+  | 'REJECTED'
+  | 'WITHDRAWN';
+
+export interface MerchantOffersMessages {
+  pageTitle: string;
+  pageSubtitle: string;
+  signInRequired: string;
+  noStoreTitle: string;
+  noStoreDescription: string;
+  selectStore: string;
+  allStatuses: string;
+  statuses: Record<MerchantOfferStatus, string>;
+  downloadOffersCsv: string;
+  downloadTrendCsv: string;
+  downloadCsv: string;
+  cancel: string;
+  newOffer: string;
+  product: string;
+  loadingProducts: string;
+  productsUnavailable: string;
+  select: string;
+  variantOptional: string;
+  variantIdPlaceholder: string;
+  priceMajorUnits: string;
+  currency: string;
+  minimumOrderQuantity: string;
+  orderIncrementOptional: string;
+  orderIncrementPlaceholder: string;
+  leadTimeDays: string;
+  optional: string;
+  creating: string;
+  createOffer: string;
+  noOffers: string;
+  createOfferToStart: string;
+  tableHeaders: {
+    status: string;
+    product: string;
+    price: string;
+    moq: string;
+    leadTime: string;
+    orders: string;
+    units: string;
+    revenue: string;
+    created: string;
+    actions: string;
+  };
+  variantLabel: string;
+  daysShort: string;
+  propose: string;
+  withdraw: string;
+  failedToLoadOffers: string;
+  failedToLoadAnalytics: string;
+  failedToLoadProducts: string;
+  failedToLoadTrend: string;
+  salesTrend: string;
+  offerFilter: string;
+  storeWide: string;
+  granularity: string;
+  daily: string;
+  weekly: string;
+  window: string;
+  lastDays: string;
+  metric: string;
+  metrics: {
+    revenue: string;
+    units: string;
+    orders: string;
+  };
+  loading: string;
+  bucketCount: string;
+  peak: string;
+  retry: string;
+  noSalesInRange: string;
+  salesTrendChart: string;
+}
+
 export const merchantOffersMessages = {
   ar: {
     pageTitle: 'عروضي',
@@ -7,7 +88,14 @@ export const merchantOffersMessages = {
     noStoreDescription: 'أنشئ متجراً للتاجر قبل إدارة العروض.',
     selectStore: 'اختر متجراً…',
     allStatuses: 'كل الحالات',
-    statuses: { DRAFT: 'مسودة', PROPOSED: 'مقترح', ACTIVE: 'نشط', SUSPENDED: 'موقوف', REJECTED: 'مرفوض', WITHDRAWN: 'مسحوب' },
+    statuses: {
+      DRAFT: 'مسودة',
+      PROPOSED: 'مقترح',
+      ACTIVE: 'نشط',
+      SUSPENDED: 'موقوف',
+      REJECTED: 'مرفوض',
+      WITHDRAWN: 'مسحوب',
+    },
     downloadOffersCsv: 'تنزيل ملف CSV لتحليلات العروض',
     downloadTrendCsv: 'تنزيل ملف CSV لاتجاه المبيعات',
     downloadCsv: 'تنزيل CSV',
@@ -30,7 +118,18 @@ export const merchantOffersMessages = {
     createOffer: 'إنشاء عرض',
     noOffers: 'لا توجد عروض',
     createOfferToStart: 'أنشئ عرضاً للبدء.',
-    tableHeaders: { status: 'الحالة', product: 'المنتج', price: 'السعر', moq: 'الحد الأدنى', leadTime: 'مدة التجهيز', orders: 'الطلبات', units: 'الوحدات', revenue: 'الإيرادات', created: 'تاريخ الإنشاء', actions: 'الإجراءات' },
+    tableHeaders: {
+      status: 'الحالة',
+      product: 'المنتج',
+      price: 'السعر',
+      moq: 'الحد الأدنى',
+      leadTime: 'مدة التجهيز',
+      orders: 'الطلبات',
+      units: 'الوحدات',
+      revenue: 'الإيرادات',
+      created: 'تاريخ الإنشاء',
+      actions: 'الإجراءات',
+    },
     variantLabel: 'المتغير',
     daysShort: 'يوم',
     propose: 'اقتراح',
@@ -48,7 +147,11 @@ export const merchantOffersMessages = {
     window: 'الفترة',
     lastDays: 'آخر {days} يوماً',
     metric: 'المؤشر',
-    metrics: { revenue: 'الإيرادات', units: 'الوحدات', orders: 'الطلبات' },
+    metrics: {
+      revenue: 'الإيرادات',
+      units: 'الوحدات',
+      orders: 'الطلبات',
+    },
     loading: 'جارٍ التحميل…',
     bucketCount: '{count} فترة',
     peak: 'الذروة',
@@ -64,7 +167,14 @@ export const merchantOffersMessages = {
     noStoreDescription: 'Create a merchant store before managing offers.',
     selectStore: 'Select store…',
     allStatuses: 'All statuses',
-    statuses: { DRAFT: 'Draft', PROPOSED: 'Proposed', ACTIVE: 'Active', SUSPENDED: 'Suspended', REJECTED: 'Rejected', WITHDRAWN: 'Withdrawn' },
+    statuses: {
+      DRAFT: 'Draft',
+      PROPOSED: 'Proposed',
+      ACTIVE: 'Active',
+      SUSPENDED: 'Suspended',
+      REJECTED: 'Rejected',
+      WITHDRAWN: 'Withdrawn',
+    },
     downloadOffersCsv: 'Download offers analytics CSV',
     downloadTrendCsv: 'Download sales trend CSV',
     downloadCsv: 'Download CSV',
@@ -87,7 +197,18 @@ export const merchantOffersMessages = {
     createOffer: 'Create Offer',
     noOffers: 'No offers',
     createOfferToStart: 'Create an offer to get started.',
-    tableHeaders: { status: 'Status', product: 'Product', price: 'Price', moq: 'MOQ', leadTime: 'Lead Time', orders: 'Orders', units: 'Units', revenue: 'Revenue', created: 'Created', actions: 'Actions' },
+    tableHeaders: {
+      status: 'Status',
+      product: 'Product',
+      price: 'Price',
+      moq: 'MOQ',
+      leadTime: 'Lead Time',
+      orders: 'Orders',
+      units: 'Units',
+      revenue: 'Revenue',
+      created: 'Created',
+      actions: 'Actions',
+    },
     variantLabel: 'Variant',
     daysShort: 'd',
     propose: 'Propose',
@@ -105,7 +226,11 @@ export const merchantOffersMessages = {
     window: 'Window',
     lastDays: 'Last {days}d',
     metric: 'Metric',
-    metrics: { revenue: 'Revenue', units: 'Units', orders: 'Orders' },
+    metrics: {
+      revenue: 'Revenue',
+      units: 'Units',
+      orders: 'Orders',
+    },
     loading: 'Loading…',
     bucketCount: '{count} buckets',
     peak: 'peak',
@@ -113,6 +238,4 @@ export const merchantOffersMessages = {
     noSalesInRange: 'No sales in this range.',
     salesTrendChart: 'Sales trend bar chart',
   },
-} as const;
-
-export type MerchantOffersMessages = (typeof merchantOffersMessages)['ar'];
+} satisfies Record<'ar' | 'en', MerchantOffersMessages>;

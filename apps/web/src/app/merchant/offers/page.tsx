@@ -2,7 +2,14 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, formatDate, formatNumber, normalizeLocale, merchantOffersMessages } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  formatDate,
+  formatNumber,
+  normalizeLocale,
+  merchantOffersMessages,
+} from '@scs/i18n';
+import type { MerchantOffersMessages } from '@scs/i18n';
 import {
   fetchMerchantOffers,
   createMerchantOffer,
@@ -33,7 +40,13 @@ const STATUS_COLORS: Record<string, { bg: string; fg: string }> = {
   WITHDRAWN: { bg: colors.bgSubtle, fg: colors.disabled },
 };
 
-function StatusBadge({ status, labels }: { status: string; labels: { [status: string]: string } }) {
+function StatusBadge({
+  status,
+  labels,
+}: {
+  status: string;
+  labels: MerchantOffersMessages['statuses'];
+}) {
   const c = STATUS_COLORS[status] ?? STATUS_COLORS['DRAFT']!;
   return (
     <span
@@ -46,7 +59,7 @@ function StatusBadge({ status, labels }: { status: string; labels: { [status: st
         color: c.fg,
       }}
     >
-      {labels[status] ?? status}
+      {labels[status as keyof typeof labels] ?? status}
     </span>
   );
 }
@@ -749,7 +762,7 @@ function TrendPanel(props: {
   onOfferId: (id: string) => void;
   metric: 'units' | 'revenue' | 'orders';
   onMetric: (m: 'units' | 'revenue' | 'orders') => void;
-  messages: (typeof merchantOffersMessages)['en'];
+  messages: MerchantOffersMessages;
   locale: 'ar' | 'en';
 }) {
   const {
@@ -807,7 +820,8 @@ function TrendPanel(props: {
   const chartH = height - padT - padB;
   const n = values.length;
   const barW = n > 0 ? Math.max(2, chartW / n - 2) : 0;
-  const fmt = (v: number) => (metric === 'revenue' ? formatMinor(v, currency) : formatNumber(v, locale));
+  const fmt = (v: number) =>
+    metric === 'revenue' ? formatMinor(v, currency) : formatNumber(v, locale);
 
   // PHASE 20: client-side CSV export of the currently-visible trend series.
   // Serializes to the same shape the server returned (bucket, orders, units,
@@ -943,7 +957,11 @@ function TrendPanel(props: {
               const h = maxValue > 0 ? (v / maxValue) * chartH : 0;
               const x = padL + i * (barW + 2);
               const y = padT + (chartH - h);
-              const tip = `${point.bucket} · ${messages.metrics.orders} ${point.ordersCount} · ${messages.metrics.units} ${point.unitsSold} · ${metric === 'revenue' ? formatMinor(point.revenueMinor, currency) : point[metric === 'units' ? 'unitsSold' : 'ordersCount']}`;
+              const metricValue =
+                metric === 'revenue'
+                  ? formatMinor(point.revenueMinor, currency)
+                  : point[metric === 'units' ? 'unitsSold' : 'ordersCount'];
+              const tip = `${point.bucket} · ${messages.metrics.orders} ${point.ordersCount} · ${messages.metrics.units} ${point.unitsSold} · ${metricValue}`;
               return (
                 <g key={point.bucket + i}>
                   <rect
