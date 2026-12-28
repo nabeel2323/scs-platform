@@ -36,8 +36,10 @@ The following are confirmed from the current `main` source at release commit `f1
 - The API is a NestJS 10 modular monolith using Drizzle ORM and PostgreSQL.
 - `users.locale` already exists, is non-null, and currently defaults to `en`; Arabic-first behavior therefore needs coordinated app/API/schema default handling for new accounts while preserving existing saved preferences.
 - The catalog already has several Arabic twin columns: products (`title_ar`, `description_ar`), categories (`name_ar`), brands (`name_ar`), variants (`title_ar`), product media (`alt_text_ar`), attribute definitions/groups/options and product types. Do not add a parallel translation table before auditing the existing fields and their end-to-end use.
-- `SearchService` documents full-text and trigram search with Arabic normalization via migration `0007_search`; verify which localized columns are indexed and queried before changing search.
-- The notification template registry currently contains hard-coded English titles and bodies; notification rendering needs locale-aware templates.
+- `SearchService` documents full-text and trigram search with Arabic normalization via migration `0007_search`, but the inspected full-text/trigram/substring predicate currently applies to `p.title` only; `p.title_ar` is not included in that predicate. Product search therefore needs a specific Arabic-title query/index correction, not just locale-aware display.
+- Catalog API inputs already accept optional `titleAr` and `descriptionAr` for products, `titleAr` for variants and `altTextAr` for media; the catalog service persists product Arabic fields. These values are optional, so merchant UI completeness and publication behavior need review.
+- `identity.service.ts` explicitly creates a new phone-OTP user with `locale: 'en'`; changing only the Drizzle column default would not make Arabic the new-account default. All account creation paths must be audited and updated consistently.
+- The notification template registry currently contains hard-coded English titles and bodies; `NotificationsService.send()` renders a template without first resolving the recipient locale. Notification rendering needs locale-aware templates.
 - The repository's `project-memory/START-HERE.md` exists. The expected separate `HANDOFF.md`, `CURRENT-STATE.md` and `IMPLEMENTATION-ROADMAP.md` paths were not found at those exact paths during this audit; do not invent their contents.
 
 These findings are not a complete source audit. Route structure, middleware, auth flows, product schema, API contracts, mobile runtime and all hard-coded UI strings still require inspection before implementation.
@@ -146,7 +148,7 @@ Preferred data-model direction, subject to that audit:
 - For a requested locale, return that translation when present and expose translation completeness/fallback metadata to merchant/admin editing surfaces.
 - Allow drafts to be saved while translations are incomplete if the current business model supports drafts. Define a clear publication rule so Arabic-first buyer experiences do not silently show blank or untranslated required fields.
 - Merchant create/edit forms should let the merchant enter both languages and see translation completeness. Admin must be able to review both.
-- Search must index both locales and return locale-appropriate results; audit database search and any external index before implementation.
+- Search must index both locales and return locale-appropriate results. The current inspected search predicate only searches `p.title` despite returning `titleAr` in result cards; extend full-text, trigram and substring search to Arabic title fields, and audit generated vectors/indexes, normalization and query plans before implementation.
 
 Do not create or run a migration until the current schema, migration conventions, backfill strategy and release workflow are reviewed. No staging or production data writes are authorized by this architecture document.
 
@@ -185,7 +187,8 @@ Run existing unit, integration, web/admin, mobile, boundary and build CI suites.
 - Map all applications and route trees; Flutter is confirmed under `mobile/`, so inspect its route, settings and Riverpod preference architecture.
 - Trace existing Arabic catalog columns (`titleAr`, `descriptionAr`, `nameAr`, `altTextAr` and taxonomy equivalents) through API DTOs, services, imports, cards and client forms; identify which fields are already fully supported and which are only partially wired.
 - Audit the existing `users.locale` default (`en`) and every registration/profile update path before changing the default for new accounts.
-- Verify the Arabic search index and query paths; the current search service already documents Arabic normalization.
+- Verify and correct the Arabic search index/query paths; current service normalizes Arabic but the inspected product search predicate searches `p.title` without `p.title_ar`.
+- Trace all user creation paths; the phone-OTP path explicitly writes `locale: 'en'`, overriding the schema default.
 - Replace English-only notification template rendering with a design that selects approved Arabic/English content using the recipient's locale.
 - Inventory current localization, hard-coded strings, date/currency helpers and CSS left/right usage.
 - Audit auth, cookies, middleware, profile preferences and URL callbacks.
@@ -218,8 +221,8 @@ Run existing unit, integration, web/admin, mobile, boundary and build CI suites.
 
 ### Phase 5 — Catalog/API/data support
 - After schema audit, implement backwards-compatible translation storage and APIs.
-- Add bilingual category/attribute/store content as approved by the audit.
-- Add search/indexing and import/export support.
+- Complete end-to-end wiring of existing Arabic product/category/brand/variant/media/taxonomy fields through DTOs, forms, imports and APIs; add only the missing paired fields identified by audit.
+- Add Arabic title to product full-text/trigram/substring search and validate index/query performance; extend import/export support for both languages.
 - Backfill existing content using a controlled, reviewed process; do not invent translations or overwrite merchant text.
 
 ### Phase 6 — Mobile (Flutter)
@@ -231,7 +234,7 @@ Run existing unit, integration, web/admin, mobile, boundary and build CI suites.
 - Validate device-level layout, keyboard, safe areas, notifications, push content and deep links in both locales.
 
 ### Phase 7 — Notifications and operational content
-- Localize email, SMS and in-app notifications.
+- Refactor the current English-only notification template registry to resolve each recipient's `users.locale` and render reviewed Arabic/English titles and bodies for in-app, push, SMS and email channels.
 - Localize user-facing API errors and system messages.
 - Keep logs and machine-readable operational records language-neutral.
 
