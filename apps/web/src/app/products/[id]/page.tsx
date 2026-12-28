@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import ProductDetailClient from './ProductDetailClient';
 
 type Props = {
@@ -48,6 +49,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default function ProductPage() {
+export default async function ProductPage({ params }: Props) {
+  const apiBase = process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3000';
+  const response = await fetch(
+    `${apiBase}/v1/products/${encodeURIComponent(params.id)}`,
+    { cache: 'no-store' },
+  );
+
+  // A real API 404 must become an HTTP 404 at the page boundary as well.
+  // Leave transient API failures to the client recovery UI.
+  if (response.status === 404) notFound();
+
   return <ProductDetailClient />;
 }
