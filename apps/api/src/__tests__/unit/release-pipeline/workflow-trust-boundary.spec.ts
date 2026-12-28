@@ -53,7 +53,7 @@ describe('Release trust boundary (real workflow files)', () => {
       expect(ciRaw).toContain("github.event_name == 'workflow_dispatch'");
       expect(ciRaw).toContain('inputs.release_staging == true');
       expect(ciRaw).not.toContain("github.event_name == 'push'");
-    });;
+    });
 
     it('restricts the caller to the develop ref', () => {
       expect(check('caller-if-develop')?.ok).toBe(true);
