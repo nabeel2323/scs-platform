@@ -17,7 +17,7 @@
 - Shared framework-neutral localization contracts package (proposed `@scs/i18n`).
 - Next.js App Router-compatible locale integration for Buyer Web and Admin; evaluate `next-intl` against the existing Next.js 14.2.5 baseline.
 - Locale-prefixed web routes `/ar` and `/en`, preserving auth callbacks, deep links and query parameters.
-- Mobile adapter must be selected only after confirming the actual mobile framework and app path.
+- Mobile is Flutter under `mobile/`; use Flutter gen-l10n/ARB with existing `flutter_localizations` and `intl` dependencies, then wire delegates and locale state into `MaterialApp.router`.
 - Typed, namespaced Arabic and English catalogs with CI key parity and missing-key checks.
 - Root document `lang`/`dir` must be server-rendered to prevent direction flash/hydration mismatch.
 - CSS logical properties, Arabic-capable typography, bidi isolation for LTR identifiers and explicit locale-aware formatting.
@@ -30,7 +30,7 @@ At main release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 - Both root layouts currently hard-code `lang="en"` and `dir="ltr"`.
 - Both use Inter with Latin-only font subsets.
 - Both consume `@scs/ui-kit`; its package entry point did not expose localization functionality in the bounded audit.
-- Workspace config includes `apps/*` and `mobile/packages/*`; the mobile app's exact path/framework was not confirmed.
+- Flutter app is under `mobile/`; `mobile/pubspec.yaml` already includes `flutter_localizations`, `intl`, Riverpod and GoRouter, with `flutter: generate: true`. `mobile/lib/core/app.dart` currently creates `MaterialApp.router` without localization delegates or supported locales. No `l10n.yaml` or standard `lib/l10n/app_*.arb` catalogs were found.
 - No product schema, migration, profile preference, mobile implementation or API localization changes have been made by this decision.
 
 ## Work status and next step
@@ -38,7 +38,7 @@ At main release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 - Architecture/implementation plan: documented in `docs/architecture/LOCALIZATION-ARABIC-FIRST-RTL.md`.
 - Implementation: not started.
 - Database migrations/backfills: not authorized or performed.
-- Next: Phase 0 source audit of actual mobile app, route/auth architecture, product schema, API DTOs, search and notification templates. Then implement shared foundation and web/admin in focused, testable increments.
+- Next: Phase 0 source audit of Flutter locale/settings integration, web route/auth architecture, product schema, API DTOs, search and notification templates. Then implement shared foundation and web/admin in focused, testable increments.
 
 ## Existing project constraints remain in force
 
