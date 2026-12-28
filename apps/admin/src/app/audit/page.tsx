@@ -342,10 +342,14 @@ function AuditContent() {
             const actionColor = ACTION_COLORS[log.action] ?? { bg: '#f3f4f6', fg: '#374151' };
             const link = entityLink(log.resource, log.resourceId);
             const hasMeta = log.metadata && Object.keys(log.metadata).length > 0;
-            const status = typeof log.metadata?.['status'] === 'number' ? log.metadata['status'] : null;
-            const result = typeof log.metadata?.['result'] === 'string'
-              ? log.metadata['result']
-              : status !== null ? (status >= 400 ? 'FAILURE' : 'SUCCESS') : null;
+            const status =
+              typeof log.metadata?.['status'] === 'number' ? log.metadata['status'] : null;
+            const result =
+              typeof log.metadata?.['result'] === 'string'
+                ? log.metadata['result']
+                : status !== null
+                  ? status >= 400 ? 'FAILURE' : 'SUCCESS'
+                  : null;
             const isExpanded = expandedId === log.id;
             return (
               <div key={log.id}>
@@ -378,8 +382,23 @@ function AuditContent() {
                       {log.action}
                     </span>
                   </span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: result === 'FAILURE' ? '#991b1b' : result === 'SUCCESS' ? '#065f46' : '#9ca3af' }}>
-                    {result === 'FAILURE' ? `Failed${status !== null ? ` (${status})` : ''}` : result === 'SUCCESS' ? 'Succeeded' : '—'}
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color:
+                        result === 'FAILURE'
+                          ? '#991b1b'
+                          : result === 'SUCCESS'
+                            ? '#065f46'
+                            : '#9ca3af',
+                    }}
+                  >
+                    {result === 'FAILURE'
+                      ? `Failed${status !== null ? ` (${status})` : ''}`
+                      : result === 'SUCCESS'
+                        ? 'Succeeded'
+                        : '—'}
                   </span>
                   <span style={{ fontSize: 12, color: '#374151' }}>{log.resource}</span>
                   <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#6b7280' }}>

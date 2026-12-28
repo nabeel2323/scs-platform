@@ -41,7 +41,7 @@ describe('AuditLogMiddleware', () => {
 
     middleware.use(makeRequest('/v1/merchant/offers') as Request, response, vi.fn() as NextFunction);
     finish();
-    await vi.waitFor(() => expect(record).toHaveBeenCalledOnce());
+    expect(record).toHaveBeenCalledOnce();
 
     expect(record).toHaveBeenCalledWith(expect.objectContaining({
       action: 'offer.created',

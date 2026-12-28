@@ -90,7 +90,8 @@ export class AuditService {
     try {
       const requestScope = this.requestScope.getStore();
       const responseStatus = entry.metadata?.['status'];
-      const result = entry.metadata?.['result'] ??
+      const result =
+        entry.metadata?.['result'] ??
         (typeof responseStatus === 'number' && responseStatus >= 400 ? 'FAILURE' : 'SUCCESS');
       const metadata = {
         ...(entry.metadata ?? {}),
