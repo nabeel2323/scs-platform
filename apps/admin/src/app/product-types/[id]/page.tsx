@@ -454,7 +454,7 @@ export default function ProductTypeBuilderPage() {
       label: 'Category',
       value: schema.categoryId ? (
         <AdminEntityLink
-          type="category'
+          type="category"
           id={schema.categoryId}
           name={categoryName ?? 'View category'}
           showIcon
@@ -462,7 +462,7 @@ export default function ProductTypeBuilderPage() {
       ) : (
         'Not assigned'
       ),
-    }
+    },
     { key: 'attributeCount', label: 'Attributes', value: String(schema.attributes.length) },
     {
       key: 'variantDimensions',
