@@ -91,8 +91,12 @@ function AnalyticsContent() {
       <div style={{ padding: 32, color: '#991b1b' }}>Access denied. Required: analytics:read</div>
     );
 
-  const totalEvents = events.reduce((sum, e) => sum + e.count, 0);
-  const maxCount = Math.max(...events.map((e) => e.count), 1);
+  const normalizedEvents = events.map((event) => {
+    const count = Number(event.count);
+    return { ...event, numericCount: Number.isFinite(count) && count >= 0 ? count : 0 };
+  });
+  const totalEvents = normalizedEvents.reduce((sum, event) => sum + event.numericCount, 0);
+  const maxCount = Math.max(...normalizedEvents.map((event) => event.numericCount), 1);
 
   return (
     <div style={{ padding: '24px 32px 48px', maxWidth: 1100 }}>
@@ -232,8 +236,8 @@ function AnalyticsContent() {
           {events.length > 0 && (
             <AdminDetailSection title="Event Breakdown">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                {[...events]
-                  .sort((a, b) => b.count - a.count)
+                {[...normalizedEvents]
+                  .sort((a, b) => b.numericCount - a.numericCount)
                   .map((ev, idx) => (
                     <div
                       key={ev.eventType}
@@ -263,7 +267,7 @@ function AnalyticsContent() {
                         <div
                           style={{
                             height: '100%',
-                            width: `${(ev.count / maxCount) * 100}%`,
+                            width: `${(ev.numericCount / maxCount) * 100}%`,
                             background: 'linear-gradient(90deg, #0f3340, #1a6b7a)',
                             borderRadius: 4,
                             transition: 'width 0.3s ease',
@@ -279,7 +283,7 @@ function AnalyticsContent() {
                           textAlign: 'right',
                         }}
                       >
-                        {ev.count.toLocaleString()}
+                        {ev.numericCount.toLocaleString()}
                       </span>
                     </div>
                   ))}

@@ -2842,3 +2842,25 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Authenticated browser acceptance remains **NOT ACCEPTED** until the local agent completes authenticated buyer, merchant, admin, and authorization/permission workflows with evidence. RLS review remains deferred by explicit project decision.
 
 **Next:** monitor main push workflow `52186297272` to completion, then coordinate the outstanding authenticated browser acceptance with the local agent. Do not deploy a production API/database or run release migrations/seeds without a separate reviewed production plan.
+
+## 28 December 2026 — PR #358 Admin analytics KPI corrections merged and staging verified
+
+- PR #358 (`fix(admin): correct analytics totals and activation funnel`) was merged into `develop` with merge commit `3f7efe722fd804c336c9b38ed554243b4cae637e`; exact reviewed PR head `79d264e932744ee98a38a5d396470ecac3755cbe`.
+- Exact-head GitHub Actions run `52187466119` completed SUCCESS. All 10 executed jobs passed: Lint & Typecheck, Mobile analyze/test, Boundary Lint, Web & Admin App Tests, Integration Tests, Unit Tests + Coverage Gates, Migration Full Apply (disposable CI PostgreSQL only), Container Build & Smoke Test, Contract Spec & Codegen, and Build. k6 and Trigger Staging Release were skipped.
+- Analytics event counts now correctly normalize PostgreSQL bigint/string counts before aggregation, sorting, charting and display; regression coverage confirms `6 + 2 + 1 = 9`, not `0126`.
+- The all-time activation funnel now uses one consistent wholesaler-organization population. Subsequent stages require active/verified organizations and stores; catalog readiness requires 20 non-deleted buyer-visible products; first/repeat stages require one/three distinct completed master orders.
+- Render staging deployment `dep-dcoqc4tckfvc739ihd0g` is **LIVE** on `7bb14d7b719f547b902ac24f2736181a96e5a842` (the develop checkpoint commit). Build and API startup succeeded; the new instance returned HTTP 200 from `/v1/readyz`. All four scheduled worker gates logged disabled: `AUTO_COMPLETE_WORKER_ENABLED`, `SHIPPING_CARRIER_WORKER_ENABLED`, `CARRIER_TRACKING_POLLER_ENABLED`, and `CARRIER_RECONCILIATION_WORKER_ENABLED`.
+- The Render deploy used the normal application deployment path; no migration/seed release workflow, staging business-data mutation, environment-variable change, OTP send, payment/provider operation, or RLS/grant/policy change occurred. RLS review remains deferred.
+- PR #359 is the develop-to-main promotion for the verified KPI changes. The only divergence identified between main and develop is the project-memory file; main contains the PR #357 deployment checkpoint while develop contains the PR #358 checkpoint. Resolve this documentation-only divergence with a history-preserving merge, retaining both entries, then run exact-head promotion CI before merging PR #359. Vercel preview checks reported free-plan build-rate-limit failures; these are external deployment-capacity failures, not GitHub Actions test failures.
+- Authenticated browser acceptance remains **NOT ACCEPTED** until the local agent completes authenticated buyer, merchant, admin and authorization/permission workflows with evidence. No production backend/database was launched.
+
+**Next:** preserve both branches' project-memory entries in a two-parent merge, validate the resulting PR #359 head, and promote the staging-verified revision to main only after required checks pass. Keep browser acceptance pending and RLS review deferred.
+
+## 28 December 2026 — develop/main history synchronization for PR #359
+
+- Main-only project-memory checkpoint from PR #357 and the PR #358 develop checkpoint have been reconciled in one history-preserving two-parent merge commit: `74df32b69961de8a4f7a252270e4293a4b075459` (first parent previous develop `7bb14d7b719f547b902ac24f2736181a96e5a842`, second parent previous main `debeceff66a021ad66c1ff9b71085c2503fb3bdf`). The merged memory retains both branches' entries.
+- GitHub compare now reports develop 6 commits ahead of main and 0 behind; the only file differences are the Admin KPI implementation/tests and this consolidated project-memory update. PR #359 is mergeable after the sync.
+- Render staging remains LIVE on the previously verified application tree; this follow-up is documentation-only and does not require another staging deploy.
+- Exact-head promotion CI for PR #359 must be observed before merging. Vercel preview statuses continue to report free-plan build-rate-limit failures; treat these as external capacity limits, not application test results.
+
+**Next:** complete PR #359 exact-head CI, merge develop into main with a merge commit, then verify Vercel deployment status. Authenticated browser acceptance remains pending; RLS review remains deferred.
