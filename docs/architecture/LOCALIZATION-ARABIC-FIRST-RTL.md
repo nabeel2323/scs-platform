@@ -1,9 +1,9 @@
 # Arabic-First Localization Architecture (AR/EN)
 
-**Status:** Proposed architecture; source audit started, implementation not yet started.  
+**Status:** Approved architecture; source audit completed to foundation scope; shared localization package implementation in progress.  
 **Decision owner:** Project owner  
 **Decision date:** 2026-12-28  
-**Target applications:** Buyer Web, Merchant Portal, Admin Portal, Mobile  
+**Target applications:** Buyer + Merchant Web (one Next.js app with `/merchant` route group), Admin Web (separate Next.js app), Flutter Mobile  
 **Default locale:** `ar` (Arabic)  
 **Supported locales:** `ar`, `en`
 
@@ -25,26 +25,34 @@ The product is Arabic-first and fully bilingual:
 The following are confirmed from the current `main` source at release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 
 - The root workspace uses pnpm 9.15.9 and Turborepo.
-- Buyer Web is `apps/web`, Next.js 14.2.5.
+- Buyer and Merchant Web share `apps/web`, Next.js 14.2.5; Merchant Portal is the `/merchant` route group, not a separate deployable Next.js app.
 - Admin is `apps/admin`, Next.js 14.2.5.
 - Both applications use `src/app/layout.tsx` and therefore the App Router layout convention.
 - Both root layouts currently hard-code `lang="en"` and `dir="ltr"`.
 - Both use Inter with Latin-only font subsets.
 - Both applications consume the shared `@scs/ui-kit` package.
 - The shared UI kit currently exports design tokens, icons, common controls, layout primitives and toast support, but no localization API was visible in its package entry point.
-- The Flutter application is under `mobile/` (`mobile/pubspec.yaml`, `mobile/lib/main.dart`, `mobile/lib/core/app.dart`). It uses Flutter SDK >=3.22, Riverpod, GoRouter, `flutter_localizations` and `intl`; `flutter: generate: true` is enabled. `ScsApp` currently builds `MaterialApp.router` without `localizationsDelegates`, `supportedLocales` or a locale preference. No `mobile/l10n.yaml` or standard `lib/l10n/app_*.arb` catalog was found in the bounded audit.
+- The Flutter application is under `mobile/` (`mobile/pubspec.yaml`, `mobile/lib/main.dart`, `mobile/lib/core/app.dart`). It uses Flutter SDK >=3.22, Riverpod, GoRouter, `flutter_localizations` and `intl`; `flutter: generate: true` is enabled. `ScsApp` currently builds `MaterialApp.router` without localization delegates or supported locales. The profile screen already reads and updates the API locale, defaulting its local selection to Arabic, but this preference is not yet applied to the app-wide MaterialApp direction or generated localization delegates. No `mobile/l10n.yaml` or standard `lib/l10n/app_*.arb` catalog was found in the bounded audit.
 - The API is a NestJS 10 modular monolith using Drizzle ORM and PostgreSQL.
 - `users.locale` already exists, is non-null, and currently defaults to `en`; Arabic-first behavior therefore needs coordinated app/API/schema default handling for new accounts while preserving existing saved preferences.
 - The catalog already has several Arabic twin columns: products (`title_ar`, `description_ar`), categories (`name_ar`), brands (`name_ar`), variants (`title_ar`), product media (`alt_text_ar`), attribute definitions/groups/options and product types. Do not add a parallel translation table before auditing the existing fields and their end-to-end use.
 - `SearchService` documents full-text and trigram search with Arabic normalization via migration `0007_search`, but the inspected full-text/trigram/substring predicate currently applies to `p.title` only; `p.title_ar` is not included in that predicate. Product search therefore needs a specific Arabic-title query/index correction, not just locale-aware display.
-- Catalog API inputs already accept optional `titleAr` and `descriptionAr` for products, `titleAr` for variants and `altTextAr` for media; the catalog service persists product Arabic fields. These values are optional, so merchant UI completeness and publication behavior need review.
-- `identity.service.ts` explicitly creates a new phone-OTP user with `locale: 'en'`; changing only the Drizzle column default would not make Arabic the new-account default. All account creation paths must be audited and updated consistently.
+- Catalog API inputs already accept optional `titleAr` and `descriptionAr` for products, `titleAr` for variants and `altTextAr` for media; the catalog service persists product Arabic fields. Merchant Product Studio already exposes Arabic product-title and description inputs with `dir="rtl"`; other edit/import/admin surfaces and translation completeness/publication behavior still need review.
+- Buyer Web's Account page already exposes a locale selector and PATCHes `/v1/me`; its local form fallback is currently `en`. `UpdateProfileDto` accepts any string up to eight characters rather than restricting locale to the supported `ar`/`en` set.
+- No Next.js middleware file was found in either app. The route trees are currently flat. Merchant route authorization uses `usePathname()` and permission checks against unprefixed `/merchant/...` paths; Admin navigation also uses `usePathname()`. Any locale-prefixed route/rewrite strategy must normalize paths before these checks and preserve auth callback/return URLs.
+- `identity.service.ts` explicitly creates new users through both phone-OTP and email-OTP flows with `locale: 'en'`; changing only the Drizzle column default would not make Arabic the new-account default. Both paths must be changed consistently.
 - The notification template registry currently contains hard-coded English titles and bodies; `NotificationsService.send()` renders a template without first resolving the recipient locale. Notification rendering needs locale-aware templates.
 - The repository's `project-memory/START-HERE.md` exists. The expected separate `HANDOFF.md`, `CURRENT-STATE.md` and `IMPLEMENTATION-ROADMAP.md` paths were not found at those exact paths during this audit; do not invent their contents.
 
 These findings are not a complete source audit. Route structure, middleware, auth flows, product schema, API contracts, mobile runtime and all hard-coded UI strings still require inspection before implementation.
 
 ## 3. Architecture principles
+
+### Foundation implementation checkpoint (2026-12-28)
+
+- PR #360 merged the architecture and owner decisions to `develop` (merge commit `e4b21fb7f81bdf656bb5f5092fc916911e2e455e`). Exact PR head `405781bd3f5f2450c33bbdba6f5833cb5f5e1bf9` passed all 10 mandatory CI jobs; staging release was skipped.
+- The first implementation slice is a dependency-light, framework-neutral `@scs/i18n` workspace package. It centralizes locale IDs, Arabic default, direction, locale negotiation, bilingual field fallback, shared terminology and explicit-locale Intl formatting. It does not yet switch app defaults or route traffic until platform integration and path-guard behavior are tested.
+
 
 ### 3.1 One localization contract, platform-specific adapters
 
@@ -65,12 +73,12 @@ Do not add competing localization libraries to each app without a documented rea
 
 ### 3.2 URL and locale resolution
 
-For Buyer Web and Admin, use explicit locale-prefixed routes:
+For Buyer + Merchant Web and Admin, the target URL contract is explicit locale-prefixed routes:
 
 - `/ar/...` for Arabic.
 - `/en/...` for English.
 
-Arabic is the default for new visits. The root route should resolve to the saved preference when present, otherwise Arabic. A deliberate language switch updates the locale route and persists the preference. A valid explicit locale in the URL must not be silently overridden by stale browser state.
+Arabic is the default for new visits. The root route should resolve to the saved preference when present, otherwise Arabic. A deliberate language switch updates the locale route and persists the preference. A valid explicit locale in the URL must not be silently overridden by stale browser state. Because existing route trees are flat and path-based permission/navigation checks exist, implement a shared locale-path normalization helper and test those guards before enabling middleware rewrites; do not move the entire route tree or bypass authorization.
 
 Preserve query parameters and the current logical page when switching locale. Preserve deep links, auth callback routes and return URLs. Add redirects or compatibility handling for existing unprefixed URLs only after enumerating current routes and auth callbacks. Do not introduce redirect loops.
 
@@ -85,7 +93,7 @@ Resolution precedence:
 3. Saved guest preference (cookie or equivalent).
 4. Browser `Accept-Language` only when no saved preference exists; default to Arabic if there is no supported match.
 
-Persist the chosen locale for authenticated users through the existing `users.locale` field (already present in the Drizzle identity schema). Its current database default is `en`; change the default for new users to `ar` only through a reviewed, backward-compatible migration and matching registration/API defaults. Preserve existing users' saved locale values; do not mass-update existing accounts. Guests should use a same-site, secure cookie with appropriate expiry and consent/security behavior. Avoid introducing a new auth/session mechanism.
+Persist the chosen locale for authenticated users through the existing `users.locale` field (already present in the Drizzle identity schema) via the existing PATCH `/v1/me` profile flow. Its current database default and both OTP account-creation paths use `en`; change the default for new users to `ar` only through a reviewed, backward-compatible migration and matching registration/API defaults. Preserve existing users' saved locale values; do not mass-update existing accounts. Guests should use a same-site, secure cookie with appropriate expiry and consent/security behavior. Avoid introducing a new auth/session mechanism.
 
 ### 3.4 Translation catalogs
 
