@@ -1,4 +1,4 @@
-import { RedisService } from '../../common/redis/redis.service';
+import type { RedisService } from '../../common/redis/redis.service';
 
 export const PRODUCT_DETAIL_CACHE_PREFIX = 'product:detail:';
 

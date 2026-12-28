@@ -8,7 +8,7 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { assertProductEditableByMerchant, assertProductReadable } from '../../common/tenant-scope';
 import { RedisService } from '../../common/redis/redis.service';
-import { PRODUCT_DETAIL_CACHE_PREFIX, invalidateProductDetailCache } from './catalog-cache';
+import { PRODUCT_DETAIL_CACHE_PREFIX as PRODUCT_DETAIL_CACHE_KEY_PREFIX, invalidateProductDetailCache } from './catalog-cache';
 import { OutboxDispatcher } from '../../common/outbox/outbox-dispatcher.service';
 import {
   categories,
@@ -1244,7 +1244,7 @@ export class CatalogService {
   }
 
   /** PHASE 8: Read-through Redis cache for product detail (TTL 5 min). */
-  private static readonly PRODUCT_DETAIL_CACHE_PREFIX = PRODUCT_DETAIL_CACHE_PREFIX;
+  private static readonly PRODUCT_DETAIL_CACHE_PREFIX = PRODUCT_DETAIL_CACHE_KEY_PREFIX;
   private static readonly PRODUCT_DETAIL_TTL_S = 300;
 
   async getProductDetail(
