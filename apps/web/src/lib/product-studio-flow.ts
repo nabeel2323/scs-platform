@@ -11,6 +11,15 @@ export function applyProductGovernanceResult<
   };
 }
 
+export function parseMajorUnitPriceToMinor(value: string): number | null {
+  const normalized = value.trim();
+  if (!/^\\d+(?:\\.\\d{0,2})?$/.test(normalized)) return null;
+
+  const [whole = '0', fraction = ''] = normalized.split('.');
+  const minorUnits = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(minorUnits) && minorUnits > 0 ? minorUnits : null;
+}
+
 export function isValidOfferPriceMinor(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
