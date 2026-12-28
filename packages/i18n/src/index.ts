@@ -228,3 +228,5 @@ export * from './app-messages';
 export * from './buyer-navigation-messages';
 
 export * from './admin-navigation-messages';
+
+export * from './merchant-dashboard-messages';
