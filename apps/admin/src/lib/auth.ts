@@ -649,6 +649,19 @@ export async function authFetch(url: string, init?: RequestInit): Promise<Respon
   return res;
 }
 
+/** Update the signed-in administrator's supported profile preferences. */
+export async function updateProfile(body: { locale?: string }): Promise<UserProfile> {
+  const res = await authFetch(`${API_URL}/v1/me`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(`Update profile failed (${res.status})`);
+  }
+  return (await res.json()) as UserProfile;
+}
+
 // ── Credential Self-Service (ADM-B1) ──────────────────────────
 // Ported from the web app so platform staff can manage their own password and
 // review/revoke active sessions without leaving the admin console.
