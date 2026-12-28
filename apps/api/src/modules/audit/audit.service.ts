@@ -109,11 +109,13 @@ export class AuditService {
       const responseStatus = entry.metadata?.['status'];
       const result =
         entry.metadata?.['result'] ??
-        (typeof responseStatus === 'number' && responseStatus >= 400 ? 'FAILURE' : 'SUCCESS');
+        (typeof responseStatus === 'number'
+          ? responseStatus >= 400 ? 'FAILURE' : 'SUCCESS'
+          : requestScope ? 'SUCCESS' : undefined);
       const metadata = {
         ...(entry.metadata ?? {}),
         ...(requestScope ? { requestId: requestScope.requestId } : {}),
-        result,
+        ...(result !== undefined ? { result } : {}),
       };
       const persist = async () => {
         await this.db.db.insert(auditLogs).values({
