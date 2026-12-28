@@ -165,9 +165,14 @@ export function validateWorkflowStructure(repoRootIn) {
   // 12) Secrets forwarded with inherit.
   push('caller-secrets-inherit', caller.secrets === 'inherit', `secrets=${JSON.stringify(caller.secrets)}`);
 
-  // 13) Caller guarded to push + develop + this repo.
+  // 13) Caller is manual-only: explicit opt-in + develop + this repository.
   const guard = (caller.if || '').replace(/\s+/g, ' ');
-  push('caller-if-push', /github\.event_name == 'push'/.test(guard), guard);
+  push(
+    'caller-if-manual-dispatch',
+    /github\.event_name == 'workflow_dispatch'/.test(guard) && /inputs\.release_staging == true/.test(guard),
+    guard,
+  );
+  push('caller-if-not-push', !/github\.event_name == 'push'/.test(guard), guard);
   push('caller-if-develop', /refs\/heads\/develop/.test(guard), '');
   push('caller-if-repository', /github\.repository ==/.test(guard), '');
 
