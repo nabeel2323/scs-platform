@@ -1,6 +1,6 @@
 # Arabic-First Localization Architecture (AR/EN)
 
-**Status:** Approved architecture; source audit completed to foundation scope; shared package merged to develop; web/admin locale routing shell in progress.  
+**Status:** Shared foundation, Web/Admin locale routing, API locale contract and Flutter localization foundation merged to develop; broad UI/catalog/notification localization and acceptance remain in progress.  
 **Decision owner:** Project owner  
 **Decision date:** 2026-12-28  
 **Target applications:** Buyer + Merchant Web (one Next.js app with `/merchant` route group), Admin Web (separate Next.js app), Flutter Mobile  
@@ -296,3 +296,13 @@ Localization is complete only when:
 - Which merchant-managed fields must be bilingual at launch versus a later phase.
 - Whether the product requires a Hijri calendar in addition to Gregorian operational dates.
 - Which Arabic terminology/translation reviewer will approve customer-facing wording.
+
+
+## Integrated implementation checkpoint — 28 December 2026
+
+- PR #362 merged Web/Admin locale-prefixed routing and SSR direction; exact-head CI `52279281561` passed all 10 mandatory jobs.
+- PR #363 merged API locale allowlist, Arabic defaults for both new-account flows and migration `0086` for future inserts only; exact-head CI `52279160945` passed all 10 mandatory jobs. Migration was not applied outside disposable CI.
+- PR #364 merged Flutter ARB/localization delegate and persisted locale foundation; exact-head CI `52279407898` passed all 10 mandatory jobs. Screen-by-screen translation remains outstanding.
+- PR #365 is implementing authenticated profile synchronization from the Web/Admin locale switchers; guest preference remains cookie-only. Exact-head CI pending at this checkpoint.
+- Consolidated develop push run `52284610195` was pending after the PR #362–#364 merges. No staging deployment, DB migration, seed, data backfill, provider action or production release was performed.
+- Next: merge PR #365 after exact-head CI, then complete UI catalogs, RTL remediation, bilingual catalog/search, notifications and full Arabic/English acceptance before any main promotion.
