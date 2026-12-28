@@ -1,3 +1,54 @@
+# Current continuation checkpoint — 28 December 2026 (develop promoted to main; Merchant Offers localization in progress)
+
+**This checkpoint supersedes older status sections below. Preserve the historical entries for chronology, but use this section for current branch, CI, localization, and operational decisions.**
+
+## Git and promotion
+- Repository: `nabeel2323/scs-platform`.
+- `develop`: `21e190370b0cba013fbe0706b17c1821d36da825`.
+- `main`: `d4a184e917c4d872faaf8b269dc355f11d62afb2`; its tree is identical to develop's tree at promotion time.
+- PR #378 merged Merchant Dashboard Arabic/English localization into develop at `21e190370b0cba013fbe0706b17c1821d36da825`.
+- PR #379 merged develop into main with a merge commit at `d4a184e917c4d872faaf8b269dc355f11d62afb2`. This was a source promotion only; no staging or production release was triggered.
+- PR #378 exact-head CI run `52379578087` passed all 11 required jobs. The only external status issue was Vercel preview deployment rate limiting.
+- Develop push CI run `52383321404` completed successfully, including Build, Container Build & Smoke Test, Contract Spec & Codegen, Unit Tests + Coverage Gates, Web & Admin App Tests, Integration Tests, Boundary Lint, Migration Full Apply, Mobile and Lint & Typecheck. k6 and Trigger Staging Release were skipped.
+- PR #379 promotion CI run `52383373592` completed successfully on the same source tree; k6 and Trigger Staging Release were skipped.
+- Main push CI run `52384999630` is still running at this checkpoint: all jobs except Container Build & Smoke Test have passed; that container smoke job is in progress. Verify terminal success and no release action before treating main CI as fully green.
+- Vercel preview status may show account build-rate limiting; this is separate from GitHub Actions code checks and does not authorize changing deployment configuration.
+- PR #380 is open against develop: Merchant Offers and sales analytics Arabic/English localization. It does not change API behavior, permissions, database state, providers, or release settings.
+
+## Localization status and next work
+- Binding decisions remain: Arabic default; supported locales exactly `ar|en`; Buyer Web, Merchant Portal, Admin Web and Flutter Mobile; bilingual product content; Arabic RTL and English LTR; preserve existing saved locale preferences.
+- PRs #360–#370 remain integrated for localization architecture, shared i18n, locale routing/API contract, Flutter foundation, signed-in locale persistence, manual-only staging release gate, and initial Buyer/Admin navigation/home coverage.
+- PR #378 adds Arabic/English Merchant Dashboard title, management cards, onboarding/registration states, organization deactivation notice, and new-order alert.
+- PR #380 adds Arabic/English Merchant Offers UI: offer form, status filter/badges, table, empty/error states, CSV actions, sales-trend controls, chart accessibility labels and localized date/number formatting. Exact-head CI is pending at checkpoint creation.
+- Remaining localization: Product Studio steps, broader Merchant Portal screens, Admin screens, remaining Buyer workflows, bilingual catalog/search, localized notifications, broad Flutter screens, full RTL and accessibility remediation.
+- Do not translate merchant-entered/product content by overwriting canonical data; render the appropriate bilingual field and preserve both languages.
+
+## Acceptance and release gates
+- Local-agent browser report remains 39 PASS, 16 FAIL, 1 PARTIAL and 9 BLOCKED out of 65. This is not production acceptance.
+- Buyer registration/login, cart, checkout, order lifecycle and OTP-dependent workflows remain blocked pending an approved test OTP mechanism.
+- Staff role matrix and second-organization tenant isolation remain unproven pending operator-provisioned accounts.
+- Admin approval -> merchant publish -> buyer-visible priced offer chain still needs authenticated browser evidence.
+- Attribute Builder tab still needs reproducible browser testing; do not make speculative source changes.
+- QA/staging records remain; no cleanup has been performed. No cleanup or business-data writes without a reviewed plan.
+- Historical OTP plaintext-log attribution remains unresolved. Do not send OTPs or invoke OTP providers to reproduce it.
+
+## Security and infrastructure notes (read-only)
+- RLS review remains explicitly deferred. Do not change RLS policies, grants, roles, or database privileges.
+- Latest direct Supabase catalog snapshot recorded 119 public table/partition relations (118 ordinary tables and one partitioned table), with RLS disabled on all 119. No RLS remediation has been applied.
+- An additional user-provided audit note records a 111/111-table snapshot, 32 public functions with none marked SECURITY DEFINER, no BYPASSRLS for anon/authenticated (service_role has it), and 55 foreign-key constraints without covering indexes. The 111 count does not match the later 119-relation inventory; preserve both as separate snapshots until scope/time is reconciled. The FK-index finding is a performance follow-up, not authorization to alter schema.
+- The uploaded audit note also flags excessive privileges in sampled grants despite no sampled table DML grants to anon/authenticated; a full grant audit remains separate work. No grants have been changed.
+- Render inspection found one API web service and no separate worker service. In-process scheduled workers depend on explicit opt-in gates; do not infer every worker's state from topology alone.
+- Render start command is `pnpm --filter @scs/api start:prod`; migrations/RBAC seed execute in the controlled release workflow, not API startup.
+- Migration 0086 was applied to staging during unintended release run `#52284610195`. Do not reapply or run further staging migrations without a separately reviewed controlled release plan.
+- PR #366 manual-only staging release gate remains in force. Do not dispatch staging release.
+
+## Operational restrictions
+- No staging release, migration/seed/backfill, business-data write, QA cleanup, OTP/provider/payment/shipping/notification call, worker activation, production launch, database rollback/grant restoration, or RLS/grant/policy change without separate reviewed authorization.
+- Keep implementation in focused PRs, merge feature work into develop after exact-head CI, then promote develop to main when the user requests/authorizes it. User is testing from main.
+- Next: finish PR #380 CI and merge to develop; continue Product Studio localization; verify main push CI run `52384999630` terminal result; keep staging/production untouched.
+
+---
+
 # Current continuation checkpoint — 28 December 2026 (PR #375 merged)
 
 **This checkpoint supersedes earlier status sections below. Historical records are retained for chronology.**

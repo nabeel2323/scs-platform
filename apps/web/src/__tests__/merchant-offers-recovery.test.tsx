@@ -18,6 +18,7 @@ const { api, auth } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('next/navigation', () => ({ usePathname: () => '/en/merchant/offers' }));
 vi.mock('../components/AuthProvider', () => ({ useAuth: () => auth }));
 vi.mock('../lib/api', () => ({
   fetchMyStores: (...args: unknown[]) => api.fetchMyStores(...args),

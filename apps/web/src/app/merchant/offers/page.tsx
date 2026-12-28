@@ -1,6 +1,15 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  DEFAULT_LOCALE,
+  formatDate,
+  formatNumber,
+  normalizeLocale,
+  merchantOffersMessages,
+} from '@scs/i18n';
+import type { MerchantOffersMessages } from '@scs/i18n';
 import {
   fetchMerchantOffers,
   createMerchantOffer,
@@ -31,7 +40,13 @@ const STATUS_COLORS: Record<string, { bg: string; fg: string }> = {
   WITHDRAWN: { bg: colors.bgSubtle, fg: colors.disabled },
 };
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({
+  status,
+  labels,
+}: {
+  status: string;
+  labels: MerchantOffersMessages['statuses'];
+}) {
   const c = STATUS_COLORS[status] ?? STATUS_COLORS['DRAFT']!;
   return (
     <span
@@ -44,12 +59,15 @@ function StatusBadge({ status }: { status: string }) {
         color: c.fg,
       }}
     >
-      {status}
+      {labels[status as keyof typeof labels] ?? status}
     </span>
   );
 }
 
 export default function MerchantOffersPage() {
+  const pathname = usePathname() || '/';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const messages = merchantOffersMessages[locale];
   const { user, loading: authLoading } = useAuth();
   const canWriteOffers = !!user?.perms?.includes('catalog:offers:write');
   const activeOrgId = user?.activeOrgId ?? null;
@@ -100,11 +118,11 @@ export default function MerchantOffersPage() {
     try {
       setOffers(await fetchMerchantOffers(storeId, filterStatus || undefined));
     } catch (err: any) {
-      setError(err.message || 'Failed to load offers');
+      setError(err.message || messages.failedToLoadOffers);
     } finally {
       setLoading(false);
     }
-  }, [storeId, filterStatus]);
+  }, [storeId, filterStatus, messages]);
 
   const loadAnalytics = useCallback(async () => {
     if (!storeId) {
@@ -120,9 +138,9 @@ export default function MerchantOffersPage() {
       for (const row of analytics) map[row.offerId] = row;
       setAnalyticsByOffer(map);
     } catch (err: any) {
-      setAnalyticsError(err.message || 'Failed to load offer analytics');
+      setAnalyticsError(err.message || messages.failedToLoadAnalytics);
     }
-  }, [storeId]);
+  }, [storeId, messages]);
 
   const loadProducts = useCallback(async () => {
     if (!storeId) {
@@ -137,11 +155,11 @@ export default function MerchantOffersPage() {
       const res = await fetchStoreProducts(storeId);
       setProducts(res.items as Product[]);
     } catch (err: any) {
-      setProductsError(err.message || 'Failed to load products for offer creation');
+      setProductsError(err.message || messages.failedToLoadProducts);
     } finally {
       setProductsLoading(false);
     }
-  }, [storeId]);
+  }, [storeId, messages]);
 
   const loadStores = useCallback(async () => {
     setStoreLoading(true);
@@ -221,12 +239,12 @@ export default function MerchantOffersPage() {
       });
       setTrendPoints(data);
     } catch (err: any) {
-      setTrendError(err?.message || 'Failed to load trend');
+      setTrendError(err?.message || messages.failedToLoadTrend);
       setTrendPoints([]);
     } finally {
       setTrendLoading(false);
     }
-  }, [storeId, trendOfferId, trendGranularity, trendDays]);
+  }, [storeId, trendOfferId, trendGranularity, trendDays, messages]);
 
   useEffect(() => {
     loadTrend();
@@ -337,12 +355,12 @@ export default function MerchantOffersPage() {
   }
 
   if (authLoading) return <LoadingSpinner />;
-  if (!user) return <div role="alert">Please sign in to access offers.</div>;
+  if (!user) return <div role="alert">{messages.signInRequired}</div>;
   if (storeLoading) return <LoadingSpinner />;
   if (storeError) {
     return (
       <div style={{ padding: '20px 24px', maxWidth: 1200 }}>
-        <PageHeader title="My Offers" subtitle="Manage your product offers for the marketplace" />
+        <PageHeader title={messages.pageTitle} subtitle={messages.pageSubtitle} />
         <ErrorBanner message={storeError} onRetry={() => void loadStores()} />
       </div>
     );
@@ -350,10 +368,10 @@ export default function MerchantOffersPage() {
   if (noStore) {
     return (
       <div style={{ padding: '20px 24px', maxWidth: 1200 }}>
-        <PageHeader title="My Offers" subtitle="Manage your product offers for the marketplace" />
+        <PageHeader title={messages.pageTitle} subtitle={messages.pageSubtitle} />
         <EmptyState
-          title="No store yet"
-          description="Create a merchant store before managing offers."
+          title={messages.noStoreTitle}
+          description={messages.noStoreDescription}
         />
       </div>
     );
@@ -361,7 +379,7 @@ export default function MerchantOffersPage() {
 
   return (
     <div style={{ padding: '20px 24px', maxWidth: 1200 }}>
-      <PageHeader title="My Offers" subtitle="Manage your product offers for the marketplace" />
+      <PageHeader title={messages.pageTitle} subtitle={messages.pageSubtitle} />
       {error && <ErrorBanner message={error} onRetry={() => void loadOffers()} />}
       {analyticsError && (
         <ErrorBanner message={analyticsError} onRetry={() => void loadAnalytics()} />
@@ -387,7 +405,7 @@ export default function MerchantOffersPage() {
             fontSize: 14,
           }}
         >
-          <option value="">Select store…</option>
+          <option value="">{messages.selectStore}</option>
           {stores.map((s) => (
             <option key={s.id} value={s.id}>
               {s.displayName}
@@ -404,10 +422,10 @@ export default function MerchantOffersPage() {
             fontSize: 14,
           }}
         >
-          <option value="">All statuses</option>
+          <option value="">{messages.allStatuses}</option>
           {['DRAFT', 'PROPOSED', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'WITHDRAWN'].map((s) => (
             <option key={s} value={s}>
-              {s}
+              {messages.statuses[s as keyof typeof messages.statuses] ?? s}
             </option>
           ))}
         </select>
@@ -417,9 +435,9 @@ export default function MerchantOffersPage() {
           onClick={handleExportAnalyticsCsv}
           disabled={offers.length === 0}
           style={{ ...actionBtn, opacity: offers.length === 0 ? 0.5 : 1 }}
-          aria-label="Download offers analytics CSV"
+          aria-label={messages.downloadOffersCsv}
         >
-          Download CSV
+          {messages.downloadCsv}
         </button>
         {canWriteOffers && (
           <button
@@ -435,7 +453,7 @@ export default function MerchantOffersPage() {
               ...typeScale.button,
             }}
           >
-            {showCreate ? 'Cancel' : '+ New Offer'}
+            {showCreate ? messages.cancel : `+ ${messages.newOffer}`}
           </button>
         )}
       </div>
@@ -463,7 +481,7 @@ export default function MerchantOffersPage() {
             }}
           >
             <label style={labelStyle}>
-              Product
+              {messages.product}
               <select
                 value={formProductId}
                 onChange={(e) => setFormProductId(e.target.value)}
@@ -473,10 +491,10 @@ export default function MerchantOffersPage() {
               >
                 <option value="">
                   {productsLoading
-                    ? 'Loading products…'
+                    ? messages.loadingProducts
                     : productsError
-                      ? 'Products unavailable'
-                      : 'Select…'}
+                      ? messages.productsUnavailable
+                      : messages.select}
                 </option>
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -486,16 +504,16 @@ export default function MerchantOffersPage() {
               </select>
             </label>
             <label style={labelStyle}>
-              Variant (optional)
+              {messages.variantOptional}
               <input
                 value={formVariantId}
                 onChange={(e) => setFormVariantId(e.target.value)}
-                placeholder="UUID"
+                placeholder={messages.variantIdPlaceholder}
                 style={inputStyle}
               />
             </label>
             <label style={labelStyle}>
-              Price (major units)
+              {messages.priceMajorUnits}
               <input
                 type="number"
                 step="0.01"
@@ -507,7 +525,7 @@ export default function MerchantOffersPage() {
               />
             </label>
             <label style={labelStyle}>
-              Currency
+              {messages.currency}
               <select
                 value={formCurrency}
                 onChange={(e) => setFormCurrency(e.target.value)}
@@ -521,7 +539,7 @@ export default function MerchantOffersPage() {
               </select>
             </label>
             <label style={labelStyle}>
-              MOQ
+              {messages.minimumOrderQuantity}
               <input
                 type="number"
                 min="1"
@@ -531,25 +549,25 @@ export default function MerchantOffersPage() {
               />
             </label>
             <label style={labelStyle}>
-              Order increment (optional)
+              {messages.orderIncrementOptional}
               <input
                 type="number"
                 min="1"
                 step="1"
                 value={formOrderIncrement}
                 onChange={(e) => setFormOrderIncrement(e.target.value)}
-                placeholder="MOQ + multiples of this value"
+                placeholder={messages.orderIncrementPlaceholder}
                 style={inputStyle}
               />
             </label>
             <label style={labelStyle}>
-              Lead time (days)
+              {messages.leadTimeDays}
               <input
                 type="number"
                 min="0"
                 value={formLeadTime}
                 onChange={(e) => setFormLeadTime(e.target.value)}
-                placeholder="Optional"
+                placeholder={messages.optional}
                 style={inputStyle}
               />
             </label>
@@ -567,7 +585,7 @@ export default function MerchantOffersPage() {
               cursor: creating ? 'wait' : 'pointer',
             }}
           >
-            {creating ? 'Creating…' : 'Create Offer'}
+            {creating ? messages.creating : messages.createOffer}
           </button>
         </form>
       )}
@@ -591,29 +609,31 @@ export default function MerchantOffersPage() {
         metric={trendMetric}
         onMetric={setTrendMetric}
         onRetry={loadTrend}
+        messages={messages}
+        locale={locale}
       />
 
       {/* Offers table */}
       {loading && offers.length === 0 ? (
         <LoadingSpinner />
       ) : offers.length === 0 ? (
-        error ? null : <EmptyState title="No offers" description="Create an offer to get started." />
+        error ? null : <EmptyState title={messages.noOffers} description={messages.createOfferToStart} />
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
                 {[
-                  'Status',
-                  'Product',
-                  'Price',
-                  'MOQ',
-                  'Lead Time',
-                  'Orders',
-                  'Units',
-                  'Revenue',
-                  'Created',
-                  'Actions',
+                  messages.tableHeaders.status,
+                  messages.tableHeaders.product,
+                  messages.tableHeaders.price,
+                  messages.tableHeaders.moq,
+                  messages.tableHeaders.leadTime,
+                  messages.tableHeaders.orders,
+                  messages.tableHeaders.units,
+                  messages.tableHeaders.revenue,
+                  messages.tableHeaders.created,
+                  messages.tableHeaders.actions,
                 ].map((h) => (
                   <th
                     key={h}
@@ -635,7 +655,7 @@ export default function MerchantOffersPage() {
                 return (
                   <tr key={o.id} style={{ borderBottom: `1px solid ${colors.border}` }}>
                     <td style={{ padding: '8px 12px' }}>
-                      <StatusBadge status={o.status} />
+                      <StatusBadge status={o.status} labels={messages.statuses} />
                     </td>
                     <td style={{ padding: '8px 12px' }}>
                       <span>
@@ -644,7 +664,7 @@ export default function MerchantOffersPage() {
                       </span>
                       {o.variantId && (
                         <small style={{ display: 'block', color: colors.muted }}>
-                          Variant: {o.variantId.slice(0, 8)}…
+                          {messages.variantLabel}: {o.variantId.slice(0, 8)}…
                         </small>
                       )}
                     </td>
@@ -653,7 +673,7 @@ export default function MerchantOffersPage() {
                     </td>
                     <td style={{ padding: '8px 12px' }}>{o.moq}</td>
                     <td style={{ padding: '8px 12px' }}>
-                      {o.leadTimeDays ? `${o.leadTimeDays}d` : '—'}
+                      {o.leadTimeDays ? `${formatNumber(o.leadTimeDays, locale)} ${messages.daysShort}` : '—'}
                     </td>
                     {/* PHASE 16: performance columns sourced from order_items + offer_snapshot */}
                     <td style={{ padding: '8px 12px', fontVariantNumeric: 'tabular-nums' }}>
@@ -672,17 +692,17 @@ export default function MerchantOffersPage() {
                       {analyticsError && !a ? '—' : formatMinor(a?.revenueMinor ?? 0, o.currency)}
                     </td>
                     <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                      {new Date(o.createdAt).toLocaleDateString()}
+                      {formatDate(o.createdAt, locale)}
                     </td>
                     <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                       {canWriteOffers && o.status === 'DRAFT' && (
                         <button onClick={() => handlePropose(o.id)} style={actionBtn}>
-                          Propose
+                          {messages.propose}
                         </button>
                       )}
                       {canWriteOffers && (o.status === 'PROPOSED' || o.status === 'ACTIVE') && (
                         <button onClick={() => handleWithdraw(o.id)} style={actionBtn}>
-                          Withdraw
+                          {messages.withdraw}
                         </button>
                       )}
                     </td>
@@ -742,6 +762,8 @@ function TrendPanel(props: {
   onOfferId: (id: string) => void;
   metric: 'units' | 'revenue' | 'orders';
   onMetric: (m: 'units' | 'revenue' | 'orders') => void;
+  messages: MerchantOffersMessages;
+  locale: 'ar' | 'en';
 }) {
   const {
     points,
@@ -759,6 +781,8 @@ function TrendPanel(props: {
     onOfferId,
     metric,
     onMetric,
+    messages,
+    locale,
   } = props;
   const productTitleById = useMemo(() => {
     const m: Record<string, string> = {};
@@ -796,7 +820,8 @@ function TrendPanel(props: {
   const chartH = height - padT - padB;
   const n = values.length;
   const barW = n > 0 ? Math.max(2, chartW / n - 2) : 0;
-  const fmt = (v: number) => (metric === 'revenue' ? formatMinor(v, currency) : v.toLocaleString());
+  const fmt = (v: number) =>
+    metric === 'revenue' ? formatMinor(v, currency) : formatNumber(v, locale);
 
   // PHASE 20: client-side CSV export of the currently-visible trend series.
   // Serializes to the same shape the server returned (bucket, orders, units,
@@ -839,15 +864,15 @@ function TrendPanel(props: {
         }}
       >
         <h3 style={{ margin: 0, fontSize: 15, color: colors.brand[700], fontWeight: 700 }}>
-          Sales Trend
+          {messages.salesTrend}
         </h3>
         <select
           value={offerId}
           onChange={(e) => onOfferId(e.target.value)}
           style={inputStyle}
-          aria-label="Offer filter"
+          aria-label={messages.offerFilter}
         >
-          <option value="">Store-wide</option>
+          <option value="">{messages.storeWide}</option>
           {offers.map((o) => (
             <option key={o.id} value={o.id}>
               {(productTitleById[o.productId] ?? o.productId.slice(0, 8)) + ` · ${o.status}`}
@@ -858,20 +883,20 @@ function TrendPanel(props: {
           value={granularity}
           onChange={(e) => onGranularity(e.target.value as 'day' | 'week')}
           style={inputStyle}
-          aria-label="Granularity"
+          aria-label={messages.granularity}
         >
-          <option value="day">Daily</option>
-          <option value="week">Weekly</option>
+          <option value="day">{messages.daily}</option>
+          <option value="week">{messages.weekly}</option>
         </select>
         <select
           value={String(days)}
           onChange={(e) => onDays(Number(e.target.value))}
           style={inputStyle}
-          aria-label="Window"
+          aria-label={messages.window}
         >
           {[30, 90, 180, 365].map((d) => (
             <option key={d} value={d}>
-              Last {d}d
+              {messages.lastDays.replace('{days}', formatNumber(d, locale))}
             </option>
           ))}
         </select>
@@ -879,24 +904,26 @@ function TrendPanel(props: {
           value={metric}
           onChange={(e) => onMetric(e.target.value as 'units' | 'revenue' | 'orders')}
           style={inputStyle}
-          aria-label="Metric"
+          aria-label={messages.metric}
         >
-          <option value="revenue">Revenue</option>
-          <option value="units">Units</option>
-          <option value="orders">Orders</option>
+          <option value="revenue">{messages.metrics.revenue}</option>
+          <option value="units">{messages.metrics.units}</option>
+          <option value="orders">{messages.metrics.orders}</option>
         </select>
         <button
           type="button"
           onClick={downloadCsv}
           disabled={n === 0}
           style={{ ...actionBtn, opacity: n === 0 ? 0.5 : 1 }}
-          aria-label="Download trend CSV"
+          aria-label={messages.downloadTrendCsv}
         >
-          Download CSV
+          {messages.downloadCsv}
         </button>
         <span style={{ marginLeft: 'auto', fontSize: 12, color: colors.muted }}>
-          {loading ? 'Loading…' : `${n} bucket${n === 1 ? '' : 's'}`}
-          {peak && !loading ? ` · peak ${peak.bucket} = ${fmt(peak.value)}` : ''}
+          {loading
+            ? messages.loading
+            : messages.bucketCount.replace('{count}', formatNumber(n, locale))}
+          {peak && !loading ? ` · ${messages.peak}: ${peak.bucket} = ${fmt(peak.value)}` : ''}
         </span>
       </div>
 
@@ -904,18 +931,18 @@ function TrendPanel(props: {
         <div style={{ color: colors.err, fontSize: 12, marginBottom: 8 }}>
           {error}{' '}
           <button type="button" onClick={onRetry} style={actionBtn}>
-            Retry
+            {messages.retry}
           </button>
         </div>
       )}
 
       {error ? null : n === 0 && !loading ? (
         <div style={{ fontSize: 13, color: colors.muted, padding: '24px 0', textAlign: 'center' }}>
-          No sales in this range.
+          {messages.noSalesInRange}
         </div>
       ) : (
         <div style={{ overflowX: 'auto' }}>
-          <svg width={width} height={height} role="img" aria-label="Sales trend bar chart">
+          <svg width={width} height={height} role="img" aria-label={messages.salesTrendChart}>
             {/* baseline */}
             <line
               x1={padL}
@@ -930,7 +957,11 @@ function TrendPanel(props: {
               const h = maxValue > 0 ? (v / maxValue) * chartH : 0;
               const x = padL + i * (barW + 2);
               const y = padT + (chartH - h);
-              const tip = `${point.bucket} · orders ${point.ordersCount} · units ${point.unitsSold} · ${metric === 'revenue' ? formatMinor(point.revenueMinor, currency) : point[metric === 'units' ? 'unitsSold' : 'ordersCount']}`;
+              const metricValue =
+                metric === 'revenue'
+                  ? formatMinor(point.revenueMinor, currency)
+                  : point[metric === 'units' ? 'unitsSold' : 'ordersCount'];
+              const tip = `${point.bucket} · ${messages.metrics.orders} ${point.ordersCount} · ${messages.metrics.units} ${point.unitsSold} · ${metricValue}`;
               return (
                 <g key={point.bucket + i}>
                   <rect
