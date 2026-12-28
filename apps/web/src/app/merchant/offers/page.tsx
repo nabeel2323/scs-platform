@@ -159,7 +159,7 @@ export default function MerchantOffersPage() {
     } finally {
       setProductsLoading(false);
     }
-  }, [storeId]);
+  }, [storeId, messages]);
 
   const loadStores = useCallback(async () => {
     setStoreLoading(true);
