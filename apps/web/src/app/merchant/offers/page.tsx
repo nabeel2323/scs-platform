@@ -122,7 +122,7 @@ export default function MerchantOffersPage() {
     } finally {
       setLoading(false);
     }
-  }, [storeId, filterStatus]);
+  }, [storeId, filterStatus, messages]);
 
   const loadAnalytics = useCallback(async () => {
     if (!storeId) {
@@ -140,7 +140,7 @@ export default function MerchantOffersPage() {
     } catch (err: any) {
       setAnalyticsError(err.message || messages.failedToLoadAnalytics);
     }
-  }, [storeId]);
+  }, [storeId, messages]);
 
   const loadProducts = useCallback(async () => {
     if (!storeId) {
@@ -244,7 +244,7 @@ export default function MerchantOffersPage() {
     } finally {
       setTrendLoading(false);
     }
-  }, [storeId, trendOfferId, trendGranularity, trendDays]);
+  }, [storeId, trendOfferId, trendGranularity, trendDays, messages]);
 
   useEffect(() => {
     loadTrend();
