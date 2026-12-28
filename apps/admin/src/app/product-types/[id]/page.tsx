@@ -12,6 +12,7 @@ import {
   setVariantDimensions,
   publishProductType,
   adminRequest,
+  fetchAdminCategories,
   type AdminRecord,
 } from '../../../lib/api';
 import { useRequirePerms, AccessDenied } from '../../../hooks/useRequirePerms';
@@ -104,6 +105,7 @@ export default function ProductTypeBuilderPage() {
   const [schema, setSchema] = useState<ProductTypeSchema | null>(null);
   const [allAttributes, setAllAttributes] = useState<AttributeDefinition[]>([]);
   const [readiness, setReadiness] = useState<PublishValidationResult | null>(null);
+  const [categoryName, setCategoryName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -151,6 +153,17 @@ export default function ProductTypeBuilderPage() {
       if (requestId !== schemaRequestVersion.current) return;
       setSchema(schemaData);
       setAllAttributes(allAttrs);
+      setCategoryName(null);
+      if (schemaData.categoryId) {
+        // Category metadata is best-effort: a taxonomy endpoint outage must not
+        // prevent the product-type builder itself from loading.
+        const categories = await fetchAdminCategories({ all: true, includeInactive: true }).catch(
+          () => [],
+        );
+        if (requestId === schemaRequestVersion.current) {
+          setCategoryName(categories.find((category) => category.id === schemaData.categoryId)?.name ?? null);
+        }
+      }
 
       // Initialize working state from schema
       const aIds = new Set(schemaData.attributes.map((a) => a.attributeDefinitionId));
@@ -342,6 +355,16 @@ export default function ProductTypeBuilderPage() {
         }));
       await setProductTypeAttributes(id, attrs);
       await setVariantDimensions(id, Array.from(variantDimIds));
+      // Saving taxonomy configuration can change publish eligibility. Refresh
+      // the server-owned readiness result so the banner never remains stale.
+      if (schema?.status === 'DRAFT') {
+        try {
+          const updatedReadiness = await fetchProductTypePublishReadiness(id);
+          setReadiness(updatedReadiness);
+        } catch {
+          setReadiness(null);
+        }
+      }
       setDirty(false);
       setSaveSuccess('Saved successfully');
       setTimeout(() => setSaveSuccess(null), 3000);
@@ -431,15 +454,15 @@ export default function ProductTypeBuilderPage() {
       label: 'Category',
       value: schema.categoryId ? (
         <AdminEntityLink
-          type="category"
+          type="category'
           id={schema.categoryId}
-          name={schema.categoryId.slice(0, 12) + '…'}
+          name={categoryName ?? 'View category'}
           showIcon
         />
       ) : (
         'Not assigned'
       ),
-    },
+    }
     { key: 'attributeCount', label: 'Attributes', value: String(schema.attributes.length) },
     {
       key: 'variantDimensions',
