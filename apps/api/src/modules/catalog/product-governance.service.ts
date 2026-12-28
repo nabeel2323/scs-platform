@@ -11,6 +11,8 @@ import { products, productModeration } from './catalog.schema';
 import { merchantOffers, productOfferReviewState } from './catalog.offer.schema';
 import { eq, and, isNull, isNotNull, sql, desc, asc } from 'drizzle-orm';
 import { AuditService } from '../audit/index';
+import { RedisService } from '../../common/redis/redis.service';
+import { invalidateProductDetailCache } from './catalog-cache';
 import crypto from 'node:crypto';
 
 /**
@@ -95,7 +97,12 @@ export class ProductGovernanceService {
     private readonly db: DatabaseService,
     private readonly outbox: OutboxDispatcher,
     private readonly audit: AuditService,
+    private readonly redis: RedisService,
   ) {}
+
+  private async invalidateProductCache(productId: string): Promise<void> {
+    await invalidateProductDetailCache(this.redis, productId);
+  }
 
   // ── Merchant Submission ─────────────────────────────────────────
 
@@ -141,7 +148,7 @@ export class ProductGovernanceService {
       conditions.push(eq(products.updatedAt, clientDate));
     }
 
-    return this.db.db.transaction(async (tx) => {
+    const result = await this.db.db.transaction(async (tx) => {
       const [updated] = await tx
         .update(products)
         .set({
@@ -195,6 +202,8 @@ export class ProductGovernanceService {
         updatedAt: updated.updatedAt,
       };
     });
+    await this.invalidateProductCache(productId);
+    return result;
   }
 
   // ── Merchant Withdrawal ─────────────────────────────────────────
@@ -238,7 +247,7 @@ export class ProductGovernanceService {
       conditions.push(eq(products.updatedAt, clientDate));
     }
 
-    return this.db.db.transaction(async (tx) => {
+    const result = await this.db.db.transaction(async (tx) => {
       const [updated] = await tx
         .update(products)
         .set({
@@ -289,6 +298,8 @@ export class ProductGovernanceService {
         updatedAt: updated.updatedAt,
       };
     });
+    await this.invalidateProductCache(productId);
+    return result;
   }
 
   // ── Admin Review Start ──────────────────────────────────────────
@@ -325,7 +336,7 @@ export class ProductGovernanceService {
       conditions.push(eq(products.updatedAt, clientDate));
     }
 
-    return this.db.db.transaction(async (tx) => {
+    const result = await this.db.db.transaction(async (tx) => {
       const [updated] = await tx
         .update(products)
         .set({
@@ -358,6 +369,8 @@ export class ProductGovernanceService {
         updatedAt: updated.updatedAt,
       };
     });
+    await this.invalidateProductCache(productId);
+    return result;
   }
 
   // ── Admin Moderation (Approve/Reject) ───────────────────────────
@@ -398,7 +411,7 @@ export class ProductGovernanceService {
     const toStatus = decision === 'APPROVED' ? 'APPROVED' : 'REJECTED';
     const now = new Date();
 
-    return this.db.db.transaction(async (tx) => {
+    const result = await this.db.db.transaction(async (tx) => {
       // D-2 FIX: Acquire row-level lock BEFORE any mutation.
       // This serializes concurrent moderator actions on the same product.
       const [locked] = await tx
@@ -501,6 +514,8 @@ export class ProductGovernanceService {
         updatedAt: updated.updatedAt,
       };
     });
+    await this.invalidateProductCache(productId);
+    return result;
   }
 
   // ── Merchant Publishing ─────────────────────────────────────────
@@ -543,7 +558,7 @@ export class ProductGovernanceService {
       conditions.push(eq(products.updatedAt, clientDate));
     }
 
-    return this.db.db.transaction(async (tx) => {
+    const result = await this.db.db.transaction(async (tx) => {
       const [updated] = await tx
         .update(products)
         .set({
@@ -599,6 +614,8 @@ export class ProductGovernanceService {
         updatedAt: updated.updatedAt,
       };
     });
+    await this.invalidateProductCache(productId);
+    return result;
   }
 
   // ── Merchant Unpublishing ───────────────────────────────────────
@@ -641,7 +658,7 @@ export class ProductGovernanceService {
       conditions.push(eq(products.updatedAt, clientDate));
     }
 
-    return this.db.db.transaction(async (tx) => {
+    const result = await this.db.db.transaction(async (tx) => {
       const [updated] = await tx
         .update(products)
         .set({
@@ -696,6 +713,8 @@ export class ProductGovernanceService {
         updatedAt: updated.updatedAt,
       };
     });
+    await this.invalidateProductCache(productId);
+    return result;
   }
 
   // ── Edit Governance (Re-review Trigger) ─────────────────────────

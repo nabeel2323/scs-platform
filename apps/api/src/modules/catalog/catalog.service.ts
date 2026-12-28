@@ -8,6 +8,7 @@ import {
 import { DatabaseService } from '../../common/database/database.service';
 import { assertProductEditableByMerchant, assertProductReadable } from '../../common/tenant-scope';
 import { RedisService } from '../../common/redis/redis.service';
+import { PRODUCT_DETAIL_CACHE_PREFIX, invalidateProductDetailCache } from './catalog-cache';
 import { OutboxDispatcher } from '../../common/outbox/outbox-dispatcher.service';
 import {
   categories,
@@ -1243,7 +1244,7 @@ export class CatalogService {
   }
 
   /** PHASE 8: Read-through Redis cache for product detail (TTL 5 min). */
-  private static readonly PRODUCT_DETAIL_CACHE_PREFIX = 'product:detail:';
+  private static readonly PRODUCT_DETAIL_CACHE_PREFIX = PRODUCT_DETAIL_CACHE_PREFIX;
   private static readonly PRODUCT_DETAIL_TTL_S = 300;
 
   async getProductDetail(
@@ -1288,15 +1289,7 @@ export class CatalogService {
 
   /** Invalidate product detail cache (call on update/delete). */
   async invalidateProductCache(id: string) {
-    try {
-      await Promise.all([
-        this.redis.client.del(CatalogService.PRODUCT_DETAIL_CACHE_PREFIX + id + ':studio'),
-        this.redis.client.del(CatalogService.PRODUCT_DETAIL_CACHE_PREFIX + id + ':public'),
-        this.redis.client.del(CatalogService.PRODUCT_DETAIL_CACHE_PREFIX + id),
-      ]);
-    } catch {
-      /* non-blocking */
-    }
+    await invalidateProductDetailCache(this.redis, id);
   }
 
   private async _getProductDetailUncached(
