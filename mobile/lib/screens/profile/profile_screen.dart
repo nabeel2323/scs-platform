@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
+import '../../providers/locale_provider.dart';
 import '../../services/api_service.dart';
 import '../../widgets/common_widgets.dart';
 
@@ -59,6 +62,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final TextEditingController _linkValueCtrl = TextEditingController();
   final TextEditingController _linkCodeCtrl = TextEditingController();
   String _locale = 'ar';
+  bool _localeTouched = false;
   bool _saving = false;
   bool _linkingEmail = false;
   bool _linkingPhone = false;
@@ -77,7 +81,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void _initControllers(UserProfile p) {
     _nameCtrl = TextEditingController(text: p.fullName ?? '');
     _emailCtrl = TextEditingController(text: p.email ?? '');
-    _locale = p.locale ?? 'ar';
+    _locale = p.locale == 'en' ? 'en' : 'ar';
+    _localeTouched = false;
   }
 
   Future<void> _save() async {
@@ -86,8 +91,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       await ref.read(apiServiceProvider).updateProfile(
             fullName: _nameCtrl.text,
             email: _emailCtrl.text,
-            locale: _locale,
+            locale: _localeTouched ? _locale : null,
           );
+      if (_localeTouched) {
+        await ref.read(localeProvider.notifier).setLocale(_locale);
+      }
+      _localeTouched = false;
       ref.invalidate(profileProvider);
       setState(() => _editing = false);
     } catch (e) {
@@ -120,6 +129,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
+    ref.listen(profileProvider, (previous, next) {
+      next.whenData((value) {
+        if (value.locale == 'ar' || value.locale == 'en') {
+          unawaited(ref.read(localeProvider.notifier).setLocale(value.locale!));
+        }
+      });
+    });
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
@@ -404,7 +420,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             DropdownMenuItem(value: 'en', child: Text('English')),
           ],
           onChanged: (v) {
-            if (v != null) setState(() => _locale = v);
+            if (v != null) {
+              setState(() {
+                _locale = v;
+                _localeTouched = true;
+              });
+            }
           },
         ),
         const SizedBox(height: 24),
