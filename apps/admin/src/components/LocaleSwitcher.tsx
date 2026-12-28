@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { DEFAULT_LOCALE, LOCALE_COOKIE_MAX_AGE_SECONDS, LOCALE_COOKIE_NAME, normalizeLocale, stripLocalePrefix, type Locale } from '@scs/i18n';
 
@@ -7,9 +8,16 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE_MAX_AGE_SECONDS, LOCALE_COOKIE_NAME, norm
 export function LocaleSwitcher() {
   const pathname = usePathname() || '/';
   const router = useRouter();
-  const currentLocale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const [currentLocale, setCurrentLocale] = useState<Locale>(DEFAULT_LOCALE);
+
+  useEffect(() => {
+    const saved = document.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(LOCALE_COOKIE_NAME + '='))?.slice(LOCALE_COOKIE_NAME.length + 1);
+    const locale = normalizeLocale(saved) ?? normalizeLocale(pathname.split('/')[1]);
+    if (locale) setCurrentLocale(locale);
+  }, [pathname]);
 
   const changeLocale = (nextLocale: Locale) => {
+    setCurrentLocale(nextLocale);
     document.cookie = LOCALE_COOKIE_NAME + '=' + nextLocale + '; Path=/; Max-Age=' + LOCALE_COOKIE_MAX_AGE_SECONDS + '; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
     const path = stripLocalePrefix(pathname);
     router.push('/' + nextLocale + (path === '/' ? '' : path) + window.location.search + window.location.hash);
