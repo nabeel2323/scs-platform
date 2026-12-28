@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, normalizeLocale, buyerHomeMessages } from '@scs/i18n';
 import Link from 'next/link';
 import { AuthCard } from '../components/AuthCard';
 import { MerchantRegistrationCard } from '../components/MerchantRegistrationCard';
@@ -18,6 +20,9 @@ import {
 export default function HomePage() {
   const [now, setNow] = useState<Date | null>(null);
   const { user } = useAuth();
+  const pathname = usePathname() || '/';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const messages = buyerHomeMessages[locale];
   const isMerchant = isMerchantRole(user?.role);
 
   useEffect(() => {
@@ -28,15 +33,15 @@ export default function HomePage() {
     <>
       {/* ── Header Banner ─────────────────────────────────── */}
       <PageHeader
-        title="Smart Commerce Platform"
-        subtitle="B2B-first marketplace — retailer & merchant portal"
+        title={messages.pageTitle}
+        subtitle={messages.pageSubtitle}
         trailing={now ? (
           <div>
             <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
-              {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+              {now.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
             </div>
             <div style={{ fontSize: typeScale.caption.fontSize, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
-              {now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+              {now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
             </div>
           </div>
         ) : undefined}
@@ -46,25 +51,25 @@ export default function HomePage() {
       <div style={{ padding: '28px 24px 48px', maxWidth: 1080, margin: '0 auto' }}>
 
         {/* Primary Actions */}
-        <SectionTitle>Quick Access</SectionTitle>
+        <SectionTitle>{messages.quickAccess}</SectionTitle>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14, marginBottom: 32 }}>
-          <Link href="/search" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconSearch size={20} />} title="Search Products" desc="Browse catalog with filters" /></Link>
-          <Link href="/stores" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconStore size={20} />} title="Browse Stores" desc="Discover wholesalers near you" /></Link>
-          <Link href="/cart" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconShoppingCart size={20} />} title="Cart" desc="Multi-supplier checkout" /></Link>
-          <Link href="/orders" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconPackage size={20} />} title="My Orders" desc="Track & reorder" /></Link>
+          <Link href="/search" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconSearch size={20} />} title={messages.searchProducts} desc={messages.browseCatalog} /></Link>
+          <Link href="/stores" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconStore size={20} />} title={messages.browseStores} desc={messages.discoverWholesalers} /></Link>
+          <Link href="/cart" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconShoppingCart size={20} />} title={messages.cart} desc={messages.multiSupplierCheckout} /></Link>
+          <Link href="/orders" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconPackage size={20} />} title={messages.myOrders} desc={messages.trackReorder} /></Link>
         </div>
 
         {/* Secondary Actions */}
-        <SectionTitle>More</SectionTitle>
+        <SectionTitle>{messages.more}</SectionTitle>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-          <Link href="/notifications" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconBell size={20} />} title="Notifications" desc="Order updates & alerts" /></Link>
+          <Link href="/notifications" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconBell size={20} />} title={messages.notifications} desc={messages.orderUpdatesAlerts} /></Link>
           {isMerchant && (
-            <Link href="/merchant/orders" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconClipboard size={20} />} title="Merchant Orders" desc="Manage incoming orders" /></Link>
+            <Link href="/merchant/orders" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconClipboard size={20} />} title={messages.merchantOrders} desc={messages.manageIncomingOrders} /></Link>
           )}
-          <Link href="/reviews" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconHeart size={20} />} title="Reviews & Disputes" desc="Rate stores or open disputes" /></Link>
-          <Link href="/favorites" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconHeart size={20} />} title="Saved Suppliers" desc="Your favorite wholesalers" /></Link>
+          <Link href="/reviews" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconHeart size={20} />} title={messages.reviewsDisputes} desc={messages.rateStoresOrOpenDisputes} /></Link>
+          <Link href="/favorites" style={{ textDecoration: 'none', color: 'inherit' }}><QuickLink icon={<IconHeart size={20} />} title={messages.savedSuppliers} desc={messages.favoriteWholesalers} /></Link>
           <MerchantRegistrationCard />
           <AuthCard />
         </div>
