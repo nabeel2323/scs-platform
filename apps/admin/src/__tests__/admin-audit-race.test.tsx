@@ -57,9 +57,10 @@ describe('admin audit log query ordering', () => {
     render(<AuditPage />);
     await waitFor(() => expect(fetchAuditLogs).toHaveBeenCalledTimes(1));
 
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'CREATE' } });
+    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'product.updated' } });
     await waitFor(() => expect(fetchAuditLogs).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('new-record')).toBeTruthy();
+    expect(fetchAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'product.updated' }));
 
     await act(async () => {
       resolveFirst({ data: [oldLog], total: 1 });

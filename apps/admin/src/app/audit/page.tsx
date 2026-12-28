@@ -13,20 +13,6 @@ import { fetchAuditLogs, type AuditLog } from '../../lib/api';
 import { useRequirePerms } from '../../hooks/useRequirePerms';
 import { AdminLoadingSkeleton, formatDate } from '../../components/detail';
 
-const ACTIONS = [
-  'CREATE',
-  'UPDATE',
-  'DELETE',
-  'APPROVE',
-  'REJECT',
-  'SUSPEND',
-  'ACTIVATE',
-  'DEACTIVATE',
-  'LOGIN',
-  'LOGOUT',
-  'ROLE_ASSIGN',
-  'ROLE_REVOKE',
-];
 const RESOURCES = [
   'product',
   'offer',
@@ -166,6 +152,7 @@ function AuditContent() {
       >
         <div>
           <label
+            htmlFor="audit-action-filter"
             style={{
               display: 'block',
               fontSize: 11,
@@ -176,27 +163,24 @@ function AuditContent() {
           >
             Action
           </label>
-          <select
+          <input
+            id="audit-action-filter"
+            type="text"
             value={filterAction}
             onChange={(e) => {
               setFilterAction(e.target.value);
               setOffset(0);
             }}
+            placeholder="e.g. product.updated"
             style={{
               padding: '6px 10px',
               border: '1px solid #d1d5db',
               borderRadius: 6,
               fontSize: 13,
               fontFamily: 'inherit',
+              width: 180,
             }}
-          >
-            <option value="">All actions</option>
-            {ACTIONS.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
+          />
         </div>
         <div>
           <label
