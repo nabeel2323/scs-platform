@@ -1,6 +1,6 @@
 # Arabic-First Localization Architecture (AR/EN)
 
-**Status:** Approved architecture; source audit completed to foundation scope; shared localization package implementation in progress.  
+**Status:** Approved architecture; source audit completed to foundation scope; shared package merged to develop; web/admin locale routing shell in progress.  
 **Decision owner:** Project owner  
 **Decision date:** 2026-12-28  
 **Target applications:** Buyer + Merchant Web (one Next.js app with `/merchant` route group), Admin Web (separate Next.js app), Flutter Mobile  
@@ -53,6 +53,15 @@ These findings are not a complete source audit. Route structure, middleware, aut
 - PR #360 merged the architecture and owner decisions to `develop` (merge commit `e4b21fb7f81bdf656bb5f5092fc916911e2e455e`). Exact PR head `405781bd3f5f2450c33bbdba6f5833cb5f5e1bf9` passed all 10 mandatory CI jobs; staging release was skipped.
 - The first implementation slice is a dependency-light, framework-neutral `@scs/i18n` workspace package. It centralizes locale IDs, Arabic default, direction, locale negotiation, bilingual field fallback, shared terminology and explicit-locale Intl formatting. It does not yet switch app defaults or route traffic until platform integration and path-guard behavior are tested.
 
+
+### Web/Admin routing and shell checkpoint (2026-12-28)
+
+- PR #361 merged the shared `@scs/i18n` package to develop (merge commit `7f6bf38ba024b143eb640018407b3d21c8b7010d`); exact-head CI run `52274423601` passed all 10 executed jobs.
+- PR #362 implements locale-prefixed public URLs in both Next.js applications using middleware rewrite into the existing flat App Router tree. It sets a request locale header for server rendering, persists guest selection in the `scs_locale` cookie, and resolves explicit URL locale before cookie, browser language and Arabic default.
+- Both root layouts read the request locale and render the correct root `lang` and `dir` before first paint. Web navbar and Admin sidebar have route-preserving language controls.
+- Merchant route authorization, Admin auth public-route checks and Admin active-navigation checks normalize locale-prefixed paths with `stripLocalePrefix`. Permission requirements and API authorization are unchanged.
+- PR #362 is not yet merged; latest head `7249afda444dda3e5ee85bc29a10d5c812730cdd`. Exact-head CI and browser behavior must be verified before merge. The switcher currently persists a guest cookie only; authenticated profile preference persistence is a later step.
+- This is routing and shell plumbing, **not complete Arabic translation or RTL remediation**. Existing app strings remain largely English, and sidebars/forms/tables/charts/CSS still need RTL review. No staging deploy or database operation was performed.
 
 ### 3.1 One localization contract, platform-specific adapters
 

@@ -46,7 +46,9 @@ At main release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 ## Work status and next step
 
 - Architecture/implementation plan: documented in `docs/architecture/LOCALIZATION-ARABIC-FIRST-RTL.md`.
-- Implementation: not started.
+- Shared foundation: PR #361 merged to develop at `7f6bf38ba024b143eb640018407b3d21c8b7010d`; exact-head CI run `52274423601` passed all 10 executed jobs.
+- Web/Admin routing shell: PR #362 open/draft on `feat/web-locale-routing-shell-20261228`; latest head `7249afda444dda3e5ee85bc29a10d5c812730cdd`; exact-head CI pending at checkpoint. Adds `/ar` and `/en` prefixes through middleware rewrites, guest locale cookie negotiation, SSR document direction, locale switchers and path normalization before route guards. No route-tree moves or permission changes.
+- Authenticated profile locale persistence, UI message catalogs, broad RTL remediation, API/account defaults, product/search, notifications and Flutter localization remain unimplemented.
 - Database migrations/backfills: not authorized or performed.
 - Next: finish the shared `@scs/i18n` foundation PR and its exact-head CI; then implement web locale middleware/path normalization and shell switchers, API locale validation/new-account defaults, Arabic search, locale-aware notifications, and Flutter gen-l10n. Keep DB migration unexecuted until reviewed; preserve existing user locale values. Then implement shared foundation and web/admin in focused, testable increments.
 
