@@ -810,7 +810,7 @@ export class IdentityService {
           id: userId,
           email,
           fullName: 'New User',
-          locale: 'en',
+          locale: DEFAULT_USER_LOCALE,
           status: 'ACTIVE',
           emailVerifiedAt: new Date(),
         });
