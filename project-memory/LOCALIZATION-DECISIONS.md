@@ -1,3 +1,51 @@
+# Localization decisions — 28 December 2026 (current implementation checkpoint)
+
+**Status:** Arabic-first architecture and foundations integrated to develop; broad UI/catalog/notification localization remains in progress.
+
+## Owner decisions
+- Default locale: Arabic (`ar`); supported locales Arabic and English (`en`).
+- Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile.
+- Product content must be bilingual Arabic/English.
+- Arabic RTL; English LTR.
+- New visitors and new registrations default to Arabic when no explicit saved preference exists.
+- Explicit saved account preference takes precedence; preserve existing user preferences and do not mass-update.
+- Locale allowlist is exactly `ar|en`.
+
+## Integrated behavior
+- Shared `@scs/i18n` package supplies locale normalization/negotiation, direction, bilingual fallback, common messages, Intl formatting and bidi isolation.
+- Web/Admin use locale-prefixed `/ar` and `/en` URLs with middleware resolution and SSR `lang`/`dir`.
+- Locale switchers preserve current route/query/hash. Guests save a locale cookie; authenticated Buyer/Merchant and Admin shell changes persist through `PATCH /v1/me` (PR #365).
+- API new-account flows use Arabic default; profile locale is constrained to `ar|en`.
+- Migration 0086 changes only the default for future inserts, not existing rows. It was applied to staging by unintended release #52284610195; do not reapply or run further migrations without controlled release approval.
+- Flutter has ARB/gen-l10n foundation, delegates and Arabic-first persisted locale state; most screen strings still need translation.
+- Existing paired Arabic catalog fields should be reused; avoid duplicate translation tables without a complete schema/API audit.
+
+## Merge checkpoints
+- PR #360 architecture docs merged.
+- PR #361 shared foundation merged; exact-head CI #52274423601 passed.
+- PR #362 Web/Admin routing merged; exact-head CI #52279281561 passed.
+- PR #363 API locale defaults/validation merged; exact-head CI #52279160945 passed.
+- PR #364 Flutter localization foundation merged; exact-head CI #52279407898 passed.
+- PR #365 authenticated switcher persistence merged; exact-head CI #52285251519 passed.
+- PR #366 manual-only staging release gate merged; exact-head CI #52297916955 passed.
+- Current develop: `a3c5cfc9bdb60f22c5279166dbad3844306ef620`; main remains `f14a6916c4ff29230838271f294a9012e3010f8f`.
+
+## Remaining localization work
+1. Buyer/Merchant translation catalogs and complete screen/flow coverage.
+2. Admin translation catalogs and complete screen/flow coverage.
+3. Full RTL CSS logical-property, typography, bidi and accessibility remediation.
+4. Bilingual product/category/brand/variant/media editing, display and import/export parity.
+5. Arabic product-title search predicates and appropriate index; migration authoring/CI only until controlled rollout.
+6. Locale-aware notification templates and API-facing messages without external provider activation.
+7. Translate remaining Flutter screens and test persisted locale, formatting and RTL.
+8. Arabic/English functional, visual, accessibility and authenticated browser/mobile acceptance.
+
+## Separate staging incident and safety boundaries
+- Two unintended staging releases were triggered by CI's former push-to-develop release condition. Full evidence: `docs/operations/STAGING-RELEASE-INCIDENT-2026-12-28.md`.
+- PR #366 now gates release behind explicit manual dispatch and `release_staging=true` on develop. Do not dispatch without separately reviewed release plan.
+- No further staging migration/seed/backfill/business-data write, provider call, worker activation, production launch, database rollback or grant restoration without separate authorization.
+- RLS/grant/security-policy review remains deferred; no changes are authorized as part of localization.
+- Browser acceptance remains NOT ACCEPTED until local agent supplies authenticated buyer, merchant, admin and authorization evidence.
 # SCS Platform — Arabic-first localization decision
 
 **Decision date:** 2026-12-28  

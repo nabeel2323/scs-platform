@@ -1,3 +1,29 @@
+# Current state — 28 December 2026 (post-merge)
+
+## Git and CI
+| Item | State |
+|---|---|
+| Main | `f14a6916c4ff29230838271f294a9012e3010f8f`; unchanged |
+| Develop | `a3c5cfc9bdb60f22c5279166dbad3844306ef620` |
+| PR #366 | Merged `940c99eb12726ef9eb09351e44825b328a58147a`; exact-head CI #52297916955, 10/10 required jobs passed |
+| PR #365 | Merged `a3c5cfc9bdb60f22c5279166dbad3844306ef620`; exact-head CI #52285251519, 10/10 required jobs passed |
+| Develop push CI | #52300760670 was pending at last check; confirm terminal result and release job skipped |
+
+## Localization
+- Integrated: shared `@scs/i18n`; Buyer/Merchant and Admin locale-prefixed routing, cookie preference and SSR `lang`/`dir`; API `ar|en` locale contract and Arabic defaults for new registrations; Flutter localization delegates/ARB foundation; authenticated locale-switcher persistence.
+- Authenticated shell locale changes persist via `PATCH /v1/me`; guests use the locale cookie. Existing saved user locale preferences are preserved.
+- Migration `0086_users_locale_default_arabic.sql` changes the default for future inserts only. It was applied to staging by unintended release #52284610195; do not reapply or run additional migrations without controlled release review.
+- Outstanding: Buyer/Merchant/Admin screen translations; full RTL logical CSS, Arabic typography and bidi/accessibility audit; bilingual product/category/brand/variant/media edit/display/import/export; Arabic product search; localized notification templates; broad Flutter screen translations; end-to-end acceptance.
+
+## Staging incident
+Two unintended releases occurred because CI automatically invoked release on successful pushes to develop. The second release applied migration 0086, ran RBAC seed, deployed Render and retired runtime roles with grant/default-privilege revocations. See `docs/operations/STAGING-RELEASE-INCIDENT-2026-12-28.md`. PR #366 now requires manual dispatch with explicit opt-in. No rollback or grant restoration has been attempted. Do not manually dispatch the release workflow.
+
+The user-supplied staging audit reports RLS disabled on 111/111 tables, plaintext OTPs in application logs, worker topology requiring tracing, and 55 foreign keys without covering indexes. These are separate workstreams; RLS/grant review remains deferred and no policy/privilege changes are authorized.
+
+## Acceptance / release constraints
+- Authenticated browser acceptance remains NOT ACCEPTED pending local-agent evidence for buyer, merchant, admin and role/permission workflows.
+- Main is the user's testing branch; do not promote incomplete localization.
+- No further staging migrations/seeds/backfills/business-data writes, provider calls, OTP sends, worker activation, production launch, RLS/grant changes or database recovery actions without separate reviewed authorization.
 # SCS Platform current state — 28 December 2026
 
 ## Git and CI
