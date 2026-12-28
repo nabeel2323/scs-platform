@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/en/merchant/product-studio',
+}));
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import ProgressIndicator from '../app/merchant/product-studio/components/ProgressIndicator';
 
