@@ -54,7 +54,7 @@ describe('admin locale preference switcher', () => {
     render(<LocaleSwitcher />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('تعذر حفظ تفضيل اللغة');
+    expect((await screen.findByRole('alert')).textContent).toContain('تعذر حفظ تفضيل اللغة');
     expect(navigation.push).not.toHaveBeenCalled();
     expect(document.cookie).not.toContain('scs_locale=en');
   });
