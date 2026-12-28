@@ -162,8 +162,8 @@ export default function StepOffer({
         <Field label="Base Price (major units) *">
           <input
             type="number"
-            min={1}
-            step={1}
+            min={0.01}
+            step={0.01}
             required
             aria-invalid={!isValidOfferPriceMinor(state.basePriceMinor)}
             value={priceInput}
@@ -182,7 +182,7 @@ export default function StepOffer({
           </span>
           {!isValidOfferPriceMinor(state.basePriceMinor) && (
             <span role="alert" style={{ fontSize: 12, color: '#b91c1c' }}>
-              Enter a positive whole-number price before continuing.
+              Enter a positive price with up to two decimal places before continuing.
             </span>
           )}
         </Field>
