@@ -1,3 +1,22 @@
+# Current continuation checkpoint — 28 December 2026 (post-merge and staging incident)
+
+**This checkpoint supersedes the older dated status immediately below.** Older entries are retained as historical records; do not treat their branch heads or open-PR states as current.
+
+- Repository: `nabeel2323/scs-platform`.
+- `main`: `f14a6916c4ff29230838271f294a9012e3010f8f`; unchanged and remains the user's testing branch.
+- `develop`: `a3c5cfc9bdb60f22c5279166dbad3844306ef620`.
+- PR #366 manual-only staging release gate merged at `940c99eb12726ef9eb09351e44825b328a58147a`; exact-head CI #52297916955 passed 10/10 required jobs; staging release job skipped.
+- PR #365 authenticated locale-switcher profile persistence merged at `a3c5cfc9bdb60f22c5279166dbad3844306ef620`; exact-head CI #52285251519 passed 10/10 required jobs.
+- Develop push CI #52300760670 on the final develop head was pending at the time of this checkpoint. Verify terminal CI and explicitly confirm its staging-release job is skipped; do not manually dispatch release.
+- **Staging incident:** two unintended releases ran (#52277303855 and #52284610195). Run #52284610195 applied migration 0086, ran RBAC seed, deployed Render and retired prior runtime roles with grant/default-privilege revocations. See `docs/operations/STAGING-RELEASE-INCIDENT-2026-12-28.md`. No rollback or grant restoration has been attempted.
+- User-supplied staging audit also reports RLS disabled on 111/111 tables, OTP codes in plaintext logs, worker topology requiring investigation, and 55 foreign keys without covering indexes. RLS/grant review remains deferred; do not change policies or privileges.
+- Localization remains incomplete: Buyer/Merchant/Admin screen translations, complete RTL/accessibility remediation, bilingual catalog/search, notification templates and Flutter screen translations remain.
+- Browser acceptance remains NOT ACCEPTED pending local-agent authenticated buyer, merchant, admin and authorization/role workflows with evidence.
+- No staging release, migration, seed, backfill, business-data write, provider call, worker activation, production launch, RLS/grant change or rollback without a separately reviewed authorization.
+- Do not promote to `main` until localization and browser/mobile acceptance are complete.
+
+---
+
 # Current SCS Platform checkpoint — 28 December 2026
 
 - **Repository:** `nabeel2323/scs-platform`.

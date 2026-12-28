@@ -1,3 +1,40 @@
+# Implementation roadmap — 28 December 2026 (post-merge)
+
+## Immediate operational checkpoint
+1. Verify develop push CI #52300760670 to terminal success and confirm the staging-release job is skipped under PR #366's manual-only gate.
+2. Merge documentation PR recording unintended staging releases and reconcile project memory.
+3. Do not dispatch the release workflow. Migration 0086 has already been applied to staging by unintended run #52284610195; no reapplication is permitted outside a separately reviewed release plan.
+
+## Localization phases
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Source/product audit: app topology, route guards, locale fields, catalog/search and notifications | Initial bounded audit documented; deeper audits remain |
+| 1 | Shared locale contracts, Arabic default, negotiation, bilingual fallback and formatting | **Integrated** via PR #361; CI #52274423601 passed |
+| 2 | Web/Admin locale-prefixed routing, guest cookie, SSR direction, switchers and normalized path guards | **Integrated** via PR #362; CI #52279281561 passed |
+| 3 | API locale allowlist, new-account Arabic defaults, authenticated preference persistence | **Integrated** via PRs #363 and #365; CI #52279160945 and #52285251519 passed |
+| 4 | Buyer/Merchant UI catalogs and all screen/flow translations | Outstanding |
+| 5 | Admin translations and complete RTL layout remediation | Outstanding |
+| 6 | Bilingual catalog edit/display/import/export and Arabic search | Partially supported; end-to-end completion outstanding |
+| 7 | Flutter ARB/gen-l10n, persisted locale and RTL foundation | Foundation integrated via PR #364; most screens still require translation |
+| 8 | Locale-aware notification templates and API-facing messages | Outstanding; no external provider activation |
+| 9 | Arabic/English functional, visual, accessibility and authenticated acceptance | Outstanding |
+
+## Next implementation slices
+1. Buyer/Merchant shell and workflow translations: navigation, product discovery, cart/checkout UI, account, merchant dashboard, product forms, orders, inventory, finance and support screens; include validation, errors, empty/loading states, dialogs, tables and accessible labels.
+2. Admin translations across navigation, dashboards, merchant onboarding/verification, catalog, orders, disputes, support, finance, settings and permission surfaces.
+3. RTL audit across all Buyer/Merchant and Admin routes. Use CSS logical properties, Arabic-capable font fallback, appropriate text alignment, mirrored directional icons where semantically required, and bidi isolation for IDs/SKUs/URLs/phone numbers.
+4. Bilingual catalog parity: product/category/brand/variant/media fields across merchant, admin, buyer, mobile and import/export. Extend search to Arabic title with an authored/CI-tested index migration; do not run it against staging/production without controlled release approval.
+5. Localize in-app and notification templates by recipient locale; do not send OTPs or invoke external providers.
+6. Translate remaining Flutter screens; test locale restoration, app-wide switching, date/number/currency formatting and RTL.
+7. Run authenticated Arabic/English browser/mobile acceptance with evidence; then prepare history-preserving develop-to-main promotion PR with exact-head CI.
+
+## Release and safety
+- Feature branch -> develop -> main; preserve history and exact-head CI.
+- Main stays unchanged until localization and acceptance are complete.
+- PR #366 requires `workflow_dispatch` plus `release_staging=true` on develop. Never invoke without separate reviewed release plan.
+- No staging migration/seed/backfill/business-data write, provider call, worker opt-in, production launch, RLS/grant/policy change or rollback without separate reviewed authorization.
+- RLS/grant/security review remains deferred.
+- Browser acceptance is NOT ACCEPTED pending authenticated local-agent evidence.
 # SCS Platform implementation roadmap — 28 December 2026
 
 ## Localization workstream

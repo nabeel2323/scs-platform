@@ -1,3 +1,39 @@
+# Current handoff — 28 December 2026 (post-merge)
+
+## Git / CI
+- Main: `f14a6916c4ff29230838271f294a9012e3010f8f` (unchanged).
+- Develop: `a3c5cfc9bdb60f22c5279166dbad3844306ef620`.
+- PR #366 manual-only staging release gate merged at `940c99eb12726ef9eb09351e44825b328a58147a`; exact-head CI #52297916955 green, 10/10 required jobs.
+- PR #365 authenticated locale switcher persistence merged at `a3c5cfc9bdb60f22c5279166dbad3844306ef620`; exact-head CI #52285251519 green, 10/10 required jobs.
+- Develop push run #52300760670 was pending at last check. First verify its final result and that Trigger Staging Release is skipped under the new workflow gate.
+
+## Immediate priority
+1. Verify run #52300760670 to terminal status; staging release must be skipped. If any staging release job runs on an ordinary push, stop and investigate before further merges.
+2. Open and merge a documentation-only PR recording the two unintended staging releases and correcting all project-memory checkpoints.
+3. Continue broad Arabic/English UI localization and RTL remediation in separate feature PRs. Main remains unchanged.
+
+## Localization status
+- Shared `@scs/i18n`, web/admin locale routing and direction, API `ar|en` contract and Arabic defaults for new accounts, Flutter localization root, and authenticated switcher profile persistence are integrated to develop.
+- PR #365 makes authenticated shell switchers persist locale through `PATCH /v1/me`; guests remain cookie-only. Existing saved locale values are preserved.
+- Remaining: complete Buyer/Merchant/Admin catalogs and screen coverage; RTL logical CSS, typography and bidi audit; bilingual catalog editing/import/export and Arabic search; locale-aware notification templates; remaining Flutter screen translations; Arabic/English browser/mobile acceptance.
+
+## Incident and strict boundaries
+- Two unintended staging releases occurred: #52277303855 and #52284610195. Run #522846 applied migration 0086 and ran RBAC seed; both runs deployed staging and retired runtime roles, including grant/default-privilege revocations. Full evidence is in `docs/operations/STAGING-RELEASE-INCIDENT-2026-12-28.md`.
+- PR #366 changes release invocation to explicit `workflow_dispatch` + `release_staging=true` on `develop` in the correct repository. Never dispatch without a separately reviewed release plan.
+- Do not rollback, restore grants, reactivate roles or modify database state without a reviewed recovery plan.
+- No further staging migrations/seeds/backfills/business-data writes, provider/OTP/payment/shipping/notification calls, worker activation or production launch.
+- RLS/grant/security-policy review remains deferred; do not change RLS, grants or policies.
+- Migration 0086 has already been applied to staging by the unintended release. Do not attempt to reapply it.
+- Browser acceptance remains NOT ACCEPTED until the local agent provides authenticated buyer, merchant, admin and role/permission evidence.
+- Keep `main` unchanged until localization and acceptance are complete.
+
+## Next implementation sequence
+1. Finish post-merge CI/release-skip verification and incident documentation.
+2. Translate Buyer/Merchant shell and workflows, then Admin shell and workflows; maintain key parity and locale coverage.
+3. Complete RTL layout, font and accessibility remediation.
+4. Complete bilingual catalog/search and locale-aware notification rendering (no external provider activation).
+5. Translate remaining Flutter screens and test persisted locale switching.
+6. Run authenticated Arabic/English acceptance across Buyer, Merchant, Admin and Mobile; only then prepare develop-to-main promotion.
 # SCS Platform handoff — 28 December 2026
 
 ## Immediate state
