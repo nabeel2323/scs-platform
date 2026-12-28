@@ -18,6 +18,10 @@
 - Next.js App Router-compatible locale integration for Buyer Web and Admin; evaluate `next-intl` against the existing Next.js 14.2.5 baseline.
 - Locale-prefixed web routes `/ar` and `/en`, preserving auth callbacks, deep links and query parameters.
 - Mobile is Flutter under `mobile/`; use Flutter gen-l10n/ARB with existing `flutter_localizations` and `intl` dependencies, then wire delegates and locale state into `MaterialApp.router`.
+- API is NestJS 10 + Drizzle + PostgreSQL. `users.locale` already exists and currently defaults to `en`; change only the new-user default to `ar` via a reviewed migration and preserve existing user preferences.
+- Catalog already has Arabic paired fields including product title/description, category/brand names, variant title, media alt text and taxonomy labels/options. Trace existing end-to-end support before adding schema; avoid a duplicate translation table by default.
+- Catalog search already documents Arabic normalization (`normalize_arabic()` in migration `0007_search`); verify the indexed columns and query behavior.
+- Notification templates are currently hard-coded in English and need locale-aware rendering.
 - Typed, namespaced Arabic and English catalogs with CI key parity and missing-key checks.
 - Root document `lang`/`dir` must be server-rendered to prevent direction flash/hydration mismatch.
 - CSS logical properties, Arabic-capable typography, bidi isolation for LTR identifiers and explicit locale-aware formatting.
@@ -38,7 +42,7 @@ At main release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 - Architecture/implementation plan: documented in `docs/architecture/LOCALIZATION-ARABIC-FIRST-RTL.md`.
 - Implementation: not started.
 - Database migrations/backfills: not authorized or performed.
-- Next: Phase 0 source audit of Flutter locale/settings integration, web route/auth architecture, product schema, API DTOs, search and notification templates. Then implement shared foundation and web/admin in focused, testable increments.
+- Next: Phase 0 source audit of Flutter locale/settings integration, web route/auth architecture, existing paired Arabic catalog fields and their DTO/form/search wiring, registration defaults for `users.locale`, and notification templates. Then implement shared foundation and web/admin in focused, testable increments.
 
 ## Existing project constraints remain in force
 
