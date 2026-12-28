@@ -31,7 +31,7 @@ void main() {
   test('restores a previously saved Arabic or English locale', () async {
     SharedPreferences.setMockInitialValues({localePreferenceKey: 'en'});
     final container = ProviderContainer();
-    await Future<void>.delayed(Duration.zero);
+    await container.read(localeProvider.notifier).restorationComplete;
     expect(container.read(localeProvider), const Locale('en'));
     container.dispose();
   });
