@@ -33,6 +33,11 @@ The following are confirmed from the current `main` source at release commit `f1
 - Both applications consume the shared `@scs/ui-kit` package.
 - The shared UI kit currently exports design tokens, icons, common controls, layout primitives and toast support, but no localization API was visible in its package entry point.
 - The Flutter application is under `mobile/` (`mobile/pubspec.yaml`, `mobile/lib/main.dart`, `mobile/lib/core/app.dart`). It uses Flutter SDK >=3.22, Riverpod, GoRouter, `flutter_localizations` and `intl`; `flutter: generate: true` is enabled. `ScsApp` currently builds `MaterialApp.router` without `localizationsDelegates`, `supportedLocales` or a locale preference. No `mobile/l10n.yaml` or standard `lib/l10n/app_*.arb` catalog was found in the bounded audit.
+- The API is a NestJS 10 modular monolith using Drizzle ORM and PostgreSQL.
+- `users.locale` already exists, is non-null, and currently defaults to `en`; Arabic-first behavior therefore needs coordinated app/API/schema default handling for new accounts while preserving existing saved preferences.
+- The catalog already has several Arabic twin columns: products (`title_ar`, `description_ar`), categories (`name_ar`), brands (`name_ar`), variants (`title_ar`), product media (`alt_text_ar`), attribute definitions/groups/options and product types. Do not add a parallel translation table before auditing the existing fields and their end-to-end use.
+- `SearchService` documents full-text and trigram search with Arabic normalization via migration `0007_search`; verify which localized columns are indexed and queried before changing search.
+- The notification template registry currently contains hard-coded English titles and bodies; notification rendering needs locale-aware templates.
 - The repository's `project-memory/START-HERE.md` exists. The expected separate `HANDOFF.md`, `CURRENT-STATE.md` and `IMPLEMENTATION-ROADMAP.md` paths were not found at those exact paths during this audit; do not invent their contents.
 
 These findings are not a complete source audit. Route structure, middleware, auth flows, product schema, API contracts, mobile runtime and all hard-coded UI strings still require inspection before implementation.
@@ -78,7 +83,7 @@ Resolution precedence:
 3. Saved guest preference (cookie or equivalent).
 4. Browser `Accept-Language` only when no saved preference exists; default to Arabic if there is no supported match.
 
-Persist the chosen locale for authenticated users through the existing profile-preference mechanism if one exists. Add a database field only after the user/profile model is audited. Guests should use a same-site, secure cookie with appropriate expiry and consent/security behavior. Avoid introducing a new auth/session mechanism.
+Persist the chosen locale for authenticated users through the existing `users.locale` field (already present in the Drizzle identity schema). Its current database default is `en`; change the default for new users to `ar` only through a reviewed, backward-compatible migration and matching registration/API defaults. Preserve existing users' saved locale values; do not mass-update existing accounts. Guests should use a same-site, secure cookie with appropriate expiry and consent/security behavior. Avoid introducing a new auth/session mechanism.
 
 ### 3.4 Translation catalogs
 
@@ -134,10 +139,10 @@ Before selecting a schema, audit current product, category, brand, store and att
 Preferred data-model direction, subject to that audit:
 
 - Keep canonical product identity, SKU, inventory, prices, currency, seller ownership and operational fields in their existing records.
-- Represent locale-dependent content as translation records keyed by entity and locale, with a uniqueness constraint per entity/locale.
+- Prefer the existing paired canonical/Arabic fields already present in the Drizzle catalog schema (for example `title`/`titleAr`, `description`/`descriptionAr`, `name`/`nameAr`, `title`/`titleAr` for variants and `altText`/`altTextAr` for media). First trace these fields through create/update DTOs, validation, import/export, product cards, APIs, buyer/merchant/admin forms and search. Add missing paired columns or a normalized translation table only where the audit proves the current model cannot represent the required bilingual content; do not create a competing translation model unnecessarily.
 - Start with product display name and description; assess category names, brand display names, attribute labels/values, store name/about text, SEO metadata and notification content for inclusion.
 - Avoid duplicating prices, inventory, SKU, ownership or order state by locale.
-- Preserve existing API consumers with a backwards-compatible migration and explicit response contract.
+- Preserve existing API consumers with backwards-compatible DTO/response behavior. Existing `*_ar` fields are optional today in the inspected schema, so define publication/read fallback behavior and a controlled completeness policy before requiring Arabic content.
 - For a requested locale, return that translation when present and expose translation completeness/fallback metadata to merchant/admin editing surfaces.
 - Allow drafts to be saved while translations are incomplete if the current business model supports drafts. Define a clear publication rule so Arabic-first buyer experiences do not silently show blank or untranslated required fields.
 - Merchant create/edit forms should let the merchant enter both languages and see translation completeness. Admin must be able to review both.
@@ -178,6 +183,10 @@ Run existing unit, integration, web/admin, mobile, boundary and build CI suites.
 
 ### Phase 0 — Complete source and product audit (first)
 - Map all applications and route trees; Flutter is confirmed under `mobile/`, so inspect its route, settings and Riverpod preference architecture.
+- Trace existing Arabic catalog columns (`titleAr`, `descriptionAr`, `nameAr`, `altTextAr` and taxonomy equivalents) through API DTOs, services, imports, cards and client forms; identify which fields are already fully supported and which are only partially wired.
+- Audit the existing `users.locale` default (`en`) and every registration/profile update path before changing the default for new accounts.
+- Verify the Arabic search index and query paths; the current search service already documents Arabic normalization.
+- Replace English-only notification template rendering with a design that selects approved Arabic/English content using the recipient's locale.
 - Inventory current localization, hard-coded strings, date/currency helpers and CSS left/right usage.
 - Audit auth, cookies, middleware, profile preferences and URL callbacks.
 - Audit product/category/store/attribute schemas, API contracts, search, imports/exports and notification templates.
@@ -261,7 +270,7 @@ Localization is complete only when:
 ## 10. Open questions to resolve during Phase 0 (not blockers for this architecture)
 
 - Whether the existing Flutter app needs a new locale-preference provider or can extend an existing settings provider; exact RTL coverage of current screens.
-- Whether a user locale preference field already exists.
+- How the existing `users.locale` field is set/read across registration, profile updates, web sessions and mobile preferences.
 - Existing product/category/store/attribute schema and current API response contracts.
 - Current search/indexing technology and multilingual analyzer support.
 - Which merchant-managed fields must be bilingual at launch versus a later phase.
