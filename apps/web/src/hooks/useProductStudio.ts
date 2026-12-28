@@ -30,6 +30,7 @@ import { pickStore } from '../lib/merchant-store';
 import { generateSku, buildVariantTitle, resolveComboAttributes } from '../lib/sku-utils';
 import {
   buildOfferTargetKey,
+  isValidOfferPriceMinor,
   matchesExistingProductStudioOffer,
   persistProductStudioMedia,
   resolveProductPersistenceTarget,
@@ -307,6 +308,9 @@ export function useProductStudio() {
       setError('');
       setSuccess('');
       try {
+        if (includeOffer && !isValidOfferPriceMinor(state.basePriceMinor)) {
+          throw new Error('Enter a valid offer price greater than zero before saving.');
+        }
         if (!state.storeId || !state.title.trim()) {
           throw new Error('A store and product title are required before saving.');
         }

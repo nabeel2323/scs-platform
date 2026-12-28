@@ -3,9 +3,21 @@ import {
   buildOfferTargetKey,
   continueProductStudioStep,
   matchesExistingProductStudioOffer,
+  isValidOfferPriceMinor,
   persistProductStudioMedia,
   resolveProductPersistenceTarget,
 } from '../lib/product-studio-flow';
+
+describe('isValidOfferPriceMinor', () => {
+  it('accepts only positive safe integer minor-unit prices', () => {
+    expect(isValidOfferPriceMinor(1)).toBe(true);
+    expect(isValidOfferPriceMinor(12500)).toBe(true);
+    expect(isValidOfferPriceMinor(0)).toBe(false);
+    expect(isValidOfferPriceMinor(-5)).toBe(false);
+    expect(isValidOfferPriceMinor(1.5)).toBe(false);
+    expect(isValidOfferPriceMinor(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+});
 
 describe('matchesExistingProductStudioOffer', () => {
   const desired = {
@@ -172,6 +184,31 @@ describe('continueProductStudioStep', () => {
     ).resolves.toBe(false);
 
     expect(saveProduct).toHaveBeenCalledWith({ includeOffer: false });
+    expect(goNext).not.toHaveBeenCalled();
+  });
+
+  it('blocks an invalid offer price before persisting or advancing', async () => {
+    const saveProduct = vi.fn();
+    const goNext = vi.fn();
+    const setError = vi.fn();
+    await expect(
+      continueProductStudioStep({
+        step: 'offer',
+        saving: false,
+        productId: 'product-a',
+        title: 'Laptop',
+        storeId: 'store-a',
+        requiresOffer: true,
+        offerPriceMinor: -5,
+        saveProduct,
+        setError,
+        goNext,
+      }),
+    ).resolves.toBe(false);
+    expect(setError).toHaveBeenCalledWith(
+      'Enter a valid offer price greater than zero before continuing.',
+    );
+    expect(saveProduct).not.toHaveBeenCalled();
     expect(goNext).not.toHaveBeenCalled();
   });
 

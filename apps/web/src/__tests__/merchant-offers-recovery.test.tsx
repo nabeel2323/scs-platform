@@ -135,6 +135,17 @@ describe('merchant offers read recovery', () => {
     expect(row?.textContent?.match(/—/g)?.length).toBe(3);
   });
 
+  it('keeps existing offer rows visible after a rejected proposal', async () => {
+    auth.user = { id: 'merchant-1', perms: ['catalog:offers:write'] };
+    api.fetchMerchantOffers.mockResolvedValue([offer]);
+    api.proposeOffer.mockRejectedValueOnce(new Error('Product must be approved first'));
+    render(<MerchantOffersPage />);
+    expect(await screen.findByRole('table')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Propose' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Product must be approved first');
+    expect(screen.getByRole('table').querySelector('tbody tr')?.textContent).toContain('offer-1');
+  });
+
   it('does not present a failed offers read as a successful empty list', async () => {
     api.fetchMerchantOffers.mockRejectedValueOnce(new Error('Offers unavailable'));
 

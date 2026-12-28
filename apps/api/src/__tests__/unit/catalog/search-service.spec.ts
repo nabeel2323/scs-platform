@@ -21,6 +21,7 @@ function makeMockDb(
     activeOffer?: Row | null;
     capturedProductWhere?: unknown[];
     categories?: Row[];
+    categoryCounts?: Row[];
     brands?: Row[];
     capturedWhere?: unknown[];
     executedSql?: unknown[];
@@ -62,6 +63,7 @@ function makeMockDb(
           where: (where: unknown) => {
             opts.capturedWhere?.push(where);
             return {
+              groupBy: async () => opts.categoryCounts ?? [],
               orderBy: () => ({
                 limit: () => ({
                   offset: async () => [],
@@ -108,6 +110,15 @@ describe('SearchService — getTopCategories', () => {
     const svc = makeHarness({ categories: [] });
     const result = await svc.getTopCategories();
     expect(result).toEqual([]);
+  });
+
+  it('uses live buyer-visible product counts instead of the denormalized category count', async () => {
+    const svc = makeHarness({
+      categories: [{ id: 'category-a', productCount: 0, name: 'Monitors' }],
+      categoryCounts: [{ categoryId: 'category-a', count: 14 }],
+    });
+    const result = await svc.getTopCategories();
+    expect(result).toEqual([{ id: 'category-a', productCount: 14, name: 'Monitors' }]);
   });
 });
 
