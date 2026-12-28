@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, normalizeLocale, merchantDashboardMessages } from '@scs/i18n';
 import Link from 'next/link';
 import { fetchProfile, fetchMyStores, Store, UserProfile } from '../../lib/api';
 import { pickStore, rememberStoreId } from '../../lib/merchant-store';
@@ -13,84 +15,87 @@ import { PageHeader, Card, colors, typeScale, radii, shadows, transitions } from
 const CARDS = [
   {
     href: '/merchant/store',
-    title: 'Store Profile',
-    desc: 'Name, description, currency, address & warehouses',
+    titleKey: 'storeProfile',
+    descKey: 'storeProfileDescription',
     icon: '🏬',
     permission: 'merchant:stores:read',
   },
   {
     href: '/merchant/warehouses',
-    title: 'Warehouses',
-    desc: 'Manage warehouse locations & contacts',
+    titleKey: 'warehouses',
+    descKey: 'warehousesDescription',
     icon: '📦',
     permission: 'merchant:stores:read',
   },
   {
     href: '/merchant/catalog',
-    title: 'Catalog',
-    desc: 'Products, variants, media & categories',
+    titleKey: 'catalog',
+    descKey: 'catalogDescription',
     icon: '📦',
     permission: 'catalog:products:read',
   },
   {
     href: '/merchant/orders',
-    title: 'Orders',
-    desc: 'Incoming orders — accept & fulfil',
+    titleKey: 'orders',
+    descKey: 'ordersDescription',
     icon: '🧾',
     permission: 'merchant:orders:read',
   },
   {
     href: '/merchant/settlements',
-    title: 'Settlements',
-    desc: 'Payout history and financial adjustments',
+    titleKey: 'settlements',
+    descKey: 'settlementsDescription',
     icon: '💳',
     permission: 'merchant:orders:read',
   },
   {
     href: '/merchant/customers',
-    title: 'Customers',
-    desc: 'Buyers, revenue & order stats',
+    titleKey: 'customers',
+    descKey: 'customersDescription',
     icon: '👥',
     permission: 'merchant:orders:read',
   },
   {
     href: '/merchant/inventory',
-    title: 'Inventory',
-    desc: 'Stock levels per warehouse & adjustments',
+    titleKey: 'inventory',
+    descKey: 'inventoryDescription',
     icon: '📊',
     permission: 'merchant:inventory:read',
   },
   {
     href: '/merchant/pricing',
-    title: 'Pricing',
-    desc: 'Price lists & volume tiers',
+    titleKey: 'pricing',
+    descKey: 'pricingDescription',
     icon: '🏷️',
     permission: 'merchant:pricing:read',
   },
   {
     href: '/merchant/import',
-    title: 'Import',
-    desc: 'Bulk product import jobs',
+    titleKey: 'import',
+    descKey: 'importDescription',
     icon: '⬆️',
     permission: 'merchant:products:write',
   },
   {
     href: '/merchant/requests',
-    title: 'Catalog Requests',
-    desc: 'Request new categories, brands or attributes',
+    titleKey: 'catalogRequests',
+    descKey: 'catalogRequestsDescription',
     icon: '📋',
     permission: 'catalog:offers:write',
   },
   {
     href: '/merchant/organization',
-    title: 'Organization',
-    desc: 'Business details & members',
+    titleKey: 'organization',
+    descKey: 'organizationDescription',
     icon: '🏢',
     permission: 'merchant:stores:read',
   },
 ];
 
 export default function MerchantDashboardPage() {
+  const pathname = usePathname() || '/';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const messages = merchantDashboardMessages[locale];
   const { user } = useAuth();
   const activeOrgId = user?.activeOrgId ?? null;
   const loadRequestRef = useRef(0);
@@ -162,8 +167,8 @@ export default function MerchantDashboardPage() {
     <div style={{ maxWidth: 1100, margin: '0 auto' }}>
       {/* Header Banner */}
       <PageHeader
-        title="Merchant Dashboard"
-        subtitle={`${org ? org.name : 'Your business'}${store ? ` · ${store.displayName}` : ''}`}
+        title={messages.dashboardTitle}
+        subtitle={`${org ? org.name : messages.yourBusiness}${store ? ` · ${store.displayName}` : ''}`}
       />
       <div style={{ padding: '20px 24px 48px' }}>
         {/* New order alert (Gap 2) — dismissible, links straight to the order. */}
@@ -190,10 +195,10 @@ export default function MerchantDashboardPage() {
                   color: colors.brand[700],
                 }}
               >
-                New order received
+                {messages.newOrderReceived}
               </div>
               <div style={{ ...typeScale.bodySm, color: colors.brand[500], marginTop: 2 }}>
-                {newOrderAlert.itemCount} item(s)
+                {newOrderAlert.itemCount} {messages.items}
                 {newOrderAlert.totalMinor > 0
                   ? ` · ${formatMinor(newOrderAlert.totalMinor, stores.find((s) => s.id === newOrderAlert.storeId)?.currency)}`
                   : ''}{' '}
@@ -202,13 +207,13 @@ export default function MerchantDashboardPage() {
                   href={`/merchant/orders/${newOrderAlert.orderId}`}
                   style={{ color: colors.brand[700], fontWeight: 600, textDecoration: 'underline' }}
                 >
-                  View order
+                  {messages.viewOrder}
                 </Link>
               </div>
             </div>
             <button
               onClick={() => setNewOrderAlert(null)}
-              aria-label="Dismiss new order alert"
+              aria-label={messages.dismissNewOrderAlert}
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -248,11 +253,10 @@ export default function MerchantDashboardPage() {
                   color: colors.err,
                 }}
               >
-                Organization Deactivated
+                {messages.organizationDeactivated}
               </div>
               <div style={{ ...typeScale.bodySm, color: colors.err, marginTop: 2 }}>
-                Your organization has been deactivated by an administrator. Merchant tools are
-                read-only until it is reactivated. Contact support for assistance.
+                {messages.organizationDeactivatedDescription}
               </div>
             </div>
           </div>
@@ -262,27 +266,26 @@ export default function MerchantDashboardPage() {
           <Card style={ctaCard}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>🏢</div>
             <h2 style={{ ...typeScale.h2, color: colors.brand[700], marginBottom: 8 }}>
-              Register your business
+              {messages.registerYourBusiness}
             </h2>
             <p style={{ ...typeScale.body, color: colors.muted, marginBottom: 16, maxWidth: 420 }}>
-              Create an organization to unlock store, catalog, order and customer management.
+              {messages.registerDescription}
             </p>
             <Link href="/merchant/register" style={primaryLink}>
-              Get Started
+              {messages.getStarted}
             </Link>
           </Card>
         ) : !store ? (
           <Card style={ctaCard}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>🏬</div>
             <h2 style={{ ...typeScale.h2, color: colors.brand[700], marginBottom: 8 }}>
-              Onboard your store
+              {messages.onboardYourStore}
             </h2>
             <p style={{ ...typeScale.body, color: colors.muted, marginBottom: 16, maxWidth: 420 }}>
-              Your organization <strong>{org?.name}</strong> is ready. Create a store to start
-              managing your catalog and orders.
+              {messages.onboardDescriptionBefore} <strong>{org?.name}</strong> {messages.onboardDescriptionAfter}
             </p>
             <Link href="/merchant/onboard" style={primaryLink}>
-              Onboard a Store
+              {messages.onboardAStore}
             </Link>
           </Card>
         ) : (
@@ -297,7 +300,7 @@ export default function MerchantDashboardPage() {
                     marginBottom: 10,
                   }}
                 >
-                  Your stores ({stores.length}) — the tools below open on the selected store
+                  {messages.yourStores} ({stores.length}) — {messages.toolsUseSelectedStore}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {stores.map((s) => {
@@ -347,10 +350,10 @@ export default function MerchantDashboardPage() {
                 <Link key={c.href} href={c.href} style={card}>
                   <div style={{ fontSize: 28, marginBottom: 10 }}>{c.icon}</div>
                   <div style={{ ...typeScale.h4, color: colors.brand[700], marginBottom: 4 }}>
-                    {c.title}
+                    {messages.cards[c.titleKey]}
                   </div>
                   <div style={{ ...typeScale.bodySm, color: colors.muted, lineHeight: 1.4 }}>
-                    {c.desc}
+                    {messages.cards[c.descKey]}
                   </div>
                 </Link>
               ))}
