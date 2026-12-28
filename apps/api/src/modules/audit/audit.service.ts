@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { DatabaseService } from '../../common/database/database.service';
 import { recordOpsCounter } from '../operations/ops-counters';
@@ -51,11 +52,40 @@ const USER_AGENT_MAX = 300;
 
 const IP_PATTERN = /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/;
 
+
+interface AuditRequestScope {
+  requestId: string;
+  hasExplicitRecord: boolean;
+}
+
+const RESOURCE_ALIASES: Record<string, string> = {
+  products: 'product',
+  'merchant/offers': 'offer',
+  merchant_offer: 'offer',
+  'admin/product-types': 'product-type',
+  product_types: 'product-type',
+  product_type: 'product-type',
+  product_attribute_values: 'product-attribute-value',
+};
+
 @Injectable()
 export class AuditService {
   private readonly logger = new Logger(AuditService.name);
 
+  private readonly requestScope = new AsyncLocalStorage<AuditRequestScope>();
+
   constructor(private readonly db: DatabaseService) {}
+
+  /** Run the HTTP request pipeline in a scope shared with service-level audit writes. */
+  runWithRequestScope<T>(requestId: string, operation: (scope: AuditRequestScope) => T): T {
+    const scope = { requestId, hasExplicitRecord: false };
+    return this.requestScope.run(scope, () => operation(scope));
+  }
+
+  /** True when a domain service has already written the canonical event for this request. */
+  hasExplicitRecordForCurrentRequest(): boolean {
+    return this.requestScope.getStore()?.hasExplicitRecord ?? false;
+  }
 
   /** Maps a JWT role claim onto the actor_type CHECK constraint. */
   static actorTypeForRole(role?: string | null): AuditActorType {
@@ -75,16 +105,28 @@ export class AuditService {
    */
   async record(entry: AuditEntry): Promise<void> {
     try {
+      const requestScope = this.requestScope.getStore();
+      const responseStatus = entry.metadata?.['status'];
+      const result =
+        entry.metadata?.['result'] ??
+        (typeof responseStatus === 'number'
+          ? responseStatus >= 400 ? 'FAILURE' : 'SUCCESS'
+          : requestScope ? 'SUCCESS' : undefined);
+      const metadata = {
+        ...(entry.metadata ?? {}),
+        ...(requestScope ? { requestId: requestScope.requestId } : {}),
+        ...(result !== undefined ? { result } : {}),
+      };
       const persist = async () => {
         await this.db.db.insert(auditLogs).values({
           id: randomUUID(),
           actorType: entry.actorType,
           actorId: entry.actorId ?? null,
           action: entry.action.slice(0, ACTION_MAX),
-          resource: entry.resource.slice(0, RESOURCE_MAX),
+          resource: (RESOURCE_ALIASES[entry.resource] ?? entry.resource).slice(0, RESOURCE_MAX),
           resourceId: entry.resourceId ?? null,
           orgId: entry.orgId ?? null,
-          metadata: entry.metadata ?? {},
+          metadata,
           ip: AuditService.normalizeIp(entry.ip),
           userAgent: entry.userAgent?.slice(0, USER_AGENT_MAX) ?? null,
         });
@@ -106,6 +148,7 @@ export class AuditService {
           persist,
         );
       }
+      if (requestScope) requestScope.hasExplicitRecord = true;
       recordOpsCounter('audit_write_success_total');
     } catch (err) {
       recordOpsCounter(

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { type StudioState } from '../../../../hooks/useProductStudio';
+import { isValidOfferPriceMinor } from '../../../../lib/product-studio-flow';
 import { StepCard, Field } from './StepIdentity';
 import { ProductVariant } from '../../../../lib/buyer-api';
 import { CURRENCY_OPTIONS } from '../../../../lib/reference-data';
@@ -161,6 +162,7 @@ export default function StepOffer({
             min={1}
             step={1}
             required
+            aria-invalid={!isValidOfferPriceMinor(state.basePriceMinor)}
             value={state.basePriceMinor}
             onChange={(event) =>
               setState((prev) => ({ ...prev, basePriceMinor: Number(event.target.value) }))
@@ -169,6 +171,11 @@ export default function StepOffer({
           <span style={{ fontSize: 11, color: '#5b6b74' }}>
             Enter price in the platform's fixed two-decimal minor-unit format (100 units per major unit).
           </span>
+          {!isValidOfferPriceMinor(state.basePriceMinor) && (
+            <span role="alert" style={{ fontSize: 12, color: '#b91c1c' }}>
+              Enter a positive whole-number price before continuing.
+            </span>
+          )}
         </Field>
         <Field label="Minimum Order Qty">
           <input
@@ -237,7 +244,7 @@ export default function StepOffer({
         )}
       </Field>
 
-      {state.basePriceMinor > 0 && (
+      {isValidOfferPriceMinor(state.basePriceMinor) && (
         <div
           style={{
             padding: 12,

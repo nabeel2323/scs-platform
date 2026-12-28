@@ -1,4 +1,5 @@
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { AuditService } from './audit.service';
 import { JwtPayload } from '../../common/guards/current-user.decorator';
@@ -51,6 +52,9 @@ const METHOD_VERB: Record<string, string> = {
 /** Sub-route verb → past tense, so actions read as `order.accepted`. */
 const PAST_TENSE: Record<string, string> = {
   accept: 'accepted',
+  'attribute-values': 'updated',
+  attributes: 'updated',
+  'variant-dimensions': 'updated',
   approve: 'approved',
   reject: 'rejected',
   confirm: 'confirmed',
@@ -91,53 +95,62 @@ export class AuditLogMiddleware implements NestMiddleware {
       return;
     }
 
-    res.on('finish', () => {
-      if (SERVICE_ATTRIBUTED.includes(path) && res.statusCode < 400) return;
+    const requestId = (req as Request & { requestId?: string }).requestId ?? randomUUID();
 
-      // Guards have run by now, so the authenticated actor is available.
-      const user = (req as Request & { user?: JwtPayload }).user;
-      const { action, resource, resourceId } = this.describe(method, path);
+    // AsyncLocalStorage lets an explicit domain audit event mark this request.
+    // The generic middleware event is then a fallback, not a duplicate.
+    this.audit.runWithRequestScope(requestId, (requestScope) => {
+      res.on('finish', () => {
+        if (requestScope.hasExplicitRecord) return;
+        if (SERVICE_ATTRIBUTED.includes(path) && res.statusCode < 400) return;
 
-      const actorContext: DatabaseActorContext = {
-        actorKind: 'audit',
-        actorId: user?.sub ?? 'audit:anonymous',
-        actorRole: user?.role ?? null,
-        activeOrgId: user?.activeOrg ?? null,
-      };
+        // Guards have run by now, so the authenticated actor is available.
+        const user = (req as Request & { user?: JwtPayload }).user;
+        const { action, resource, resourceId } = this.describe(method, path);
+        const succeeded = res.statusCode < 400;
 
-      // The response-finish listener was registered before guards/interceptors,
-      // so it cannot inherit the request transaction. Give this deferred audit
-      // write its own explicit audit principal and short transaction.
-      void this.db
-        .withActorContext(actorContext, () =>
-          this.audit.record({
-            actorType: AuditService.actorTypeForRole(user?.role),
-            actorId: user?.sub ?? null,
-            orgId: user?.activeOrg ?? null,
-            action,
-            resource,
-            resourceId,
-            ip: req.ip,
-            userAgent: req.get('user-agent'),
-            metadata: {
-              method,
-              path,
-              status: res.statusCode,
-              requestId: (req as Request & { requestId?: string }).requestId ?? null,
-              role: user?.role ?? null,
-            },
-          }),
-        )
-        .catch((error) => {
-          // AuditService owns write-failure metrics; this catch prevents an
-          // unexpected context/connection failure becoming an unhandled promise.
-          this.logger.error(
-            `Audit actor-context failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        });
+        const actorContext: DatabaseActorContext = {
+          actorKind: 'audit',
+          actorId: user?.sub ?? 'audit:anonymous',
+          actorRole: user?.role ?? null,
+          activeOrgId: user?.activeOrg ?? null,
+        };
+
+        // The response-finish listener was registered before guards/interceptors,
+        // so it cannot inherit the request transaction. Give this deferred audit
+        // write its own explicit audit principal and short transaction.
+        void this.db
+          .withActorContext(actorContext, () =>
+            this.audit.record({
+              actorType: AuditService.actorTypeForRole(user?.role),
+              actorId: user?.sub ?? null,
+              orgId: user?.activeOrg ?? null,
+              action,
+              resource,
+              resourceId,
+              ip: req.ip,
+              userAgent: req.get('user-agent'),
+              metadata: {
+                method,
+                path,
+                status: res.statusCode,
+                result: succeeded ? 'SUCCESS' : 'FAILURE',
+                requestId,
+                role: user?.role ?? null,
+              },
+            }),
+          )
+          .catch((error) => {
+            // AuditService owns write-failure metrics; this catch prevents an
+            // unexpected context/connection failure becoming an unhandled promise.
+            this.logger.error(
+              `Audit actor-context failed: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          });
+      });
+
+      next();
     });
-
-    next();
   }
 
   /**

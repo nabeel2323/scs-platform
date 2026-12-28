@@ -472,11 +472,35 @@ export class SearchService {
     if (storeId) conditions.push(eq(categories.storeId, storeId));
     else conditions.push(isNull(categories.storeId));
 
-    return this.db.db.query.categories.findMany({
+    const topCategories = await this.db.db.query.categories.findMany({
       where: and(...conditions),
       orderBy: [categories.sortOrder],
       limit: 20,
     });
+    if (topCategories.length === 0) return topCategories;
+
+    const productCounts = await this.db.db
+      .select({
+        categoryId: products.categoryId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(products)
+      .where(
+        and(
+          inArray(products.categoryId, topCategories.map((category) => category.id)),
+          isNull(products.deletedAt),
+          storeId ? eq(products.storeId, storeId) : isNull(products.storeId),
+        ),
+      )
+      .groupBy(products.categoryId);
+    const countByCategory = new Map(
+      productCounts.map((row) => [row.categoryId, Number(row.count)] as const),
+    );
+
+    return topCategories.map((category) => ({
+      ...category,
+      productCount: countByCategory.get(category.id) ?? 0,
+    }));
   }
 
   async getPopularBrands() {
