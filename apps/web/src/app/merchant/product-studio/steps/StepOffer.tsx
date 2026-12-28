@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 import { useEffect, useState } from 'react';
 import { type StudioState } from '../../../../hooks/useProductStudio';
 import { isValidOfferPriceMinor, parseMajorUnitPriceToMinor } from '../../../../lib/product-studio-flow';
@@ -23,6 +25,7 @@ export default function StepOffer({
   stores = [],
   canWriteOffers = true,
 }: StepOfferProps) {
+  const t = useProductStudioMessages();
   const [priceInput, setPriceInput] = useState(() =>
     state.basePriceMinor > 0 ? (state.basePriceMinor / 100).toFixed(2) : '',
   );
@@ -52,7 +55,7 @@ export default function StepOffer({
       .catch((error) => {
         if (active) {
           setWarehouseError(
-            error instanceof Error ? error.message : 'Unable to load this store’s warehouses.',
+            error instanceof Error ? error.message : t('Unable to load this store’s warehouses.'),
           );
           setWarehouses([]);
         }
@@ -69,7 +72,7 @@ export default function StepOffer({
   const activeWarehouses = warehouses.filter((warehouse) => warehouse.status === 'ACTIVE');
   if (!canWriteOffers) {
     return (
-      <StepCard title="Merchant Offer" subtitle="Offer creation is a separate permission from product management">
+      <StepCard title={t('Merchant Offer')} subtitle={t('Offer creation is a separate permission from product management')}>
         <p role="status" style={{ margin: 0, padding: 12, borderRadius: 6, background: '#fef3c7', color: '#78350f', fontSize: 13 }}>
           Your account can create and manage products, but it does not have <strong>catalog:offers:write</strong>. You can save the product without an offer; ask an administrator to grant offer-write access when you need to publish pricing.
         </p>
@@ -83,8 +86,8 @@ export default function StepOffer({
 
   return (
     <StepCard
-      title="Merchant Offer"
-      subtitle="Set your pricing, minimum order, and fulfillment details"
+      title={t('Merchant Offer')}
+      subtitle={t('Set your pricing, minimum order, and fulfillment details')}
     >
       <div
         style={{
@@ -112,7 +115,7 @@ export default function StepOffer({
         >
           Offer attached to variant:{' '}
           <strong style={{ fontFamily: 'monospace' }}>{selectedVariant.sku}</strong> —{' '}
-          {selectedVariant.title || 'Untitled'}
+          {selectedVariant.title || t('Untitled')}
         </div>
       )}
       {state.useExistingProductId && !selectedVariant && (
@@ -147,7 +150,7 @@ export default function StepOffer({
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <Field label="Currency">
+        <Field label={t('Currency')}>
           <select
             value={state.currency}
             onChange={(event) => setState((prev) => ({ ...prev, currency: event.target.value }))}
@@ -159,7 +162,7 @@ export default function StepOffer({
             ))}
           </select>
         </Field>
-        <Field label="Base Price (major units) *">
+        <Field label={t('Base Price (major units) *')}>
           <input
             type="number"
             min={0.01}
@@ -186,7 +189,7 @@ export default function StepOffer({
             </span>
           )}
         </Field>
-        <Field label="Minimum Order Qty">
+        <Field label={t('Minimum Order Qty')}>
           <input
             type="number"
             min={1}
@@ -196,7 +199,7 @@ export default function StepOffer({
             onChange={(event) => setState((prev) => ({ ...prev, moq: Number(event.target.value) }))}
           />
         </Field>
-        <Field label="Lead Time (days)">
+        <Field label={t('Lead Time (days)')}>
           <input
             type="number"
             min={0}
@@ -212,7 +215,7 @@ export default function StepOffer({
         </Field>
       </div>
 
-      <Field label="Fulfillment Warehouse (optional)">
+      <Field label={t('Fulfillment Warehouse (optional)')}>
         <select
           value={state.warehouseId}
           disabled={!state.storeId || warehousesLoading || Boolean(warehouseError)}
@@ -220,10 +223,10 @@ export default function StepOffer({
         >
           <option value="">
             {!state.storeId
-              ? 'Select a store first'
+              ? t('Select a store first')
               : warehousesLoading
-                ? 'Loading warehouses…'
-                : 'No warehouse selected'}
+                ? t('Loading warehouses…')
+                : t('No warehouse selected')}
           </option>
           {selectedWarehouseUnavailable && (
             <option value={state.warehouseId} disabled>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 import { Category, Brand, ProductTypeSchemaAttribute } from '../../../../lib/buyer-api';
 import { type StudioState } from '../../../../hooks/useProductStudio';
 import { StepCard } from './StepIdentity';
@@ -16,6 +18,7 @@ interface StepReviewProps {
 }
 
 export default function StepReview({ state, stores, categories, brands, completenessScore, editMode }: StepReviewProps) {
+  const t = useProductStudioMessages();
   const storeName = stores.find(s => s.id === state.storeId)?.displayName ?? '—';
   const categoryName = categories.find(c => c.id === state.categoryId)?.name ?? '—';
   const brandName = brands.find(b => b.id === state.brandId)?.name ?? '—';
@@ -24,41 +27,41 @@ export default function StepReview({ state, stores, categories, brands, complete
   const totalAttrs = state.productTypeSchema?.attributes.filter((a: ProductTypeSchemaAttribute) => a.definition?.scope === 'PRODUCT').length ?? 0;
 
   return (
-    <StepCard title={editMode ? 'Review & Update' : 'Review & Publish'} subtitle={editMode ? 'Verify all information before updating.' : 'Verify all information before saving.'}>
+    <StepCard title={editMode ? t('Review & Update') : t('Review & Publish')} subtitle={editMode ? t('Verify all information before updating.') : t('Verify all information before saving.')}>
       {/* Completeness score */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 16, background: '#f7f9fa', borderRadius: 8 }}>
         <CompletenessScore score={completenessScore} />
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: '#16232b' }}>
-            {editMode ? 'Updating existing product' : (state.productId ? 'Updating existing product' : 'Creating new product')}
+            {editMode ? t('Updating existing product') : (state.productId ? t('Updating existing product') : t('Creating new product'))}
           </div>
           <div style={{ fontSize: 11, color: '#5b6b74' }}>
-            {state.useExistingProductId ? 'Based on existing canonical product' : 'New canonical product'}
+            {state.useExistingProductId ? t('Based on existing canonical product') : t('New canonical product')}
           </div>
         </div>
       </div>
 
       {/* Section: Identity */}
-      <ReviewSection title="Identity" status={state.title ? 'complete' : 'incomplete'}>
-        <ReviewRow label="Store" value={storeName} />
-        <ReviewRow label="Title" value={state.title || '—'} />
-        {state.titleAr && <ReviewRow label="Title (Arabic)" value={state.titleAr} />}
-        <ReviewRow label="Category" value={categoryName} />
-        <ReviewRow label="Brand" value={brandName} />
-        <ReviewRow label="Product Type" value={productTypeName} />
-        <ReviewRow label="Condition" value={state.condition} />
+      <ReviewSection title={t('Identity')} status={state.title ? 'complete' : 'incomplete'}>
+        <ReviewRow label={t('Store')} value={storeName} />
+        <ReviewRow label={t('Title')} value={state.title || '—'} />
+        {state.titleAr && <ReviewRow label={t('Title (Arabic)')} value={state.titleAr} />}
+        <ReviewRow label={t('Category')} value={categoryName} />
+        <ReviewRow label={t('Brand')} value={brandName} />
+        <ReviewRow label={t('Product Type')} value={productTypeName} />
+        <ReviewRow label={t('Condition')} value={state.condition} />
         {(state.gtin || state.ean || state.mpn) && (
           <>
-            {state.gtin && <ReviewRow label="GTIN" value={state.gtin} />}
-            {state.ean && <ReviewRow label="EAN" value={state.ean} />}
-            {state.mpn && <ReviewRow label="MPN" value={state.mpn} />}
+            {state.gtin && <ReviewRow label={t('GTIN')} value={state.gtin} />}
+            {state.ean && <ReviewRow label={t('EAN')} value={state.ean} />}
+            {state.mpn && <ReviewRow label={t('MPN')} value={state.mpn} />}
           </>
         )}
       </ReviewSection>
 
       {/* Section: Specifications */}
-      <ReviewSection title="Specifications" status={filledAttrs > 0 ? 'complete' : 'skipped'}>
-        <ReviewRow label="Attributes Filled" value={`${filledAttrs} / ${totalAttrs}`} />
+      <ReviewSection title={t('Specifications')} status={filledAttrs > 0 ? 'complete' : 'skipped'}>
+        <ReviewRow label={t('Attributes Filled')} value={`${filledAttrs} / ${totalAttrs}`} />
         {state.productTypeSchema && filledAttrs > 0 && (
           <div style={{ display: 'grid', gap: 4, marginTop: 8 }}>
             {state.productTypeSchema.attributes
@@ -76,21 +79,21 @@ export default function StepReview({ state, stores, categories, brands, complete
       </ReviewSection>
 
       {/* Section: Variants */}
-      <ReviewSection title="Variants" status={state.enabledCombinations.size > 0 ? 'complete' : 'skipped'}>
-        <ReviewRow label="Active Combinations" value={String(state.enabledCombinations.size)} />
+      <ReviewSection title={t('Variants')} status={state.enabledCombinations.size > 0 ? 'complete' : 'skipped'}>
+        <ReviewRow label={t('Active Combinations')} value={String(state.enabledCombinations.size)} />
       </ReviewSection>
 
       {/* Section: Offer */}
-      <ReviewSection title="Offer" status={state.basePriceMinor > 0 ? 'complete' : 'incomplete'}>
-        <ReviewRow label="Price" value={state.basePriceMinor > 0 ? `${(state.basePriceMinor / 100).toFixed(2)} ${state.currency}` : '—'} />
-        <ReviewRow label="MOQ" value={String(state.moq)} />
-        <ReviewRow label="Lead Time" value={`${state.leadTimeDays} day(s)`} />
+      <ReviewSection title={t('Offer')} status={state.basePriceMinor > 0 ? 'complete' : 'incomplete'}>
+        <ReviewRow label={t('Price')} value={state.basePriceMinor > 0 ? `${(state.basePriceMinor / 100).toFixed(2)} ${state.currency}` : '—'} />
+        <ReviewRow label={t('MOQ')} value={String(state.moq)} />
+        <ReviewRow label={t('Lead Time')} value={`${state.leadTimeDays} day(s)`} />
       </ReviewSection>
 
       {/* Section: Media */}
-      <ReviewSection title="Media" status={state.mediaItems.length > 0 ? 'complete' : 'incomplete'}>
-        <ReviewRow label="Images" value={`${state.mediaItems.length} image(s)`} />
-        {state.mediaItems.some(m => m.isPrimary) && <ReviewRow label="Primary Image" value="Set" />}
+      <ReviewSection title={t('Media')} status={state.mediaItems.length > 0 ? 'complete' : 'incomplete'}>
+        <ReviewRow label={t('Images')} value={`${state.mediaItems.length} image(s)`} />
+        {state.mediaItems.some(m => m.isPrimary) && <ReviewRow label={t('Primary Image')} value={t('Set')} />}
       </ReviewSection>
     </StepCard>
   );

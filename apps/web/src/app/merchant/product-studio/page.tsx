@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../hooks/useProductStudioMessages';
+
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { useProductStudio, STEPS, type Step } from '../../../hooks/useProductStudio';
@@ -16,6 +18,7 @@ import { continueProductStudioStep } from '../../../lib/product-studio-flow';
 import { useAuth } from '../../../components/AuthProvider';
 
 export default function ProductStudioPage() {
+  const t = useProductStudioMessages();
   const router = useRouter();
   const { user } = useAuth();
   const canWriteOffers = !!user?.perms?.includes('catalog:offers:write');
@@ -90,7 +93,7 @@ export default function ProductStudioPage() {
       } catch (err: unknown) {
         if (active && currentRequest === requestVersion) {
           setProductTypesError(
-            err instanceof Error ? err.message : 'Unable to load published product types.',
+            err instanceof Error ? err.message : t('Unable to load published product types.'),
           );
         }
       } finally {
@@ -110,12 +113,12 @@ export default function ProductStudioPage() {
   return (
     <div style={{ minHeight: '100vh', background: '#f7f9fa' }}>
       <PageHeader
-        title="Product Studio"
-        subtitle="Create a product with specifications, variants, and offers"
+        title={t('Product Studio')}
+        subtitle={t('Create a product with specifications, variants, and offers')}
         actions={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
-              Step {stepIndex + 1} of {STEPS.length}
+              {t('Step {current} of {total}').replace('{current}', String(stepIndex + 1)).replace('{total}', String(STEPS.length))}
             </span>
           </div>
         }
@@ -229,7 +232,7 @@ export default function ProductStudioPage() {
               background: '#fff',
             }}
           >
-            Previous
+            {t('Previous')}
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
             {step === 'review' ? (
@@ -250,7 +253,7 @@ export default function ProductStudioPage() {
                   fontWeight: 600,
                 }}
               >
-                {saving ? 'Saving…' : 'Save Product'}
+                {saving ? t('Saving…') : t('Save Product')}
               </button>
             ) : (
               <button
@@ -282,7 +285,7 @@ export default function ProductStudioPage() {
                   fontWeight: 600,
                 }}
               >
-                {saving ? 'Saving…' : 'Next'}
+                {saving ? t('Saving…') : t('Next')}
               </button>
             )}
           </div>

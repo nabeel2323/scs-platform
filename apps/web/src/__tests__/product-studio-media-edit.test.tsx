@@ -4,6 +4,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import StepMedia from '../app/merchant/product-studio/steps/StepMedia';
 import { type StudioState } from '../hooks/useProductStudio';
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/en/merchant/product-studio',
+}));
+
 const initialState = {
   useExistingProductId: null,
   mediaItems: [

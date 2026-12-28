@@ -9,6 +9,7 @@ const { fetchProductTypes, useProductStudio, useAuth } = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/en/merchant/product-studio',
 }));
 vi.mock('@scs/ui-kit', () => ({
   PageHeader: ({ title, subtitle, actions }: { title: string; subtitle: string; actions?: React.ReactNode }) => (
