@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/en/merchant/product-studio',
+}));
+
 vi.mock('../app/merchant/product-studio/steps/StepIdentity', () => ({
   StepCard: ({ title, children }: { title: string; children: React.ReactNode }) => (
     <section><h2>{title}</h2>{children}</section>
