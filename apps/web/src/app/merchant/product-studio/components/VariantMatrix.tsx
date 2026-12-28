@@ -53,7 +53,7 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
     return (
       <div>
         <p style={{ color: '#5b6b74', fontSize: 13 }}>
-          {t('{t('This product type has no variant dimensions defined. Configure variant dimensions in the Product Type Builder.')}')}
+          {t('This product type has no variant dimensions defined. Configure variant dimensions in the Product Type Builder.')}
         </p>
       </div>
     );
