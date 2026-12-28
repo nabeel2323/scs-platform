@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { logout, isMerchantRole, switchOrg } from '../lib/auth';
 import { useAuth } from './AuthProvider';
 import { LocaleSwitcher } from './LocaleSwitcher';
+import { DEFAULT_LOCALE, normalizeLocale, buyerNavigationMessages } from '@scs/i18n';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { fetchUnreadCount } from '../lib/buyer-api';
 import { fetchMyOrganizations, type Organization } from '../lib/api';
@@ -18,6 +19,10 @@ type OrgWithMembership = Organization & { membershipStatus: string };
 
 export function Navbar() {
   const { user } = useAuth();
+  const pathname = usePathname() || '/';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const messages = buyerNavigationMessages[locale];
+  const isRtl = locale === 'ar';
   const router = useRouter();
   const [unread, setUnread] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -132,10 +137,10 @@ export function Navbar() {
         .nav-menu-logout:hover { background: #fef2f2; }
         .nav-icon-link { position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; color: #5b6b74; text-decoration: none; transition: background 0.15s ease, color 0.15s ease; }
         .nav-icon-link:hover { background: #f2f5f6; color: #0f3340; }
-        .nav-badge { position: absolute; top: 2px; right: 2px; background: #e53e3e; color: #fff; font-size: 9px; font-weight: 700; border-radius: 10px; padding: 1px 4px; min-width: 15px; text-align: center; line-height: 1.3; }
+        .nav-badge { position: absolute; top: 2px; inset-inline-end: 2px; background: #e53e3e; color: #fff; font-size: 9px; font-weight: 700; border-radius: 10px; padding: 1px 4px; min-width: 15px; text-align: center; line-height: 1.3; }
       `}</style>
 
-      <nav style={{
+      <nav dir={isRtl ? 'rtl' : 'ltr'} style={{
         background: '#fff',
         borderBottom: '1px solid #d9e2e6',
         position: 'sticky',
@@ -147,23 +152,23 @@ export function Navbar() {
           height: 56, display: 'flex', alignItems: 'center', gap: 16,
         }}>
           {/* Logo */}
-          <Link href="/" style={{ fontSize: 17, fontWeight: 700, color: '#0f3340', textDecoration: 'none', marginRight: 8, whiteSpace: 'nowrap' }}>
+          <Link href="/" style={{ fontSize: 17, fontWeight: 700, color: '#0f3340', textDecoration: 'none', marginInlineEnd: 8, whiteSpace: 'nowrap' }}>
             SCS Platform
           </Link>
 
           {/* Search Bar */}
           <form className="nav-search" onSubmit={handleSearchSubmit} style={{ flex: 1, maxWidth: 420 }}>
             <div style={{ position: 'relative', width: '100%' }}>
-              <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', display: 'flex', pointerEvents: 'none' }}>
+              <span style={{ position: 'absolute', left: isRtl ? 'auto' : 10, right: isRtl ? 10 : 'auto', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', display: 'flex', pointerEvents: 'none' }}>
                 <IconSearch size={16} />
               </span>
               <input
                 type="search"
                 value={searchValue}
                 onChange={e => setSearchValue(e.target.value)}
-                placeholder="Search products, stores..."
+                placeholder={messages.searchPlaceholder}
                 style={{
-                  width: '100%', padding: '7px 12px 7px 32px',
+                  width: '100%', padding: isRtl ? '7px 32px 7px 12px' : '7px 12px 7px 32px',
                   fontSize: 13, fontFamily: 'inherit',
                   border: '1px solid #d9e2e6', borderRadius: 8,
                   background: '#f7f9fa', color: '#16232b',
@@ -177,10 +182,10 @@ export function Navbar() {
 
           {/* Nav Links */}
           <div className="nav-links" style={{ display: 'flex', gap: 14, flex: 1 }}>
-            <Link href="/search" className="nav-link">Search</Link>
-            <Link href="/stores" className="nav-link">Stores</Link>
-            {user && <Link href="/orders" className="nav-link">Orders</Link>}
-            {isMerchant && <Link href="/merchant" className="nav-link">Merchant</Link>}
+            <Link href="/search" className="nav-link">{messages.search}</Link>
+            <Link href="/stores" className="nav-link">{messages.stores}</Link>
+            {user && <Link href="/orders" className="nav-link">{messages.orders}</Link>}
+            {isMerchant && <Link href="/merchant" className="nav-link">{messages.merchant}</Link>}
           </div>
 
           {/* Icon Links */}
@@ -188,13 +193,13 @@ export function Navbar() {
             <LocaleSwitcher />
             {user && (
               <>
-                <Link href="/favorites" className="nav-icon-link" title="Favorites">
+                <Link href="/favorites" className="nav-icon-link" title={messages.favorites}>
                   <IconHeart size={18} />
                 </Link>
-                <Link href="/cart" className="nav-icon-link" title="Cart">
+                <Link href="/cart" className="nav-icon-link" title={messages.cart}>
                   <IconShoppingCart size={18} />
                 </Link>
-                <Link href="/notifications" className="nav-icon-link" title="Notifications">
+                <Link href="/notifications" className="nav-icon-link" title={messages.notifications}>
                   <IconBell size={18} />
                   {unread > 0 && <span className="nav-badge">{unread > 99 ? '99+' : unread}</span>}
                 </Link>
@@ -212,24 +217,24 @@ export function Navbar() {
                     border: '1px solid #d9e2e6', borderRadius: 8,
                     cursor: 'pointer', fontSize: 12,
                   }}
-                  aria-label="Switch organization"
+                  aria-label={messages.switchOrganization}
                   aria-expanded={orgDropdownOpen}
                 >
                   <IconStore size={14} color="#5b6b74" />
                   <span style={{ fontWeight: 600, color: '#0f3340', maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {switching ? 'Switching...' : activeOrg?.name || 'Org'}
+                    {switching ? messages.switching : activeOrg?.name || messages.orgFallback}
                   </span>
                   <IconChevronDown size={12} color="#94a3b8" />
                 </button>
                 {orgDropdownOpen && (
                   <div style={{
-                    position: 'absolute', top: '100%', right: 0, marginTop: 4,
+                    position: 'absolute', top: '100%', insetInlineEnd: 0, marginTop: 4,
                     background: '#fff', border: '1px solid #d9e2e6',
                     borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
                     minWidth: 200, zIndex: 200, overflow: 'hidden',
                   }}>
                     <div style={{ padding: '6px 12px', fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', borderBottom: '1px solid #f0f4f6' }}>
-                      Switch Organization
+                      {messages.switchOrganization}
                     </div>
                     {orgs.map(org => (
                       <button
@@ -265,7 +270,7 @@ export function Navbar() {
                     border: '1px solid #d9e2e6', borderRadius: 8,
                     cursor: 'pointer', transition: 'background 0.15s ease',
                   }}
-                  aria-label="User menu"
+                  aria-label={messages.userMenu}
                   aria-expanded={userMenuOpen}
                 >
                   <IconUser size={18} color="#5b6b74" />
@@ -273,7 +278,7 @@ export function Navbar() {
                 </button>
                 {userMenuOpen && (
                   <div style={{
-                    position: 'absolute', top: '100%', right: 0, marginTop: 4,
+                    position: 'absolute', top: '100%', insetInlineEnd: 0, marginTop: 4,
                     background: '#fff', border: '1px solid #d9e2e6',
                     borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
                     minWidth: 180, zIndex: 200, overflow: 'hidden',
@@ -287,7 +292,7 @@ export function Navbar() {
                       onClick={() => setUserMenuOpen(false)}
                     >
                       <IconUser size={14} color="#5b6b74" />
-                      Account
+                      {messages.account}
                     </Link>
                     <div style={{ borderTop: '1px solid #f0f4f6' }} />
                     <button
@@ -295,7 +300,7 @@ export function Navbar() {
                       className="nav-menu-logout"
                     >
                       <IconLogOut size={14} color="#991b1b" />
-                      Sign Out
+                      {messages.signOut}
                     </button>
                   </div>
                 )}
@@ -307,7 +312,7 @@ export function Navbar() {
                 background: '#0f3340', color: '#fff',
                 borderRadius: 8, textDecoration: 'none',
               }}>
-                Sign In
+                {messages.signIn}
               </Link>
             )}
           </div>
@@ -320,9 +325,9 @@ export function Navbar() {
               background: 'none', border: '1px solid #d9e2e6',
               borderRadius: 8, padding: '6px 10px', cursor: 'pointer',
               alignItems: 'center', justifyContent: 'center',
-              color: '#0f3340', marginLeft: 'auto',
+              color: '#0f3340', marginInlineStart: 'auto',
             }}
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-label={menuOpen ? messages.closeMenu : messages.openMenu}
             aria-expanded={menuOpen}
           >
             {menuOpen ? <IconX size={20} /> : <IconMenu size={20} />}
@@ -332,7 +337,7 @@ export function Navbar() {
 
       {/* Mobile overlay menu */}
       {menuOpen && (
-        <div className="nav-mobile-overlay" style={{
+        <div className="nav-mobile-overlay" dir={isRtl ? 'rtl' : 'ltr'} style={{
           position: 'fixed', inset: 0, top: 56,
           background: 'rgba(15,51,64,0.4)', zIndex: 99,
           flexDirection: 'column',
@@ -345,26 +350,26 @@ export function Navbar() {
             {/* Mobile search */}
             <form onSubmit={(e) => { e.preventDefault(); const q = searchValue.trim(); if (q) { router.push(`/search?q=${encodeURIComponent(q)}`); setSearchValue(''); closeMenu(); } }} style={{ padding: '8px 16px' }}>
               <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', display: 'flex' }}>
+                <span style={{ position: 'absolute', left: isRtl ? 'auto' : 10, right: isRtl ? 10 : 'auto', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', display: 'flex' }}>
                   <IconSearch size={16} />
                 </span>
                 <input
                   type="search" value={searchValue}
                   onChange={e => setSearchValue(e.target.value)}
-                  placeholder="Search products..."
+                  placeholder={messages.mobileSearchPlaceholder}
                   style={{ width: '100%', padding: '8px 12px 8px 32px', fontSize: 14, border: '1px solid #d9e2e6', borderRadius: 8, background: '#f7f9fa' }}
                 />
               </div>
             </form>
 
-            <Link href="/search" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>Search</Link>
-            <Link href="/stores" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>Stores</Link>
-            {user && <Link href="/favorites" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>Favorites</Link>}
-            {user && <Link href="/cart" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>Cart</Link>}
-            {user && <Link href="/orders" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>Orders</Link>}
-            {isMerchant && <Link href="/merchant" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>Merchant</Link>}
+            <Link href="/search" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>{messages.search}</Link>
+            <Link href="/stores" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>{messages.stores}</Link>
+            {user && <Link href="/favorites" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>{messages.favorites}</Link>}
+            {user && <Link href="/cart" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>{messages.cart}</Link>}
+            {user && <Link href="/orders" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>{messages.orders}</Link>}
+            {isMerchant && <Link href="/merchant" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>{messages.merchant}</Link>}
             {user && <Link href="/notifications" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>
-              Notifications{unread > 0 ? ` (${unread})` : ''}
+              {messages.notifications}{unread > 0 ? ` (${unread})` : ''}
             </Link>}
 
             <div style={{ padding: '8px 16px' }}><LocaleSwitcher /></div>
@@ -372,7 +377,7 @@ export function Navbar() {
             {/* Organization Switcher — mobile */}
             {user && orgs.length > 1 && (
               <div style={{ padding: '8px 16px' }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 4 }}>Organization</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 4 }}>{messages.organization}</div>
                 <select
                   value={user.activeOrgId || ''}
                   onChange={e => handleSwitchOrg(e.target.value)}
@@ -389,16 +394,16 @@ export function Navbar() {
             <div style={{ borderTop: '1px solid #d9e2e6', margin: '8px 0' }} />
             {user ? (
               <>
-                <Link href="/account" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>Account</Link>
+                <Link href="/account" className="nav-link" style={{ padding: '12px 16px', fontSize: 15 }} onClick={closeMenu}>{messages.account}</Link>
                 <div style={{ padding: '8px 16px', fontSize: 13, color: '#5b6b74' }}>{user.fullName || user.phone || user.email}</div>
                 <button onClick={() => { closeMenu(); handleLogout(); }} style={{
                   padding: '12px 16px', fontSize: 15, fontWeight: 500,
                   color: '#991b1b', background: 'none', border: 'none',
                   textAlign: 'left', cursor: 'pointer', width: '100%',
-                }}>Sign Out</button>
+                }}>{messages.signOut}</button>
               </>
             ) : (
-              <Link href="/auth/login" style={{ padding: '12px 16px', fontSize: 15, fontWeight: 600, color: '#0f3340', textDecoration: 'none' }} onClick={closeMenu}>Sign In</Link>
+              <Link href="/auth/login" style={{ padding: '12px 16px', fontSize: 15, fontWeight: 600, color: '#0f3340', textDecoration: 'none' }} onClick={closeMenu}>{messages.signIn}</Link>
             )}
           </div>
         </div>
