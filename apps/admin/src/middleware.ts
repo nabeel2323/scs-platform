@@ -9,7 +9,6 @@ export function middleware(request: NextRequest) {
   const locale = resolveLocale({
     explicitLocale,
     savedLocale: request.cookies.get(LOCALE_COOKIE_NAME)?.value,
-    acceptLanguage: request.headers.get('accept-language'),
   });
 
   if (explicitLocale) {
