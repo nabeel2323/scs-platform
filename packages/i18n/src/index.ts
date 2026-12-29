@@ -220,3 +220,6 @@ export * from './admin-product-types-messages';
 
 export { getAdminProductTypeBuilderMessage, adminProductTypeBuilderMessages } from './admin-product-type-builder-messages';
 export type { AdminProductTypeBuilderMessageKey } from './admin-product-type-builder-messages';
+
+export { adminAnalyticsMessages, getAdminAnalyticsMessage } from './admin-analytics-messages';
+export type { AdminAnalyticsMessageKey } from './admin-analytics-messages';
