@@ -223,3 +223,6 @@ export type { AdminProductTypeBuilderMessageKey } from './admin-product-type-bui
 
 export { adminAnalyticsMessages, getAdminAnalyticsMessage } from './admin-analytics-messages';
 export type { AdminAnalyticsMessageKey } from './admin-analytics-messages';
+
+export { adminFinancialMessages, getAdminFinancialMessage } from './admin-financial-messages';
+export type { AdminFinancialMessageKey } from './admin-financial-messages';
