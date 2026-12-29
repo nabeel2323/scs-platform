@@ -145,18 +145,18 @@ export function ProductModerationActions({
           <>
             <button type="button" data-moderation="APPROVED" disabled={busy} onClick={() => moderate('APPROVED')}
               style={{ padding: '6px 14px', fontSize: 13, fontWeight: 600, background: '#1b7a4b', color: '#fff', border: 'none', borderRadius: 6, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' }}>
-              Approve
+              {getAdminManagementMessage(locale, 'productApprove')}
             </button>
             <button type="button" data-moderation="REJECTED" disabled={busy} onClick={() => moderate('REJECTED')}
               style={{ padding: '6px 14px', fontSize: 13, fontWeight: 600, background: '#fff', color: '#b3372f', border: '1px solid #b3372f', borderRadius: 6, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' }}>
-              Reject
+              {getAdminManagementMessage(locale, 'productReject')}
             </button>
           </>
         )}
         {status === 'ACTIVE' && (
           <button type="button" disabled={busy} onClick={archiveLegacyProduct}
             style={{ padding: '6px 14px', fontSize: 13, fontWeight: 500, background: '#fff', color: '#5b6b74', border: '1px solid #d9e2e6', borderRadius: 6, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' }}>
-            Archive legacy product
+            {getAdminManagementMessage(locale, 'productArchiveLegacy')}
           </button>
         )}
       </div>
