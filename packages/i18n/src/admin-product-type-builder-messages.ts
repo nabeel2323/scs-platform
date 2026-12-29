@@ -86,7 +86,7 @@ export function getAdminProductTypeBuilderMessage(
   key: AdminProductTypeBuilderMessageKey,
   values: Record<string, string | number> = {},
 ): string {
-  return adminProductTypeBuilderMessages[locale][key].replace(/\\{(\\w+)\\}/g, (_, name: string) =>
+  return adminProductTypeBuilderMessages[locale][key].replace(/\{(\w+)\}/g, (_, name: string) =>
     String(values[name] ?? ''),
   );
 }
