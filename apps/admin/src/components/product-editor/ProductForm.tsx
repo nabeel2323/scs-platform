@@ -90,7 +90,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const pathname = usePathname() || '';
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const direction = getDirection(locale);
-  const t = (key: Parameters<typeof getAdminProductFormMessage>[1], values?: Record<string, string | number>) => getAdminProductFormMessage(locale, key, values);
+  const t = useCallback((key: Parameters<typeof getAdminProductFormMessage>[1], values?: Record<string, string | number>) => getAdminProductFormMessage(locale, key, values), [locale]);
 
   // Core state
   const [form, setForm] = useState<ProductFormData>(EMPTY_FORM);
@@ -347,7 +347,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     } finally {
       setMediaBusy(false);
     }
-  }, [productId, mediaBusy, pendingMediaUpload]);
+  }, [productId, mediaBusy, pendingMediaUpload, t]);
 
   const handleRetryMediaAttach = useCallback(async () => {
     if (!productId || !pendingMediaUpload || mediaBusy) return;
@@ -369,7 +369,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     } finally {
       setMediaBusy(false);
     }
-  }, [productId, pendingMediaUpload, mediaBusy]);
+  }, [productId, pendingMediaUpload, mediaBusy, t]);
 
   // ── Persisted Admin product-media operations ─────────────────
   const handleAddMedia = useCallback(async () => {
@@ -392,7 +392,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     } finally {
       setMediaBusy(false);
     }
-  }, [productId, mediaUrl, mediaBusy]);
+  }, [productId, mediaUrl, mediaBusy, t]);
 
   const handleRemoveMedia = useCallback(async (mediaId: string) => {
     if (!productId || mediaBusy) return;
@@ -411,7 +411,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     } finally {
       setMediaBusy(false);
     }
-  }, [productId, mediaBusy]);
+  }, [productId, mediaBusy, t]);
 
   const handleReorderMedia = useCallback(async (mediaId: string, direction: -1 | 1) => {
     if (!productId || mediaBusy) return;
@@ -434,7 +434,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     } finally {
       setMediaBusy(false);
     }
-  }, [productId, media, mediaBusy]);
+  }, [productId, media, mediaBusy, t]);
 
   const handleUpdateMediaAlt = useCallback(async (
     item: { id: string; altText?: string | null; altTextAr?: string | null },
@@ -465,7 +465,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         : mediaItem));
       setMediaError(err instanceof Error ? err.message : t('failedSaveAlt'));
     }
-  }, [productId]);
+  }, [productId, t]);
 
   // ── Save handler ─────────────────────────────────────────────
   const handleSave = useCallback(async () => {
@@ -553,7 +553,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
       savePending.current = false;
       setSaving(false);
     }
-  }, [canWrite, mode, editLoadComplete, form, attrValues, productId, product, router]);
+  }, [canWrite, mode, editLoadComplete, form, attrValues, productId, product, router, t]);
 
   // ── Conflict reload ──────────────────────────────────────────
   const handleConflictReload = useCallback(() => {
@@ -909,6 +909,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                       attr.isRequired,
                       attr.options || [],
                       (v) => updateAttrValue(attr.attributeDefinitionId, v),
+                      locale,
                     );
                   })}
                 </div>
