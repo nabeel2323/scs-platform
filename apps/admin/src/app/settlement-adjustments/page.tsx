@@ -398,7 +398,8 @@ export default function SettlementAdjustmentsPage() {
 
               <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginBottom: 8 }}>
                 {t('order')}: {adj.subOrderId.slice(0, 8)}... | {t('created')}:{' '}
-                {fmtDate(adj.createdAt, locale)} | {t('dualApproval')}: {adj.requiresDualApproval ? t('required') : t('single')}
+                {fmtDate(adj.createdAt, locale)} | {t('dualApproval')}:{' '}
+                {adj.requiresDualApproval ? t('required') : t('single')}
               </div>
 
               {adj.approvals.length > 0 && (
