@@ -242,7 +242,7 @@ export default function ProductTypeBuilderPage() {
     } finally {
       if (requestId === ptProductsRequestVersion.current) setPtProdLoading(false);
     }
-  }, [hasAccess, id]);
+  }, [hasAccess, id, t]);
 
   useEffect(() => {
     if (activeTab !== 'products' || !hasAccess) return;
