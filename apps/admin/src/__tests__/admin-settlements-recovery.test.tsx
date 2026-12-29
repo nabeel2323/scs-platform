@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-const { fetchAdminSettlements, markSettlementPaid, hasAccess } = vi.hoisted(() => ({
+const { fetchAdminSettlements, markSettlementPaid, hasAccess, route } = vi.hoisted(() => ({
   fetchAdminSettlements: vi.fn(),
   markSettlementPaid: vi.fn(),
   hasAccess: vi.fn(),
+  route: { pathname: '/en/settlements' },
 }));
+
+vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
 
 vi.mock('../lib/api', () => ({
   fetchAdminSettlements: (...args: unknown[]) => fetchAdminSettlements(...args),
@@ -59,6 +62,7 @@ const settlement = {
 
 describe('admin settlements read recovery', () => {
   beforeEach(() => {
+    route.pathname = '/en/settlements';
     hasAccess.mockReset().mockReturnValue(true);
     fetchAdminSettlements
       .mockReset()
@@ -67,6 +71,17 @@ describe('admin settlements read recovery', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('renders Arabic settlement labels and RTL metadata from the route locale', async () => {
+    route.pathname = '/ar/settlements';
+
+    render(<AdminSettlementsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'التسويات' })).toBeTruthy();
+    expect(document.querySelector('main[lang="ar"][dir="rtl"]')).toBeTruthy();
+    expect(screen.getByText('لم يتم العثور على أي تسويات.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'تحديث' })).toBeTruthy();
+  });
 
   it('retries an initial failure without presenting a false empty state', async () => {
     fetchAdminSettlements
