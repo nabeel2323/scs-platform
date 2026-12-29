@@ -29,7 +29,10 @@ function AnalyticsContent() {
   const pathname = usePathname() || '';
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const direction = locale === 'ar' ? 'rtl' : 'ltr';
-  const t = (key: AdminAnalyticsMessageKey) => getAdminAnalyticsMessage(locale, key);
+  const t = useCallback(
+    (key: AdminAnalyticsMessageKey) => getAdminAnalyticsMessage(locale, key),
+    [locale],
+  );
   const [ready, setReady] = useState(false);
   const [activeView, setActiveView] = useState<'events' | 'activity'>('events');
 
@@ -68,7 +71,7 @@ function AnalyticsContent() {
     } finally {
       if (requestId === eventsRequestVersion.current) setEventsLoading(false);
     }
-  }, [fromDate, toDate, locale]);
+  }, [fromDate, toDate, t]);
 
   const loadActivity = useCallback(async () => {
     const requestId = ++activityRequestVersion.current;
@@ -84,7 +87,7 @@ function AnalyticsContent() {
     } finally {
       if (requestId === activityRequestVersion.current) setActivityLoading(false);
     }
-  }, [activityLimit, locale]);
+  }, [activityLimit, t]);
 
   useEffect(() => {
     if (!ready || !hasAccess) return;
