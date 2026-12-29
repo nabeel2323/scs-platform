@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, normalizeLocale, adminDashboardMessages, formatNumber } from '@scs/i18n';
 import {
   fetchKpis,
   fetchAdminOrgUpdateRequests,
@@ -35,6 +37,10 @@ import {
 /* ── Dashboard Page ──────────────────────────────────────── */
 
 export default function AdminHomePage() {
+  const pathname = usePathname() || '/';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const messages = adminDashboardMessages[locale];
+  const t = (key: keyof typeof messages) => messages[key];
   const [kpis, setKpis] = useState<KpiResponse | null>(null);
   const [updateReqs, setUpdateReqs] = useState<AdminOrgUpdateRequest[]>([]);
   const [kpisLoading, setKpisLoading] = useState(true);
@@ -79,7 +85,7 @@ export default function AdminHomePage() {
       if (requestId === kpisRequestRef.current) setKpis(data);
     } catch (err: unknown) {
       if (requestId === kpisRequestRef.current) {
-        setKpisError(err instanceof Error ? err.message : 'Unable to load dashboard KPIs');
+        setKpisError(err instanceof Error ? err.message : t('unableToLoadDashboardKpis'));
       }
     } finally {
       if (requestId === kpisRequestRef.current) setKpisLoading(false);
@@ -102,7 +108,7 @@ export default function AdminHomePage() {
     } catch (err: unknown) {
       if (requestId === orgUpdatesRequestRef.current) {
         setOrgUpdatesError(
-          err instanceof Error ? err.message : 'Unable to load organization updates',
+          err instanceof Error ? err.message : t('unableToLoadOrganizationUpdates'),
         );
       }
     } finally {
@@ -125,7 +131,7 @@ export default function AdminHomePage() {
       if (requestId === importsRequestRef.current) setRecentImports(rows);
     } catch (err: unknown) {
       if (requestId === importsRequestRef.current) {
-        setImportsError(err instanceof Error ? err.message : 'Unable to load catalog imports');
+        setImportsError(err instanceof Error ? err.message : t('unableToLoadCatalogImports'));
       }
     } finally {
       if (requestId === importsRequestRef.current) setImportsLoading(false);
@@ -147,7 +153,7 @@ export default function AdminHomePage() {
       if (requestId === requestsRequestRef.current) setPendingCatalogRequests(rows);
     } catch (err: unknown) {
       if (requestId === requestsRequestRef.current) {
-        setRequestsError(err instanceof Error ? err.message : 'Unable to load catalog requests');
+        setRequestsError(err instanceof Error ? err.message : t('unableToLoadCatalogRequests'));
       }
     } finally {
       if (requestId === requestsRequestRef.current) setRequestsLoading(false);
@@ -185,16 +191,16 @@ export default function AdminHomePage() {
   const fmt = (n: number) => (n / 100).toLocaleString(undefined, { minimumFractionDigits: 2 });
 
   return (
-    <>
+    <div dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale}>
       {/* ── Header Banner ─────────────────────────────────── */}
       <PageHeader
-        title="Dashboard"
-        subtitle="Platform overview & quick access"
+        title={t('dashboardTitle')}
+        subtitle={t('dashboardSubtitle')}
         trailing={
           now ? (
             <div>
               <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
-                {now.toLocaleDateString('en-US', {
+                {now.toLocaleDateString(locale === 'ar' ? 'ar-SA' : 'en-US', {
                   weekday: 'long',
                   month: 'long',
                   day: 'numeric',
@@ -208,7 +214,7 @@ export default function AdminHomePage() {
                   marginTop: 2,
                 }}
               >
-                {now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                {now.toLocaleTimeString(locale === 'ar' ? 'ar-SA' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
               </div>
             </div>
           ) : undefined
@@ -230,35 +236,35 @@ export default function AdminHomePage() {
             >
               <KpiCard
                 icon={<IconUsers />}
-                label="Total Users"
-                value={kpisLoading && !kpis ? '—' : String(kpis?.users.total ?? '—')}
+                label={t('totalUsers')}
+                value={kpisLoading && !kpis ? '—' : kpis?.users.total == null ? '—' : formatNumber(kpis.users.total, locale)}
                 accent={colors.brand[700]}
                 tint={colors.brand[50]}
               />
               <KpiCard
                 icon={<IconShield />}
-                label="Verified Merchants"
-                value={kpisLoading && !kpis ? '—' : String(kpis?.merchants.verified ?? '—')}
+                label={t('verifiedMerchants')}
+                value={kpisLoading && !kpis ? '—' : kpis?.merchants.verified == null ? '—' : formatNumber(kpis.merchants.verified, locale)}
                 accent={colors.ok}
                 tint={colors.okBg}
               />
               <KpiCard
                 icon={<IconPackage />}
-                label="Pending Merchants"
-                value={kpisLoading && !kpis ? '—' : String(kpis?.merchants.pending ?? '—')}
+                label={t('pendingMerchants')}
+                value={kpisLoading && !kpis ? '—' : kpis?.merchants.pending == null ? '—' : formatNumber(kpis.merchants.pending, locale)}
                 accent={colors.warn}
                 tint={colors.warnBg}
               />
               <KpiCard
                 icon={<IconPackage />}
-                label="Total Orders"
-                value={kpisLoading && !kpis ? '—' : String(kpis?.orders.total ?? '—')}
+                label={t('totalOrders')}
+                value={kpisLoading && !kpis ? '—' : kpis?.orders.total == null ? '—' : formatNumber(kpis.orders.total, locale)}
                 accent={colors.info}
                 tint={colors.infoBg}
               />
               <KpiCard
                 icon={<IconDollar />}
-                label="Revenue"
+                label={t('revenue')}
                 value={
                   kpisLoading && !kpis ? '—' : kpis ? formatRevenueByCurrency(kpis.revenue.byCurrency) : '—'
                 }
@@ -267,8 +273,8 @@ export default function AdminHomePage() {
               />
               <KpiCard
                 icon={<IconActivity />}
-                label="Completion Rate"
-                value={kpisLoading && !kpis ? '—' : kpis ? `${kpis.orders.completionRate}%` : '—'}
+                label={t('completionRate')}
+                value={kpisLoading && !kpis ? '—' : kpis ? `${formatNumber(kpis.orders.completionRate, locale)}%` : '—'}
                 accent="#047857"
                 tint={colors.okBg}
               />
@@ -277,7 +283,7 @@ export default function AdminHomePage() {
               <div role="alert" style={{ marginTop: 12, color: colors.err, ...typeScale.bodySm }}>
                 <span>{kpisError}</span>{' '}
                 <button type="button" onClick={() => void loadKpis()}>
-                  Retry KPIs
+                  {t('retryKpis')}
                 </button>
               </div>
             )}
@@ -309,9 +315,7 @@ export default function AdminHomePage() {
                 <span style={{ color: colors.brand[500], display: 'flex' }}>
                   <IconRefresh size={18} />
                 </span>
-                <h2 style={{ ...typeScale.h4, color: colors.brand[700], margin: 0 }}>
-                  Pending Organization Updates
-                </h2>
+                <h2 style={{ ...typeScale.h4, color: colors.brand[700], margin: 0 }}>{t('pendingOrganizationUpdates')}</h2>
                 <span
                   style={{
                     background: updateReqs.length > 0 ? colors.warnBg : colors.bgSubtle,
@@ -333,9 +337,7 @@ export default function AdminHomePage() {
                   textDecoration: 'none',
                   fontWeight: 500,
                 }}
-              >
-                View all →
-              </Link>
+              >{t('viewAll')}</Link>
             </div>
             {orgUpdatesError && (
               <div
@@ -343,9 +345,7 @@ export default function AdminHomePage() {
                 style={{ padding: '12px 22px', color: colors.err, ...typeScale.bodySm }}
               >
                 <span>{orgUpdatesError}</span>{' '}
-                <button type="button" onClick={() => void loadOrgUpdates()}>
-                  Retry organization updates
-                </button>
+                <button type="button" onClick={() => void loadOrgUpdates()}>{t('retryOrganizationUpdates')}</button>
               </div>
             )}
             {orgUpdatesLoading && updateReqs.length === 0 ? (
@@ -356,9 +356,7 @@ export default function AdminHomePage() {
                   color: colors.muted,
                   ...typeScale.body,
                 }}
-              >
-                Loading organization update requests…
-              </div>
+              >{t('loadingOrganizationUpdates')}</div>
             ) : orgUpdatesError && updateReqs.length === 0 ? null : updateReqs.length === 0 ? (
               <div
                 style={{
@@ -367,9 +365,7 @@ export default function AdminHomePage() {
                   color: colors.muted,
                   ...typeScale.body,
                 }}
-              >
-                No pending update requests
-              </div>
+              >{t('noPendingUpdates')}</div>
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', ...typeScale.body }}>
                 <thead>
@@ -381,48 +377,40 @@ export default function AdminHomePage() {
                   >
                     <th
                       style={{
-                        textAlign: 'left',
+                        textAlign: locale === 'ar' ? 'right' : 'left',
                         padding: '10px 18px',
                         ...typeScale.label,
                         color: colors.muted,
                         letterSpacing: '0.5px',
                       }}
-                    >
-                      Organization
-                    </th>
+                    >{t('organization')}</th>
                     <th
                       style={{
-                        textAlign: 'left',
+                        textAlign: locale === 'ar' ? 'right' : 'left',
                         padding: '10px 18px',
                         ...typeScale.label,
                         color: colors.muted,
                         letterSpacing: '0.5px',
                       }}
-                    >
-                      Proposed Changes
-                    </th>
+                    >{t('proposedChanges')}</th>
                     <th
                       style={{
-                        textAlign: 'left',
+                        textAlign: locale === 'ar' ? 'right' : 'left',
                         padding: '10px 18px',
                         ...typeScale.label,
                         color: colors.muted,
                         letterSpacing: '0.5px',
                       }}
-                    >
-                      Submitted
-                    </th>
+                    >{t('submitted')}</th>
                     <th
                       style={{
-                        textAlign: 'right',
+                        textAlign: locale === 'ar' ? 'left' : 'right',
                         padding: '10px 18px',
                         ...typeScale.label,
                         color: colors.muted,
                         letterSpacing: '0.5px',
                       }}
-                    >
-                      Action
-                    </th>
+                    >{t('action')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -440,7 +428,7 @@ export default function AdminHomePage() {
                             fontWeight: 500,
                           }}
                         >
-                          {req.orgName || 'Unknown'}
+                          {req.orgName || t('unknown')}
                         </td>
                         <td
                           style={{
@@ -458,7 +446,7 @@ export default function AdminHomePage() {
                         <td
                           style={{ padding: '12px 18px', color: colors.muted, ...typeScale.bodySm }}
                         >
-                          {new Date(req.createdAt).toLocaleDateString()}
+                          {new Date(req.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-SA' : 'en-US')}
                         </td>
                         <td style={{ padding: '12px 18px', textAlign: 'right' }}>
                           <Link
@@ -474,9 +462,7 @@ export default function AdminHomePage() {
                               borderRadius: radii.sm,
                               textDecoration: 'none',
                             }}
-                          >
-                            Review
-                          </Link>
+                          >{t('review')}</Link>
                         </td>
                       </tr>
                     );
@@ -489,7 +475,7 @@ export default function AdminHomePage() {
 
         {(canManageImports || canManageRequests) && (
           <>
-            <SectionTitle>Catalog Operations</SectionTitle>
+            <SectionTitle>{t('catalogOperations')}</SectionTitle>
             <div
               style={{
                 display: 'grid',
@@ -517,9 +503,7 @@ export default function AdminHomePage() {
                       marginBottom: 14,
                     }}
                   >
-                    <h3 style={{ ...typeScale.h4, color: colors.brand[700], margin: 0 }}>
-                      Recent Catalog Imports
-                    </h3>
+                    <h3 style={{ ...typeScale.h4, color: colors.brand[700], margin: 0 }}>{t('recentCatalogImports')}</h3>
                     <Link
                       href="/catalog-import"
                       style={{
@@ -527,23 +511,21 @@ export default function AdminHomePage() {
                         color: colors.brand[500],
                         textDecoration: 'none',
                       }}
-                    >
-                      View all →
-                    </Link>
+                    >{t('viewAll')}</Link>
                   </div>
                   {importsError && (
                     <p role="alert" style={{ color: colors.err, ...typeScale.bodySm }}>
                       {importsError}{' '}
                       <button type="button" onClick={() => void loadImports()}>
-                        Retry imports
+                        {t('retryImports')}
                       </button>
                     </p>
                   )}
                   {importsLoading && recentImports.length === 0 ? (
-                    <p style={{ color: colors.muted }}>Loading imports…</p>
+                    <p style={{ color: colors.muted }}>{t('loadingImports')}</p>
                   ) : importsError && recentImports.length === 0 ? null : recentImports.length ===
                     0 ? (
-                    <p style={{ color: colors.muted }}>No catalog imports yet.</p>
+                    <p style={{ color: colors.muted }}>{t('noCatalogImports')}</p>
                   ) : (
                     recentImports.map((item) => (
                       <div
@@ -569,7 +551,7 @@ export default function AdminHomePage() {
                             {item.fileName}
                           </div>
                           <div style={{ ...typeScale.caption, color: colors.muted }}>
-                            {item.totalRows} rows · {new Date(item.createdAt).toLocaleDateString()}
+                            {formatNumber(item.totalRows, locale)} {t('rows')} · {new Date(item.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-SA' : 'en-US')}
                           </div>
                         </div>
                         <span
@@ -605,9 +587,7 @@ export default function AdminHomePage() {
                       marginBottom: 14,
                     }}
                   >
-                    <h3 style={{ ...typeScale.h4, color: colors.brand[700], margin: 0 }}>
-                      Pending Catalog Requests
-                    </h3>
+                    <h3 style={{ ...typeScale.h4, color: colors.brand[700], margin: 0 }}>{t('pendingCatalogRequests')}</h3>
                     <Link
                       href="/requests"
                       style={{
@@ -615,24 +595,22 @@ export default function AdminHomePage() {
                         color: colors.brand[500],
                         textDecoration: 'none',
                       }}
-                    >
-                      Review all →
-                    </Link>
+                    >{t('reviewAll')}</Link>
                   </div>
                   {requestsError && (
                     <p role="alert" style={{ color: colors.err, ...typeScale.bodySm }}>
                       {requestsError}{' '}
                       <button type="button" onClick={() => void loadRequests()}>
-                        Retry requests
+                        {t('retryRequests')}
                       </button>
                     </p>
                   )}
                   {requestsLoading && pendingCatalogRequests.length === 0 ? (
-                    <p style={{ color: colors.muted }}>Loading requests…</p>
+                    <p style={{ color: colors.muted }}>{t('loadingRequests')}</p>
                   ) : requestsError &&
                     pendingCatalogRequests.length === 0 ? null : pendingCatalogRequests.length ===
                     0 ? (
-                    <p style={{ color: colors.muted }}>No pending catalog requests.</p>
+                    <p style={{ color: colors.muted }}>{t('noPendingCatalogRequests')}</p>
                   ) : (
                     pendingCatalogRequests.slice(0, 5).map((request) => (
                       <div
@@ -656,9 +634,7 @@ export default function AdminHomePage() {
                         </div>
                         <span
                           style={{ ...typeScale.caption, color: colors.warn, whiteSpace: 'nowrap' }}
-                        >
-                          Pending
-                        </span>
+                        >{t('pending')}</span>
                       </div>
                     ))
                   )}
@@ -669,7 +645,7 @@ export default function AdminHomePage() {
         )}
 
         {/* Quick Access */}
-        <SectionTitle>Quick Access</SectionTitle>
+        <SectionTitle>{t('quickAccess')}</SectionTitle>
 
         <div
           style={{
@@ -681,48 +657,48 @@ export default function AdminHomePage() {
           <Link href="/users" style={{ textDecoration: 'none', color: 'inherit' }}>
             <QuickLink
               icon={<IconUsers />}
-              title="User Management"
-              desc="Manage users, roles & permissions"
+              title={t('userManagement')}
+              desc={t('manageUsersDescription')}
             />
           </Link>
           <Link href="/orders" style={{ textDecoration: 'none', color: 'inherit' }}>
             <QuickLink
               icon={<IconPackage />}
-              title="Order Monitor"
-              desc="Track all platform orders, filter by status"
+              title={t('orderMonitor')}
+              desc={t('trackOrdersDescription')}
             />
           </Link>
           <Link href="/merchants" style={{ textDecoration: 'none', color: 'inherit' }}>
             <QuickLink
               icon={<IconShield />}
-              title="Merchant Directory"
-              desc="Browse all stores & verification status"
+              title={t('merchantDirectory')}
+              desc={t('browseStoresDescription')}
             />
           </Link>
           <Link href="/verification" style={{ textDecoration: 'none', color: 'inherit' }}>
             <QuickLink
               icon={<IconShield />}
-              title="Verification Queue"
-              desc="Review pending merchant applications"
+              title={t('verificationQueue')}
+              desc={t('reviewApplicationsDescription')}
             />
           </Link>
           <Link href="/kpis" style={{ textDecoration: 'none', color: 'inherit' }}>
             <QuickLink
               icon={<IconBarChart />}
-              title="KPI Dashboard"
-              desc="Activation funnel, conversion & revenue"
+              title={t('kpiDashboard')}
+              desc={t('activationDescription')}
             />
           </Link>
           <Link href="/audit" style={{ textDecoration: 'none', color: 'inherit' }}>
             <QuickLink
               icon={<IconClipboard />}
-              title="Audit Log"
-              desc="System-wide activity trail"
+              title={t('auditLog')}
+              desc={t('activityTrail')}
             />
           </Link>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
