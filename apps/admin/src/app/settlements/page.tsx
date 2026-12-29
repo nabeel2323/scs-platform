@@ -295,7 +295,7 @@ export default function AdminSettlementsPage() {
         >
           <span>
             {t('showing')} {new Intl.NumberFormat(locale).format(page * SETTLEMENT_PAGE_SIZE + 1)}–
-            {new Intl.NumberFormat(locale).format(Math.min((page + 1) * SETTLEMENT_PAGE_SIZE, total))} {t('ofSettlements')} {new Intl.NumberFormat(locale).format(total)}
+            {new Intl.NumberFormat(locale).format(Math.min((page + 1) * SETTLEMENT_PAGE_SIZE, total))} {t('of')} {new Intl.NumberFormat(locale).format(total)} {t('settlementsNoun')}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Button
@@ -307,7 +307,7 @@ export default function AdminSettlementsPage() {
               {t('previous')}
             </Button>
             <span>
-              {t('page')} {new Intl.NumberFormat(locale).format(page + 1)} / {new Intl.NumberFormat(locale).format(Math.max(1, Math.ceil(total / SETTLEMENT_PAGE_SIZE)))}
+              {t('page')} {new Intl.NumberFormat(locale).format(page + 1)} {t('of')} {new Intl.NumberFormat(locale).format(Math.max(1, Math.ceil(total / SETTLEMENT_PAGE_SIZE)))}
             </span>
             <Button
               size="sm"
