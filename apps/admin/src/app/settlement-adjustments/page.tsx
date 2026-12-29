@@ -367,7 +367,7 @@ export default function SettlementAdjustmentsPage() {
                       background: STATUS_COLORS[adj.status] || '#6b7280',
                     }}
                   >
-                    {ADJUSTMENT_STATUS_KEYS[adj.status] ? t(ADJUSTMENT_STATUS_KEYS[adj.status]) : adj.status}
+                    {ADJUSTMENT_STATUS_KEYS[adj.status] ? t(ADJUSTMENT_STATUS_KEYS[adj.status]!) : adj.status}
                   </span>
                   <span
                     style={{
@@ -381,7 +381,7 @@ export default function SettlementAdjustmentsPage() {
                     }}
                   >
                     {t('fxStatus')}:{' '}
-                    {FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]) : adj.fxStatus}
+                    {FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]!) : adj.fxStatus}
                   </span>
                   <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
                     {adj.adjustmentType}
