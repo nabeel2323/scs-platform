@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, getAdminFinancialMessage, normalizeLocale, type AdminFinancialMessageKey } from '@scs/i18n';
 import { fetchAdminSettlements, markSettlementPaid, type AdminSettlement } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader, Card, Button, colors, typeScale, radii } from '@scs/ui-kit';
@@ -14,7 +16,7 @@ const SETTLEMENT_COLORS: Record<string, string> = {
   PAID: '#10b981',
 };
 
-function SettlementBadge({ status }: { status: string }) {
+function SettlementBadge({ status, locale }: { status: string; locale: string }) {
   const bg = SETTLEMENT_COLORS[status] || '#6b7280';
   return (
     <span
@@ -28,18 +30,25 @@ function SettlementBadge({ status }: { status: string }) {
         background: bg,
       }}
     >
-      {status}
+      {getAdminFinancialMessage(locale as 'ar' | 'en', status === 'PENDING' ? 'pending' : status === 'CALCULATED' ? 'calculated' : status === 'DUE' ? 'due' : status === 'ADJUSTMENT' ? 'adjustment' : status === 'ADJUSTMENT · PAID' ? 'adjustmentPaid' : status === 'PAID' ? 'paid' : 'pending')}
     </span>
   );
 }
 
-function fmt(minor: number, currency: string) {
-  return `${(minor / 100).toLocaleString()} ${currency}`;
+function fmt(minor: number, currency: string, locale: string) {
+  return `${(minor / 100).toLocaleString(locale)} ${currency}`;
 }
 
 const SETTLEMENT_PAGE_SIZE = 25;
 
 export default function AdminSettlementsPage() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback(
+    (key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key),
+    [locale],
+  );
   const { hasAccess, missingPerms } = useRequirePerms(['admin:settlements:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:settlements:write']);
   const [settlements, setSettlements] = useState<AdminSettlement[]>([]);
@@ -111,11 +120,12 @@ export default function AdminSettlementsPage() {
 
   return (
     <div style={{ padding: '24px 28px' }}>
-      <PageHeader title="Settlements" subtitle="P12 — Merchant settlement tracking" />
+      <main lang={locale} dir={direction}>
+      <PageHeader title={t('settlementsTitle')} subtitle={t('settlementsSubtitle')} />
 
       {/* Filter */}
       <div style={{ marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
-        <label style={{ ...typeScale.label, fontSize: 12 }}>Status:</label>
+        <label style={{ ...typeScale.label, fontSize: 12 }}>{t('status')}:</label>
         <select
           value={filter}
           onChange={(e) => {
@@ -129,15 +139,15 @@ export default function AdminSettlementsPage() {
             fontSize: 13,
           }}
         >
-          <option value="">All</option>
-          <option value="PENDING">Pending</option>
-          <option value="CALCULATED">Calculated</option>
-          <option value="DUE">Due</option>
-          <option value="ADJUSTMENT">Adjustment</option>
-          <option value="PAID">Paid</option>
+          <option value="">{t('allStatuses')}</option>
+          <option value="PENDING">{t('pending')}</option>
+          <option value="CALCULATED">{t('calculated')}</option>
+          <option value="DUE">{t('due')}</option>
+          <option value="ADJUSTMENT">{t('adjustment')}</option>
+          <option value="PAID">{t('paid')}</option>
         </select>
         <Button size="sm" variant="secondary" onClick={() => void load()}>
-          Refresh
+          {t('refresh')}
         </Button>
       </div>
 
@@ -159,10 +169,10 @@ export default function AdminSettlementsPage() {
         >
           <span>
             {loadError}
-            {hasCurrentResults ? ' Showing the last successfully loaded results.' : ''}
+            {hasCurrentResults ? t('lastSuccessfulResults') : ''}
           </span>
           <Button size="sm" variant="secondary" onClick={() => void load()}>
-            Retry settlements
+            {t('retrySettlements')}
           </Button>
         </div>
       )}
@@ -185,28 +195,28 @@ export default function AdminSettlementsPage() {
 
       {loading && hasCurrentResults && (
         <div role="status" style={{ padding: '6px 0', color: colors.muted, fontSize: 12 }}>
-          Refreshing settlements… showing the last successful results.
+          {t('refreshingSettlements')}
         </div>
       )}
       {loading && !hasCurrentResults ? (
-        <div style={{ padding: 40, textAlign: 'center', color: colors.muted }}>Loading…</div>
+        <div style={{ padding: 40, textAlign: 'center', color: colors.muted }}>{t('loading')}</div>
       ) : !hasCurrentResults ? null : settlements.length === 0 ? (
         <Card style={{ padding: 32, textAlign: 'center', color: colors.muted }}>
-          No settlements found.
+          {t('noSettlements')}
         </Card>
       ) : (
         <Card style={{ overflow: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>Sub-Order</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>Store</th>
-                <th style={{ textAlign: 'right', padding: '10px 8px' }}>Gross</th>
-                <th style={{ textAlign: 'right', padding: '10px 8px' }}>Refunds</th>
-                <th style={{ textAlign: 'right', padding: '10px 8px' }}>Commission</th>
-                <th style={{ textAlign: 'right', padding: '10px 8px' }}>Net</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>Status</th>
-                {canWrite && <th style={{ textAlign: 'center', padding: '10px 8px' }}>Actions</th>}
+                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('subOrder')}</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('store')}</th>
+                <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('gross')}</th>
+                <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('refunds')}</th>
+                <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('commission')}</th>
+                <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('net')}</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('status')}</th>
+                {canWrite && <th style={{ textAlign: 'center', padding: '10px 8px' }}>{t('actions')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -219,16 +229,16 @@ export default function AdminSettlementsPage() {
                     {(s.merchantStoreId || '').slice(0, 8)}
                   </td>
                   <td style={{ padding: '10px 8px', textAlign: 'right' }}>
-                    {fmt(s.grossMinor, s.currency)}
+                    {fmt(s.grossMinor, s.currency, locale)}
                   </td>
                   <td style={{ padding: '10px 8px', textAlign: 'right', color: '#dc2626' }}>
-                    {s.refundMinor > 0 ? `−${fmt(s.refundMinor, s.currency)}` : '—'}
+                    {s.refundMinor > 0 ? `−${fmt(s.refundMinor, s.currency, locale)}` : '—'}
                   </td>
                   <td style={{ padding: '10px 8px', textAlign: 'right', color: colors.muted }}>
-                    {fmt(s.commissionMinor, s.currency)}
+                    {fmt(s.commissionMinor, s.currency, locale)}
                   </td>
                   <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>
-                    {fmt(s.netMinor, s.currency)}
+                    {fmt(s.netMinor, s.currency, locale)}
                   </td>
                   <td style={{ padding: '10px 8px' }}>
                     <SettlementBadge
@@ -238,6 +248,7 @@ export default function AdminSettlementsPage() {
                           ? 'ADJUSTMENT · PAID'
                           : s.status
                       }
+                      locale={locale}
                     />
                   </td>
                   {canWrite && (
@@ -249,7 +260,7 @@ export default function AdminSettlementsPage() {
                           disabled={acting === s.id}
                           onClick={() => handleMarkPaid(s.id)}
                         >
-                          Mark Paid
+                          {t('markPaid')}
                         </Button>
                       )}
                     </td>
@@ -262,7 +273,7 @@ export default function AdminSettlementsPage() {
       )}
       {hasCurrentResults && total > 0 && (total > SETTLEMENT_PAGE_SIZE || page > 0) && (
         <nav
-          aria-label="Settlement pages"
+          aria-label={t('settlementPages')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -274,8 +285,8 @@ export default function AdminSettlementsPage() {
           }}
         >
           <span>
-            Showing {page * SETTLEMENT_PAGE_SIZE + 1}–
-            {Math.min((page + 1) * SETTLEMENT_PAGE_SIZE, total)} of {total} settlements
+            {t('showing')} {new Intl.NumberFormat(locale).format(page * SETTLEMENT_PAGE_SIZE + 1)}–
+            {new Intl.NumberFormat(locale).format(Math.min((page + 1) * SETTLEMENT_PAGE_SIZE, total))} {t('ofSettlements')} {new Intl.NumberFormat(locale).format(total)}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Button
@@ -284,10 +295,10 @@ export default function AdminSettlementsPage() {
               disabled={loading || page === 0}
               onClick={() => setPage((current) => Math.max(0, current - 1))}
             >
-              Previous
+              {t('previous')}
             </Button>
             <span>
-              Page {page + 1} of {Math.max(1, Math.ceil(total / SETTLEMENT_PAGE_SIZE))}
+              {t('page')} {new Intl.NumberFormat(locale).format(page + 1)} / {new Intl.NumberFormat(locale).format(Math.max(1, Math.ceil(total / SETTLEMENT_PAGE_SIZE)))}
             </span>
             <Button
               size="sm"
@@ -295,11 +306,12 @@ export default function AdminSettlementsPage() {
               disabled={loading || (page + 1) * SETTLEMENT_PAGE_SIZE >= total}
               onClick={() => setPage((current) => current + 1)}
             >
-              Next
+              {t('next')}
             </Button>
           </div>
         </nav>
       )}
+      </main>
     </div>
   );
 }
