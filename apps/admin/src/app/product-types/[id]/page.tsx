@@ -449,8 +449,8 @@ export default function ProductTypeBuilderPage() {
   ];
 
   const overviewItems: KVItem[] = [
-    { key: 'name', label: t('name'), value: schema.name || 'Not set' },
-    { key: 'nameAr', label: t('nameArabic'), value: schema.nameAr || 'Not set' },
+    { key: 'name', label: t('name'), value: schema.name || t('notSet') },
+    { key: 'nameAr', label: t('nameArabic'), value: schema.nameAr || t('notSet') },
     {
       key: 'code',
       label: t('code'),
@@ -612,7 +612,6 @@ export default function ProductTypeBuilderPage() {
             >
               <AttributeTree
                 allAttributes={allAttributes}
-                groups={schema.groups}
                 locale={locale}
                 assignedIds={assignedIds}
                 selectedId={selectedAttrId}

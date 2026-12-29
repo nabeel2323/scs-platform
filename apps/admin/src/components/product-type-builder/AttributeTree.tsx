@@ -1,14 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { AttributeDefinition, AttributeGroup } from '../../lib/api';
+import { AttributeDefinition } from '../../lib/api';
 import { getAdminProductTypeBuilderMessage as message, type AdminProductTypeBuilderMessageKey, type Locale } from '@scs/i18n';
 
 export default function AttributeTree({
-  allAttributes, groups, assignedIds, selectedId, locale, onSelect, onAdd, onRemove,
+  allAttributes, assignedIds, selectedId, locale, onSelect, onAdd, onRemove,
 }: {
   allAttributes: AttributeDefinition[];
-  groups: AttributeGroup[];
   assignedIds: Set<string>;
   selectedId: string | null;
   locale: Locale;
