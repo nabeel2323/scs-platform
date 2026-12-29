@@ -151,6 +151,10 @@ export const adminFinancialMessages = {
     fxResolved: 'تمت المعالجة',
     fxBlocked: 'محظور',
     fxPendingReview: 'بانتظار المراجعة',
+    paymentsLoadFailed: 'تعذر تحميل المدفوعات.',
+    paymentVerificationFailed: 'تعذر التحقق من الدفعة.',
+    refundApprovalFailed: 'تعذرت الموافقة على الاسترداد.',
+    manualRefundFailed: 'تعذر تسجيل إكمال الاسترداد اليدوي.',
 
   },
   en: {
@@ -305,6 +309,10 @@ export const adminFinancialMessages = {
     fxResolved: 'Resolved',
     fxBlocked: 'Blocked',
     fxPendingReview: 'Pending review',
+    paymentsLoadFailed: 'Failed to load payments.',
+    paymentVerificationFailed: 'Payment verification failed.',
+    refundApprovalFailed: 'Refund approval failed.',
+    manualRefundFailed: 'Manual refund completion failed.',
 
   },
 } as const;
