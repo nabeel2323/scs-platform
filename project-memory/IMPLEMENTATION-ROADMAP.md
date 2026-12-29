@@ -1,3 +1,86 @@
+# Latest verified continuation — 29 December 2026 (PR #392 merged; PR #394 validation retry)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and release state
+- PR #392 (`develop` → `main`) merged successfully: `4b448383e90f26c068d30d26ff12e62dd4b6bf0c`.
+- `main` now points to `4b448383e90f26c068d30d26ff12e62dd4b6bf0c`; post-merge main CI run #52598507966 was still in progress at the last check. Lint/typecheck, Flutter, Web/Admin, migration full apply, and boundary lint passed; API coverage and integration remained in progress. Verify container build/smoke and all remaining required jobs before calling main CI green.
+- `develop` remains at `c4dba51c3f6f8431b8faf6a6adadf97d7d75cc4c`.
+- PR #394 (Admin product-type management localization) remains open: https://github.com/nabeel2323/scs-platform/pull/394.
+- Branch: `feat/admin-product-types-localization-20261229`. Test-fix commit: `8ed7ce1af27f57ee7c43927bff101e2df92f034c`.
+- Initial exact-head run #52594209540 failed only because a test used `getByText('مسودة')` when both the filter option and status badge correctly render that label. The assertion was changed to allow multiple matches.
+- Exact-head retry run #52598593651 passed lint/typecheck, Flutter, Web/Admin tests (including product-type localization), boundary lint, and migration full apply. API coverage and integration were still running at the last check. Do not merge PR #394 until both complete successfully and all exact-head checks are green.
+- No staging or production deployment occurred.
+
+## Completed localization slices
+- PR #391: Admin user status, organization membership/role assignment, dispute resolution, category/brand editors, and offer governance.
+- PR #393: Admin product create/edit localization, independent Arabic/English title and description, and bilingual media alt text.
+- PR #394: Admin product-type list, filters, table, create dialog, validation, category assignment, status/scope badges, metadata, schema summary, localized publish confirmation, and Arabic/English RTL/LTR regression tests in CI.
+- PR #392 promotion is complete; this is source promotion only, not deployment authorization.
+
+## Binding localization decisions
+- Arabic default; supported locales exactly `ar|en`.
+- Scope: Buyer Web, Merchant Portal, Admin Web, Flutter Mobile.
+- Product content bilingual; Arabic RTL, English LTR.
+- Preserve explicit URL and saved locale preferences; do not infer from browser language, mass-change preferences, or overwrite canonical merchant-entered content.
+- User-reported Arabic invisibility remains unresolved until authenticated browser/mobile acceptance verifies rendered UI across app surfaces.
+
+## Exact next actions
+1. Verify main post-merge CI run #52598507966 to terminal success, including API coverage, integration, build, and container smoke test. Do not deploy.
+2. Verify PR #394 retry run #52598593651 to terminal success; merge only when all required exact-head checks pass. Verify merge SHA and post-merge develop CI.
+3. Continue Admin product-type builder localization: attribute tree, attribute configuration panel, variant dimension selector, detail editor, publish-readiness banner, and products tab. Preserve locale-prefixed navigation and existing API/write semantics.
+4. Audit remaining Buyer/Merchant/Flutter localization gaps and arrange authenticated browser/mobile acceptance for Arabic default, locale switching, persistence, translated controls and RTL.
+5. Continue staging security audit read-only: complete grants/access-model inventory, OTP plaintext log source tracing/redaction design, worker activation tracing, and safe migration/seed procedure documentation.
+
+## Security and release restrictions
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work.
+- No RLS/grant/role/policy changes, SQL remediation, Render restarts/redeploys, worker activation, OTP/provider calls, business-data writes, QA cleanup, or staging release without separate reviewed authorization.
+- Plain-text OTP logging remains unresolved; do not run OTP tests until redaction is implemented and verified.
+- Promoting source to `main` is not authorization to deploy staging or production.
+
+---
+
+# Latest verified continuation — 29 December 2026
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and release state
+- PR #391 (Admin entity-action localization) merged to `develop`: `14658443808da6938e3d2564f4b655d2a7695fe0`.
+- PR #393 (Admin product create/edit localization) merged to `develop`: `c4dba51c3f6f8431b8faf6a6adadf97d7d75cc4c`.
+- Current `develop` at this checkpoint: `c4dba51c3f6f8431b8faf6a6adadf97d7d75cc4c`.
+- Current `main`: `5b2b0ffa59cd778e06f260b3b970179b33e870a0`.
+- PR #392 (`develop` → `main`) is open and points at `c4dba51c3f6f8431b8faf6a6adadf97d7d75cc4c`: https://github.com/nabeel2323/scs-platform/pull/392.
+- Exact-head develop push run #52593253264 and PR run #52593262598 were still in progress at checkpoint: lint/typecheck, Flutter, Web/Admin, migration full apply and boundary lint passed; API coverage and integration remained in progress. Do not merge #392 until both exact-head runs succeed.
+- PR #394 (Admin product-type management localization) is open: https://github.com/nabeel2323/scs-platform/pull/394. Branch `feat/admin-product-types-localization-20261229`; current head when this checkpoint was authored: `9a4863869a1cae9ecb04243e03e7aa74211023b7`. Its exact-head CI had started; lint/typecheck and Flutter were in progress. Re-verify the latest head and all required jobs before merge.
+- No staging or production deployment has occurred.
+
+## Completed localization slices
+- PR #391 localizes Admin user status, organization membership and role assignment, dispute resolution, category and brand editors, and offer governance controls.
+- PR #393 localizes Admin product create/edit form, validation and review states; preserves independent Arabic/English product title and description; adds separate persisted English/Arabic media alt-text fields. Existing API contracts, idempotency, optimistic locking and authorization are preserved.
+- PR #394 localizes Admin product-type list, filters, table, create dialog, validation, category assignment, status/scope badges, metadata, and schema summary. It adds shared bilingual messages and Arabic/English RTL/LTR regression tests to CI. API routes/payloads, permission checks, publication gates and request de-duplication remain unchanged.
+
+## Binding localization decisions
+- Arabic default; supported locales exactly `ar|en`.
+- Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile.
+- Product content bilingual; Arabic RTL and English LTR.
+- Respect explicit URL and saved locale preferences. Do not infer from browser language or mass-change saved preferences. Do not overwrite canonical merchant-entered content.
+- User-reported Arabic invisibility in the UI remains unresolved until authenticated browser acceptance verifies the rendered experience across app surfaces.
+
+## Exact next actions
+1. Verify PR #392 exact-head checks and post-merge develop push CI. Merge PR #392 only when both are green, then verify main merge SHA and post-merge main CI. Do not deploy.
+2. Finish PR #394 exact-head CI; inspect/fix failures on its branch and merge only when all required checks pass. Verify post-merge develop CI.
+3. Continue Admin product-type builder localization (attribute tree, attribute configuration panel, variant dimension selector, and product-type detail editor), then audit remaining Buyer/Merchant/Flutter localization gaps.
+4. Arrange manual authenticated browser/mobile acceptance for Arabic default, locale switching, persistence, translated controls and RTL layout. Record evidence and unresolved blockers.
+5. Continue staging security audit in read-only mode only: full grants/access-model inventory, OTP plaintext log source tracing and redaction design, worker activation tracing, and safe migration/seed procedure documentation.
+
+## Security and release restrictions
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work.
+- No RLS/grant/role/policy changes, SQL remediation, Render restarts/redeploys, worker activation, OTP/provider calls, business-data writes, QA cleanup, or staging release without separate reviewed authorization.
+- Plain-text OTP logging remains unresolved; do not run OTP tests until redaction is implemented and verified.
+- Source promotion to `main` is not authorization to deploy staging or production.
+
+---
+
 # Latest verified project checkpoint — 29 December 2026 (PR #393 head updated)
 
 **Repository:** `nabeel2323/scs-platform`

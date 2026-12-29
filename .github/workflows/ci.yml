@@ -250,6 +250,10 @@ jobs:
           pnpm --filter @scs/admin test --
           src/__tests__/admin-entity-actions-localization.test.tsx
           src/__tests__/admin-product-form-localization.test.tsx
+      - name: Admin product types localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-product-types-localization.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:

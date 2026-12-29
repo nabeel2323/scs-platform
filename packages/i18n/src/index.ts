@@ -215,3 +215,5 @@ export type { MerchantProductStudioMessageKey } from './merchant-product-studio-
 export * from './admin-dashboard-messages';
 
 export * from './admin-create-user-messages';
+
+export * from './admin-product-types-messages';
