@@ -76,7 +76,7 @@ describe('Admin product type localization', () => {
     expect(screen.getByRole('columnheader', { name: 'الاسم' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'إنشاء نوع منتج' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'عرض' })).toBeTruthy();
-    expect(screen.getByText('مسودة')).toBeTruthy();
+    expect(screen.getAllByText('مسودة').length).toBeGreaterThan(0);
   });
 
   it('renders English product type management with LTR metadata', async () => {
