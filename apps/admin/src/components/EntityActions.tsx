@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, normalizeLocale, getAdminManagementMessage, type AdminManagementMessageKey } from '@scs/i18n';
 import {
   AdminOrg,
   AdminRecord,
@@ -16,7 +18,20 @@ import { useAdminResource } from '../hooks/useAdminTable';
 import { ErrorNotice, RecordFields, textValue } from './RecordFields';
 import styles from './management.module.css';
 
+
+function useEntityActionLocale() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  return {
+    locale,
+    direction,
+    t: (key: AdminManagementMessageKey) => getAdminManagementMessage(locale, key),
+  };
+}
+
 export function useAdminMutation(onDone: () => void, canRun: () => boolean = () => true) {
+  const { t } = useEntityActionLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -33,7 +48,7 @@ export function useAdminMutation(onDone: () => void, canRun: () => boolean = () 
       });
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Action failed');
+      setError(err instanceof Error ? err.message : t('entityActionFailed'));
     } finally {
       pending.current = false;
       setBusy(false);
@@ -43,18 +58,19 @@ export function useAdminMutation(onDone: () => void, canRun: () => boolean = () 
 }
 
 export function UserStatusActions({ record, onDone }: { record: AdminRecord; onDone: () => void }) {
+  const { locale, direction, t } = useEntityActionLocale();
   const { hasAccess } = useRequirePerms(['admin:users:write']);
   const action = useAdminMutation(onDone, () => hasAccess);
   if (!hasAccess) return null;
   if (getUser()?.id === record.id) {
     return (
-      <div className={styles['actions']}>
-        <span role="note">Current account — status changes disabled.</span>
+      <div className={styles['actions']} dir={direction} lang={locale}>
+        <span role="note">{t('userCurrentAccountDisabled')}</span>
       </div>
     );
   }
   return (
-    <div>
+    <div dir={direction} lang={locale}>
       <div className={styles['actions']}>
         {['ACTIVE', 'SUSPENDED', 'INACTIVE']
           .filter((status) => status !== record['status'])
@@ -67,14 +83,14 @@ export function UserStatusActions({ record, onDone }: { record: AdminRecord; onD
                 if (
                   status !== 'ACTIVE' &&
                   !window.confirm(
-                    `Confirm ${status === 'SUSPENDED' ? 'suspending' : 'deactivating'} this user? Their access will be affected.`,
+                    t(status === 'SUSPENDED' ? 'userConfirmSuspend' : 'userConfirmDeactivate'),
                   )
                 )
                   return;
                 action.run(`admin/users/${record.id}`, 'PATCH', { status });
               }}
             >
-              {status === 'ACTIVE' ? 'Activate' : status === 'SUSPENDED' ? 'Suspend' : 'Deactivate'}
+              {t(status === 'ACTIVE' ? 'userActivate' : status === 'SUSPENDED' ? 'userSuspend' : 'userDeactivate')}
             </button>
           ))}
       </div>
@@ -96,6 +112,7 @@ export const userDetailKeys = [
   'updatedAt',
 ];
 export function UserMemberships({ record, onDone }: { record: AdminRecord; onDone: () => void }) {
+  const { locale, direction, t } = useEntityActionLocale();
   const { hasAccess } = useRequirePerms(['admin:users:write']);
   const [editing, setEditing] = useState(false);
   const [orgId, setOrgId] = useState('');
@@ -125,8 +142,8 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
     ? (record['organizations'] as AdminRecord[])
     : [];
   return (
-    <section>
-      <h3>Organization memberships ({memberships.length})</h3>
+    <section dir={direction} lang={locale}>
+      <h3>{getAdminManagementMessage(locale, 'membershipsTitle', { count: memberships.length })}</h3>
       {memberships.map((membership) => (
         <div key={String(membership['orgId'])} className={styles['card']}>
           <RecordFields record={membership} />
@@ -139,7 +156,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
               disabled={action.busy}
               onClick={() => {
                 if (!hasAccess || action.busy) return;
-                if (window.confirm('Remove this membership?'))
+                if (window.confirm(t('membershipRemoveConfirm')))
                   action.run(`admin/users/${record.id}/roles/${membership['orgId']}`, 'DELETE');
               }}
             >
@@ -177,7 +194,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
           <ErrorNotice message={permissionCatalog.error} retry={permissionCatalog.reload} />
           <div className={styles['toolbar']}>
             <label>
-              Organization
+              {t('organization')}
               <select
                 value={orgId}
                 required
@@ -188,7 +205,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
                 }}
               >
                 <option value="">
-                  {orgs.loading ? 'Loading organizations…' : 'Select organization'}
+                  {orgs.loading ? t('loadingOrganizations') : t('selectOrganization')}
                 </option>
                 {orgs.data?.map((org) => (
                   <option key={org.id} value={org.id}>
@@ -198,21 +215,21 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
               </select>
             </label>
             <label>
-              Role
+              {t('role')}
               <select
                 value={roleId}
                 required
                 disabled={!orgId || roles.loading || Boolean(roles.error) || permissionCatalog.loading || Boolean(permissionCatalog.error) || !assignmentActor}
                 onChange={(e) => setRoleId(e.target.value)}
               >
-                <option value="">{roles.loading ? 'Loading roles…' : 'Select role'}</option>
+                <option value="">{roles.loading ? t('loadingRoles') : t('selectRole')}</option>
                 {roles.data?.map((role) => {
                   const assignable = assignmentActor
                     ? canAssignAdminRoleToOrg(role, assignmentActor, orgId)
                     : false;
                   return (
                     <option key={role.id} value={role.id} disabled={!assignable}>
-                      {role.key} — {role.name}{assignable ? '' : ' (insufficient permissions)'}
+                      {role.key} — {role.name}{assignable ? '' : ` (${t('insufficientPermissions')})`}
                     </option>
                   );
                 })}
@@ -220,15 +237,15 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
             </label>
           </div>
           {!orgs.loading && !orgs.error && orgs.data?.length === 0 && (
-            <p>No organizations are available for assignment.</p>
+            <p>{t('noOrganizations')}</p>
           )}
           {!roles.loading && !roles.error && roles.data?.length === 0 && (
-            <p>No roles are available for assignment.</p>
+            <p>{t('noRoles')}</p>
           )}
           {roleId && (
             <p>
-              Permissions:{' '}
-              {roles.data?.find((role) => role.id === roleId)?.permissions.join(', ') || 'None'}
+              {t('permissions')}:{' '}
+              {roles.data?.find((role) => role.id === roleId)?.permissions.join(', ') || t('none')}
             </p>
           )}
           <div className={styles['actions']}>
@@ -243,10 +260,10 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
                 !roleId
               }
             >
-              Assign
+              {t('assign')}
             </button>
             <button type="button" onClick={() => setEditing(false)}>
-              Cancel
+              {t('cancel')}
             </button>
           </div>
         </form>
@@ -256,19 +273,22 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
 }
 
 const resolutions = [
-  ['Full refund to buyer', 'REFUND_FULL'],
-  ['Partial refund (50%)', 'REFUND_PARTIAL_50'],
-  ['Partial refund (25%)', 'REFUND_PARTIAL_25'],
-  ['No action — merchant prevails', 'NO_ACTION_MERCHANT'],
-  ['Escalate to platform review', 'ESCALATE'],
-];
+  ['disputeFullRefund', 'REFUND_FULL'],
+  ['disputePartialRefund50', 'REFUND_PARTIAL_50'],
+  ['disputePartialRefund25', 'REFUND_PARTIAL_25'],
+  ['disputeNoActionMerchant', 'NO_ACTION_MERCHANT'],
+  ['disputeEscalate', 'ESCALATE'],
+] as const;
 export function DisputeActions({ record, onDone }: { record: AdminRecord; onDone: () => void }) {
+  const { locale, direction, t } = useEntityActionLocale();
   const { hasAccess } = useRequirePerms(['support:disputes:resolve']);
   const [resolution, setResolution] = useState('');
   const action = useAdminMutation(onDone, () => hasAccess);
   if (!hasAccess || ['RESOLVED', 'CLOSED'].includes(String(record['status']))) return null;
   return (
     <form
+      dir={direction}
+      lang={locale}
       className={styles['card']}
       onSubmit={(event) => {
         event.preventDefault();
@@ -276,25 +296,25 @@ export function DisputeActions({ record, onDone }: { record: AdminRecord; onDone
           action.run(`disputes/${record.id}/resolve`, 'PATCH', { resolution: resolution.trim() });
       }}
     >
-      <h3>Resolve dispute</h3>
+      <h3>{t('disputeResolve')}</h3>
       <div className={styles['toolbar']}>
         <label>
-          Decision template
+          {t('decisionTemplate')}
           <select
             onChange={(e) => setResolution(e.target.value)}
             value={resolutions.some(([, code]) => code === resolution) ? resolution : ''}
           >
-            <option value="">Custom decision</option>
-            {resolutions.map(([label, value]) => (
+            <option value="">{t('customDecision')}</option>
+            {resolutions.map(([key, value]) => (
               <option key={value} value={value}>
-                {label}
+                {t(key)}
               </option>
             ))}
           </select>
         </label>
       </div>
       <label>
-        Resolution
+        {t('resolution')}
         <textarea
           required
           maxLength={5000}
@@ -303,7 +323,7 @@ export function DisputeActions({ record, onDone }: { record: AdminRecord; onDone
         />
       </label>
       <ErrorNotice message={action.error} />
-      <button disabled={action.busy || !resolution.trim()}>Submit resolution</button>
+      <button disabled={action.busy || !resolution.trim()}>{t('submitResolution')}</button>
     </form>
   );
 }
@@ -317,6 +337,8 @@ export function CategoryEditor({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const { locale, direction, t } = useEntityActionLocale();
+  const { locale, direction, t } = useEntityActionLocale();
   const [name, setName] = useState(String(record?.['name'] || ''));
   const [nameAr, setNameAr] = useState(String(record?.['nameAr'] || ''));
   const [parentId, setParentId] = useState(String(record?.['parentId'] || ''));
@@ -342,6 +364,8 @@ export function CategoryEditor({
   const parentOptions = parents.data?.data || [];
   return (
     <form
+      dir={direction}
+      lang={locale}
       onSubmit={(event) => {
         event.preventDefault();
         if (!hasAccess || action.busy || !name.trim()) return;
@@ -355,11 +379,11 @@ export function CategoryEditor({
     >
       <div className={styles['toolbar']}>
         <label>
-          Name (English)
+          {t('nameEnglish')}
           <input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label>
-          Name (Arabic)
+          {t('nameArabic')}
           <input
             dir="rtl"
             maxLength={200}
@@ -369,7 +393,7 @@ export function CategoryEditor({
         </label>
         {record && (
           <label>
-            Active
+            {t('active')}
             <input
               type="checkbox"
               checked={isActive}
@@ -379,9 +403,9 @@ export function CategoryEditor({
         )}
       </div>
       <div className={styles['card']}>
-        <h3>Parent category</h3>
+        <h3>{t('parentCategory')}</h3>
         <label>
-          Find parent
+          {t('findParent')}
           <input
             value={search}
             maxLength={200}
@@ -389,17 +413,17 @@ export function CategoryEditor({
               setSearch(e.target.value);
               setPage(0);
             }}
-            placeholder="Search all eligible categories"
+            placeholder={t('searchEligibleCategories')}
           />
         </label>
         <ErrorNotice message={parents.error} retry={parents.reload} />
         <label>
           Parent
           <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
-            <option value="">None (root category)</option>
+            <option value="">{t('noParentRoot')}</option>
             {parentId && !parentOptions.some((option) => option.id === parentId) && (
               <option value={parentId}>
-                {textValue(record?.['parentName'] || parentId)} (selected)
+                {textValue(record?.['parentName'] || parentId)} ({t('selected')})
               </option>
             )}
             {parentOptions.map((option) => (
@@ -415,23 +439,23 @@ export function CategoryEditor({
             disabled={page === 0 || parents.loading}
             onClick={() => setPage((p) => p - 1)}
           >
-            Previous parents
+            {t('previousParents')}
           </button>
           <span>
-            Page {page + 1} · {parents.data?.total ?? 0} matches
+            {getAdminManagementMessage(locale, 'pageMatches', { page: page + 1, count: parents.data?.total ?? 0 })}
           </span>
           <button
             type="button"
             disabled={parents.loading || (page + 1) * 20 >= (parents.data?.total ?? 0)}
             onClick={() => setPage((p) => p + 1)}
           >
-            More parents
+            {t('moreParents')}
           </button>
         </div>
       </div>
       <ErrorNotice message={action.error} />
       <div className={styles['actions']}>
-        <button disabled={action.busy || !name.trim()}>Save category</button>
+        <button disabled={action.busy || !name.trim()}>{t('saveCategory')}</button>
         <button type="button" onClick={onCancel}>
           Cancel
         </button>
@@ -459,6 +483,8 @@ export function BrandEditor({
   if (!hasAccess) return null;
   return (
     <form
+      dir={direction}
+      lang={locale}
       onSubmit={(event) => {
         event.preventDefault();
         if (!hasAccess || action.busy || !name.trim()) return;
@@ -474,11 +500,11 @@ export function BrandEditor({
     >
       <div className={styles['toolbar']}>
         <label>
-          Name (English)
+          {t('nameEnglish')}
           <input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label>
-          Name (Arabic)
+          {t('nameArabic')}
           <input
             dir="rtl"
             maxLength={200}
@@ -488,7 +514,7 @@ export function BrandEditor({
         </label>
         {record && (
           <label>
-            Active
+            {t('active')}
             <input
               type="checkbox"
               checked={isActive}
@@ -498,7 +524,7 @@ export function BrandEditor({
         )}
       </div>
       <label>
-        Logo URL
+        {t('logoUrl')}
         <input
           type="url"
           maxLength={1000}
@@ -508,7 +534,7 @@ export function BrandEditor({
         />
       </label>
       <label>
-        Description
+        {t('description')}
         <textarea
           maxLength={2000}
           value={description}
@@ -517,7 +543,7 @@ export function BrandEditor({
       </label>
       <ErrorNotice message={action.error} />
       <div className={styles['actions']}>
-        <button disabled={action.busy || !name.trim()}>Save brand</button>
+        <button disabled={action.busy || !name.trim()}>{t('saveBrand')}</button>
         <button type="button" onClick={onCancel}>
           Cancel
         </button>
@@ -542,6 +568,7 @@ export function OfferGovernanceActions({
   record: AdminRecord;
   onDone: () => void;
 }) {
+  const { locale, direction, t } = useEntityActionLocale();
   const { hasAccess } = useRequirePerms(['catalog:offers:govern']);
   const action = useAdminMutation(onDone, () => hasAccess);
   const [rejecting, setRejecting] = useState(false);
@@ -554,7 +581,7 @@ export function OfferGovernanceActions({
 
   const approve = () => {
     if (!hasAccess || action.busy) return;
-    if (!window.confirm('Approve this offer? It will become ACTIVE and visible to buyers.')) return;
+    if (!window.confirm(t('offerApproveConfirm'))) return;
     action.run(`admin/offers/${record.id}/approve`, 'POST', { reviewerId });
   };
 
@@ -567,18 +594,18 @@ export function OfferGovernanceActions({
 
   const suspend = () => {
     if (!hasAccess || action.busy) return;
-    if (!window.confirm('Suspend this offer? It will no longer be visible to buyers.')) return;
+    if (!window.confirm(t('offerSuspendConfirm'))) return;
     action.run(`admin/offers/${record.id}/suspend`, 'POST');
   };
 
   const activate = () => {
     if (!hasAccess || action.busy) return;
-    if (!window.confirm('Reactivate this offer? It will become visible to buyers again.')) return;
+    if (!window.confirm(t('offerActivateConfirm'))) return;
     action.run(`admin/offers/${record.id}/activate`, 'POST');
   };
 
   return (
-    <div>
+    <div dir={direction} lang={locale}>
       <div className={styles['actions']}>
         {status === 'PROPOSED' && (
           <>
@@ -609,21 +636,21 @@ export function OfferGovernanceActions({
             submitReject();
           }}
         >
-          <h3>Reject offer</h3>
+          <h3>{t('offerRejectTitle')}</h3>
           <label>
-            Reason
+            {t('reason')}
             <textarea
               required
               maxLength={2000}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Explain why this offer is rejected…"
+              placeholder={t('offerRejectPlaceholder')}
             />
           </label>
           <ErrorNotice message={action.error} />
           <div className={styles['actions']}>
             <button type="submit" disabled={action.busy || !reason.trim()}>
-              Confirm rejection
+              {t('offerConfirmRejection')}
             </button>
             <button
               type="button"
@@ -632,7 +659,7 @@ export function OfferGovernanceActions({
                 setReason('');
               }}
             >
-              Cancel
+              {t('cancel')}
             </button>
           </div>
         </form>
