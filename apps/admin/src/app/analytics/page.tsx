@@ -9,7 +9,12 @@
  */
 import { Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, getAdminAnalyticsMessage, normalizeLocale, type AdminAnalyticsMessageKey } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  getAdminAnalyticsMessage,
+  normalizeLocale,
+  type AdminAnalyticsMessageKey,
+} from '@scs/i18n';
 import {
   fetchAnalyticsEvents,
   fetchAnalyticsActivity,
