@@ -249,7 +249,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                     entity === 'orders' && key === 'totalMinor' && !state.applied['currency']
                   }
                 >
-                  {fieldLabel(key)}
+                  {getAdminManagementFieldLabel(locale, key, fieldLabel(key))}
                 </option>
               ))}
             </select>
