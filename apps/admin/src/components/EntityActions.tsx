@@ -2,7 +2,12 @@
 
 import { useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, normalizeLocale, getAdminManagementMessage, type AdminManagementMessageKey } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  normalizeLocale,
+  getAdminManagementMessage,
+  type AdminManagementMessageKey,
+} from '@scs/i18n';
 import {
   AdminOrg,
   AdminRecord,
@@ -90,7 +95,13 @@ export function UserStatusActions({ record, onDone }: { record: AdminRecord; onD
                 action.run(`admin/users/${record.id}`, 'PATCH', { status });
               }}
             >
-              {t(status === 'ACTIVE' ? 'userActivate' : status === 'SUSPENDED' ? 'userSuspend' : 'userDeactivate')}
+              {t(
+                status === 'ACTIVE'
+                  ? 'userActivate'
+                  : status === 'SUSPENDED'
+                    ? 'userSuspend'
+                    : 'userDeactivate',
+              )}
             </button>
           ))}
       </div>
@@ -143,14 +154,21 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
     : [];
   return (
     <section dir={direction} lang={locale}>
-      <h3>{getAdminManagementMessage(locale, 'membershipsTitle', { count: memberships.length })}</h3>
+      <h3>
+        {getAdminManagementMessage(locale, 'membershipsTitle', { count: memberships.length })}
+      </h3>
       {memberships.map((membership) => (
         <div key={String(membership['orgId'])} className={styles['card']}>
           <RecordFields record={membership} />
-          {hasAccess && assignmentActor && canRemoveAdminRoleMembership({
-            orgId: String(membership['orgId']),
-            roleKey: String(membership['roleKey'] ?? ''),
-          }, assignmentActor) && (
+          {hasAccess &&
+            assignmentActor &&
+            canRemoveAdminRoleMembership(
+              {
+                orgId: String(membership['orgId']),
+                roleKey: String(membership['roleKey'] ?? ''),
+              },
+              assignmentActor,
+            ) && (
             <button
               type="button"
               disabled={action.busy}
@@ -219,7 +237,14 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
               <select
                 value={roleId}
                 required
-                disabled={!orgId || roles.loading || Boolean(roles.error) || permissionCatalog.loading || Boolean(permissionCatalog.error) || !assignmentActor}
+                disabled={
+                  !orgId ||
+                  roles.loading ||
+                  Boolean(roles.error) ||
+                  permissionCatalog.loading ||
+                  Boolean(permissionCatalog.error) ||
+                  !assignmentActor
+                }
                 onChange={(e) => setRoleId(e.target.value)}
               >
                 <option value="">{roles.loading ? t('loadingRoles') : t('selectRole')}</option>
@@ -441,7 +466,10 @@ export function CategoryEditor({
             {t('previousParents')}
           </button>
           <span>
-            {getAdminManagementMessage(locale, 'pageMatches', { page: page + 1, count: parents.data?.total ?? 0 })}
+            {getAdminManagementMessage(locale, 'pageMatches', {
+              page: page + 1,
+              count: parents.data?.total ?? 0,
+            })}
           </span>
           <button
             type="button"
@@ -545,7 +573,7 @@ export function BrandEditor({
       <div className={styles['actions']}>
         <button disabled={action.busy || !name.trim()}>{t('saveBrand')}</button>
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t('cancel')}
         </button>
       </div>
     </form>
