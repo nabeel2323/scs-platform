@@ -2,7 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, getAdminFinancialMessage, normalizeLocale, type AdminFinancialMessageKey } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  getAdminFinancialMessage,
+  normalizeLocale,
+  type AdminFinancialMessageKey,
+} from '@scs/i18n';
 import { adminRequest } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader } from '@scs/ui-kit';
@@ -76,19 +81,34 @@ function fmtMinor(minor: number | null, locale: string) {
   return `${(minor / 100).toLocaleString(locale, { minimumFractionDigits: 2 })}`;
 }
 
-const RUN_STATUS_KEYS: Record<string, AdminFinancialMessageKey> = { RUNNING: 'runStatusRunning', COMPLETED: 'runStatusCompleted', FAILED: 'runStatusFailed', PARTIAL: 'runStatusPartial' };
+const RUN_STATUS_KEYS: Record<string, AdminFinancialMessageKey> = {
+  RUNNING: 'runStatusRunning',
+  COMPLETED: 'runStatusCompleted',
+  FAILED: 'runStatusFailed',
+  PARTIAL: 'runStatusPartial',
+};
 const DISCREPANCY_KEYS: Record<string, AdminFinancialMessageKey> = {
-  MISSING_REFUND: 'discrepancyMissingRefund', EXCESSIVE_REFUND: 'discrepancyExcessiveRefund', DUPLICATE_REFUND: 'discrepancyDuplicateRefund',
-  MISSING_COMMISSION_REVERSAL: 'discrepancyMissingCommissionReversal', EXCESSIVE_REVERSAL: 'discrepancyExcessiveReversal', DUPLICATE_REVERSAL: 'discrepancyDuplicateReversal',
-  SETTLEMENT_MISMATCH: 'discrepancySettlementMismatch', UNAPPROVED_ADJUSTMENT: 'discrepancyUnapprovedAdjustment', DELIVERY_FEE_OVER_REFUND: 'discrepancyDeliveryFeeOverRefund',
-  REFUND_STATUS_MISMATCH: 'discrepancyRefundStatusMismatch', INCOMPLETE_SOURCE_DATA: 'discrepancyIncompleteSourceData',
+  MISSING_REFUND: 'discrepancyMissingRefund',
+  EXCESSIVE_REFUND: 'discrepancyExcessiveRefund',
+  DUPLICATE_REFUND: 'discrepancyDuplicateRefund',
+  MISSING_COMMISSION_REVERSAL: 'discrepancyMissingCommissionReversal',
+  EXCESSIVE_REVERSAL: 'discrepancyExcessiveReversal',
+  DUPLICATE_REVERSAL: 'discrepancyDuplicateReversal',
+  SETTLEMENT_MISMATCH: 'discrepancySettlementMismatch',
+  UNAPPROVED_ADJUSTMENT: 'discrepancyUnapprovedAdjustment',
+  DELIVERY_FEE_OVER_REFUND: 'discrepancyDeliveryFeeOverRefund',
+  REFUND_STATUS_MISMATCH: 'discrepancyRefundStatusMismatch',
+  INCOMPLETE_SOURCE_DATA: 'discrepancyIncompleteSourceData',
 };
 
 export default function ReconciliationPage() {
   const pathname = usePathname() || '';
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const direction = locale === 'ar' ? 'rtl' : 'ltr';
-  const t = useCallback((key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key), [locale]);
+  const t = useCallback(
+    (key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key),
+    [locale],
+  );
   const { hasAccess, missingPerms } = useRequirePerms(['admin:reconciliation:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:reconciliation:write']);
   const [runs, setRuns] = useState<ReconciliationRun[]>([]);
@@ -197,11 +217,25 @@ export default function ReconciliationPage() {
 
   if (!hasAccess)
     return (
-      <main lang={locale} dir={direction}><AccessDenied requiredPerms={['admin:reconciliation:read']} missingPerms={missingPerms} /></main>
+      <main lang={locale} dir={direction}>
+        <AccessDenied
+          requiredPerms={['admin:reconciliation:read']}
+          missingPerms={missingPerms}
+        />
+      </main>
     );
 
   return (
-    <main lang={locale} dir={direction} style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}>
+    <main
+      lang={locale}
+      dir={direction}
+      style={{
+        padding: '24px 28px',
+        minHeight: '100vh',
+        background: '#0f1115',
+        color: '#e5e7eb',
+      }}
+    >
       <PageHeader title={t('reconciliationTitle')} subtitle={t('reconciliationSubtitle')} />
 
       {/* Run new reconciliation */}
@@ -482,7 +516,9 @@ export default function ReconciliationPage() {
                       background: SEVERITY_COLORS[d.discrepancyType] || '#6b7280',
                     }}
                   >
-                    {DISCREPANCY_KEYS[d.discrepancyType] ? t(DISCREPANCY_KEYS[d.discrepancyType]) : d.discrepancyType}
+                    {DISCREPANCY_KEYS[d.discrepancyType]
+                      ? t(DISCREPANCY_KEYS[d.discrepancyType])
+                      : d.discrepancyType}
                   </span>
                   {d.resolved || !canWrite ? (
                     <span
@@ -515,7 +551,8 @@ export default function ReconciliationPage() {
                   {d.description}
                 </div>
                 <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
-                  {t('source')}: {d.sourceRef} | {t('expected')}: {fmtMinor(d.expectedMinor, locale)} | {t('actual')}: {fmtMinor(d.actualMinor, locale)} | {t('delta')}: {fmtMinor(d.deltaMinor, locale)}
+                  {t('source')}: {d.sourceRef} | {t('expected')}: {fmtMinor(d.expectedMinor, locale)} |{' '}
+                  {t('actual')}: {fmtMinor(d.actualMinor, locale)} | {t('delta')}: {fmtMinor(d.deltaMinor, locale)}
                 </div>
                 {d.resolutionNotes && (
                   <div style={{ fontSize: 11, color: '#22c55e', marginTop: 4 }}>
