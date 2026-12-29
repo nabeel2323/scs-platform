@@ -94,7 +94,7 @@ describe('Admin product type builder localization', () => {
     fireEvent.click(screen.getByRole('button', { name: 'منشئ الخصائص' }));
     expect(screen.getByRole('textbox', { name: 'ابحث عن الخصائص…' })).toBeTruthy();
     expect(screen.getByText('أبعاد المتغيرات')).toBeTruthy();
-    fireEvent.click(screen.getByText('RAM'));
+    fireEvent.click(screen.getAllByText('RAM')[0]);
     expect(screen.getByText('مطلوب')).toBeTruthy();
     expect(screen.getByText('قابل للتصفية')).toBeTruthy();
     expect(screen.getByText('ترتيب العرض')).toBeTruthy();
@@ -109,7 +109,7 @@ describe('Admin product type builder localization', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Attribute Builder' }));
     expect(screen.getByRole('textbox', { name: 'Search attributes…' })).toBeTruthy();
     expect(screen.getByText('Variant Dimensions')).toBeTruthy();
-    fireEvent.click(screen.getByText('RAM'));
+    fireEvent.click(screen.getAllByText('RAM')[0]);
     expect(screen.getByText('Required')).toBeTruthy();
     expect(screen.getByText('Display Order')).toBeTruthy();
     expect(screen.getByText('Cannot be Variant Dimensions')).toBeTruthy();
@@ -119,7 +119,7 @@ describe('Admin product type builder localization', () => {
     render(<ProductTypeBuilderPage />);
     await screen.findByRole('heading', { name: 'Laptop' });
     fireEvent.click(screen.getByRole('button', { name: 'منشئ الخصائص' }));
-    fireEvent.click(screen.getByText('RAM'));
+    fireEvent.click(screen.getAllByText('RAM')[0]);
     fireEvent.click(screen.getByLabelText('مطلوب'));
     fireEvent.click(screen.getByRole('button', { name: 'حفظ' }));
     expect(await screen.findByText('تم الحفظ بنجاح')).toBeTruthy();
