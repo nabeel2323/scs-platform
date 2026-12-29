@@ -1051,7 +1051,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           <h2 className={s('sectionTitle')}>{t('reviewPublish')}</h2>
           <div>
             <div className={s('reviewItem')}>
-              <span>Title</span>
+              <span>{t('title')}</span>
               <span>
                 {form.title ? (
                   '✓'
@@ -1061,7 +1061,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
               </span>
             </div>
             <div className={s('reviewItem')}>
-              <span>Slug</span>
+              <span>{t('slug')}</span>
               <span>
                 {form.slug ? (
                   '✓'
@@ -1071,7 +1071,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
               </span>
             </div>
             <div className={s('reviewItem')}>
-              <span>Category</span>
+              <span>{t('category')}</span>
               <span>
                 {form.categoryId ? (
                   '✓'
@@ -1081,7 +1081,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
               </span>
             </div>
             <div className={s('reviewItem')}>
-              <span>Product Type</span>
+              <span>{t('productType')}</span>
               <span>
                 {form.productTypeId ? (
                   '✓'
@@ -1113,7 +1113,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           </div>
           {mode === 'create' && (
             <div className={s('warningBanner')} style={{ marginTop: 12 }}>
-              {t('draftNotice')}.
+              {t('draftNotice')}
             </div>
           )}
         </div>
