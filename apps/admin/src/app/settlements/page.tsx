@@ -2,7 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, getAdminFinancialMessage, normalizeLocale, type AdminFinancialMessageKey } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  getAdminFinancialMessage,
+  normalizeLocale,
+  type AdminFinancialMessageKey,
+} from '@scs/i18n';
 import { fetchAdminSettlements, markSettlementPaid, type AdminSettlement } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader, Card, Button, colors, typeScale, radii } from '@scs/ui-kit';
@@ -16,7 +21,7 @@ const SETTLEMENT_COLORS: Record<string, string> = {
   PAID: '#10b981',
 };
 
-function SettlementBadge({ status, locale }: { status: string; locale: string }) {
+function SettlementBadge({ status, locale }: { status: string; locale: 'ar' | 'en' }) {
   const bg = SETTLEMENT_COLORS[status] || '#6b7280';
   return (
     <span
@@ -30,7 +35,7 @@ function SettlementBadge({ status, locale }: { status: string; locale: string })
         background: bg,
       }}
     >
-      {getAdminFinancialMessage(locale as 'ar' | 'en', status === 'PENDING' ? 'pending' : status === 'CALCULATED' ? 'calculated' : status === 'DUE' ? 'due' : status === 'ADJUSTMENT' ? 'adjustment' : status === 'ADJUSTMENT · PAID' ? 'adjustmentPaid' : status === 'PAID' ? 'paid' : 'pending')}
+      {getAdminFinancialMessage(locale, status === 'PENDING' ? 'pending' : status === 'CALCULATED' ? 'calculated' : status === 'DUE' ? 'due' : status === 'ADJUSTMENT' ? 'adjustment' : status === 'ADJUSTMENT · PAID' ? 'adjustmentPaid' : status === 'PAID' ? 'paid' : 'pending')}
     </span>
   );
 }
@@ -116,7 +121,11 @@ export default function AdminSettlementsPage() {
   };
 
   if (!hasAccess)
-    return <AccessDenied requiredPerms={['admin:settlements:read']} missingPerms={missingPerms} />;
+    return (
+      <main lang={locale} dir={direction}>
+        <AccessDenied requiredPerms={['admin:settlements:read']} missingPerms={missingPerms} />
+      </main>
+    );
 
   return (
     <div style={{ padding: '24px 28px' }}>
