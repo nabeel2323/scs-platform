@@ -100,7 +100,7 @@ export default function ProductTypeBuilderPage() {
   const pathname = usePathname() || '';
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const direction = locale === 'ar' ? 'rtl' : 'ltr';
-  const t = (key: AdminProductTypeBuilderMessageKey, values?: Record<string, string | number>) => getAdminProductTypeBuilderMessage(locale, key, values);
+  const t = useCallback((key: AdminProductTypeBuilderMessageKey, values?: Record<string, string | number>) => getAdminProductTypeBuilderMessage(locale, key, values), [locale]);
   const params = useParams();
   const id = params?.['id'] as string;
 
