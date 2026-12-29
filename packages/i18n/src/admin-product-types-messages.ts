@@ -59,3 +59,6 @@ export function getAdminProductTypesMessage(
   values: Record<string, string | number> = {},
 ): string {
   return adminProductTypesMessages[locale][key].replace(/\{(\w+)\}/g, (_, name: string) =>
+    String(values[name] ?? ''),
+  );
+}
