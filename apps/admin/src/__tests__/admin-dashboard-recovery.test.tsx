@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-const { fetchKpis, fetchAdminOrgUpdateRequests, fetchCatalogImports, fetchAdminCatalogRequests } =
+const { fetchKpis, fetchAdminOrgUpdateRequests, fetchCatalogImports, fetchAdminCatalogRequests, pathname } =
   vi.hoisted(() => ({
     fetchKpis: vi.fn(),
     fetchAdminOrgUpdateRequests: vi.fn(),
     fetchCatalogImports: vi.fn(),
     fetchAdminCatalogRequests: vi.fn(),
+    pathname: { value: '/en' },
   }));
+
+vi.mock('next/navigation', () => ({ usePathname: () => pathname.value }));
 
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -75,6 +78,7 @@ const kpiResponse = {
 
 describe('admin dashboard read recovery', () => {
   beforeEach(() => {
+    pathname.value = '/en';
     fetchKpis.mockReset();
     fetchAdminOrgUpdateRequests.mockReset();
     fetchCatalogImports.mockReset();
@@ -114,5 +118,14 @@ describe('admin dashboard read recovery', () => {
     expect(await screen.findByText('No pending update requests')).toBeTruthy();
     expect(await screen.findByText('No catalog imports yet.')).toBeTruthy();
     expect(await screen.findByText('No pending catalog requests.')).toBeTruthy();
+  });
+  it('renders Arabic dashboard copy and RTL direction for the Arabic route', async () => {
+    pathname.value = '/ar';
+    render(<AdminHomePage />);
+    expect(screen.getByRole('heading', { name: 'لوحة تحكم الإدارة' })).toBeTruthy();
+    expect(screen.getByText('إجمالي المستخدمين:1')).toBeTruthy();
+    expect(screen.getByText('التجار المعتمدون:2')).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"][lang="ar"]')).toBeTruthy();
+    expect(await screen.findByText('لا توجد طلبات تحديث معلقة')).toBeTruthy();
   });
 });

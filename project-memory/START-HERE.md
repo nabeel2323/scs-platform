@@ -1,27 +1,29 @@
-# Current continuation checkpoint — 28 December 2026 (develop promoted to main; Merchant Offers localization in progress)
+# Current continuation checkpoint — 29 December 2026 (Arabic-first rollout; Admin localization continuing)
 
-**This checkpoint supersedes older status sections below. Preserve the historical entries for chronology, but use this section for current branch, CI, localization, and operational decisions.**
+**This checkpoint supersedes older status sections below. Preserve historical entries for chronology; use this section for current branch, CI, localization and operational decisions.**
 
 ## Git and promotion
 - Repository: `nabeel2323/scs-platform`.
-- `develop`: `21e190370b0cba013fbe0706b17c1821d36da825`.
-- `main`: `d4a184e917c4d872faaf8b269dc355f11d62afb2`; its tree is identical to develop's tree at promotion time.
-- PR #378 merged Merchant Dashboard Arabic/English localization into develop at `21e190370b0cba013fbe0706b17c1821d36da825`.
-- PR #379 merged develop into main with a merge commit at `d4a184e917c4d872faaf8b269dc355f11d62afb2`. This was a source promotion only; no staging or production release was triggered.
-- PR #378 exact-head CI run `52379578087` passed all 11 required jobs. The only external status issue was Vercel preview deployment rate limiting.
-- Develop push CI run `52383321404` completed successfully, including Build, Container Build & Smoke Test, Contract Spec & Codegen, Unit Tests + Coverage Gates, Web & Admin App Tests, Integration Tests, Boundary Lint, Migration Full Apply, Mobile and Lint & Typecheck. k6 and Trigger Staging Release were skipped.
-- PR #379 promotion CI run `52383373592` completed successfully on the same source tree; k6 and Trigger Staging Release were skipped.
-- Main push CI run `52384999630` is still running at this checkpoint: all jobs except Container Build & Smoke Test have passed; that container smoke job is in progress. Verify terminal success and no release action before treating main CI as fully green.
-- Vercel preview status may show account build-rate limiting; this is separate from GitHub Actions code checks and does not authorize changing deployment configuration.
-- PR #380 is open against develop: Merchant Offers and sales analytics Arabic/English localization. It does not change API behavior, permissions, database state, providers, or release settings.
+- `main`: `5caa10a0ddb1b49d7690fbdff9371585e5a5b5b2` (develop promotion PR #383). The main-push workflow run #52511709269 completed successfully, including Build, Container Build & Smoke Test, Integration Tests, Unit Tests + Coverage Gates, Web & Admin App Tests, Migration Full Apply, Mobile, Boundary Lint, Lint & Typecheck and Contract Spec & Codegen. k6 was skipped.
+- `develop`: `206df80224fefb06b94749970f3394bbf8eb5f84` after PR #385 merged. Develop is now ahead of main; promote again only after the current Admin user-management work is validated and merged.
+- PR #383 promoted the then-current develop tree to main. Its exact-head CI run #52507421781 passed all required jobs; Trigger Staging Release and k6 were skipped.
+- PR #384 merged the Arabic-first locale resolver into develop and was included in PR #383's main promotion.
+- PR #385 merged Admin Dashboard Arabic/English localization into develop at `206df80224fefb06b94749970f3394bbf8eb5f84`. Exact-head CI run #52512116647 passed all required jobs, including application tests, API integration, coverage, migrations, build and container smoke test. k6 and Trigger Staging Release were skipped.
+- PR #386 is open against develop: Admin Users screen and Create User form localization, with Arabic as the default locale for newly created accounts. Latest exact-head CI run #52515530481 is in progress; lint/typecheck, Flutter, boundary lint, migration full-apply and Web/Admin tests have passed, while API integration and coverage jobs are still running at checkpoint time.
+- Do not interpret source promotion as authorization to launch production. Keep the manual-only staging release gate intact.
 
-## Localization status and next work
-- Binding decisions remain: Arabic default; supported locales exactly `ar|en`; Buyer Web, Merchant Portal, Admin Web and Flutter Mobile; bilingual product content; Arabic RTL and English LTR; preserve existing saved locale preferences.
-- PRs #360–#370 remain integrated for localization architecture, shared i18n, locale routing/API contract, Flutter foundation, signed-in locale persistence, manual-only staging release gate, and initial Buyer/Admin navigation/home coverage.
-- PR #378 adds Arabic/English Merchant Dashboard title, management cards, onboarding/registration states, organization deactivation notice, and new-order alert.
-- PR #380 adds Arabic/English Merchant Offers UI: offer form, status filter/badges, table, empty/error states, CSV actions, sales-trend controls, chart accessibility labels and localized date/number formatting. Exact-head CI is pending at checkpoint creation.
-- Remaining localization: Product Studio steps, broader Merchant Portal screens, Admin screens, remaining Buyer workflows, bilingual catalog/search, localized notifications, broad Flutter screens, full RTL and accessibility remediation.
-- Do not translate merchant-entered/product content by overwriting canonical data; render the appropriate bilingual field and preserve both languages.
+## Localization decisions and implemented coverage
+- Binding decisions remain: default locale Arabic; supported locales exactly `ar|en`; scope Buyer Web, Merchant Portal, Admin Web and Flutter Mobile; product content bilingual; Arabic RTL and English LTR; preserve existing saved locale preferences and never overwrite canonical merchant-entered content.
+- Locale precedence is explicit URL locale → saved account/guest preference → Arabic default. Browser `Accept-Language` does not override the agreed Arabic default for a new visitor.
+- Web/Admin locale-prefixed routes are `/ar` and `/en`. Signed-in locale changes persist through the existing preference API; guest changes remain cookie-based.
+- PRs #360–#370 established localization architecture, shared `@scs/i18n`, Web/Admin locale routing, API locale contract, Flutter foundation, signed-in preference persistence, manual-only staging release gate and initial Buyer/Admin navigation/home coverage.
+- PR #378 localized Merchant Dashboard; PR #380 localized Merchant Offers and sales analytics; PR #382 localized Merchant Product Studio.
+- PR #384 enforced Arabic as the default for new visitors while preserving explicit URL and saved preferences.
+- PR #385 localized the Admin landing dashboard: headings, KPI labels, organization updates, catalog operations, quick links, empty/loading/retry states, RTL alignment and locale-aware dates/numbers.
+- PR #386 localizes the Admin Users page heading and Create User form in Arabic/English, applies RTL/LTR, defaults the new account's locale to Arabic, and restricts the form's account-locale choices to `ar|en`. The generic Users management table and other generic management screens are not yet fully localized.
+- Remaining localization includes generic Admin management tables/detail dialogs and other Admin workflows; broader Merchant Portal screens; Buyer browsing, cart, checkout and order workflows; bilingual catalog/search rendering; localized notifications; broad Flutter screen coverage; and RTL/accessibility remediation.
+- Next implementation priority after PR #386: localize the shared Admin management experience so the many entity screens inherit translated titles, filters, columns, actions, empty/loading/error states and pagination. Continue then through remaining Buyer/Merchant/Flutter workflows.
+- New user creation must default to Arabic unless the operator explicitly selects English. Do not reintroduce unsupported locale options.
 
 ## Acceptance and release gates
 - Local-agent browser report remains 39 PASS, 16 FAIL, 1 PARTIAL and 9 BLOCKED out of 65. This is not production acceptance.

@@ -208,3 +208,7 @@ export * from './merchant-offers-messages';
 
 export { merchantProductStudioMessages, getMerchantProductStudioMessage } from './merchant-product-studio-messages';
 export type { MerchantProductStudioMessageKey } from './merchant-product-studio-messages';
+
+export * from './admin-dashboard-messages';
+
+export * from './admin-create-user-messages';
