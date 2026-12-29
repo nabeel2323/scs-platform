@@ -1,3 +1,19 @@
+## Implementation status — 29 December 2026
+
+The localization decisions remain unchanged:
+
+- Default language: **Arabic**.
+- Application scope: **all applications**.
+- Product content: **both Arabic and English**.
+
+PR #387 has been merged to `main` (merge commit `493db98644455747dfb7fb727cdfe62263e97c61`) and its post-merge CI passed. The user's earlier report that Arabic was not visible in the UI remains a manual browser-acceptance item; a green build alone does not prove the rendered experience is correct.
+
+PR #388 is implementing the next shared Admin slice: translated entity titles, table fields, filters, common actions, statuses, details, empty/loading/error states, pagination, localized dates/numbers and RTL layout. Its isolated Arabic RTL regression test passed on head `e55cf7ce65337a686aa8aa1c5aea340ee06a1c58`. API coverage and integration checks were still running in exact-head CI #52541234177 at the last verification.
+
+After PR #388 is validated and promoted, continue with domain-specific Admin action components and create/edit forms. Preserve permission gates and do not change business workflow semantics while translating.
+
+---
+
 # Current continuation checkpoint — 28 December 2026 (acceptance remediation merged)
 
 **This is the current checkpoint. Older dated sections below are retained as history and must not be interpreted as current branch/PR state.**
