@@ -634,7 +634,7 @@ function EntityDetails({
         )}
         {entity === 'brands' && (
           <button type="button" onClick={onEdit}>
-            {getAdminManagementMessage(locale, 'edit')}
+            Edit brand
           </button>
         )}
       </div>

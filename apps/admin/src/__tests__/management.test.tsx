@@ -45,7 +45,7 @@ import {
 
 const navigation = vi.hoisted(() => ({
   query: '',
-  pathname: '/products',
+  pathname: '/en/products',
   replace: vi.fn(),
   allowed: true,
   allowedPermissions: null as string[] | null,
@@ -98,7 +98,7 @@ vi.mock('../hooks/useRequirePerms', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   navigation.query = '';
-  navigation.pathname = '/products';
+  navigation.pathname = '/en/products';
   navigation.allowed = true;
   navigation.allowedPermissions = null;
   navigation.requiredPerms = [];
