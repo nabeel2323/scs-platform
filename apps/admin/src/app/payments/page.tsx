@@ -555,7 +555,7 @@ export default function AdminPaymentsPage() {
                         disabled={acting === payment.id}
                         onClick={() => handleVerify(payment.id, 'CONFIRMED')}
                       >
-                        Confirm
+                        {t('confirm')}
                       </Button>{' '}
                       <Button
                         size="sm"
@@ -573,6 +573,6 @@ export default function AdminPaymentsPage() {
           </table>
         </Card>
       )}
-    </div>
+    </main>
   );
 }
