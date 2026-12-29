@@ -8,6 +8,13 @@
  * APIs: GET /v1/analytics/events?from=&to=  GET /v1/analytics/activity?limit=
  */
 import { Suspense, useEffect, useState, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  DEFAULT_LOCALE,
+  getAdminAnalyticsMessage,
+  normalizeLocale,
+  type AdminAnalyticsMessageKey,
+} from '@scs/i18n';
 import {
   fetchAnalyticsEvents,
   fetchAnalyticsActivity,
@@ -15,10 +22,17 @@ import {
   type AnalyticsActivityEntry,
 } from '../../lib/api';
 import { useRequirePerms } from '../../hooks/useRequirePerms';
-import { AdminDetailSection, AdminLoadingSkeleton, formatDate } from '../../components/detail';
+import { AdminDetailSection, AdminLoadingSkeleton } from '../../components/detail';
 
 function AnalyticsContent() {
   const { hasAccess } = useRequirePerms(['analytics:read']);
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback(
+    (key: AdminAnalyticsMessageKey) => getAdminAnalyticsMessage(locale, key),
+    [locale],
+  );
   const [ready, setReady] = useState(false);
   const [activeView, setActiveView] = useState<'events' | 'activity'>('events');
 
@@ -52,12 +66,12 @@ function AnalyticsContent() {
       if (requestId === eventsRequestVersion.current) setEvents(data);
     } catch (err: unknown) {
       if (requestId === eventsRequestVersion.current) {
-        setEventsError(err instanceof Error ? err.message : 'Failed to load events');
+        setEventsError(err instanceof Error ? err.message : t('eventsLoadFailed'));
       }
     } finally {
       if (requestId === eventsRequestVersion.current) setEventsLoading(false);
     }
-  }, [fromDate, toDate]);
+  }, [fromDate, toDate, t]);
 
   const loadActivity = useCallback(async () => {
     const requestId = ++activityRequestVersion.current;
@@ -68,12 +82,12 @@ function AnalyticsContent() {
       if (requestId === activityRequestVersion.current) setActivity(data);
     } catch (err: unknown) {
       if (requestId === activityRequestVersion.current) {
-        setActivityError(err instanceof Error ? err.message : 'Failed to load activity');
+        setActivityError(err instanceof Error ? err.message : t('activityLoadFailed'));
       }
     } finally {
       if (requestId === activityRequestVersion.current) setActivityLoading(false);
     }
-  }, [activityLimit]);
+  }, [activityLimit, t]);
 
   useEffect(() => {
     if (!ready || !hasAccess) return;
@@ -88,7 +102,7 @@ function AnalyticsContent() {
   if (!ready) return <AdminLoadingSkeleton kvRows={6} />;
   if (!hasAccess)
     return (
-      <div style={{ padding: 32, color: '#991b1b' }}>Access denied. Required: analytics:read</div>
+      <div lang={locale} dir={direction} style={{ padding: 32, color: '#991b1b' }}>{t('analyticsAccessDenied')}</div>
     );
 
   const normalizedEvents = events.map((event) => {
@@ -99,11 +113,11 @@ function AnalyticsContent() {
   const maxCount = Math.max(...normalizedEvents.map((event) => event.numericCount), 1);
 
   return (
-    <div style={{ padding: '24px 32px 48px', maxWidth: 1100 }}>
+    <main lang={locale} dir={direction} style={{ padding: '24px 32px 48px', maxWidth: 1100 }}>
       <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0f3340', margin: 0 }}>Analytics</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 700, color: '#0f3340', margin: 0 }}>{t('analyticsTitle')}</h1>
         <p style={{ fontSize: 13, color: '#6b7280', marginTop: 4 }}>
-          Platform event counts and user activity feed
+          {t('analyticsSubtitle')}
         </p>
       </div>
 
@@ -126,7 +140,7 @@ function AnalyticsContent() {
               fontFamily: 'inherit',
             }}
           >
-            {key === 'events' ? 'Event Counts' : 'Activity Feed'}
+            {key === 'events' ? t('eventCounts') : t('activityFeed')}
           </button>
         ))}
       </div>
@@ -145,7 +159,7 @@ function AnalyticsContent() {
                   marginBottom: 4,
                 }}
               >
-                From
+                {t('from')}
               </label>
               <input
                 type="date"
@@ -170,7 +184,7 @@ function AnalyticsContent() {
                   marginBottom: 4,
                 }}
               >
-                To
+                {t('to')}
               </label>
               <input
                 type="date"
@@ -199,15 +213,15 @@ function AnalyticsContent() {
                 fontFamily: 'inherit',
               }}
             >
-              Refresh
+              {t('refresh')}
             </button>
             <span style={{ fontSize: 12, color: '#6b7280', marginLeft: 'auto' }}>
-              {events.length} event types · {totalEvents.toLocaleString()} total events
+              {new Intl.NumberFormat(locale).format(events.length)} {t('eventTypes')} · {new Intl.NumberFormat(locale).format(totalEvents)} {t('totalEvents')}
             </span>
           </div>
 
           {eventsLoading && (
-            <div style={{ padding: 24, color: '#6b7280', fontSize: 13 }}>Loading event counts…</div>
+            <div style={{ padding: 24, color: '#6b7280', fontSize: 13 }}>{t('loadingEvents')}</div>
           )}
           {eventsError && (
             <div
@@ -222,19 +236,19 @@ function AnalyticsContent() {
             >
               {eventsError}{' '}
               <button type="button" onClick={() => void loadEvents()}>
-                Retry events
+                {t('retryEvents')}
               </button>
             </div>
           )}
 
           {!eventsLoading && !eventsError && events.length === 0 && (
             <div style={{ padding: 24, color: '#6b7280', fontSize: 13, textAlign: 'center' }}>
-              No events found for this date range.
+              {t('noEvents')}
             </div>
           )}
 
           {events.length > 0 && (
-            <AdminDetailSection title="Event Breakdown">
+            <AdminDetailSection title={t('eventBreakdown')}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
                 {[...normalizedEvents]
                   .sort((a, b) => b.numericCount - a.numericCount)
@@ -283,7 +297,7 @@ function AnalyticsContent() {
                           textAlign: 'right',
                         }}
                       >
-                        {ev.numericCount.toLocaleString()}
+                        {ev.numericCount.toLocaleString(locale)}
                       </span>
                     </div>
                   ))}
@@ -296,7 +310,7 @@ function AnalyticsContent() {
       {activeView === 'activity' && (
         <div>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 20 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, color: '#6b7280' }}>Limit:</label>
+            <label style={{ fontSize: 12, fontWeight: 600, color: '#6b7280' }}>{t('limit')}</label>
             <select
               value={activityLimit}
               onChange={(e) => setActivityLimit(Number(e.target.value))}
@@ -310,7 +324,7 @@ function AnalyticsContent() {
             >
               {[25, 50, 100, 200].map((n) => (
                 <option key={n} value={n}>
-                  {n} entries
+                  {n} {t('entries')}
                 </option>
               ))}
             </select>
@@ -328,12 +342,12 @@ function AnalyticsContent() {
                 fontFamily: 'inherit',
               }}
             >
-              Refresh
+              {t('refresh')}
             </button>
           </div>
 
           {activityLoading && (
-            <div style={{ padding: 24, color: '#6b7280', fontSize: 13 }}>Loading activity…</div>
+            <div style={{ padding: 24, color: '#6b7280', fontSize: 13 }}>{t('loadingActivity')}</div>
           )}
           {activityError && (
             <div
@@ -348,19 +362,19 @@ function AnalyticsContent() {
             >
               {activityError}{' '}
               <button type="button" onClick={() => void loadActivity()}>
-                Retry activity
+                {t('retryActivity')}
               </button>
             </div>
           )}
 
           {!activityLoading && !activityError && activity.length === 0 && (
             <div style={{ padding: 24, color: '#6b7280', fontSize: 13, textAlign: 'center' }}>
-              No activity recorded.
+              {t('noActivity')}
             </div>
           )}
 
           {activity.length > 0 && (
-            <AdminDetailSection title="Recent Activity">
+            <AdminDetailSection title={t('recentActivity')}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
                 {activity.map((entry, idx) => (
                   <div
@@ -399,7 +413,7 @@ function AnalyticsContent() {
                     </span>
                     <span style={{ flex: 1 }} />
                     <span style={{ fontSize: 11, color: '#9ca3af' }}>
-                      {formatDate(entry.createdAt)}
+                      {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.createdAt))}
                     </span>
                   </div>
                 ))}
@@ -408,7 +422,7 @@ function AnalyticsContent() {
           )}
         </div>
       )}
-    </div>
+    </main>
   );
 }
 

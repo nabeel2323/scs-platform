@@ -1,3 +1,45 @@
+# Latest verified continuation — 30 December 2026 (PR #395 merged; PR #396 in validation)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI state
+- `develop` points to `4632982aad3ad80069de734fa5c9584af41d5c54` (PR #395 merge).
+- `main` remains at `4b448383e90f26c068d30d26ff12e62dd4b6bf0c` (PR #392 promotion).
+- PR #395 (Admin product-type detail and attribute builder localization) merged successfully to `develop` at `4632982aad3ad80069de734fa5c9584af41d5c54`. Its exact-head CI run #52616057670 passed all required jobs: lint/typecheck, Flutter, Web/Admin including builder regression, boundary lint, integration, API coverage, migration full apply, contract/codegen, build and container smoke. k6 and staging release were skipped.
+- Post-merge `develop` CI run #52621469957 was queued/in progress at this checkpoint. Do not call integrated develop green until this exact merge-head run completes successfully.
+- PR #396 (Admin Analytics and Data Quality Arabic/English localization) is open: https://github.com/nabeel2323/scs-platform/pull/396.
+- Branch: `feat/admin-analytics-data-quality-localization-20261230`; latest head: `6b652af794c23055441da0e71c457fcf7ba251d7`. Earlier PR CI run #52621836075 started on superseded head `66a9d4f1755fad257b8c528b7e1418f4b4feb1e3`; verify a fresh exact-head run for the latest branch head before merge.
+- No staging or production deployment occurred. Vercel preview deployment rate limits remain an external infrastructure constraint and do not replace GitHub CI.
+
+## Completed localization slices
+- PR #391: Admin entity actions (user status, memberships/roles, disputes, category/brand editors and offer governance).
+- PR #393: Admin product create/edit, bilingual title/description and media alt text.
+- PR #394: Admin product-type list/create/publish.
+- PR #395: Admin product-type detail, attribute tree/configuration, variant dimensions, product states and locale-prefixed navigation.
+- PR #396 (in progress): Admin analytics events/activity and catalog data-quality dashboards, including Arabic/English copy, route-derived lang/dir, locale-aware dates/numbers, permission/error/loading/empty states and regression coverage.
+
+## Binding localization decisions
+- Arabic default; supported locales exactly `ar|en`.
+- Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile.
+- Product content bilingual; Arabic RTL, English LTR.
+- Respect explicit URL and saved locale preferences. Do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- User-reported Arabic invisibility remains unresolved until authenticated browser/mobile acceptance verifies rendered UI across app surfaces.
+
+## Exact next actions
+1. Verify PR #396 latest exact-head CI, including Admin analytics/data-quality localization regression coverage. Fix failures on its branch; merge only when every required check passes.
+2. Verify post-merge develop CI run #52621469957 to terminal success, then verify the post-merge develop CI after PR #396 merges.
+3. Promote the validated develop state to main through a history-preserving PR only after integrated develop CI is green; verify merge SHA and post-merge main CI. Do not deploy.
+4. Continue the remaining Admin route localization audit, then complete Buyer/Merchant/Flutter coverage and arrange authenticated browser/mobile acceptance for Arabic default, locale switching, persistence, translated controls and RTL.
+5. Continue staging security audit read-only: full grants/access-model inventory, OTP plaintext log source tracing/redaction design, worker activation tracing and safe migration/seed procedure documentation.
+
+## Security and release restrictions
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work.
+- No RLS/grant/role/policy changes, SQL remediation, Render restarts/redeploys, worker activation, OTP/provider calls, business-data writes, QA cleanup or staging release without separate reviewed authorization.
+- Plain-text OTP logging remains unresolved; do not run OTP tests until redaction is implemented and verified.
+- Source promotion to `main` is not authorization to deploy staging or production.
+
+---
+
 # Latest verified continuation — 29 December 2026 (PR #395 builder localization)
 
 **Repository:** `nabeel2323/scs-platform`
