@@ -1,15 +1,15 @@
 ## Roadmap status — 29 December 2026
 
-1. **In progress — shared Admin management localization (PR #388).** Complete exact-head CI, merge to develop, verify develop CI, then promote to main after checks. Scope includes translated headings, fields, filters, common actions, status labels, detail controls, pagination, locale-aware dates/numbers and RTL layout.
-2. **Next localization slice — domain-specific Admin actions and editors.** Audit and translate custom product moderation, user status, offer governance, dispute actions and create/edit forms. Preserve RBAC checks and workflow semantics.
-3. **Security priority after the UI promotion — staging audit remediation.** First trace OTP plaintext logging and prepare redaction plus regression tests. In parallel, complete the full table-grant inventory and confirm the API connection/access model before designing table-specific RLS policies. Then inspect worker registration and deployment startup safety.
-4. **Release restriction.** Main is the user's testing branch. Staging release remains manual and requires separate authorization; do not restart or deploy services during the read-only audit.
+1. **Completed — shared Admin management localization.** PR #388 merged into develop; PR #389 promoted the validated state to main.
+2. **In progress — product moderation localization (PR #390).** Arabic/English review, approve, reject and legacy archive controls; localized rejection/archive prompts; RTL/LTR metadata and regression coverage. Exact-head CI #52557378254 is running.
+3. **Next — remaining shared Admin entity actions and forms.** Localize offer governance, dispute resolution, user status/membership, category/brand editors, then Admin product create/edit forms. Preserve RBAC and workflow semantics.
+4. **Security priority after the Admin UI slices — staging audit remediation.** Trace OTP plaintext logging and prepare redaction plus regression tests; complete the full grant inventory and confirm API database access model before designing table-specific RLS; inspect worker registration and deployment startup safety.
+5. **Release restriction.** Main is the user's testing branch. Staging release remains manual and separately authorized; do not restart or deploy services during the read-only audit.
 
-Current Git state: develop `ccd300ae1420aedd35c478ba2e30bc7d7d0ab0b6`; main `493db98644455747dfb7fb727cdfe62263e97c61`. PR #387 is merged; PR #388 remains open at `e55cf7ce65337a686aa8aa1c5aea340ee06a1c58`. Main post-merge CI #52535520149 passed. PR #388 CI #52541234177 was still running API coverage and integration checks at the last verification.
-
+Current Git state: develop `a635a50e55c1ae90e0c3e0189a9c149ba9b18291`; main `5b2b0ffa59cd778e06f260b3b970179b33e870a0`. PR #389 merged; main post-merge CI #52557003845 remains in progress. PR #390 is open at `52563cea8e1b17af6fbc29b641eb2c3487711519`; exact-head CI #52557378254 remains in progress.
 ---
 
-# Current continuation checkpoint — 29 December 2026 (Arabic-first rollout; Admin localization continuing)
+# Current continuation checkpoint# Current continuation checkpoint — 29 December 2026 (Arabic-first rollout; Admin localization continuing)
 
 **This checkpoint supersedes older status sections below. Preserve historical entries for chronology; use this section for current branch, CI, localization and operational decisions.**
 

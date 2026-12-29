@@ -1,13 +1,22 @@
-## Latest status — 29 December 2026
+## Latest verified checkpoint — 29 December 2026
 
-- PR #387 has promoted the validated `develop` state to `main` at `493db98644455747dfb7fb727cdfe62263e97c61`; post-merge main CI run #52535520149 passed. Staging release was skipped.
-- PR #388 is implementing shared Admin management localization and is open against `develop`. Its current exact-head CI run is #52541234177; frontend/Admin localization tests passed, while API coverage and integration checks were still running at the last verification.
-- **Next action:** finish exact-head CI for PR #388, merge it to `develop`, verify develop CI, then promote develop to main as previously authorized.
-- Read `STAGING-SECURITY-AUDIT-2026-12-29.md` before any staging security or write-test work. The audit is read-only; no RLS, grants, logs, services or test data have been changed.
+**Repository:** `nabeel2323/scs-platform`
+
+- `develop`: `a635a50e55c1ae90e0c3e0189a9c149ba9b18291`.
+- PR #388 (shared Admin management localization) merged into develop; PR #389 promoted that validated state to main.
+- PR #389 merge commit / current `main`: `5b2b0ffa59cd778e06f260b3b970179b33e870a0`.
+- PR #389 exact-head workflows #52550132148 and #52550175110 completed successfully. Required checks passed; staging-release and k6 jobs were skipped.
+- Post-merge main CI run #52557003845 is still in progress at last verification. Mobile, lint/typecheck, boundary lint and migration full-apply have passed; integration, Web/Admin tests and unit/coverage were still running.
+- PR #390 is open against develop: [feat(admin): localize product moderation actions](https://github.com/nabeel2323/scs-platform/pull/390), exact head `52563cea8e1b17af6fbc29b641eb2c3487711519`. Exact-head CI run #52557378254 is still in progress; lint/typecheck and Flutter jobs were running.
+- PR #390 localizes product moderation labels, rejection prompts, archive confirmation and action-surface RTL/LTR metadata. Existing RBAC, status gates, endpoints, optimistic timestamp handling and required rejection reasons are preserved.
+- Arabic-first decisions remain binding: default `ar`, supported locales `ar|en`, all applications, bilingual product content, RTL for Arabic and LTR for English; preserve saved preferences and canonical merchant content.
+- **Exact next action:** finish PR #390 exact-head CI; fix any failures; merge to develop only when all required checks are green. Then continue localizing shared Admin entity actions (offer governance, dispute resolution, user status/membership, category/brand editors) and Admin product create/edit forms. Update this checkpoint again with verified merge and CI SHAs.
+- Staging remains untouched. Do not deploy/restart services, run write workflows, change RLS/grants/policies, activate workers, or perform OTP/provider calls without the separate authorization described in the security audit.
+- Read `STAGING-SECURITY-AUDIT-2026-12-29.md` before security or staging work. The user-provided audit note confirms the 111/111 RLS-disabled snapshot, 32 public functions with none SECURITY DEFINER, no BYPASSRLS for anon/authenticated, and 55 FK constraints lacking covering indexes; these are observations, not authorization to change privileges or schema.
 
 ---
 
-# Current continuation checkpoint — 29 December 2026 (Arabic-first rollout; Admin localization continuing)
+# Current continuation checkpoint# Current continuation checkpoint — 29 December 2026 (Arabic-first rollout; Admin localization continuing)
 
 **This checkpoint supersedes older status sections below. Preserve historical entries for chronology; use this section for current branch, CI, localization and operational decisions.**
 
