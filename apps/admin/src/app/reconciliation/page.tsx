@@ -383,7 +383,7 @@ export default function ReconciliationPage() {
                     background: STATUS_COLORS[run.status] || '#6b7280',
                   }}
                 >
-                  {RUN_STATUS_KEYS[run.status] ? t(RUN_STATUS_KEYS[run.status]) : run.status}
+                  {RUN_STATUS_KEYS[run.status] ? t(RUN_STATUS_KEYS[run.status]!) : run.status}
                 </span>
                 <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>v{run.version}</span>
                 <span style={{ fontSize: 12 }}>
@@ -517,7 +517,7 @@ export default function ReconciliationPage() {
                     }}
                   >
                     {DISCREPANCY_KEYS[d.discrepancyType]
-                      ? t(DISCREPANCY_KEYS[d.discrepancyType])
+                      ? t(DISCREPANCY_KEYS[d.discrepancyType]!)
                       : d.discrepancyType}
                   </span>
                   {d.resolved || !canWrite ? (
