@@ -2,7 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, getAdminAnalyticsMessage, normalizeLocale, type AdminAnalyticsMessageKey } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  getAdminAnalyticsMessage,
+  normalizeLocale,
+  type AdminAnalyticsMessageKey,
+} from '@scs/i18n';
 import { fetchDataQualityMetrics, DataQualityMetrics } from '../../lib/api';
 import { useRequirePerms, AccessDenied } from '../../hooks/useRequirePerms';
 import { PageHeader, colors, typeScale, radii, shadows } from '@scs/ui-kit';
@@ -108,11 +113,16 @@ export default function DataQualityPage() {
 
   if (!hasAccess)
     return (
-      <AccessDenied requiredPerms={['catalog:product-types:manage']} missingPerms={missingPerms} />
+      <main lang={locale} dir={direction}>
+        <div role="alert" style={{ padding: 32, color: colors.err }}>{t('dataQualityAccessDenied')}</div>
+      </main>
     );
 
   const total = metrics?.totalProducts ?? 0;
-  const pct = (n: number) => (total > 0 ? ((n / total) * 100).toFixed(1) : '0.0');
+  const pct = (n: number) =>
+    new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
+      total > 0 ? (n / total) * 100 : 0,
+    );
 
   // Overall health score: 100% minus weighted penalties
   const healthScore = metrics
@@ -206,7 +216,7 @@ export default function DataQualityPage() {
                 flexShrink: 0,
               }}
             >
-              {healthScore}
+              {healthScore?.toLocaleString(locale)}
             </div>
             <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ ...typeScale.h2, color: colors.ink, marginBottom: 4 }}>
