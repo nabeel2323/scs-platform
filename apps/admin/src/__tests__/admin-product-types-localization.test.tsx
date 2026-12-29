@@ -75,7 +75,7 @@ describe('Admin product type localization', () => {
     expect(document.querySelector('[lang="ar"][dir="rtl"]')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'الاسم' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'إنشاء نوع منتج' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'عرض' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'عرض' }).getAttribute('href')).toBe('/ar/product-types/type-1');
     expect(screen.getAllByText('مسودة').length).toBeGreaterThan(0);
   });
 
@@ -87,7 +87,7 @@ describe('Admin product type localization', () => {
     expect(document.querySelector('[lang="en"][dir="ltr"]')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Name' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create product type' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toBe('/en/product-types/type-1');
   });
 
   it('uses a localized publish confirmation and preserves the existing API action', async () => {
