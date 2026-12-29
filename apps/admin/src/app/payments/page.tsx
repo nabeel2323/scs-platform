@@ -293,10 +293,10 @@ export default function AdminPaymentsPage() {
         >
           <span>
             {loadError}
-            {hasLoadedCurrentTab ? ' Showing the last successfully loaded results.' : ''}
+            {hasLoadedCurrentTab ? t('lastSuccessfulResults') : ''}
           </span>
           <Button size="sm" variant="secondary" onClick={() => void load()}>
-            Retry payments
+            {t('retryPayments')}
           </Button>
         </div>
       )}
@@ -324,7 +324,7 @@ export default function AdminPaymentsPage() {
 
       {loading && hasLoadedCurrentTab && (
         <div role="status" style={{ padding: '6px 0', color: colors.muted, fontSize: 12 }}>
-          Refreshing this view…
+          {t('refreshingPayments')}
         </div>
       )}
       {loading && !hasLoadedCurrentTab ? (
@@ -332,7 +332,7 @@ export default function AdminPaymentsPage() {
       ) : !hasLoadedCurrentTab ? null : tab === 'refunds' ? (
         refunds.length === 0 ? (
           <Card style={{ padding: 32, textAlign: 'center', color: colors.muted }}>
-            No refund requests awaiting approval.
+            {t('noRefundRequests')}
           </Card>
         ) : (
           <Card style={{ overflow: 'auto' }}>
@@ -357,7 +357,7 @@ export default function AdminPaymentsPage() {
                       {refund.paymentRecordId.slice(0, 8)}
                     </td>
                     <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>
-                      {formatMinor(refund.amountMinor, refund.currency)}
+                      {formatMinor(refund.amountMinor, refund.currency, locale)}
                     </td>
                     <td style={{ padding: '10px 8px' }}>{refund.reason.replace(/_/g, ' ')}</td>
                     <td style={{ padding: '10px 8px', fontSize: 11 }}>
@@ -371,7 +371,7 @@ export default function AdminPaymentsPage() {
                           disabled={acting === refund.id}
                           onClick={() => handleApproveRefund(refund)}
                         >
-                          Approve refund
+                          {t('approveRefund')}
                         </Button>
                       ) : (
                         <span style={{ fontSize: 12, color: colors.muted }}>{t('platformStaffOnly')}</span>
@@ -386,12 +386,12 @@ export default function AdminPaymentsPage() {
       ) : tab === 'approved' ? (
         approvedRefunds.length === 0 ? (
           <Card style={{ padding: 32, textAlign: 'center', color: colors.muted }}>
-            No approved refunds awaiting manual completion.
+            {t('noApprovedRefunds')}
           </Card>
         ) : (
           <Card style={{ overflow: 'auto' }}>
             <div style={{ padding: '14px 16px', borderBottom: `1px solid ${colors.borderLight}`, fontSize: 13, color: colors.muted }}>
-              Manual completion is an audit record only; this action does not move money. Submit evidence only after confirming the refund was returned outside SCS Platform. Evidence must be 10–1000 characters. Completion is restricted to platform staff.
+              {t('manualCompletionWarning')}
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
@@ -409,7 +409,7 @@ export default function AdminPaymentsPage() {
                   return (
                     <tr key={refund.id} style={{ borderBottom: `1px solid ${colors.borderLight}` }}>
                       <td style={{ padding: '10px 8px', fontFamily: 'monospace', fontSize: 11 }}>{refund.orderId.slice(0, 8)}</td>
-                      <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>{formatMinor(refund.amountMinor, refund.currency)}</td>
+                      <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>{formatMinor(refund.amountMinor, refund.currency, locale)}</td>
                       <td style={{ padding: '10px 8px' }}>{refund.reason.replace(/_/g, ' ')}</td>
                       <td style={{ padding: '10px 8px' }}>
                         {canCompleteManualRefunds ? (
@@ -420,10 +420,10 @@ export default function AdminPaymentsPage() {
                               maxLength={1000}
                               rows={3}
                               onChange={(event) => setCompletionEvidence((current) => ({ ...current, [refund.id]: event.target.value }))}
-                              placeholder="Reference, date, and proof of the external refund…"
+                              placeholder={t('referenceDateProof')}
                               style={{ width: '100%', minWidth: 260, padding: 8, border: `1px solid ${colors.border}`, borderRadius: radii.sm, font: 'inherit' }}
                             />
-                            <div style={{ fontSize: 11, color: colors.muted }}>{evidence.trim().length}/1000 characters (minimum 10)</div>
+                            <div style={{ fontSize: 11, color: colors.muted }}>{evidence.trim().length}/1000 {t('minimumTenCharacters')}</div>
                           </>
                         ) : (
                           <span style={{ fontSize: 12, color: colors.muted }}>{t('platformStaffOnly')}</span>
@@ -437,7 +437,7 @@ export default function AdminPaymentsPage() {
                             disabled={acting === refund.id || evidence.trim().length < 10 || evidence.trim().length > 1000}
                             onClick={() => void handleCompleteManualRefund(refund)}
                           >
-                            Record completion
+                            {t('recordCompletion')}
                           </Button>
                         )}
                       </td>
@@ -450,7 +450,7 @@ export default function AdminPaymentsPage() {
         )
       ) : payments.length === 0 ? (
         <Card style={{ padding: 32, textAlign: 'center', color: colors.muted }}>
-          No payments found in this view.
+          {t('noPayments')}
         </Card>
       ) : (
         <Card style={{ overflow: 'auto' }}>
