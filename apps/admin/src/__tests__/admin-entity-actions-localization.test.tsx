@@ -79,7 +79,7 @@ describe('Admin entity action localization', () => {
     expect(screen.getByRole('heading', { name: 'حل النزاع' })).toBeTruthy();
     expect(screen.getByLabelText('قالب القرار')).toBeTruthy();
     expect(screen.getByRole('option', { name: 'استرداد كامل للمشتري' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'إرسال القرار' })).toBeDisabled();
+    expect((screen.getByRole('button', { name: 'إرسال القرار' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('localizes category and brand forms and applies RTL metadata', () => {
