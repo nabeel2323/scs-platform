@@ -1,3 +1,32 @@
+# Read-only source and Render follow-up — 30 December 2026
+
+This section records source and deployment metadata inspected after PR #397. No OTP tests, provider calls, log retrieval, SQL, environment changes, restarts or deployments were performed.
+
+## OTP logging source review
+- `apps/api/src/main.ts` configures pino-http redaction for request/response bodies and authentication/verification fields, including OTP, code, verificationCode, passwords, tokens and secrets. The request serializer also sanitizes URLs, query strings and sensitive route parameters.
+- `apps/api/src/modules/notifications/otp-delivery.service.ts` logs channel and delivery outcome only; provider exceptions are reduced to a sanitized error class. It does not log raw provider error messages, recipient or OTP.
+- `apps/api/src/modules/identity/identity.service.ts` logs masked phone/email identifiers in OTP request and verification paths; source inspection found no log statement interpolating the OTP itself.
+- Resend and SMTP providers log masked recipients and delivery metadata, not OTP values. Twilio/WhatsApp providers log request outcome and sanitized errors; OTP appears only in outbound message payload construction, not log statements.
+- The mock provider stores codes in memory for internal test retrieval and has explicit opt-in constraints; source says it does not log code values.
+- Existing unit regressions include `otp-delivery-log-redaction.spec.ts`, `otp-redaction.spec.ts` and `otp-security-remediation.spec.ts`. They were inspected but deliberately not executed in this staging audit.
+- Conclusion: current `develop` source contains substantial OTP log-redaction protections and regression tests. This does **not** establish that the earlier Render plaintext-log finding is resolved in the deployed service. The currently live Render deploy still points to commit `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6` (28 Dec 2026), which predates the current develop changes. Do not claim runtime remediation until an authorized deployment and post-deploy verification are separately approved.
+
+## Worker registration and staging metadata
+- Worker providers are registered inside the API Nest modules; the inspected Render workspace has one `scs-api-staging` web service and no separate `background_worker` service.
+- Source worker modules fail closed behind explicit environment flags, including `AUTO_COMPLETE_WORKER_ENABLED`, `P13_WORKER_ENABLED`, `SHIPPING_CARRIER_WORKER_ENABLED`, `CARRIER_LABEL_CLEANUP_WORKER_ENABLED`, `PAYMENT_EXPIRY_WORKER_ENABLED`, `PAYMENT_PROOF_CLEANUP_WORKER_ENABLED`, `MERCHANT_DOCUMENT_CLEANUP_WORKER_ENABLED`, and `MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED` plus its rollout selector.
+- The Render API service-level environment-variable name list did not include those worker flags. The tool omits variables inherited from linked environment groups, so this is not proof of the effective runtime values. No values were read.
+- Render service metadata: service `srv-daklr78ae00c73bstr50`, branch `develop`, auto-deploy disabled, start command `pnpm --filter @scs/api start:prod`, single instance. Latest listed live deploy is commit `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6`. No service restart or deployment was triggered.
+- Conclusion: no separate Render worker exists in the inspected workspace, but worker code is embedded in the API process and may be activated by environment flags. Effective linked-group values and runtime behavior remain unverified.
+
+## Remaining read-only actions
+1. Establish whether the Render service uses linked environment groups and obtain an authorized inventory of effective worker flag names/values without exposing secrets; until then, activation remains unknown.
+2. Correlate historical plaintext OTP log timestamps with deployed revisions and provider/logging paths, without copying OTP values into notes.
+3. Inspect the complete database grants inventory and confirm the API connection/access model before designing any least-privilege remediation. Keep RLS and grants unchanged.
+4. Document startup migration/seed behavior and safe backup/rollback prerequisites. Do not restart or deploy.
+5. Do not run OTP tests against staging or contact providers until the deployed revision and redaction protections are separately verified.
+
+---
+
 # Staging security and deployment audit — 29 December 2026
 
 **Status:** read-only audit snapshot. No SQL, privileges, application code, Render services or business data were changed as part of this audit.
