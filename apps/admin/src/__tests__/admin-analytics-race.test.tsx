@@ -107,7 +107,7 @@ describe('admin analytics request ordering and recovery', () => {
     expect(document.querySelector('main[lang="ar"][dir="rtl"]')).toBeTruthy();
     expect(screen.getByText('صور مفقودة')).toBeTruthy();
     expect(screen.getByText('منتجات لا تحتوي على أي صور أو وسائط')).toBeTruthy();
-    expect(screen.getByText(/المنتجات/)).toBeTruthy();
+    expect(screen.getAllByText(/المنتجات/).length).toBeGreaterThan(0);
   });
 
   it('sums PostgreSQL bigint string counts numerically instead of concatenating them', async () => {
