@@ -216,7 +216,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         setProductTypes(types);
         setVariants(vars || []);
         setMedia(med || []);
-        persistedMediaAlt.current = new Map((med || []).flatMap((item) => [[`${item.id}:en`, item.altText || ''], [`${item.id}:ar`, item.altTextAr || '']]));
+        persistedMediaAlt.current = new Map<string, string>((med || []).flatMap((item): Array<[string, string]> => [[`${item.id}:en`, item.altText || ''], [`${item.id}:ar`, item.altTextAr || '']]));
         setMediaError('');
         setAttrValues(mapped);
         setInitialAttrValues(mapped);
@@ -446,7 +446,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
     const mapKey = `${item.id}:${language}`;
     const previous = persistedMediaAlt.current.get(mapKey) ?? item[field] ?? '';
     try {
-      const updated = await adminRequest<{ altText?: string | null }>(
+      const updated = await adminRequest<{ altText?: string | null; altTextAr?: string | null }>(
         `admin/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(item.id)}`,
         {
           method: 'PATCH',
@@ -593,7 +593,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         <div className={s('errorBanner')}>{error}</div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <button type="button" className={s('btnPrimary')} onClick={() => setEditLoadRevision((revision) => revision + 1)}>
-            Retry loading product data
+            {t('retryLoad')}
           </button>
           <Link href="/products" style={{ color: '#1e6178' }}>
             ← Back to products
@@ -615,7 +615,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
             href="/products"
             style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, textDecoration: 'none' }}
           >
-            ← Products
+            {t('backToProducts')}
           </Link>
         </div>
         <h1>
@@ -658,7 +658,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                 onClick={() => setEditLoadRevision((revision) => revision + 1)}
                 style={{ marginLeft: 12 }}
               >
-                Retry loading product data
+                {t('retryLoad')}
               </button>
             )}
           </div>
@@ -1134,7 +1134,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
             {t('cancel')}
           </Link>
           {isDirty && (
-            <span style={{ fontSize: 12, color: '#f59e0b', fontWeight: 500 }}>Unsaved changes</span>
+            <span style={{ fontSize: 12, color: '#f59e0b', fontWeight: 500 }}>{t('unsaved')}</span>
           )}
         </div>
       </div>
