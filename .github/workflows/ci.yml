@@ -267,6 +267,9 @@ jobs:
           pnpm --filter @scs/admin test --
           src/__tests__/admin-commission-recovery.test.tsx
           src/__tests__/admin-settlements-recovery.test.tsx
+          src/__tests__/admin-payments-recovery.test.tsx
+          src/__tests__/admin-reconciliation-detail-recovery.test.tsx
+          src/__tests__/admin-settlement-adjustments-recovery.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:
