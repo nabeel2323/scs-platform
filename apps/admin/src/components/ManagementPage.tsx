@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, formatDate, formatNumber, normalizeLocale, getAdminManagementEntityTitle, getAdminManagementFieldLabel, getAdminManagementMessage } from '@scs/i18n';
+import { DEFAULT_LOCALE, formatDate, formatNumber, normalizeLocale, getAdminManagementEntityTitle, getAdminManagementFieldLabel, getAdminManagementMessage, getAdminManagementOptionLabel } from '@scs/i18n';
 import { AdminRecord, PaginatedResult } from '../lib/api';
 import {
   fieldLabel,
@@ -73,16 +73,18 @@ function Cell({ row, field, locale }: { row: AdminRecord; field: string; locale:
         {textValue(row['currency'] || getAdminManagementMessage(locale, 'unknownCurrency'))}
       </>
     );
+  if (['status', 'condition', 'verificationStatus', 'fulfillmentMethod'].includes(field) && typeof value === 'string')
+    return <>{getAdminManagementOptionLabel(locale, value)}</>;
   if (field.endsWith('At') && typeof value === 'string')
     return <time dateTime={value}>{formatDate(value, locale)}</time>;
   return (
     <>
-      <span dir={field.endsWith('Ar') ? 'rtl' : 'auto'}>{textValue(value)}</span>
+      <span dir={field.endsWith('Ar') ? 'rtl' : 'auto'}>{textValue(value, locale)}</span>
       {field === 'storeName' && (
         <>
-          <small className={styles['muted']}>{textValue(row['storeSlug'] || row['storeId'])}</small>
+          <small className={styles['muted']}>{textValue(row['storeSlug'] || row['storeId'], locale)}</small>
           {row['orgName'] ? (
-            <small className={styles['muted']}>{textValue(row['orgName'])}</small>
+            <small className={styles['muted']}>{textValue(row['orgName'], locale)}</small>
           ) : null}
         </>
       )}
@@ -219,7 +221,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
       sortDir: state.sortBy === field && state.sortDir === 'asc' ? 'desc' : 'asc',
     });
   return (
-    <div ref={root} className={styles['shell']}>
+    <div ref={root} className={styles['shell']} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
       <header className={styles['header']}>
         <h1>{getAdminManagementEntityTitle(locale, entity)}</h1>
         <p>{getAdminManagementMessage(locale, 'recordsSummary', { count: formatNumber(total, locale) })}</p>
@@ -322,7 +324,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                             ? getAdminManagementMessage(locale, 'yes')
                             : option === 'false'
                               ? getAdminManagementMessage(locale, 'no')
-                              : fieldLabel(option)}
+                              : getAdminManagementOptionLabel(locale, option)}
                         </option>
                       ))}
                     </select>
@@ -396,7 +398,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                             {state.sortBy === field ? (state.sortDir === 'asc' ? '↑' : '↓') : '↕'}
                           </button>
                         ) : (
-                          fieldLabel(field)
+                          {getAdminManagementFieldLabel(locale, field, fieldLabel(field))}
                         )}
                       </th>
                     ))}

@@ -6,7 +6,7 @@ import { DEFAULT_LOCALE, formatDate, getAdminManagementFieldLabel, getAdminManag
 import { fieldLabel } from '../lib/management-tables';
 import styles from './management.module.css';
 
-export const textValue = (value: unknown) => value === null || value === undefined || value === '' ? '—' : typeof value === 'boolean' ? value ? 'Yes' : 'No' : String(value);
+export const textValue = (value: unknown, locale: 'ar' | 'en' = 'en') => value === null || value === undefined || value === '' ? '—' : typeof value === 'boolean' ? locale === 'ar' ? value ? 'نعم' : 'لا' : value ? 'Yes' : 'No' : String(value);
 const sensitive = /passwordhash|tokenhash|accesstoken|refreshtoken|authorization|secret|password$/i;
 function safeJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(safeJson);
@@ -22,7 +22,7 @@ export function RecordFields({ record, keys = Object.keys(record), omit = [] }: 
       return <div key={key}><dt>{getAdminManagementFieldLabel(locale, key, fieldLabel(key))}</dt><dd dir={key.endsWith('Ar') ? 'rtl' : 'auto'}>
         {value && typeof value === 'object' ? <pre>{JSON.stringify(safeJson(value), null, 2)}</pre>
           : key.endsWith('At') && typeof value === 'string' ? <time dateTime={value}>{formatDate(value, locale, { dateStyle: 'medium', timeStyle: 'short' })}</time>
-          : textValue(value)}
+          : textValue(value, locale)}
       </dd></div>;
     })}
   </dl>;

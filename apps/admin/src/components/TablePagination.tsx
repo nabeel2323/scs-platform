@@ -70,7 +70,7 @@ export default function TablePagination({
   });
 
   return (
-    <div dir={direction} aria-label={getAdminManagementMessage(locale, 'pagination')} style={{
+    <div role="navigation" dir={direction} aria-label={getAdminManagementMessage(locale, 'pagination')} style={{
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',

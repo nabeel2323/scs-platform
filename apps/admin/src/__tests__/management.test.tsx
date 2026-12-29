@@ -827,7 +827,7 @@ describe('management pages and shared product details', () => {
     expect(screen.getByText('البريد الإلكتروني')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'عرض مستخدم تجريبي' })).toBeTruthy();
     expect(screen.getByText(/عرض ١–١ من ١/)).toBeTruthy();
-    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
+    expect(document.querySelector('.shell')?.getAttribute('dir')).toBe('rtl');
   });
 
   it('denies requests without read permission', async () => {

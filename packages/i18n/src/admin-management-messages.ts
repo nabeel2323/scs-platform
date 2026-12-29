@@ -107,6 +107,37 @@ export function getAdminManagementEntityTitle(locale: Locale, entity: AdminManag
   return adminManagementMessages[locale].entityTitles[entity];
 }
 
+const optionLabels: Record<Locale, Record<string, string>> = {
+  ar: {
+    DRAFT: 'مسودة', SUBMITTED: 'مُقدّم', UNDER_REVIEW: 'قيد المراجعة', APPROVED: 'معتمد',
+    PUBLISHED: 'منشور', REJECTED: 'مرفوض', ACTIVE: 'نشط', SUSPENDED: 'موقوف',
+    INACTIVE: 'غير نشط', NEW: 'جديد', USED: 'مستعمل', REFURBISHED: 'مجدّد',
+    PENDING: 'معلّق', REVIEW: 'قيد المراجعة', VERIFIED: 'تم التحقق', REVISION: 'مطلوب تعديل',
+    OPEN: 'مفتوح', EVIDENCE: 'تقديم الأدلة', RESPONSE: 'بانتظار الرد', RESOLVED: 'تم الحل',
+    CLOSED: 'مغلق', CANCELLED: 'ملغي', DELIVERED: 'تم التسليم', COMPLETED: 'مكتمل',
+    DISPUTED: 'متنازع عليه', OUT_FOR_DELIVERY: 'في طريق التسليم', READY: 'جاهز',
+    ASSIGNED: 'تم التعيين', PICKED_UP: 'تم الاستلام', PREPARING: 'قيد التجهيز',
+    WITHDRAWN: 'مسحوب', PROPOSED: 'مقترح', PARTIALLY_ACCEPTED: 'مقبول جزئياً',
+    PENDING_CONFIRMATION: 'بانتظار التأكيد',
+  },
+  en: {
+    DRAFT: 'Draft', SUBMITTED: 'Submitted', UNDER_REVIEW: 'Under review', APPROVED: 'Approved',
+    PUBLISHED: 'Published', REJECTED: 'Rejected', ACTIVE: 'Active', SUSPENDED: 'Suspended',
+    INACTIVE: 'Inactive', NEW: 'New', USED: 'Used', REFURBISHED: 'Refurbished',
+    PENDING: 'Pending', REVIEW: 'Review', VERIFIED: 'Verified', REVISION: 'Revision required',
+    OPEN: 'Open', EVIDENCE: 'Evidence', RESPONSE: 'Response', RESOLVED: 'Resolved',
+    CLOSED: 'Closed', CANCELLED: 'Cancelled', DELIVERED: 'Delivered', COMPLETED: 'Completed',
+    DISPUTED: 'Disputed', OUT_FOR_DELIVERY: 'Out for delivery', READY: 'Ready',
+    ASSIGNED: 'Assigned', PICKED_UP: 'Picked up', PREPARING: 'Preparing',
+    WITHDRAWN: 'Withdrawn', PROPOSED: 'Proposed', PARTIALLY_ACCEPTED: 'Partially accepted',
+    PENDING_CONFIRMATION: 'Pending confirmation',
+  },
+};
+
+export function getAdminManagementOptionLabel(locale: Locale, value: string): string {
+  return optionLabels[locale][value] ?? value;
+}
+
 export function getAdminManagementFieldLabel(locale: Locale, key: string, fallback?: string): string {
   return adminManagementMessages[locale].fields[key as keyof typeof adminManagementMessages.ar.fields]
     ?? fallback
