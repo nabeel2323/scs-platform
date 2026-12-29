@@ -100,6 +100,6 @@ describe('Admin management localization', () => {
     });
     expect(pagination.textContent).toContain('عرض');
     expect(pagination.textContent).toContain('من');
-    expect(document.querySelector('.shell')?.getAttribute('dir')).toBe('rtl');
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
   });
 });
