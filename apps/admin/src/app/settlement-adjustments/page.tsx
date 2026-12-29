@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, getAdminFinancialMessage, normalizeLocale, type AdminFinancialMessageKey } from '@scs/i18n';
 import { adminRequest } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader } from '@scs/ui-kit';
@@ -51,13 +53,13 @@ const FX_COLORS: Record<string, string> = {
   PENDING_REVIEW: '#f59e0b',
 };
 
-function fmtMinor(minor: number, currency: string) {
-  return `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })} ${currency}`;
+function fmtMinor(minor: number, currency: string, locale: string) {
+  return `${(minor / 100).toLocaleString(locale, { minimumFractionDigits: 2 })} ${currency}`;
 }
 
-function fmtDate(s: string) {
+function fmtDate(s: string, locale: string) {
   try {
-    return new Date(s).toLocaleDateString('en-GB', {
+    return new Date(s).toLocaleDateString(locale, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -83,7 +85,18 @@ function canPostFx(fxStatus: string) {
   return fxStatus === 'RESOLVED' || fxStatus === 'NOT_REQUIRED';
 }
 
+const ADJUSTMENT_STATUS_KEYS: Record<string, AdminFinancialMessageKey> = {
+  DRAFT: 'draft', PENDING_APPROVAL: 'pendingApproval', APPROVED: 'approved', POSTED: 'posted', REJECTED: 'rejected', FAILED: 'failed', BLOCKED_FX: 'blockedFx',
+};
+const FX_STATUS_KEYS: Record<string, AdminFinancialMessageKey> = {
+  NOT_REQUIRED: 'fxNotRequired', RESOLVED: 'fxResolved', BLOCKED: 'fxBlocked', BLOCKED_FX: 'fxBlocked', PENDING_REVIEW: 'fxPendingReview',
+};
+
 export default function SettlementAdjustmentsPage() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback((key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key), [locale]);
   const { hasAccess, missingPerms } = useRequirePerms(['admin:adjustments:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:adjustments:write']);
   const { hasAccess: canApprove } = useRequirePerms(['admin:adjustments:approve']);
@@ -118,11 +131,11 @@ export default function SettlementAdjustmentsPage() {
       }
     } catch (e: any) {
       if (requestId === requestVersion.current)
-        setLoadError(e.message || 'Failed to load settlement adjustments');
+        setLoadError(e.message || t('adjustmentsLoadFailed'));
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [statusFilter, hasAccess]);
+  }, [statusFilter, hasAccess, t]);
 
   useEffect(() => {
     if (hasAccess) void load();
@@ -140,7 +153,7 @@ export default function SettlementAdjustmentsPage() {
     if (action === 'submit' && !canWrite) return;
     if (['approve', 'reject', 'post'].includes(action) && !canApprove) return;
     if (action === 'reject' && !reason?.trim()) {
-      setActionError('A rejection reason is required.');
+      setActionError(t('rejectionReasonRequired'));
       return;
     }
     setActing(id);
@@ -182,16 +195,11 @@ export default function SettlementAdjustmentsPage() {
   };
 
   if (!hasAccess)
-    return <AccessDenied requiredPerms={['admin:adjustments:read']} missingPerms={missingPerms} />;
+    return <main lang={locale} dir={direction}><AccessDenied requiredPerms={['admin:adjustments:read']} missingPerms={missingPerms} /></main>;
 
   return (
-    <div
-      style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}
-    >
-      <PageHeader
-        title="Settlement Adjustments"
-        subtitle="Financial adjustment approval workflow"
-      />
+    <main lang={locale} dir={direction} style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}>
+      <PageHeader title={t('adjustmentsTitle')} subtitle={t('adjustmentsSubtitle')} />
 
       <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
         <select
@@ -206,14 +214,14 @@ export default function SettlementAdjustmentsPage() {
             fontSize: 13,
           }}
         >
-          <option value="">All statuses</option>
-          <option value="DRAFT">Draft</option>
-          <option value="PENDING_APPROVAL">Pending Approval</option>
-          <option value="APPROVED">Approved</option>
-          <option value="POSTED">Posted</option>
-          <option value="REJECTED">Rejected</option>
-          <option value="FAILED">Failed</option>
-          <option value="BLOCKED_FX">Blocked (FX)</option>
+          <option value="">{t('allStatusesAdjustments')}</option>
+          <option value="DRAFT">{t('draft')}</option>
+          <option value="PENDING_APPROVAL">{t('pendingApproval')}</option>
+          <option value="APPROVED">{t('approved')}</option>
+          <option value="POSTED">{t('posted')}</option>
+          <option value="REJECTED">{t('rejected')}</option>
+          <option value="FAILED">{t('failed')}</option>
+          <option value="BLOCKED_FX">{t('blockedFx')}</option>
         </select>
         <button
           onClick={load}
@@ -227,7 +235,7 @@ export default function SettlementAdjustmentsPage() {
             fontSize: 13,
           }}
         >
-          Refresh
+          {t('refresh')}
         </button>
       </div>
 
@@ -247,7 +255,7 @@ export default function SettlementAdjustmentsPage() {
         >
           <span>
             {loadError}
-            {hasCurrentResults ? ' Showing the last successfully loaded results.' : ''}
+            {hasCurrentResults ? t('lastSuccessfulResults') : ''}
           </span>
           <button
             onClick={() => void load()}
@@ -260,7 +268,7 @@ export default function SettlementAdjustmentsPage() {
               cursor: 'pointer',
             }}
           >
-            Retry adjustments
+            {t('retryAdjustments')}
           </button>
         </div>
       )}
@@ -280,7 +288,7 @@ export default function SettlementAdjustmentsPage() {
       )}
       {loading && hasCurrentResults && (
         <div role="status" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>
-          Refreshing adjustments… showing the last successful results.
+          {t('refreshingAdjustments')}
         </div>
       )}
       {loading && !hasCurrentResults && (
@@ -289,7 +297,7 @@ export default function SettlementAdjustmentsPage() {
 
       {!loading && hasCurrentResults && adjustments.length === 0 && (
         <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: 13 }}>
-          No settlement adjustments found.
+          {t('noAdjustments')}
         </div>
       )}
 
@@ -325,7 +333,7 @@ export default function SettlementAdjustmentsPage() {
                       background: STATUS_COLORS[adj.status] || '#6b7280',
                     }}
                   >
-                    {adj.status}
+                    {ADJUSTMENT_STATUS_KEYS[adj.status] ? t(ADJUSTMENT_STATUS_KEYS[adj.status]) : adj.status}
                   </span>
                   <span
                     style={{
@@ -338,14 +346,14 @@ export default function SettlementAdjustmentsPage() {
                       background: FX_COLORS[adj.fxStatus] || '#6b7280',
                     }}
                   >
-                    FX: {adj.fxStatus}
+                    {t('fxStatus')}: {FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]) : adj.fxStatus}
                   </span>
                   <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
                     {adj.adjustmentType}
                   </span>
                 </div>
                 <span style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: 600 }}>
-                  {fmtMinor(adj.amountMinor, adj.currency)}
+                  {fmtMinor(adj.amountMinor, adj.currency, locale)}
                 </span>
               </div>
 
@@ -354,21 +362,20 @@ export default function SettlementAdjustmentsPage() {
               </div>
 
               <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginBottom: 8 }}>
-                Order: {adj.subOrderId.slice(0, 8)}... | Created: {fmtDate(adj.createdAt)} | Dual
-                approval: {adj.requiresDualApproval ? 'Required' : 'Single'}
+                {t('order')}: {adj.subOrderId.slice(0, 8)}... | {t('created')}: {fmtDate(adj.createdAt, locale)} | {t('dualApproval')}: {adj.requiresDualApproval ? t('required') : t('single')}
               </div>
 
               {adj.approvals.length > 0 && (
                 <div style={{ marginBottom: 8 }}>
                   <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
-                    Approvals ({adj.approvals.length}):
+                    {t('approvals')} ({adj.approvals.length}):
                   </div>
                   {adj.approvals.map((a) => (
                     <div
                       key={a.id}
                       style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', paddingLeft: 8 }}
                     >
-                      {a.approverRole} — {fmtDate(a.approvedAt)}
+                      {a.approverRole} — {fmtDate(a.approvedAt, locale)}
                       {a.notes ? ` — ${a.notes}` : ''}
                     </div>
                   ))}
@@ -387,8 +394,7 @@ export default function SettlementAdjustmentsPage() {
                     marginBottom: 8,
                   }}
                 >
-                  Posting blocked: FX status is {adj.fxStatus}. No authoritative FX rate is
-                  configured, so an admin must resolve it before this adjustment can post.
+                  {t('postingBlocked').replace('{status}', adj.fxStatus)}
                 </div>
               )}
 
@@ -408,7 +414,7 @@ export default function SettlementAdjustmentsPage() {
                       fontWeight: 600,
                     }}
                   >
-                    Submit
+                    {t('submit')}
                   </button>
                 )}
                 {adj.status === 'PENDING_APPROVAL' && canApprove && (
@@ -427,7 +433,7 @@ export default function SettlementAdjustmentsPage() {
                         fontWeight: 600,
                       }}
                     >
-                      Approve
+                      {t('approve')}
                     </button>
                     <button
                       onClick={() => {
@@ -448,7 +454,7 @@ export default function SettlementAdjustmentsPage() {
                         fontWeight: 600,
                       }}
                     >
-                      Reject
+                      {t('reject')}
                     </button>
                   </>
                 )}
@@ -475,7 +481,7 @@ export default function SettlementAdjustmentsPage() {
                         flex: '1 1 260px',
                       }}
                     >
-                      Rejection reason
+                      {t('rejectionReason')}
                       <textarea
                         required
                         maxLength={2000}
@@ -485,7 +491,7 @@ export default function SettlementAdjustmentsPage() {
                       />
                     </label>
                     <button type="submit" disabled={acting === adj.id || !rejectReason.trim()}>
-                      Confirm rejection
+                      {t('confirmRejection')}
                     </button>
                     <button
                       type="button"
@@ -495,7 +501,7 @@ export default function SettlementAdjustmentsPage() {
                         setRejectReason('');
                       }}
                     >
-                      Cancel
+                      {t('cancel')}
                     </button>
                   </form>
                 )}
@@ -514,7 +520,7 @@ export default function SettlementAdjustmentsPage() {
                       fontWeight: 600,
                     }}
                   >
-                    Post
+                    {t('post')}
                   </button>
                 )}
               </div>
@@ -522,6 +528,6 @@ export default function SettlementAdjustmentsPage() {
           ))}
         </div>
       )}
-    </div>
+    </main>
   );
 }
