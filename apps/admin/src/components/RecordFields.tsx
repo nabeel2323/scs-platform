@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, formatDate, getAdminManagementFieldLabel, getAdminManagementMessage, normalizeLocale } from '@scs/i18n';
 import { fieldLabel } from '../lib/management-tables';
 import styles from './management.module.css';
 
@@ -12,19 +14,23 @@ function safeJson(value: unknown): unknown {
   return value;
 }
 export function RecordFields({ record, keys = Object.keys(record), omit = [] }: { record: Record<string, unknown>; keys?: string[]; omit?: string[] }) {
+  const pathname = usePathname();
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   return <dl className={styles['fields']}>
     {keys.filter(key => !omit.includes(key) && !sensitive.test(key)).map(key => {
       const value = record[key];
-      return <div key={key}><dt>{fieldLabel(key)}</dt><dd dir={key.endsWith('Ar') ? 'rtl' : 'auto'}>
+      return <div key={key}><dt>{getAdminManagementFieldLabel(locale, key, fieldLabel(key))}</dt><dd dir={key.endsWith('Ar') ? 'rtl' : 'auto'}>
         {value && typeof value === 'object' ? <pre>{JSON.stringify(safeJson(value), null, 2)}</pre>
-          : key.endsWith('At') && typeof value === 'string' ? <time dateTime={value}>{new Date(value).toLocaleString()}</time>
+          : key.endsWith('At') && typeof value === 'string' ? <time dateTime={value}>{formatDate(value, locale, { dateStyle: 'medium', timeStyle: 'short' })}</time>
           : textValue(value)}
       </dd></div>;
     })}
   </dl>;
 }
 export function ErrorNotice({ message, retry }: { message?: string; retry?: () => void }) {
-  return message ? <div role="alert" className={styles['error']}>{message} {retry && <button type="button" onClick={retry}>Retry</button>}</div> : null;
+  const pathname = usePathname();
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  return message ? <div role="alert" className={styles['error']}>{message} {retry && <button type="button" onClick={retry}>{getAdminManagementMessage(locale, 'retry')}</button>}</div> : null;
 }
 export function PreviewImage({ reference, url }: { reference: string; url?: string }) {
   const [failed, setFailed] = useState(false);

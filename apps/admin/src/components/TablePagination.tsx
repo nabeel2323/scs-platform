@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { DEFAULT_LOCALE, formatNumber, getAdminManagementMessage, type Locale } from '@scs/i18n';
 import { colors, radii, transitions, typeScale } from '@scs/ui-kit';
 
 interface TablePaginationProps {
@@ -9,6 +10,7 @@ interface TablePaginationProps {
   limit: number;
   onPageChange: (page: number) => void;
   onLimitChange?: (limit: number) => void;
+  locale?: Locale;
 }
 
 export default function TablePagination({
@@ -17,7 +19,9 @@ export default function TablePagination({
   limit,
   onPageChange,
   onLimitChange,
+  locale = DEFAULT_LOCALE,
 }: TablePaginationProps) {
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const start = total === 0 ? 0 : page * limit + 1;
   const end = Math.min((page + 1) * limit, total);
@@ -66,7 +70,7 @@ export default function TablePagination({
   });
 
   return (
-    <div style={{
+    <div dir={direction} aria-label={getAdminManagementMessage(locale, 'pagination')} style={{
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
@@ -76,13 +80,13 @@ export default function TablePagination({
     }}>
       {/* Left: showing range */}
       <div style={{ fontSize: typeScale.bodySm.fontSize, color: colors.muted }}>
-        Showing <strong style={{ color: colors.ink }}>{start}</strong>–<strong style={{ color: colors.ink }}>{end}</strong> of <strong style={{ color: colors.ink }}>{total}</strong>
+        {getAdminManagementMessage(locale, 'showing')} <strong style={{ color: colors.ink }}>{formatNumber(start, locale)}</strong>–<strong style={{ color: colors.ink }}>{formatNumber(end, locale)}</strong> {getAdminManagementMessage(locale, 'of')} <strong style={{ color: colors.ink }}>{formatNumber(total, locale)}</strong>
       </div>
 
       {/* Center: page buttons */}
       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
         <button disabled={page === 0} onClick={() => onPageChange(page - 1)} style={navBtn(page === 0)}>
-          ‹ Prev
+          ‹ {getAdminManagementMessage(locale, 'previous')}
         </button>
         {getVisiblePages().map((p, i) =>
           p === 'dots' ? (
@@ -99,14 +103,14 @@ export default function TablePagination({
           ),
         )}
         <button disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)} style={navBtn(page >= totalPages - 1)}>
-          Next ›
+          {getAdminManagementMessage(locale, 'next')} ›
         </button>
       </div>
 
       {/* Right: page size selector */}
       {onLimitChange && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: typeScale.bodySm.fontSize, color: colors.muted }}>
-          <span>Rows:</span>
+          <span>{getAdminManagementMessage(locale, 'rows')}:</span>
           <select
             value={limit}
             onChange={e => onLimitChange(Number(e.target.value))}

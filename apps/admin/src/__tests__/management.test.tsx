@@ -45,6 +45,7 @@ import {
 
 const navigation = vi.hoisted(() => ({
   query: '',
+  pathname: '/products',
   replace: vi.fn(),
   allowed: true,
   allowedPermissions: null as string[] | null,
@@ -52,7 +53,7 @@ const navigation = vi.hoisted(() => ({
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: navigation.replace }),
-  usePathname: () => '/products',
+  usePathname: () => navigation.pathname,
   useSearchParams: () => new URLSearchParams(navigation.query),
   useParams: () => ({ id: 'dispute-1' }),
 }));
@@ -97,6 +98,7 @@ vi.mock('../hooks/useRequirePerms', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   navigation.query = '';
+  navigation.pathname = '/products';
   navigation.allowed = true;
   navigation.allowedPermissions = null;
   navigation.requiredPerms = [];
@@ -800,6 +802,34 @@ describe('management pages and shared product details', () => {
     fireEvent.keyDown(window, { key: 'x' });
     expect(moderateAdminProduct).toHaveBeenCalledTimes(1);
   });
+  it('localizes the shared management table and pagination in Arabic RTL', async () => {
+    navigation.pathname = '/ar/users';
+    vi.mocked(adminRequest).mockResolvedValue({
+      data: [{
+        id: 'user-ar-1',
+        fullName: 'مستخدم تجريبي',
+        email: 'user@example.test',
+        status: 'ACTIVE',
+        locale: 'ar',
+        createdAt: '2026-12-01T10:00:00.000Z',
+        updatedAt: '2026-12-02T10:00:00.000Z',
+      }],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    } as never);
+
+    render(<ManagementPage entity="users" />);
+
+    expect(await screen.findByText('إدارة المستخدمين')).toBeTruthy();
+    expect(screen.getByLabelText('بحث')).toBeTruthy();
+    expect(screen.getByText('الاسم الكامل')).toBeTruthy();
+    expect(screen.getByText('البريد الإلكتروني')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'عرض مستخدم تجريبي' })).toBeTruthy();
+    expect(screen.getByText(/عرض ١–١ من ١/)).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
+  });
+
   it('denies requests without read permission', async () => {
     navigation.allowed = false;
     render(<ManagementPage entity="products" />);
