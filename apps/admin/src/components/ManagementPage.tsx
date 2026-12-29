@@ -2,6 +2,8 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, formatDate, formatNumber, normalizeLocale, getAdminManagementEntityTitle, getAdminManagementFieldLabel, getAdminManagementMessage, getAdminManagementOptionLabel } from '@scs/i18n';
 import { AdminRecord, PaginatedResult } from '../lib/api';
 import {
   fieldLabel,
@@ -62,25 +64,27 @@ export function rowClickOpensDetail(target: EventTarget | null): boolean {
   );
 }
 
-function Cell({ row, field }: { row: AdminRecord; field: string }) {
+function Cell({ row, field, locale }: { row: AdminRecord; field: string; locale: 'ar' | 'en' }) {
   const value = row[field];
   if (field === 'totalMinor')
     return (
       <>
-        {Number(value).toLocaleString()} minor units ·{' '}
-        {textValue(row['currency'] || 'Unknown currency')}
+        {formatNumber(Number(value), locale)} {getAdminManagementMessage(locale, 'minorUnits')} ·{' '}
+        {textValue(row['currency'] || getAdminManagementMessage(locale, 'unknownCurrency'))}
       </>
     );
+  if (['status', 'condition', 'verificationStatus', 'fulfillmentMethod'].includes(field) && typeof value === 'string')
+    return <>{getAdminManagementOptionLabel(locale, value)}</>;
   if (field.endsWith('At') && typeof value === 'string')
-    return <time dateTime={value}>{new Date(value).toLocaleDateString()}</time>;
+    return <time dateTime={value}>{formatDate(value, locale)}</time>;
   return (
     <>
-      <span dir={field.endsWith('Ar') ? 'rtl' : 'auto'}>{textValue(value)}</span>
+      <span dir={field.endsWith('Ar') ? 'rtl' : 'auto'}>{textValue(value, locale)}</span>
       {field === 'storeName' && (
         <>
-          <small className={styles['muted']}>{textValue(row['storeSlug'] || row['storeId'])}</small>
+          <small className={styles['muted']}>{textValue(row['storeSlug'] || row['storeId'], locale)}</small>
           {row['orgName'] ? (
-            <small className={styles['muted']}>{textValue(row['orgName'])}</small>
+            <small className={styles['muted']}>{textValue(row['orgName'], locale)}</small>
           ) : null}
         </>
       )}
@@ -88,7 +92,7 @@ function Cell({ row, field }: { row: AdminRecord; field: string }) {
     </>
   );
 }
-function VerificationLink({ entity, row }: { entity: ManagementEntity; row: AdminRecord }) {
+function VerificationLink({ entity, row, locale }: { entity: ManagementEntity; row: AdminRecord; locale: 'ar' | 'en' }) {
   const { hasAccess } = useRequirePerms(['admin:merchants:read']);
   const { hasAccess: canReview } = useRequirePerms(['merchant:verification:review']);
   if (!hasAccess || !['merchants', 'verification'].includes(entity)) return null;
@@ -102,12 +106,14 @@ function VerificationLink({ entity, row }: { entity: ManagementEntity; row: Admi
             : `/verification?storeId=${row.id}`
       }
     >
-      {canReview ? 'Review / View' : 'View'}
+      {canReview ? getAdminManagementMessage(locale, 'reviewOrView') : getAdminManagementMessage(locale, 'view')}
     </Link>
   );
 }
 
 function ManagementTable({ entity }: { entity: ManagementEntity }) {
+  const pathname = usePathname();
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const config = managementTables[entity];
   const { hasAccess, missingPerms } = useRequirePerms([config.permission]);
   const { hasAccess: canCreateProduct } = useRequirePerms(['catalog:products:write']);
@@ -188,15 +194,15 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, [entity, hasAccess, list.loading, rows, selectedId, selected, creating]);
-  if (!ready) return <p>Loading management table…</p>;
+  if (!ready) return <p>{getAdminManagementMessage(locale, 'loadingTable')}</p>;
   if (!hasAccess)
     return <AccessDenied requiredPerms={[config.permission]} missingPerms={missingPerms} />;
   const sortKeys = ['id', ...config.sorts, ...config.dates];
   const filterFields: FilterDefinition[] = [
     ...config.filters,
-    { key: 'dateField', label: 'Date field (UTC)', options: config.dates },
-    { key: 'from', label: 'From (UTC)', type: 'date' },
-    { key: 'to', label: 'To (UTC)', type: 'date' },
+    { key: 'dateField', label: getAdminManagementMessage(locale, 'dateField'), options: config.dates },
+    { key: 'from', label: getAdminManagementMessage(locale, 'from'), type: 'date' },
+    { key: 'to', label: getAdminManagementMessage(locale, 'to'), type: 'date' },
   ];
   const open = (row: AdminRecord, edit = false) => {
     setSelectedId(row.id);
@@ -204,8 +210,10 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
     setEditing(edit);
   };
   const remove = (row: AdminRecord) => {
-    const label = entity === 'brands' ? 'brand' : 'category';
-    if (window.confirm(`Delete this ${label}?`)) deletion.run(`${entity}/${row.id}`, 'DELETE');
+    const confirmation = entity === 'brands'
+      ? getAdminManagementMessage(locale, 'deleteBrandConfirm')
+      : getAdminManagementMessage(locale, 'deleteCategoryConfirm');
+    if (window.confirm(confirmation)) deletion.run(`${entity}/${row.id}`, 'DELETE');
   };
   const sort = (field: string) =>
     state.change({
@@ -213,25 +221,25 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
       sortDir: state.sortBy === field && state.sortDir === 'asc' ? 'desc' : 'asc',
     });
   return (
-    <div ref={root} className={styles['shell']}>
+    <div ref={root} className={styles['shell']} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
       <header className={styles['header']}>
-        <h1>{config.title}</h1>
-        <p>{total} matching records · Search and sorting apply across all records</p>
+        <h1>{getAdminManagementEntityTitle(locale, entity)}</h1>
+        <p>{getAdminManagementMessage(locale, 'recordsSummary', { count: formatNumber(total, locale) })}</p>
       </header>
       <div className={styles['content']}>
         <div className={styles['toolbar']}>
           <label>
-            Search
+            {getAdminManagementMessage(locale, 'search')}
             <input
               ref={searchInput}
               value={state.search}
               maxLength={200}
               onChange={(e) => state.setSearch(e.target.value)}
-              placeholder="Search all records…"
+              placeholder={getAdminManagementMessage(locale, 'searchPlaceholder')}
             />
           </label>
           <label>
-            Sort by
+            {getAdminManagementMessage(locale, 'sortBy')}
             <select value={state.sortBy} onChange={(e) => state.change({ sortBy: e.target.value })}>
               {sortKeys.map((key) => (
                 <option
@@ -241,32 +249,32 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                     entity === 'orders' && key === 'totalMinor' && !state.applied['currency']
                   }
                 >
-                  {fieldLabel(key)}
+                  {getAdminManagementFieldLabel(locale, key, fieldLabel(key))}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Direction
+            {getAdminManagementMessage(locale, 'direction')}
             <select
               value={state.sortDir}
               onChange={(e) => state.change({ sortDir: e.target.value })}
             >
-              <option value="asc">Ascending</option>
-              <option value="desc">Descending</option>
+              <option value="asc">{getAdminManagementMessage(locale, 'ascending')}</option>
+              <option value="desc">{getAdminManagementMessage(locale, 'descending')}</option>
             </select>
           </label>
           <button type="button" onClick={list.reload}>
-            Refresh
+            {getAdminManagementMessage(locale, 'refresh')}
           </button>
           {entity === 'categories' && (
             <button type="button" onClick={() => setCreating(true)}>
-              Add category
+              {getAdminManagementMessage(locale, 'addCategory')}
             </button>
           )}
           {entity === 'brands' && (
             <button type="button" onClick={() => setCreating(true)}>
-              Add brand
+              {getAdminManagementMessage(locale, 'addBrand')}
             </button>
           )}
           {entity === 'products' && canCreateProduct && (
@@ -284,12 +292,12 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                 whiteSpace: 'nowrap',
               }}
             >
-              Create product
+              {getAdminManagementMessage(locale, 'createProduct')}
             </Link>
           )}
         </div>
         <details className={styles['filters']}>
-          <summary>Advanced filters</summary>
+          <summary>{getAdminManagementMessage(locale, 'advancedFilters')}</summary>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -299,7 +307,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
             <div className={styles['toolbar']}>
               {filterFields.map((filter) => (
                 <label key={filter.key}>
-                  {filter.label}
+                  {getAdminManagementFieldLabel(locale, filter.key, filter.label)}
                   {filter.options ? (
                     <select
                       value={state.draft[filter.key] || ''}
@@ -308,15 +316,15 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                       }
                     >
                       <option value="">
-                        {filter.key === 'dateField' ? fieldLabel(config.dates[0]!) : 'All'}
+                        {filter.key === 'dateField' ? getAdminManagementFieldLabel(locale, config.dates[0]!, fieldLabel(config.dates[0]!)) : getAdminManagementMessage(locale, 'all')}
                       </option>
                       {filter.options.map((option) => (
                         <option key={option} value={option}>
                           {option === 'true'
-                            ? 'Yes'
+                            ? getAdminManagementMessage(locale, 'yes')
                             : option === 'false'
-                              ? 'No'
-                              : fieldLabel(option)}
+                              ? getAdminManagementMessage(locale, 'no')
+                              : getAdminManagementOptionLabel(locale, option)}
                         </option>
                       ))}
                     </select>
@@ -336,21 +344,20 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
             </div>
             {entity === 'orders' && (
               <p>
-                Amount filters use minor units (100 = 1.00). Select a currency before filtering or
-                sorting totals.
+                {getAdminManagementMessage(locale, 'amountFiltersHelp')}
               </p>
             )}
             <div className={styles['actions']}>
-              <button>Apply filters</button>
+              <button>{getAdminManagementMessage(locale, 'applyFilters')}</button>
               <button type="button" onClick={state.reset}>
-                Reset all
+                {getAdminManagementMessage(locale, 'resetAll')}
               </button>
             </div>
           </form>
         </details>
         <p className={styles['muted']}>
-          Click a row or View for details.{' '}
-          {entity === 'products' && 'Shortcuts: j/k select, a approve, x reject, / search.'}
+          {getAdminManagementMessage(locale, 'rowHint')}{' '}
+          {entity === 'products' && getAdminManagementMessage(locale, 'productShortcuts')}
         </p>
         <ErrorNotice message={list.error} retry={list.reload} />
         <ErrorNotice message={deletion.error} />
@@ -360,8 +367,8 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
           !list.error && (
             <div className={styles['tableWrap']}>
               <table>
-                <caption style={{ textAlign: 'left', padding: 12 }}>
-                  {config.title} — {total} results
+                <caption style={{ textAlign: 'start', padding: 12 }}>
+                  {getAdminManagementMessage(locale, 'tableCaption', { title: getAdminManagementEntityTitle(locale, entity), count: formatNumber(total, locale) })}
                 </caption>
                 <thead>
                   <tr>
@@ -387,15 +394,15 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                               !state.applied['currency']
                             }
                           >
-                            {fieldLabel(field)}{' '}
+                            {getAdminManagementFieldLabel(locale, field, fieldLabel(field))}{' '}
                             {state.sortBy === field ? (state.sortDir === 'asc' ? '↑' : '↓') : '↕'}
                           </button>
                         ) : (
-                          fieldLabel(field)
+                          getAdminManagementFieldLabel(locale, field, fieldLabel(field))
                         )}
                       </th>
                     ))}
-                    <th scope="col">Actions</th>
+                    <th scope="col">{getAdminManagementMessage(locale, 'actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -419,7 +426,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                     >
                       {config.columns.map((field) => (
                         <td key={field}>
-                          <Cell row={row} field={field} />
+                          <Cell row={row} field={field} locale={locale} />
                         </td>
                       ))}
                       <td>
@@ -428,18 +435,18 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                             <Link
                               href={DETAIL_PAGE_ROUTES[entity]!(row.id)}
                               className={styles['viewLink']}
-                              aria-label={`View ${row['title'] || row['fullName'] || row['displayName'] || row['name'] || row.id}`}
+                              aria-label={`${getAdminManagementMessage(locale, 'view')} ${row['title'] || row['fullName'] || row['displayName'] || row['name'] || row.id}`}
                             >
-                              View
+                              {getAdminManagementMessage(locale, 'view')}
                             </Link>
                           ) : (
                             <button
                               type="button"
                               data-view
                               onClick={() => open(row)}
-                              aria-label={`View ${row['title'] || row['fullName'] || row['displayName'] || row['name'] || row.id}`}
+                              aria-label={`${getAdminManagementMessage(locale, 'view')} ${row['title'] || row['fullName'] || row['displayName'] || row['name'] || row.id}`}
                             >
-                              View
+                              {getAdminManagementMessage(locale, 'view')}
                             </button>
                           )}
                           {entity === 'products' && (
@@ -456,32 +463,32 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                           {entity === 'users' && (
                             <UserStatusActions record={row} onDone={list.reload} />
                           )}
-                          <VerificationLink entity={entity} row={row} />
+                          <VerificationLink entity={entity} row={row} locale={locale} />
                           {entity === 'categories' && (
                             <>
                               <button type="button" onClick={() => open(row, true)}>
-                                Edit
+                                {getAdminManagementMessage(locale, 'edit')}
                               </button>
                               <button
                                 type="button"
                                 disabled={deletion.busy}
                                 onClick={() => remove(row)}
                               >
-                                Delete
+                                {getAdminManagementMessage(locale, 'delete')}
                               </button>
                             </>
                           )}
                           {entity === 'brands' && (
                             <>
                               <button type="button" onClick={() => open(row, true)}>
-                                Edit
+                                {getAdminManagementMessage(locale, 'edit')}
                               </button>
                               <button
                                 type="button"
                                 disabled={deletion.busy}
                                 onClick={() => remove(row)}
                               >
-                                Deactivate
+                                {getAdminManagementMessage(locale, 'deactivate')}
                               </button>
                             </>
                           )}
@@ -491,7 +498,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                   ))}
                   {!rows.length && (
                     <tr>
-                      <td colSpan={config.columns.length + 1}>No matching records.</td>
+                      <td colSpan={config.columns.length + 1}>{getAdminManagementMessage(locale, 'noMatchingRecords')}</td>
                     </tr>
                   )}
                 </tbody>
@@ -505,10 +512,11 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
           limit={state.limit}
           onPageChange={(page) => state.change({ page: String(page) }, false)}
           onLimitChange={(limit) => state.change({ limit: String(limit) })}
+          locale={locale}
         />
         {selected && (
           <DetailDialog
-            title={`${editing ? 'Edit' : 'Details'} — ${textValue(selected['title'] || selected['name'] || selected['fullName'] || selected['displayName'] || selected.id)}`}
+            title={`${getAdminManagementMessage(locale, editing ? 'editTitle' : 'details')} — ${textValue(selected['title'] || selected['name'] || selected['fullName'] || selected['displayName'] || selected.id)}`}
             onClose={() => setSelected(null)}
           >
             {entity === 'products' ? (
@@ -545,6 +553,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                 key={selected.id}
                 entity={entity}
                 row={selected}
+                locale={locale}
                 onChanged={list.reload}
                 onEdit={() => setEditing(true)}
               />
@@ -553,7 +562,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
         )}
         {creating && (
           <DetailDialog
-            title={entity === 'brands' ? 'New brand' : 'New category'}
+            title={getAdminManagementMessage(locale, entity === 'brands' ? 'newBrand' : 'newCategory')}
             onClose={() => setCreating(false)}
           >
             {entity === 'brands' ? (
@@ -585,9 +594,11 @@ function EntityDetails({
   row,
   onChanged,
   onEdit,
+  locale,
 }: {
   entity: ManagementEntity;
   row: AdminRecord;
+  locale: 'ar' | 'en';
   onChanged: () => void;
   onEdit: () => void;
 }) {
@@ -614,16 +625,16 @@ function EntityDetails({
   return (
     <section>
       <div className={styles['toolbar']}>
-        <VerificationLink entity={entity} row={record} />
+        <VerificationLink entity={entity} row={record} locale={locale} />
         {entity === 'users' && <UserStatusActions record={record} onDone={changed} />}
         {entity === 'categories' && (
           <button type="button" onClick={onEdit}>
-            Edit category
+            {getAdminManagementMessage(locale, 'edit')}
           </button>
         )}
         {entity === 'brands' && (
           <button type="button" onClick={onEdit}>
-            Edit brand
+            {getAdminManagementMessage(locale, 'edit')}
           </button>
         )}
       </div>
@@ -643,7 +654,7 @@ function EntityDetails({
         .map((key) => (
           <section key={key}>
             <h3>
-              {fieldLabel(key)} ({(record[key] as unknown[]).length})
+              {getAdminManagementFieldLabel(locale, key, fieldLabel(key))} ({(record[key] as unknown[]).length})
             </h3>
             {(record[key] as AdminRecord[]).map((item, index) => (
               <div className={styles['card']} key={item.id || index}>

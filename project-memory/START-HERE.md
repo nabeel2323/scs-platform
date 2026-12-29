@@ -1,3 +1,12 @@
+## Latest status — 29 December 2026
+
+- PR #387 has promoted the validated `develop` state to `main` at `493db98644455747dfb7fb727cdfe62263e97c61`; post-merge main CI run #52535520149 passed. Staging release was skipped.
+- PR #388 is implementing shared Admin management localization and is open against `develop`. Its current exact-head CI run is #52541234177; frontend/Admin localization tests passed, while API coverage and integration checks were still running at the last verification.
+- **Next action:** finish exact-head CI for PR #388, merge it to `develop`, verify develop CI, then promote develop to main as previously authorized.
+- Read `STAGING-SECURITY-AUDIT-2026-12-29.md` before any staging security or write-test work. The audit is read-only; no RLS, grants, logs, services or test data have been changed.
+
+---
+
 # Current continuation checkpoint — 29 December 2026 (Arabic-first rollout; Admin localization continuing)
 
 **This checkpoint supersedes older status sections below. Preserve historical entries for chronology; use this section for current branch, CI, localization and operational decisions.**

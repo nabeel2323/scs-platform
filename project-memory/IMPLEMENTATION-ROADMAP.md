@@ -1,3 +1,14 @@
+## Roadmap status — 29 December 2026
+
+1. **In progress — shared Admin management localization (PR #388).** Complete exact-head CI, merge to develop, verify develop CI, then promote to main after checks. Scope includes translated headings, fields, filters, common actions, status labels, detail controls, pagination, locale-aware dates/numbers and RTL layout.
+2. **Next localization slice — domain-specific Admin actions and editors.** Audit and translate custom product moderation, user status, offer governance, dispute actions and create/edit forms. Preserve RBAC checks and workflow semantics.
+3. **Security priority after the UI promotion — staging audit remediation.** First trace OTP plaintext logging and prepare redaction plus regression tests. In parallel, complete the full table-grant inventory and confirm the API connection/access model before designing table-specific RLS policies. Then inspect worker registration and deployment startup safety.
+4. **Release restriction.** Main is the user's testing branch. Staging release remains manual and requires separate authorization; do not restart or deploy services during the read-only audit.
+
+Current Git state: develop `ccd300ae1420aedd35c478ba2e30bc7d7d0ab0b6`; main `493db98644455747dfb7fb727cdfe62263e97c61`. PR #387 is merged; PR #388 remains open at `e55cf7ce65337a686aa8aa1c5aea340ee06a1c58`. Main post-merge CI #52535520149 passed. PR #388 CI #52541234177 was still running API coverage and integration checks at the last verification.
+
+---
+
 # Current continuation checkpoint — 29 December 2026 (Arabic-first rollout; Admin localization continuing)
 
 **This checkpoint supersedes older status sections below. Preserve historical entries for chronology; use this section for current branch, CI, localization and operational decisions.**
