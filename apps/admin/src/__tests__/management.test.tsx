@@ -825,7 +825,7 @@ describe('management pages and shared product details', () => {
     expect(screen.getByLabelText('بحث')).toBeTruthy();
     expect(screen.getByText('الاسم الكامل')).toBeTruthy();
     expect(screen.getByText('البريد الإلكتروني')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'عرض مستخدم تجريبي' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'عرض مستخدم تجريبي' })).toBeTruthy();
     expect(screen.getByText(/عرض ١–١ من ١/)).toBeTruthy();
     expect(document.querySelector('.shell')?.getAttribute('dir')).toBe('rtl');
   });
