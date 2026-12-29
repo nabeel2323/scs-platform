@@ -1,3 +1,40 @@
+# Current verified continuation checkpoint — 29 December 2026
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI state
+
+- `develop`: `171e265416090fb374e96b3f2acb58fe218d841e` (PR #390 merge).
+- `main`: `5b2b0ffa59cd778e06f260b3b970179b33e870a0` (PR #389 promotion).
+- PR #390 (product moderation Arabic/English localization) merged successfully. Exact-head CI run #52557863739 completed successfully across all required jobs. k6 and staging-release jobs were skipped.
+- Post-merge `main` CI run #52557003845 completed successfully across all required jobs; k6 and staging-release jobs were skipped.
+- Post-merge `develop` push CI run #52567314249 was still in progress at the last check. Lint/typecheck, Flutter, boundary lint, Web/Admin tests and migration full apply passed; unit/coverage and integration tests were still running.
+- PR #391 is open against `develop`: [feat(admin): localize entity management actions](https://github.com/nabeel2323/scs-platform/pull/391). Source head before this memory refresh: `4643b7ec9ed1e2eabec2d433f4d725d365ce8b95`; exact-head CI had not yet appeared when checked. The documentation refresh will advance its head and trigger/refresh PR CI.
+- PR #391 covers user status actions, organization memberships, dispute resolution templates, category and brand editors, and offer governance controls. It preserves existing RBAC, self-account protection, role assignment/removal guards, API routes/methods/payloads, required rejection reason, and workflow state gates.
+- No staging release or production deployment occurred.
+
+## Binding localization decisions
+
+- Arabic is the default locale; supported locales are exactly `ar|en`.
+- Scope is all applications: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile.
+- Product content remains bilingual. Arabic uses RTL; English uses LTR.
+- Preserve explicit URL and saved locale preferences; do not mass-change existing user preferences or overwrite canonical merchant-entered content.
+- New visitors/new accounts default to Arabic when no explicit preference exists.
+
+## Exact next action
+
+1. Complete PR #391 exact-head CI. Fix formatting, typecheck, or test failures before merge.
+2. Merge PR #391 into `develop` only when every required check is green; verify the merge SHA and post-merge develop CI.
+3. Continue Admin product create/edit form localization, including bilingual fields, validation, media labels/alt text and dynamic attribute controls, while preserving existing save contracts and idempotency.
+4. After the validated Admin slices, continue Buyer/Merchant/Flutter coverage and plan manual browser acceptance. The user's earlier report that Arabic was not visible in the UI remains unresolved until visually verified.
+5. Keep the staging security work read-only until separately authorized: full grants/access-model inventory, OTP plaintext log source tracing/redaction, worker registration tracing and safe migration/seed deployment documentation.
+
+## Security and release restrictions
+
+Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before security/staging work. Preserve the separate 111/111 and 119-relation RLS-disabled snapshots until scope/time are reconciled. Do not enable RLS indiscriminately, change grants/roles/policies, run SQL remediation, expose service-role credentials, trigger OTP/provider/payment/shipping/notification calls, activate workers, restart/redeploy Render, run business-data writes, clean QA records, or dispatch staging release without the separately reviewed authorization. Plain-text OTP logging remains unresolved; do not run OTP tests until a fix is verified.
+
+---
+
 ## Latest verified checkpoint — 29 December 2026
 
 **Repository:** `nabeel2323/scs-platform`
