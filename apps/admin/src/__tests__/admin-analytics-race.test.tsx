@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const { fetchAnalyticsEvents, fetchAnalyticsActivity } = vi.hoisted(() => ({
+const { fetchAnalyticsEvents, fetchAnalyticsActivity, fetchDataQualityMetrics, route } = vi.hoisted(() => ({
   fetchAnalyticsEvents: vi.fn(),
   fetchAnalyticsActivity: vi.fn(),
+  fetchDataQualityMetrics: vi.fn(),
+  route: { pathname: '/en/analytics' },
 }));
 
+vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
 vi.mock('../lib/api', () => ({
   fetchAnalyticsEvents: (...args: unknown[]) => fetchAnalyticsEvents(...args),
   fetchAnalyticsActivity: (...args: unknown[]) => fetchAnalyticsActivity(...args),
+  fetchDataQualityMetrics: (...args: unknown[]) => fetchDataQualityMetrics(...args),
 }));
 vi.mock('../hooks/useRequirePerms', () => ({ useRequirePerms: () => ({ hasAccess: true }) }));
 vi.mock('../components/detail', () => ({
@@ -23,16 +27,28 @@ vi.mock('../components/detail', () => ({
 }));
 
 import AnalyticsPage from '../app/analytics/page';
+import DataQualityPage from '../app/data-quality/page';
 
 const oldEvent = { eventType: 'old-event', count: 2 };
 const newEvent = { eventType: 'new-event', count: 5 };
 
 describe('admin analytics request ordering and recovery', () => {
   beforeEach(() => {
+    route.pathname = '/en/analytics';
     fetchAnalyticsEvents.mockReset();
     fetchAnalyticsActivity.mockReset();
+    fetchDataQualityMetrics.mockReset();
     fetchAnalyticsEvents.mockResolvedValue([newEvent]);
     fetchAnalyticsActivity.mockResolvedValue([]);
+    fetchDataQualityMetrics.mockResolvedValue({
+      totalProducts: 100,
+      missingImages: 4,
+      missingDescription: 3,
+      missingCategory: 2,
+      missingBrand: 1,
+      orphanedVariants: 0,
+      incompleteOffers: 5,
+    });
   });
   afterEach(() => cleanup());
 
@@ -70,6 +86,30 @@ describe('admin analytics request ordering and recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry events' }));
     expect(await screen.findByText('new-event')).toBeTruthy();
   });
+  it('renders Arabic analytics labels and RTL metadata from the route locale', async () => {
+    route.pathname = '/ar/analytics';
+    fetchAnalyticsEvents.mockResolvedValue([{ eventType: 'search_performed', count: '6' }]);
+
+    render(<AnalyticsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'التحليلات' })).toBeTruthy();
+    expect(document.querySelector('main[lang="ar"][dir="rtl"]')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'عدد الأحداث' })).toBeTruthy();
+    expect(screen.getByText(/أنواع الأحداث/)).toBeTruthy();
+  });
+
+  it('renders Arabic data-quality metrics and RTL metadata', async () => {
+    route.pathname = '/ar/data-quality';
+
+    render(<DataQualityPage />);
+
+    expect(await screen.findByRole('heading', { name: 'جودة البيانات' })).toBeTruthy();
+    expect(document.querySelector('main[lang="ar"][dir="rtl"]')).toBeTruthy();
+    expect(screen.getByText('صور مفقودة')).toBeTruthy();
+    expect(screen.getByText('منتجات لا تحتوي على أي صور أو وسائط')).toBeTruthy();
+    expect(screen.getByText(/المنتجات/)).toBeTruthy();
+  });
+
   it('sums PostgreSQL bigint string counts numerically instead of concatenating them', async () => {
     fetchAnalyticsEvents.mockResolvedValue([
       { eventType: 'search_performed', count: '6' },
