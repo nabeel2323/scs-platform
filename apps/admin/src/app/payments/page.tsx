@@ -366,11 +366,11 @@ export default function AdminPaymentsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('order')}</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('payment')}</th>
-                  <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('refundAmount')}</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('reason')}</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('requested')}</th>
+                  <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('order')}</th>
+                  <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('payment')}</th>
+                  <th style={{ textAlign: 'end', padding: '10px 8px' }}>{t('refundAmount')}</th>
+                  <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('reason')}</th>
+                  <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('requested')}</th>
                   <th style={{ textAlign: 'center', padding: '10px 8px' }}>{t('action')}</th>
                 </tr>
               </thead>
@@ -383,7 +383,7 @@ export default function AdminPaymentsPage() {
                     <td style={{ padding: '10px 8px', fontFamily: 'monospace', fontSize: 11 }}>
                       {refund.paymentRecordId.slice(0, 8)}
                     </td>
-                    <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>
+                    <td style={{ padding: '10px 8px', textAlign: 'end', fontWeight: 600 }}>
                       {formatMinor(refund.amountMinor, refund.currency, locale)}
                     </td>
                     <td style={{ padding: '10px 8px' }}>{refund.reason.replace(/_/g, ' ')}</td>
@@ -430,10 +430,10 @@ export default function AdminPaymentsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('order')}</th>
-                  <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('refundAmount')}</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('reason')}</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px', minWidth: 280 }}>
+                  <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('order')}</th>
+                  <th style={{ textAlign: 'end', padding: '10px 8px' }}>{t('refundAmount')}</th>
+                  <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('reason')}</th>
+                  <th style={{ textAlign: 'start', padding: '10px 8px', minWidth: 280 }}>
                     {t('completionEvidence')}
                   </th>
                   <th style={{ textAlign: 'center', padding: '10px 8px' }}>{t('action')}</th>
@@ -447,7 +447,7 @@ export default function AdminPaymentsPage() {
                       <td style={{ padding: '10px 8px', fontFamily: 'monospace', fontSize: 11 }}>
                         {refund.orderId.slice(0, 8)}
                       </td>
-                      <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>
+                      <td style={{ padding: '10px 8px', textAlign: 'end', fontWeight: 600 }}>
                         {formatMinor(refund.amountMinor, refund.currency, locale)}
                       </td>
                       <td style={{ padding: '10px 8px' }}>{refund.reason.replace(/_/g, ' ')}</td>
@@ -515,12 +515,12 @@ export default function AdminPaymentsPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('order')}</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('method')}</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('status')}</th>
-                <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('amount')}</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('reference')}</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('created')}</th>
+                <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('order')}</th>
+                <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('method')}</th>
+                <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('status')}</th>
+                <th style={{ textAlign: 'end', padding: '10px 8px' }}>{t('amount')}</th>
+                <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('reference')}</th>
+                <th style={{ textAlign: 'start', padding: '10px 8px' }}>{t('created')}</th>
                 {tab === 'queue' && canVerifyPayments && (
                   <th style={{ textAlign: 'center', padding: '10px 8px' }}>{t('actions')}</th>
                 )}
@@ -538,7 +538,7 @@ export default function AdminPaymentsPage() {
                   <td style={{ padding: '10px 8px' }}>
                     <PaymentStatusBadge status={payment.status} locale={locale} />
                   </td>
-                  <td style={{ padding: '10px 8px', textAlign: 'right' }}>
+                  <td style={{ padding: '10px 8px', textAlign: 'end' }}>
                     {formatMinor(payment.amountMinor, payment.currency, locale)}
                   </td>
                   <td style={{ padding: '10px 8px', fontSize: 11, color: colors.muted }}>
