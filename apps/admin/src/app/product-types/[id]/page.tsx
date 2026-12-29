@@ -54,7 +54,7 @@ function fetchProductTypePublishReadiness(id: string): Promise<PublishValidation
 
 /** Banner showing publish-readiness errors/warnings for DRAFT product types. */
 function PublishReadinessBanner({ readiness, locale }: { readiness: PublishValidationResult | null; locale: 'ar' | 'en' }) {
-  const t = (key: AdminProductTypeBuilderMessageKey, values?: Record<string, string | number>) => getAdminProductTypeBuilderMessage(locale, key, values);
+  const t = useCallback((key: AdminProductTypeBuilderMessageKey, values?: Record<string, string | number>) => getAdminProductTypeBuilderMessage(locale, key, values), [locale]);
   if (!readiness) return null;
   if (readiness.canPublish && readiness.warnings.length === 0) return null;
   return (
@@ -206,7 +206,7 @@ export default function ProductTypeBuilderPage() {
     } finally {
       if (requestId === schemaRequestVersion.current) setLoading(false);
     }
-  }, [hasAccess, id]);
+  }, [hasAccess, id, t]);
 
   useEffect(() => {
     if (!ready || !hasAccess || !id) return;
