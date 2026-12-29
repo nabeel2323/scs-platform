@@ -1,3 +1,35 @@
+# Latest verified continuation — 30 December 2026 (PR #397 CI repair)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI state
+- `develop` is `3720986468243135cd371b697b6e0b1e3b1c707a`; its post-merge push CI run #52625061741 completed successfully.
+- `main` remains `4b448383e90f26c068d30d26ff12e62dd4b6bf0c`. No develop-to-main promotion PR has been opened in this checkpoint.
+- PR #397 remains open: https://github.com/nabeel2323/scs-platform/pull/397. Branch: `feat/admin-financial-oversight-localization-20261230`.
+- The source/test repair head is `ab87658ffcbb4166e0196d58b52766816f265b30`; the subsequent project-memory checkpoint commits are on the same PR branch. The current branch head is verified from the PR metadata before each merge decision.
+- Previous exact-head CI run #52625405073 failed only in the Admin financial oversight regression step. The failing assertion expected the pagination phrase as a single text node, while the rendered UI splits it across text nodes. All other jobs in that run passed.
+- The repair corrects pagination wording to render “Showing 1–25 of 26 settlements” and “Page 2 of 2”, and updates the regression to assert the pagination navigation's text content. Related commits: `83e5d8d07d7d2b273eecc7c97da51096d82aec22`, `552abd787c8b02b901a0339c006fcdaeca46a4e3`, and `ab87658ffcbb4166e0196d58b52766816f265b30`.
+- Exact-head CI run #52628486549 was cancelled during a branch-ref correction; it is not a passing validation. A fresh run must be triggered and verified for the current head before merge.
+- PR #397 adds Arabic/English commission and settlement localization, route-derived `lang`/`dir`, locale-aware dates and amounts, translated statuses/filters/tables/recovery/pagination and Arabic route regression coverage. Existing API calls, permissions, payout guards and financial semantics are preserved.
+- No staging or production deployment, financial write, database change, provider call or worker activation occurred.
+
+## Exact next actions
+1. Trigger and verify fresh exact-head CI for PR #397 at `ab87658ffcbb4166e0196d58b52766816f265b30`. If any failure remains, inspect logs and repair on the feature branch.
+2. Merge PR #397 only after all required checks pass; verify its merge SHA and post-merge develop CI.
+3. Promote validated develop to main with a history-preserving PR, then verify merge SHA and post-merge main CI. Source promotion is not deployment authorization.
+4. Continue the Admin route localization audit, then Buyer/Merchant/Flutter translation and authenticated browser/mobile Arabic acceptance.
+5. Continue the staging security audit strictly read-only: complete grants/access-model inventory, trace OTP plaintext logging and design redaction, inspect worker activation paths, and document safe migration/seed procedures. Do not run OTP tests until redaction is implemented and verified.
+
+## Security and release restrictions
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before security work.
+- No RLS/grant/role/policy changes, SQL remediation, Render restarts/redeploys, worker activation, OTP/provider calls, business-data writes, QA cleanup or staging release without separate reviewed authorization.
+- Plain-text OTP logging remains unresolved.
+- The supplied Advanced UX Enhancement Prompt reiterates the read-only staging audit sequence; it does not authorize SQL or runtime changes.
+
+---
+
+---
+
 # Latest verified continuation — 30 December 2026 (PR #395 merged; PR #396 in validation)
 
 **Repository:** `nabeel2323/scs-platform`

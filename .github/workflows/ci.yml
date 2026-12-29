@@ -262,6 +262,11 @@ jobs:
         run: >
           pnpm --filter @scs/admin test --
           src/__tests__/admin-analytics-race.test.tsx
+      - name: Admin financial oversight localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-commission-recovery.test.tsx
+          src/__tests__/admin-settlements-recovery.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:
