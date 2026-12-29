@@ -1,15 +1,15 @@
 ## Release promotion update — 29 December 2026
 
-- PR #387 successfully promoted `develop` to `main`.
-- Merge commit on main: `493db98644455747dfb7fb727cdfe62263e97c61`.
-- Post-merge main CI run #52535520149 completed successfully, including integration, unit/coverage, migration, contract/codegen and container smoke checks.
-- Staging release was skipped; no deployment was triggered.
-- PR #388 is the next shared Admin management localization change and remains open against develop. Exact-head CI #52541234177 had passed lint/typecheck, Flutter, migration, boundary and Admin/Web tests (including the new Arabic RTL regression) while API coverage and integration checks remained in progress.
-- Next release action: complete PR #388 exact-head checks, merge to develop, verify develop CI, then promote develop to main through a PR and verify post-merge CI. Do not deploy staging without separate authorization.
+- PR #388 shared Admin management localization merged into develop.
+- PR #389 promoted develop to main; merge commit/current main: `5b2b0ffa59cd778e06f260b3b970179b33e870a0`.
+- PR #389 exact-head CI workflows #52550132148 and #52550175110 passed all required checks; staging release and k6 were skipped.
+- Post-merge main CI #52557003845 remains in progress at last verification.
+- PR #390 is open against develop at `52563cea8e1b17af6fbc29b641eb2c3487711519`, localizing product moderation actions. Exact-head CI #52557378254 is running.
+- Next: finish PR #390 CI, merge to develop only when green, then continue remaining Admin entity actions and create/edit forms. Do not deploy staging without separate authorization.
 
 ---
 
-# SCS Platform — 11 December 2026 continuation checkpoint
+# SCS Platform — 11 December 2026 continuation checkpoint# SCS Platform — 11 December 2026 continuation checkpoint
 
 ## Release and integration state
 
