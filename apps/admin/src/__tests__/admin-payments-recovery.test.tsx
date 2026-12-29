@@ -133,23 +133,20 @@ describe('admin payments read recovery', () => {
     expect(screen.getByText('بانتظار التحقق')).toBeTruthy();
   });
 
-  it('preserves the last successful payment rows when a refresh fails', async () => {
+  it('retries an initial payment load failure without showing a false empty state', async () => {
     fetchPaymentVerificationQueue
-      .mockResolvedValueOnce([payment])
-      .mockRejectedValueOnce(new Error('Payment service temporarily unavailable'));
+      .mockRejectedValueOnce(new Error('Payment service temporarily unavailable'))
+      .mockResolvedValueOnce([payment]);
 
     render(<AdminPaymentsPage />);
-
-    expect(await screen.findByText('REF-001')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry payments' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Payment service temporarily unavailable',
     );
-    expect(screen.getByText('REF-001')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Showing the last successfully loaded results.',
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry payments' }));
+
+    expect(await screen.findByText('REF-001')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('No payments found in this view.')).toBeNull();
   });
 
