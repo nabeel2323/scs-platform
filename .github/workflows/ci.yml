@@ -258,6 +258,10 @@ jobs:
         run: >
           pnpm --filter @scs/admin test --
           src/__tests__/admin-product-type-builder-localization.test.tsx
+      - name: Admin analytics and data quality localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-analytics-race.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:
