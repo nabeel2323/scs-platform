@@ -188,7 +188,7 @@ export default function SettlementAdjustmentsPage() {
       }
       await load();
     } catch (e: any) {
-      setActionError(e.message);
+      setActionError(e.message || t('adjustmentActionFailed'));
     } finally {
       setActing(null);
     }
@@ -292,7 +292,7 @@ export default function SettlementAdjustmentsPage() {
         </div>
       )}
       {loading && !hasCurrentResults && (
-        <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>Loading...</div>
+        <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>{t('loading')}</div>
       )}
 
       {!loading && hasCurrentResults && adjustments.length === 0 && (
@@ -394,7 +394,7 @@ export default function SettlementAdjustmentsPage() {
                     marginBottom: 8,
                   }}
                 >
-                  {t('postingBlocked').replace('{status}', adj.fxStatus)}
+                  {t('postingBlocked').replace('{status}', FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]) : adj.fxStatus)}
                 </div>
               )}
 
