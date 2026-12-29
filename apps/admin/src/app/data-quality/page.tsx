@@ -93,7 +93,7 @@ export default function DataQualityPage() {
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [hasAccess]);
+  }, [hasAccess, locale]);
 
   useEffect(() => {
     if (!hasAccess) {
