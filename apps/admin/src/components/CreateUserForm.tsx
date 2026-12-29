@@ -11,6 +11,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, normalizeLocale, adminCreateUserMessages } from '@scs/i18n';
 import {
   createUser,
   type CreateUserRequest,
@@ -32,12 +34,16 @@ interface CreateUserFormProps {
 }
 
 export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
+  const pathname = usePathname() || '/';
+  const uiLocale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const messages = adminCreateUserMessages[uiLocale];
+  const t = (key: keyof typeof messages) => messages[key];
   const { hasAccess } = useRequirePerms(['admin:users:write']);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [locale, setLocale] = useState('en');
+  const [locale, setLocale] = useState(DEFAULT_LOCALE);
   const [status, setStatus] = useState('ACTIVE');
   const [orgId, setOrgId] = useState('');
   const [roleId, setRoleId] = useState('');
@@ -65,7 +71,7 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
       if (requestId === orgsRequestVersion.current) setOrgs(rows);
     } catch (err) {
       if (requestId === orgsRequestVersion.current) {
-        setOrgsError(err instanceof Error ? err.message : 'Unable to load organizations');
+        setOrgsError(err instanceof Error ? err.message : t('unableToLoadOrganizations'));
       }
     } finally {
       if (requestId === orgsRequestVersion.current) setOrgsLoading(false);
@@ -81,7 +87,7 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
       if (requestId === rolesRequestVersion.current) setRoles(rows);
     } catch (err) {
       if (requestId === rolesRequestVersion.current) {
-        setRolesError(err instanceof Error ? err.message : 'Unable to load roles');
+        setRolesError(err instanceof Error ? err.message : t('unableToLoadRoles'));
       }
     } finally {
       if (requestId === rolesRequestVersion.current) setRolesLoading(false);
@@ -94,7 +100,7 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
     try {
       setPermissionCatalog(await fetchPermissions());
     } catch (err) {
-      setPermissionCatalogError(err instanceof Error ? err.message : 'Unable to load permission context');
+      setPermissionCatalogError(err instanceof Error ? err.message : t('unableToLoadPermissionContext'));
     } finally {
       setPermissionCatalogLoading(false);
     }
@@ -116,7 +122,7 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
     event.preventDefault();
     setError('');
     if (Boolean(orgId) !== Boolean(roleId)) {
-      setError('Select both an organization and a role, or leave both unselected.');
+      setError(t('selectOrganizationAndRoleTogether'));
       return;
     }
     if (roleId) {
@@ -127,7 +133,7 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
         isMerchant: permissionCatalog.actorIsMerchant,
       };
       if (!selectedRole || !actor || !canAssignAdminRole(selectedRole, actor)) {
-        setError('You do not hold all permissions required to assign this role.');
+        setError(t('insufficientRolePermissions'));
         return;
       }
     }
@@ -145,23 +151,23 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
       await createUser(dto);
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create user');
+      setError(err instanceof Error ? err.message : t('failedToCreateUser'));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form className={styles['card']} onSubmit={handleSubmit}>
+    <form className={styles['card']} onSubmit={handleSubmit} dir={uiLocale === 'ar' ? 'rtl' : 'ltr'} lang={uiLocale}>
       <div className={styles['toolbar']}>
-        <h3>Create User</h3>
+        <h3>{t('createUser')}</h3>
       </div>
       <ErrorNotice message={error} />
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label htmlFor="create-user-full-name">
-            Full Name <span style={{ color: '#ef4444' }}>*</span>
+            {t('fullName')} <span style={{ color: '#ef4444' }}>*</span>
           </label>
           <input
             id="create-user-full-name"
@@ -169,12 +175,12 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
             maxLength={160}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="Jane Doe"
+            placeholder={t('fullNamePlaceholder')}
           />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label htmlFor="create-user-email">
-            Email <span style={{ color: '#ef4444' }}>*</span>
+            {t('email')} <span style={{ color: '#ef4444' }}>*</span>
           </label>
           <input
             id="create-user-email"
@@ -183,42 +189,40 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
             maxLength={254}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="jane@example.com"
+            placeholder={t('emailPlaceholder')}
           />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <label htmlFor="create-user-phone">Phone (optional)</label>
+          <label htmlFor="create-user-phone">{t('phoneOptional')}</label>
           <input
             id="create-user-phone"
             type="tel"
             maxLength={20}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="+1 555-0100"
+            placeholder={t('phonePlaceholder')}
           />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <label htmlFor="create-user-locale">Locale</label>
+          <label htmlFor="create-user-locale">{t('locale')}</label>
           <select
             id="create-user-locale"
             value={locale}
-            onChange={(e) => setLocale(e.target.value)}
+            onChange={(e) => setLocale(e.target.value as 'ar' | 'en')}
           >
-            <option value="en">English</option>
-            <option value="ar">العربية</option>
-            <option value="fr">Français</option>
-            <option value="es">Español</option>
+            <option value="ar">{t('arabic')}</option>
+            <option value="en">{t('english')}</option>
           </select>
         </div>
       </div>
 
       <div style={{ marginTop: 20, paddingTop: 20, borderTop: '1px solid #e2e8f0' }}>
         <h4 style={{ marginBottom: 12, fontSize: 14, fontWeight: 600, color: '#64748b' }}>
-          Initial Organization Membership (optional)
+          {t('initialOrganizationMembership')}
         </h4>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <label htmlFor="create-user-organization">Organization</label>
+            <label htmlFor="create-user-organization">{t('organization')}</label>
             <ErrorNotice message={orgsError} retry={() => void loadOrganizations()} />
             <select
               id="create-user-organization"
@@ -231,10 +235,10 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
             >
               <option value="">
                 {orgsLoading
-                  ? 'Loading organizations…'
+                  ? t('loadingOrganizations')
                   : orgsError
-                    ? 'Retry organization lookup above'
-                    : 'None — unassigned user'}
+                    ? t('retryOrganizationLookup')
+                    : t('unassignedUser')}
               </option>
               {orgs.map((org) => (
                 <option key={org.id} value={org.id}>
@@ -244,7 +248,7 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
             </select>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <label htmlFor="create-user-role">Role</label>
+            <label htmlFor="create-user-role">{t('role')}</label>
             <ErrorNotice message={rolesError} retry={() => void loadRoles()} />
             <ErrorNotice message={permissionCatalogError} retry={() => void loadPermissionCatalog()} />
             <select
@@ -255,12 +259,12 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
             >
               <option value="">
                 {rolesLoading || permissionCatalogLoading
-                  ? 'Loading role permissions…'
+                  ? t('loadingRolePermissions')
                   : rolesError
-                    ? 'Retry role lookup above'
+                    ? t('retryRoleLookup')
                     : permissionCatalogError
-                      ? 'Retry permission lookup above'
-                      : 'Select a role'}
+                      ? t('retryPermissionLookup')
+                      : t('selectRole')}
               </option>
               {roles.map((role) => {
                 const assignable = permissionCatalog
@@ -272,48 +276,47 @@ export function CreateUserForm({ onCancel, onDone }: CreateUserFormProps) {
                   : false;
                 return (
                   <option key={role.id} value={role.id} disabled={!assignable}>
-                    {role.key} — {role.name}{assignable ? '' : ' (insufficient permissions)'}
+                    {role.key} — {role.name}{assignable ? '' : ` (${t('insufficientPermissions')})`}
                   </option>
                 );
               })}
             </select>
             {roleId && roles.find((r) => r.id === roleId) && (
               <p style={{ marginTop: 6, fontSize: 12, color: '#64748b' }}>
-                Permissions: {roles.find((r) => r.id === roleId)!.permissions.join(', ') || 'None'}
+                {t('permissions')}: {roles.find((r) => r.id === roleId)!.permissions.join(', ') || t('none')}
               </p>
             )}
           </div>
         </div>
         <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 8 }}>
-          Select both an organization and a role to create the membership, or leave both blank to
-          create an unassigned user. A membership can be added later from the user detail page.
+          {t('membershipInstructions')}
         </p>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <label htmlFor="create-user-status">Initial Account Status</label>
+          <label htmlFor="create-user-status">{t('initialAccountStatus')}</label>
           <select
             id="create-user-status"
             value={status}
             onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'SUSPENDED' | 'INACTIVE')}
           >
-            <option value="ACTIVE">Active</option>
-            <option value="SUSPENDED">Suspended</option>
-            <option value="INACTIVE">Inactive</option>
+            <option value="ACTIVE">{t('active')}</option>
+            <option value="SUSPENDED">{t('suspended')}</option>
+            <option value="INACTIVE">{t('inactive')}</option>
           </select>
         </div>
       </div>
 
       <div className={styles['actions']} style={{ marginTop: 24 }}>
         <button type="button" disabled={busy} onClick={onCancel}>
-          Cancel
+          {t('cancel')}
         </button>
         <button
           type="submit"
           disabled={busy || !fullName.trim() || !email.trim() || Boolean(orgId) !== Boolean(roleId)}
         >
-          Create User
+          {t('createUser')}
         </button>
       </div>
     </form>
