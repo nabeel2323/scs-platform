@@ -433,7 +433,7 @@ export default function SettlementAdjustmentsPage() {
                 >
                   {t('postingBlocked').replace(
                     '{status}',
-                    FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]) : adj.fxStatus,
+                    FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]!) : adj.fxStatus,
                   )}
                 </div>
               )}
