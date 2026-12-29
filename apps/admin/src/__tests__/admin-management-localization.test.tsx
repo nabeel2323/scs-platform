@@ -93,9 +93,9 @@ describe('Admin management localization', () => {
     expect(await screen.findByText('إدارة المستخدمين')).toBeTruthy();
     expect(screen.getByLabelText('بحث')).toBeTruthy();
     expect(screen.getByRole('option', { name: 'الاسم الكامل' })).toBeTruthy();
-    expect(screen.getByText('البريد الإلكتروني')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'عرض مستخدم تجريبي' })).toBeTruthy();
-    expect(screen.getByText(/عرض ١–١ من ١/)).toBeTruthy();
+    expect(await screen.findByText('البريد الإلكتروني')).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'عرض مستخدم تجريبي' })).toBeTruthy();
+    expect(await screen.findByText(/عرض ١–١ من ١/)).toBeTruthy();
     expect(document.querySelector('.shell')?.getAttribute('dir')).toBe('rtl');
   });
 });
