@@ -160,7 +160,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
                   action.run(`admin/users/${record.id}/roles/${membership['orgId']}`, 'DELETE');
               }}
             >
-              Remove membership
+              {t('removeMembership')}
             </button>
           )}
         </div>
@@ -168,7 +168,7 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
       <ErrorNotice message={action.error} />
       {hasAccess && !editing && (
         <button type="button" onClick={() => setEditing(true)}>
-          Assign role
+          {t('assignRole')}
         </button>
       )}
       {editing && hasAccess && (
@@ -338,7 +338,6 @@ export function CategoryEditor({
   onCancel: () => void;
 }) {
   const { locale, direction, t } = useEntityActionLocale();
-  const { locale, direction, t } = useEntityActionLocale();
   const [name, setName] = useState(String(record?.['name'] || ''));
   const [nameAr, setNameAr] = useState(String(record?.['nameAr'] || ''));
   const [parentId, setParentId] = useState(String(record?.['parentId'] || ''));
@@ -418,7 +417,7 @@ export function CategoryEditor({
         </label>
         <ErrorNotice message={parents.error} retry={parents.reload} />
         <label>
-          Parent
+          {t('parentField')}
           <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
             <option value="">{t('noParentRoot')}</option>
             {parentId && !parentOptions.some((option) => option.id === parentId) && (
@@ -457,7 +456,7 @@ export function CategoryEditor({
       <div className={styles['actions']}>
         <button disabled={action.busy || !name.trim()}>{t('saveCategory')}</button>
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t('cancel')}
         </button>
       </div>
     </form>
@@ -473,6 +472,7 @@ export function BrandEditor({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const { locale, direction, t } = useEntityActionLocale();
   const [name, setName] = useState(String(record?.['name'] || ''));
   const [nameAr, setNameAr] = useState(String(record?.['nameAr'] || ''));
   const [logoUrl, setLogoUrl] = useState(String(record?.['logoUrl'] || ''));
@@ -610,21 +610,21 @@ export function OfferGovernanceActions({
         {status === 'PROPOSED' && (
           <>
             <button type="button" disabled={action.busy} onClick={approve}>
-              Approve
+              {t('offerApprove')}
             </button>
             <button type="button" disabled={action.busy} onClick={() => setRejecting(true)}>
-              Reject
+              {t('offerReject')}
             </button>
           </>
         )}
         {status === 'ACTIVE' && (
           <button type="button" disabled={action.busy} onClick={suspend}>
-            Suspend
+            {t('offerSuspend')}
           </button>
         )}
         {status === 'SUSPENDED' && (
           <button type="button" disabled={action.busy} onClick={activate}>
-            Activate
+            {t('offerActivate')}
           </button>
         )}
       </div>
