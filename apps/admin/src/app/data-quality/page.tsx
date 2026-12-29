@@ -75,7 +75,10 @@ export default function DataQualityPage() {
   const pathname = usePathname() || '';
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const direction = locale === 'ar' ? 'rtl' : 'ltr';
-  const t = (key: AdminAnalyticsMessageKey) => getAdminAnalyticsMessage(locale, key);
+  const t = useCallback(
+    (key: AdminAnalyticsMessageKey) => getAdminAnalyticsMessage(locale, key),
+    [locale],
+  );
   const { hasAccess } = useRequirePerms(['catalog:product-types:manage']);
   const [metrics, setMetrics] = useState<DataQualityMetrics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,7 +101,7 @@ export default function DataQualityPage() {
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [hasAccess, locale]);
+  }, [hasAccess, t]);
 
   useEffect(() => {
     if (!hasAccess) {
