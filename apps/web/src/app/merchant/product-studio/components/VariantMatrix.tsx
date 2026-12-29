@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 import { useState, useMemo } from 'react';
 import { ProductTypeSchemaDetail } from '../../../../lib/buyer-api';
 
@@ -11,6 +13,7 @@ interface VariantMatrixProps {
 }
 
 export default function VariantMatrix({ schema, enabledCombinations, onToggleCombination, onToggleAll }: VariantMatrixProps) {
+  const t = useProductStudioMessages();
   const [search, setSearch] = useState('');
 
   // Extract VARIANT-scope dimensions with their options
@@ -50,7 +53,7 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
     return (
       <div>
         <p style={{ color: '#5b6b74', fontSize: 13 }}>
-          This product type has no variant dimensions defined. Configure variant dimensions in the Product Type Builder.
+          {t('This product type has no variant dimensions defined. Configure variant dimensions in the Product Type Builder.')}
         </p>
       </div>
     );
@@ -61,27 +64,27 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
       {/* Controls */}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
         <input
-          placeholder="Search options…"
+          placeholder={t('Search options…')}
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{ padding: '7px 10px', fontSize: 13, border: '1px solid #d9e2e6', borderRadius: 6, width: 200 }}
         />
         <span style={{ fontSize: 13, color: '#5b6b74' }}>
-          <strong>{enabledCount}</strong> of {totalCombos} combinations selected
+          <strong>{enabledCount}</strong> {t('of')} {totalCombos} {t('combinations selected')}
         </span>
         <button type="button" onClick={() => onToggleAll(true)}
           style={{ padding: '5px 12px', fontSize: 12, border: '1px solid #d9e2e6', borderRadius: 4, cursor: 'pointer', background: '#fff' }}>
-          Select All
+          {t('Select All')}
         </button>
         <button type="button" onClick={() => onToggleAll(false)}
           style={{ padding: '5px 12px', fontSize: 12, border: '1px solid #d9e2e6', borderRadius: 4, cursor: 'pointer', background: '#fff' }}>
-          Deselect All
+          {t('Deselect All')}
         </button>
       </div>
 
       {totalCombos > 1000 && (
         <div style={{ padding: 10, background: '#fef3c7', color: '#92400e', borderRadius: 6, marginBottom: 12, fontSize: 12 }}>
-          Warning: {totalCombos} combinations is very large. Consider reducing dimensions.
+          {t('Warning:')} {totalCombos} {t('combinations is very large. Consider reducing dimensions.')}
         </div>
       )}
 
@@ -144,7 +147,7 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
 
       {totalCombos > 200 && (
         <p style={{ color: '#5b6b74', fontSize: 13 }}>
-          Too many combinations to display ({totalCombos}). Use "Select All" or reduce variant dimensions.
+          {t("Too many combinations to display")} ({totalCombos}). {t("Use Select All or reduce variant dimensions.")}
         </p>
       )}
     </div>

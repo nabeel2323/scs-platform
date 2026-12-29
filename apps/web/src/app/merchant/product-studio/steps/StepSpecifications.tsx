@@ -1,5 +1,7 @@
 'use client';
 
+import { useProductStudioMessages } from '../../../../hooks/useProductStudioMessages';
+
 import { useMemo } from 'react';
 import { ProductTypeSchemaDetail, ProductTypeSchemaAttribute } from '../../../../lib/buyer-api';
 import { type StudioState } from '../../../../hooks/useProductStudio';
@@ -16,6 +18,7 @@ interface StepSpecificationsProps {
 }
 
 export default function StepSpecifications({ state, setState }: StepSpecificationsProps) {
+  const t = useProductStudioMessages();
   const schema = state.productTypeSchema;
   const attributes = useMemo(() => schema?.attributes ?? [], [schema]);
 
@@ -40,12 +43,11 @@ export default function StepSpecifications({ state, setState }: StepSpecificatio
   if (state.useExistingProductId) {
     return (
       <StepCard
-        title="Specifications"
-        subtitle="Canonical product attributes are shared across merchants"
+        title={t('Specifications')}
+        subtitle={t('Canonical product attributes are shared across merchants')}
       >
         <p style={{ color: '#5b6b74', margin: 0 }}>
-          Specifications belong to the selected canonical product and cannot be changed from a
-          merchant offer workflow.
+          {t('Specifications belong to the selected canonical product and cannot be changed from a merchant offer workflow.')}
         </p>
       </StepCard>
     );
@@ -54,8 +56,8 @@ export default function StepSpecifications({ state, setState }: StepSpecificatio
   if (!schema) {
     return (
       <StepCard
-        title="Specifications"
-        subtitle="Fill in the attributes defined by the product type"
+        title={t('Specifications')}
+        subtitle={t('Fill in the attributes defined by the product type')}
       >
         <p style={{ color: '#5b6b74' }}>
           No product type selected. Go back to Identity and select a product type first.
@@ -91,7 +93,7 @@ export default function StepSpecifications({ state, setState }: StepSpecificatio
         (a: ProductTypeSchemaAttribute) => a.attributeDefinitionId === attr.attributeDefinitionId,
       ),
     );
-    const groupName = group?.name ?? 'General';
+    const groupName = group?.name ?? t('General');
     if (!grouped.has(groupName)) grouped.set(groupName, []);
     grouped.get(groupName)!.push(attr);
   }
@@ -117,7 +119,7 @@ export default function StepSpecifications({ state, setState }: StepSpecificatio
 
   return (
     <StepCard
-      title="Specifications"
+      title={t('Specifications')}
       subtitle={`Fill in the attributes defined by "${schema.name}". ${filledCount}/${productAttrs.length} filled, ${filledRequired}/${requiredCount} required.`}
     >
       {/* Progress bar */}

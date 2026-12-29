@@ -22,35 +22,13 @@ export function getDirection(locale: Locale): TextDirection {
   return locale === 'ar' ? 'rtl' : 'ltr';
 }
 
-function acceptedLanguages(
-  header: string,
-): Array<{ tag: string; quality: number; order: number }> {
-  return header
-    .split(',')
-    .map((part, order) => {
-      const [rawTag, ...parameters] = part.trim().split(';');
-      const tag = rawTag?.trim() ?? '';
-      const qualityParameter = parameters.find((parameter) =>
-        parameter.trim().startsWith('q='),
-      );
-      const parsedQuality = qualityParameter
-        ? Number(qualityParameter.trim().slice(2))
-        : 1;
-
-      return {
-        tag,
-        quality: Number.isFinite(parsedQuality)
-          ? Math.min(1, Math.max(0, parsedQuality))
-          : 0,
-        order,
-      };
-    })
-    .filter((item) => item.tag.length > 0 && item.quality > 0)
-    .sort((a, b) => b.quality - a.quality || a.order - b.order);
-}
-
 /**
- * Explicit route locale > saved account/guest preference > Accept-Language > Arabic.
+ * Resolve the active locale without guessing from the browser's UI language.
+ * Explicit URL locale > saved account/guest preference > Arabic default.
+ *
+ * acceptLanguage remains accepted for backwards compatibility but is
+ * intentionally ignored: new visitors must start in Arabic unless they
+ * explicitly select or already saved another locale.
  */
 export function resolveLocale(input: {
   explicitLocale?: unknown;
@@ -62,11 +40,6 @@ export function resolveLocale(input: {
 
   const saved = normalizeLocale(input.savedLocale);
   if (saved) return saved;
-
-  for (const candidate of acceptedLanguages(input.acceptLanguage ?? '')) {
-    const locale = normalizeLocale(candidate.tag);
-    if (locale) return locale;
-  }
 
   return DEFAULT_LOCALE;
 }
@@ -232,3 +205,6 @@ export * from './admin-navigation-messages';
 export * from './merchant-dashboard-messages';
 
 export * from './merchant-offers-messages';
+
+export { merchantProductStudioMessages, getMerchantProductStudioMessage } from './merchant-product-studio-messages';
+export type { MerchantProductStudioMessageKey } from './merchant-product-studio-messages';

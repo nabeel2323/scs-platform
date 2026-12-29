@@ -16,13 +16,14 @@ import {
 } from '@scs/i18n';
 
 describe('@scs/i18n shared localization contracts', () => {
-  it('uses Arabic by default and resolves explicit, saved, then browser locale', () => {
+  it('uses Arabic by default, prioritizes explicit and saved locales, and ignores browser locale', () => {
     expect(DEFAULT_LOCALE).toBe('ar');
     expect(resolveLocale({ explicitLocale: 'ar-SA', savedLocale: 'en' })).toBe('ar');
     expect(resolveLocale({ savedLocale: 'en-US', acceptLanguage: 'ar,en;q=0.8' })).toBe('en');
     expect(
       resolveLocale({ acceptLanguage: 'fr-FR;q=1,en-US;q=0.8,ar;q=0.7' }),
-    ).toBe('en');
+    ).toBe('ar');
+    expect(resolveLocale({ acceptLanguage: 'en-US,en;q=0.9' })).toBe('ar');
     expect(resolveLocale({ acceptLanguage: 'fr-FR' })).toBe('ar');
   });
 
