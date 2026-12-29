@@ -188,7 +188,7 @@ export default function AdminHomePage() {
     };
   }, [loadRequests]);
 
-  const fmt = (n: number) => (n / 100).toLocaleString(undefined, { minimumFractionDigits: 2 });
+  const fmt = (n: number) => (n / 100).toLocaleString(locale === 'ar' ? 'ar-SA' : 'en-US', { minimumFractionDigits: 2 });
 
   return (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale}>
@@ -629,7 +629,7 @@ export default function AdminHomePage() {
                           </div>
                           <div style={{ ...typeScale.caption, color: colors.muted }}>
                             Store {request.storeId.slice(0, 8)} ·{' '}
-                            {new Date(request.createdAt).toLocaleDateString()}
+                            {new Date(request.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-SA' : 'en-US')}
                           </div>
                         </div>
                         <span
