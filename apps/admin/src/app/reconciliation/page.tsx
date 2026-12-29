@@ -552,7 +552,8 @@ export default function ReconciliationPage() {
                 </div>
                 <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
                   {t('source')}: {d.sourceRef} | {t('expected')}: {fmtMinor(d.expectedMinor, locale)} |{' '}
-                  {t('actual')}: {fmtMinor(d.actualMinor, locale)} | {t('delta')}: {fmtMinor(d.deltaMinor, locale)}
+                  {t('actual')}: {fmtMinor(d.actualMinor, locale)} | {t('delta')}:{' '}
+                  {fmtMinor(d.deltaMinor, locale)}
                 </div>
                 {d.resolutionNotes && (
                   <div style={{ fontSize: 11, color: '#22c55e', marginTop: 4 }}>
