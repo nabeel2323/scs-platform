@@ -249,6 +249,7 @@ jobs:
         run: >
           pnpm --filter @scs/admin test --
           src/__tests__/admin-entity-actions-localization.test.tsx
+          src/__tests__/admin-product-form-localization.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:

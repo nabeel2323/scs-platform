@@ -1,3 +1,25 @@
+# Latest verified project checkpoint — 29 December 2026 (PR #393 head updated)
+
+**Repository:** `nabeel2323/scs-platform`
+
+- PR #391 merged to `develop` at `14658443808da6938e3d2564f4b655d2a7695fe0`.
+- Current `develop`: `c5217fe339662887e1506cad00ec00012f73f01d`; current `main`: `5b2b0ffa59cd778e06f260b3b970179b33e870a0`.
+- PR #392 (`develop` → `main`) remains open. Exact-head PR checks passed (run #52581918227). Develop push run #52581908213 has all jobs passed except Container Build & Smoke Test, which was still running at last verification. Merge only after that run succeeds and PR checks remain green.
+- PR #393 (Admin product create/edit localization) remains open: https://github.com/nabeel2323/scs-platform/pull/393. Branch `feat/admin-product-form-localization-20261229`; latest head `766bce7978d52fa78fcf48ec7e1741c7367ab9eb`. Latest exact-head CI was queued/pending at the time this checkpoint was written; previous run on older head was superseded/cancelled.
+- PR #393 localizes create/edit form content, review checklist, conflict and media actions; derives RTL/LTR from route locale; keeps Arabic/English title and description fields separate; and supports distinct persisted English/Arabic media alt text using the existing API. Regression tests cover Arabic, English, RTL/LTR and bilingual values and are added to the curated Admin CI job.
+- Existing API payloads, idempotency, optimistic locking, authorization and draft-only creation remain unchanged. No staging or production deployment occurred.
+- Arabic remains the default locale; supported locales exactly `ar|en`; scope all apps; product content bilingual; preserve saved preferences and canonical content.
+- Arabic visibility in the live UI remains unresolved until manual browser acceptance evidence is captured.
+- Security restrictions remain: no staging release/deployment, RLS/grant/policy changes, SQL remediation, Render restarts, worker activation, OTP/provider calls, or business-data writes without separate reviewed authorization. Plain-text OTP logging remains unresolved; do not run OTP tests until redaction is verified.
+
+## Exact next action
+1. Verify latest PR #393 exact-head CI; inspect/fix failures on the same branch and merge only when every required check passes.
+2. Verify develop push run #52581908213 completes successfully; then merge PR #392 only with green exact-head checks, verify main merge SHA and post-merge main CI. Do not deploy.
+3. After PR #393 merges, continue the highest-priority remaining Admin localization gap, then manual browser acceptance of Arabic across app surfaces.
+4. Continue staging security audit in read-only mode only until separately authorized.
+
+---
+
 # Verified continuation checkpoint — 29 December 2026 (PR #391 merged; PR #392 promotion open)
 
 **Repository:** `nabeel2323/scs-platform`
