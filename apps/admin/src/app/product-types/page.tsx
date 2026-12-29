@@ -255,7 +255,7 @@ export default function ProductTypesPage() {
                     </td>
                     <td>
                       <div className={styles['actions']}>
-                        <Link href={`/product-types/${pt.id}`} className={styles['viewLink']}>
+                        <Link href={`/${locale}/product-types/${pt.id}`} className={styles['viewLink']}>
                           {t('view')}
                         </Link>
                         {pt.status === 'DRAFT' && (

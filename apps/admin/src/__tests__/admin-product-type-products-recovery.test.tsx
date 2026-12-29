@@ -19,7 +19,7 @@ const {
   fetchAdminCategories: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'type-1' }) }));
+vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'type-1' }), usePathname: () => '/en/product-types/type-1' }));
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
