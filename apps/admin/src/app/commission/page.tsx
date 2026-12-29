@@ -2,10 +2,15 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, getAdminFinancialMessage, normalizeLocale, type AdminFinancialMessageKey } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  getAdminFinancialMessage,
+  normalizeLocale,
+  type AdminFinancialMessageKey,
+} from '@scs/i18n';
 import { adminRequest } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
-import { PageHeader, Card, colors, radii, typeScale } from '@scs/ui-kit';
+import { PageHeader } from '@scs/ui-kit';
 
 interface CommissionReversal {
   id: string;
@@ -100,7 +105,9 @@ export default function CommissionOversightPage() {
 
   if (!hasAccess) {
     return (
-      <div
+      <main
+        lang={locale}
+        dir={direction}
         style={{
           padding: '24px 28px',
           minHeight: '100vh',
@@ -112,10 +119,8 @@ export default function CommissionOversightPage() {
           title={t('commissionTitle')}
           subtitle={t('commissionSubtitle')}
         />
-        <main lang={locale} dir={direction}>
-          <AccessDenied requiredPerms={['admin:commission:read']} missingPerms={missingPerms} />
-        </main>
-      </div>
+        <AccessDenied requiredPerms={['admin:commission:read']} missingPerms={missingPerms} />
+      </main>
     );
   }
 
@@ -177,7 +182,9 @@ export default function CommissionOversightPage() {
           </button>
         </div>
       )}
-      {loading && <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}{t('loading')}</div>}
+      {loading && (
+        <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>{t('loading')}</div>
+      )}
 
       {!loading && !error && reversals.length === 0 && (
         <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: 13 }}>
