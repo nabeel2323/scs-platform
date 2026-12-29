@@ -9,6 +9,8 @@
  * Preserves existing API calls, moderation actions, and permission checks.
  */
 import { useRef, useState, useEffect, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, normalizeLocale, getAdminManagementMessage } from '@scs/i18n';
 import Link from 'next/link';
 import { AdminProduct, moderateAdminProduct, adminRequest } from '../lib/api';
 import { useAdminResource } from '../hooks/useAdminTable';
@@ -58,6 +60,9 @@ export function ProductModerationActions({
   updatedAt?: string;
   onDone: (decision: string) => void;
 }) {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
   const { hasAccess } = useRequirePerms(['admin:products:moderate']);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -66,7 +71,7 @@ export function ProductModerationActions({
   async function currentUpdatedAt(): Promise<string> {
     if (updatedAt) return updatedAt;
     const product = await adminRequest<{ updatedAt?: string | Date }>(`products/${encodeURIComponent(id)}`);
-    if (!product.updatedAt) throw new Error('The product timestamp is unavailable. Refresh and try again.');
+    if (!product.updatedAt) throw new Error(getAdminManagementMessage(locale, 'productTimestampUnavailable'));
     return product.updatedAt instanceof Date ? product.updatedAt.toISOString() : String(product.updatedAt);
   }
 
@@ -79,7 +84,7 @@ export function ProductModerationActions({
       await action();
       onDone(decision);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Moderation action failed');
+      setError(err instanceof Error ? err.message : getAdminManagementMessage(locale, 'productModerationFailed'));
     } finally {
       pending.current = false;
       setBusy(false);
@@ -100,11 +105,11 @@ export function ProductModerationActions({
   function moderate(decision: 'APPROVED' | 'REJECTED') {
     let reason: string | undefined;
     if (decision === 'REJECTED') {
-      const entered = window.prompt('Enter the reason for rejecting this product:');
+      const entered = window.prompt(getAdminManagementMessage(locale, 'productRejectPrompt'));
       if (entered === null) return;
       reason = entered.trim();
       if (!reason) {
-        setError('A rejection reason is required.');
+        setError(getAdminManagementMessage(locale, 'productRejectReasonRequired'));
         return;
       }
     }
@@ -119,7 +124,7 @@ export function ProductModerationActions({
   }
 
   function archiveLegacyProduct() {
-    if (!window.confirm('Archive this legacy ACTIVE product? It will no longer be visible.')) return;
+    if (!window.confirm(getAdminManagementMessage(locale, 'productArchiveConfirm'))) return;
     return runAction(async () => {
       const stamp = await currentUpdatedAt();
       await moderateAdminProduct(id, 'ARCHIVED', stamp);
@@ -128,12 +133,12 @@ export function ProductModerationActions({
 
   if (!hasAccess || status === 'ARCHIVED') return null;
   return (
-    <div>
+    <div dir={direction} lang={locale}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {status === 'SUBMITTED' && (
           <button type="button" disabled={busy} onClick={startReview}
             style={{ padding: '6px 14px', fontSize: 13, fontWeight: 600, background: '#1e6178', color: '#fff', border: 'none', borderRadius: 6, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, fontFamily: 'inherit' }}>
-            {busy ? 'Starting…' : 'Start review'}
+            {busy ? getAdminManagementMessage(locale, 'productStartingReview') : getAdminManagementMessage(locale, 'productStartReview')}
           </button>
         )}
         {status === 'UNDER_REVIEW' && (

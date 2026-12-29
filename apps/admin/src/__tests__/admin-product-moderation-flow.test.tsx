@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+const navigation = vi.hoisted(() => ({ pathname: '/en/products' }));
+
+vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
+
 const mocks = vi.hoisted(() => ({
   adminRequest: vi.fn(),
   moderateAdminProduct: vi.fn(),
@@ -21,6 +25,7 @@ import { ProductModerationActions } from '../components/ProductDetails';
 describe('Admin product moderation UI — P11 workflow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    navigation.pathname = '/en/products';
     mocks.adminRequest.mockResolvedValue({});
     mocks.moderateAdminProduct.mockResolvedValue({});
   });
@@ -59,6 +64,19 @@ describe('Admin product moderation UI — P11 workflow', () => {
       reason: 'Missing required specification',
     });
     expect(onDone).toHaveBeenCalledWith('REJECTED');
+    prompt.mockRestore();
+  });
+
+
+  it('renders Arabic moderation actions with RTL direction and localized rejection prompt', async () => {
+    navigation.pathname = '/ar/products';
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('بيانات ناقصة');
+    render(<ProductModerationActions id="product-ar" status="UNDER_REVIEW" onDone={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'اعتماد' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'رفض' })).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"][lang="ar"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'رفض' }));
+    await waitFor(() => expect(prompt).toHaveBeenCalledWith('أدخل سبب رفض هذا المنتج:'));
     prompt.mockRestore();
   });
 
