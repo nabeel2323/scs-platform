@@ -2,7 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, getAdminFinancialMessage, normalizeLocale, type AdminFinancialMessageKey } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  getAdminFinancialMessage,
+  normalizeLocale,
+  type AdminFinancialMessageKey,
+} from '@scs/i18n';
 import {
   fetchAdminPayments,
   fetchPaymentVerificationQueue,
@@ -56,7 +61,9 @@ function PaymentStatusBadge({ status, locale }: { status: string; locale: 'ar' |
         background: STATUS_COLORS[status] || '#6b7280',
       }}
     >
-      {PAYMENT_STATUS_KEYS[status] ? getAdminFinancialMessage(locale, PAYMENT_STATUS_KEYS[status]!) : status.replace(/_/g, ' ')}
+      {PAYMENT_STATUS_KEYS[status]
+        ? getAdminFinancialMessage(locale, PAYMENT_STATUS_KEYS[status]!)
+        : status.replace(/_/g, ' ')}
     </span>
   );
 }
@@ -84,7 +91,9 @@ export default function AdminPaymentsPage() {
     ...(!canVerifyPayments ? ['admin:payments:verify'] : []),
     ...(!canReadRefunds ? ['admin:refunds:read'] : []),
   ];
-  const [tab, setTab] = useState<Tab>(canVerifyPayments ? 'queue' : hasAccess ? 'all' : canReadRefunds ? 'refunds' : 'all');
+  const [tab, setTab] = useState<Tab>(
+    canVerifyPayments ? 'queue' : hasAccess ? 'all' : canReadRefunds ? 'refunds' : 'all',
+  );
   const [payments, setPayments] = useState<AdminPayment[]>([]);
   const [refunds, setRefunds] = useState<AdminRefund[]>([]);
   const [approvedRefunds, setApprovedRefunds] = useState<AdminRefund[]>([]);
@@ -177,7 +186,11 @@ export default function AdminPaymentsPage() {
     const amount = formatMinor(refund.amountMinor, refund.currency, locale);
     if (
       !canCompleteManualRefunds ||
-      !window.confirm(t('approveRefundConfirm').replace('{amount}', amount).replace('{order}', refund.orderId.slice(0, 8)))
+      !window.confirm(
+        t('approveRefundConfirm')
+          .replace('{amount}', amount)
+          .replace('{order}', refund.orderId.slice(0, 8)),
+      )
     ) {
       return;
     }
@@ -245,7 +258,10 @@ export default function AdminPaymentsPage() {
   if (!hasAnyPaymentAccess) {
     return (
       <main lang={locale} dir={direction}>
-        <AccessDenied requiredPerms={['admin:payments:read', 'admin:payments:verify', 'admin:refunds:read']} missingPerms={missingPaymentPermissions} />
+        <AccessDenied
+          requiredPerms={['admin:payments:read', 'admin:payments:verify', 'admin:refunds:read']}
+          missingPerms={missingPaymentPermissions}
+        />
       </main>
     );
   }
@@ -301,7 +317,10 @@ export default function AdminPaymentsPage() {
         </div>
       )}
       {actionSuccess && (
-        <div role="status" style={{ padding: '10px 14px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: radii.sm, color: '#065f46', marginBottom: 12, fontSize: 13 }}>
+        <div
+          role="status"
+          style={{ padding: '10px 14px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: radii.sm, color: '#065f46', marginBottom: 12, fontSize: 13 }}
+        >
           {actionSuccess}
         </div>
       )}
@@ -390,7 +409,9 @@ export default function AdminPaymentsPage() {
           </Card>
         ) : (
           <Card style={{ overflow: 'auto' }}>
-            <div style={{ padding: '14px 16px', borderBottom: `1px solid ${colors.borderLight}`, fontSize: 13, color: colors.muted }}>
+            <div
+              style={{ padding: '14px 16px', borderBottom: `1px solid ${colors.borderLight}`, fontSize: 13, color: colors.muted }}
+            >
               {t('manualCompletionWarning')}
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -399,7 +420,9 @@ export default function AdminPaymentsPage() {
                   <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('order')}</th>
                   <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('refundAmount')}</th>
                   <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('reason')}</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px', minWidth: 280 }}>{t('completionEvidence')}</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px', minWidth: 280 }}>
+                    {t('completionEvidence')}
+                  </th>
                   <th style={{ textAlign: 'center', padding: '10px 8px' }}>{t('action')}</th>
                 </tr>
               </thead>
@@ -408,8 +431,12 @@ export default function AdminPaymentsPage() {
                   const evidence = completionEvidence[refund.id] || '';
                   return (
                     <tr key={refund.id} style={{ borderBottom: `1px solid ${colors.borderLight}` }}>
-                      <td style={{ padding: '10px 8px', fontFamily: 'monospace', fontSize: 11 }}>{refund.orderId.slice(0, 8)}</td>
-                      <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>{formatMinor(refund.amountMinor, refund.currency, locale)}</td>
+                      <td style={{ padding: '10px 8px', fontFamily: 'monospace', fontSize: 11 }}>
+                        {refund.orderId.slice(0, 8)}
+                      </td>
+                      <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 600 }}>
+                        {formatMinor(refund.amountMinor, refund.currency, locale)}
+                      </td>
                       <td style={{ padding: '10px 8px' }}>{refund.reason.replace(/_/g, ' ')}</td>
                       <td style={{ padding: '10px 8px' }}>
                         {canCompleteManualRefunds ? (
@@ -419,11 +446,25 @@ export default function AdminPaymentsPage() {
                               value={evidence}
                               maxLength={1000}
                               rows={3}
-                              onChange={(event) => setCompletionEvidence((current) => ({ ...current, [refund.id]: event.target.value }))}
+                              onChange={(event) =>
+                                setCompletionEvidence((current) => ({
+                                  ...current,
+                                  [refund.id]: event.target.value,
+                                }))
+                              }
                               placeholder={t('referenceDateProof')}
-                              style={{ width: '100%', minWidth: 260, padding: 8, border: `1px solid ${colors.border}`, borderRadius: radii.sm, font: 'inherit' }}
+                              style={{
+                                width: '100%',
+                                minWidth: 260,
+                                padding: 8,
+                                border: `1px solid ${colors.border}`,
+                                borderRadius: radii.sm,
+                                font: 'inherit',
+                              }}
                             />
-                            <div style={{ fontSize: 11, color: colors.muted }}>{evidence.trim().length}/1000 {t('minimumTenCharacters')}</div>
+                            <div style={{ fontSize: 11, color: colors.muted }}>
+                              {evidence.trim().length}/1000 {t('minimumTenCharacters')}
+                            </div>
                           </>
                         ) : (
                           <span style={{ fontSize: 12, color: colors.muted }}>{t('platformStaffOnly')}</span>
@@ -434,7 +475,11 @@ export default function AdminPaymentsPage() {
                           <Button
                             size="sm"
                             variant="primary"
-                            disabled={acting === refund.id || evidence.trim().length < 10 || evidence.trim().length > 1000}
+                            disabled={
+                              acting === refund.id ||
+                              evidence.trim().length < 10 ||
+                              evidence.trim().length > 1000
+                            }
                             onClick={() => void handleCompleteManualRefund(refund)}
                           >
                             {t('recordCompletion')}
