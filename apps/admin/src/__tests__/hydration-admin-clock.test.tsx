@@ -35,7 +35,9 @@ vi.mock('../lib/api', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/',
+  // This suite asserts the English date/time labels; pin the explicit English route
+  // so the Arabic-first default is covered by separate locale resolver tests.
+  usePathname: () => '/en',
 }));
 
 const ORIGINAL_TZ = process.env['TZ'];
