@@ -26,7 +26,7 @@ export default function ProductTypesPage() {
   const pathname = usePathname() || '';
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const direction = locale === 'ar' ? 'rtl' : 'ltr';
-  const t = (key: AdminProductTypesMessageKey, values?: Record<string, string | number>) => getAdminProductTypesMessage(locale, key, values);
+  const t = useCallback((key: AdminProductTypesMessageKey, values?: Record<string, string | number>) => getAdminProductTypesMessage(locale, key, values), [locale]);
   const { hasAccess, missingPerms } = useRequirePerms(['catalog:product-types:manage']);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -170,10 +170,10 @@ export default function ProductTypesPage() {
             </select>
           </label>
           <button type="button" onClick={load}>
-            Refresh
+            {t('refresh')}
           </button>
           <button type="button" onClick={() => setCreating(true)}>
-            Create product type
+            {t('create')}
           </button>
         </div>
 
@@ -181,7 +181,7 @@ export default function ProductTypesPage() {
           <div className={styles['error']}>
             {error}{' '}
             <button type="button" onClick={load} style={{ marginLeft: 8 }}>
-              Retry
+              {t('retry')}
             </button>
           </div>
         )}
@@ -256,7 +256,7 @@ export default function ProductTypesPage() {
                     <td>
                       <div className={styles['actions']}>
                         <Link href={`/product-types/${pt.id}`} className={styles['viewLink']}>
-                          View
+                          {t('view')}
                         </Link>
                         {pt.status === 'DRAFT' && (
                           <button
@@ -496,7 +496,7 @@ function ProductTypeForm({
           {busy ? t('creating') : t('createDraft')}
         </button>
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t('cancel')}
         </button>
       </div>
     </div>
@@ -616,23 +616,23 @@ function ProductTypeDetail({
         <div>
           <dt>{t('status')}</dt>
           <dd>
-            <TypeStatusBadge status={pt.status} />
+            <TypeStatusBadge status={pt.status} locale={locale} />
           </dd>
         </div>
         <div>
           <dt>{t('published')}</dt>
           <dd>
             {pt.publishedAt ? (
-              <time dateTime={pt.publishedAt}>{new Date(pt.publishedAt).toLocaleString()}</time>
+              <time dateTime={pt.publishedAt}>{new Date(pt.publishedAt).toLocaleString(locale)}</time>
             ) : (
               '—'
             )}
           </dd>
         </div>
         <div>
-          <dt>Created</dt>
+          <dt>{locale === 'ar' ? 'تاريخ الإنشاء' : 'Created'}</dt>
           <dd>
-            <time dateTime={pt.createdAt}>{new Date(pt.createdAt).toLocaleString()}</time>
+            <time dateTime={pt.createdAt}>{new Date(pt.createdAt).toLocaleString(locale)}</time>
           </dd>
         </div>
         <div>
@@ -669,7 +669,7 @@ function ProductTypeDetail({
       <div className={styles['actions']} style={{ margin: '16px 0' }}>
         {pt.status === 'DRAFT' && (
           <button type="button" disabled={!canManage || publishing} onClick={onPublish}>
-            {publishing ? 'Publishing…' : 'Publish'}
+            {publishing ? t('publishing') : t('publish')}
           </button>
         )}
       </div>
