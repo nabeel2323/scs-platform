@@ -586,7 +586,7 @@ function ProductTypeDetail({
                 disabled={catBusy}
                 style={{ minWidth: 160 }}
               >
-                <option value="">— None —</option>
+                <option value="">{t('none')}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
