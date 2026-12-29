@@ -2,7 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { DEFAULT_LOCALE, getAdminFinancialMessage, normalizeLocale, type AdminFinancialMessageKey } from '@scs/i18n';
+import {
+  DEFAULT_LOCALE,
+  getAdminFinancialMessage,
+  normalizeLocale,
+  type AdminFinancialMessageKey,
+} from '@scs/i18n';
 import { adminRequest } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader } from '@scs/ui-kit';
@@ -86,17 +91,30 @@ function canPostFx(fxStatus: string) {
 }
 
 const ADJUSTMENT_STATUS_KEYS: Record<string, AdminFinancialMessageKey> = {
-  DRAFT: 'draft', PENDING_APPROVAL: 'pendingApproval', APPROVED: 'approved', POSTED: 'posted', REJECTED: 'rejected', FAILED: 'failed', BLOCKED_FX: 'blockedFx',
+  DRAFT: 'draft',
+  PENDING_APPROVAL: 'pendingApproval',
+  APPROVED: 'approved',
+  POSTED: 'posted',
+  REJECTED: 'rejected',
+  FAILED: 'failed',
+  BLOCKED_FX: 'blockedFx',
 };
 const FX_STATUS_KEYS: Record<string, AdminFinancialMessageKey> = {
-  NOT_REQUIRED: 'fxNotRequired', RESOLVED: 'fxResolved', BLOCKED: 'fxBlocked', BLOCKED_FX: 'fxBlocked', PENDING_REVIEW: 'fxPendingReview',
+  NOT_REQUIRED: 'fxNotRequired',
+  RESOLVED: 'fxResolved',
+  BLOCKED: 'fxBlocked',
+  BLOCKED_FX: 'fxBlocked',
+  PENDING_REVIEW: 'fxPendingReview',
 };
 
 export default function SettlementAdjustmentsPage() {
   const pathname = usePathname() || '';
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const direction = locale === 'ar' ? 'rtl' : 'ltr';
-  const t = useCallback((key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key), [locale]);
+  const t = useCallback(
+    (key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key),
+    [locale],
+  );
   const { hasAccess, missingPerms } = useRequirePerms(['admin:adjustments:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:adjustments:write']);
   const { hasAccess: canApprove } = useRequirePerms(['admin:adjustments:approve']);
@@ -195,10 +213,26 @@ export default function SettlementAdjustmentsPage() {
   };
 
   if (!hasAccess)
-    return <main lang={locale} dir={direction}><AccessDenied requiredPerms={['admin:adjustments:read']} missingPerms={missingPerms} /></main>;
+    return (
+      <main lang={locale} dir={direction}>
+        <AccessDenied
+          requiredPerms={['admin:adjustments:read']}
+          missingPerms={missingPerms}
+        />
+      </main>
+    );
 
   return (
-    <main lang={locale} dir={direction} style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}>
+    <main
+      lang={locale}
+      dir={direction}
+      style={{
+        padding: '24px 28px',
+        minHeight: '100vh',
+        background: '#0f1115',
+        color: '#e5e7eb',
+      }}
+    >
       <PageHeader title={t('adjustmentsTitle')} subtitle={t('adjustmentsSubtitle')} />
 
       <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
@@ -346,7 +380,8 @@ export default function SettlementAdjustmentsPage() {
                       background: FX_COLORS[adj.fxStatus] || '#6b7280',
                     }}
                   >
-                    {t('fxStatus')}: {FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]) : adj.fxStatus}
+                    {t('fxStatus')}:{' '}
+                    {FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]) : adj.fxStatus}
                   </span>
                   <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
                     {adj.adjustmentType}
@@ -362,7 +397,8 @@ export default function SettlementAdjustmentsPage() {
               </div>
 
               <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginBottom: 8 }}>
-                {t('order')}: {adj.subOrderId.slice(0, 8)}... | {t('created')}: {fmtDate(adj.createdAt, locale)} | {t('dualApproval')}: {adj.requiresDualApproval ? t('required') : t('single')}
+                {t('order')}: {adj.subOrderId.slice(0, 8)}... | {t('created')}:{' '}
+                {fmtDate(adj.createdAt, locale)} | {t('dualApproval')}: {adj.requiresDualApproval ? t('required') : t('single')}
               </div>
 
               {adj.approvals.length > 0 && (
@@ -394,7 +430,10 @@ export default function SettlementAdjustmentsPage() {
                     marginBottom: 8,
                   }}
                 >
-                  {t('postingBlocked').replace('{status}', FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]) : adj.fxStatus)}
+                  {t('postingBlocked').replace(
+                    '{status}',
+                    FX_STATUS_KEYS[adj.fxStatus] ? t(FX_STATUS_KEYS[adj.fxStatus]) : adj.fxStatus,
+                  )}
                 </div>
               )}
 
