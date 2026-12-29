@@ -89,7 +89,7 @@ export default function CommissionOversightPage() {
       if (requestId === requestVersion.current) setReversals(data);
     } catch (err) {
       if (requestId === requestVersion.current) {
-        setError(err instanceof Error ? err.message : t('retryCommission'));
+        setError(err instanceof Error ? err.message : t('commissionLoadFailed'));
       }
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
@@ -238,7 +238,7 @@ export default function CommissionOversightPage() {
                         background: STATUS_COLORS[r.status] || '#6b7280',
                       }}
                     >
-                      {t(r.status === 'POSTED' ? 'posted' : r.status === 'REVERSED' ? 'reversed' : r.status === 'FAILED' ? 'failed' : 'status')}
+                      {r.status === 'POSTED' ? t('posted') : r.status === 'REVERSED' ? t('reversed') : r.status === 'FAILED' ? t('failed') : r.status}
                     </span>
                   </td>
                   <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: 11 }}>
@@ -256,7 +256,7 @@ export default function CommissionOversightPage() {
                         background: CATEGORY_COLORS[r.responsibilityCategory] || '#6b7280',
                       }}
                     >
-                      {t(r.responsibilityCategory === 'MERCHANT' ? 'merchant' : r.responsibilityCategory === 'PLATFORM' ? 'platform' : r.responsibilityCategory === 'CARRIER_DAMAGE' ? 'carrierDamage' : r.responsibilityCategory === 'BUYER_REMORSE' ? 'buyerRemorse' : 'category')}
+                      {r.responsibilityCategory === 'MERCHANT' ? t('merchant') : r.responsibilityCategory === 'PLATFORM' ? t('platform') : r.responsibilityCategory === 'CARRIER_DAMAGE' ? t('carrierDamage') : r.responsibilityCategory === 'BUYER_REMORSE' ? t('buyerRemorse') : r.responsibilityCategory}
                     </span>
                   </td>
                   <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>
