@@ -254,7 +254,8 @@ export function UserMemberships({ record, onDone }: { record: AdminRecord; onDon
                     : false;
                   return (
                     <option key={role.id} value={role.id} disabled={!assignable}>
-                      {role.key} — {role.name}{assignable ? '' : ` (${t('insufficientPermissions')})`}
+                      {role.key} — {role.name}
+                      {assignable ? '' : ` (${t('insufficientPermissions')})`}
                     </option>
                   );
                 })}

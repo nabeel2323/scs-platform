@@ -84,7 +84,7 @@ describe('Admin entity action localization', () => {
     vi.clearAllMocks();
   });
 
-  it('localizes user status actions and confirmation while preserving the status endpoint', async () => {
+  it('localizes user status actions and confirmation while preserving the endpoint', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(
       <UserStatusActions
