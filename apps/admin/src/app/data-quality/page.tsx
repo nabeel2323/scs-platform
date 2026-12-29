@@ -9,7 +9,7 @@ import {
   type AdminAnalyticsMessageKey,
 } from '@scs/i18n';
 import { fetchDataQualityMetrics, DataQualityMetrics } from '../../lib/api';
-import { useRequirePerms, AccessDenied } from '../../hooks/useRequirePerms';
+import { useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader, colors, typeScale, radii, shadows } from '@scs/ui-kit';
 
 // ── Metric card config ───────────────────────────────────────────
@@ -76,7 +76,7 @@ export default function DataQualityPage() {
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
   const direction = locale === 'ar' ? 'rtl' : 'ltr';
   const t = (key: AdminAnalyticsMessageKey) => getAdminAnalyticsMessage(locale, key);
-  const { hasAccess, missingPerms } = useRequirePerms(['catalog:product-types:manage']);
+  const { hasAccess } = useRequirePerms(['catalog:product-types:manage']);
   const [metrics, setMetrics] = useState<DataQualityMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
