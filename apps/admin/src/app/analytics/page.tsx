@@ -17,7 +17,7 @@ import {
   type AnalyticsActivityEntry,
 } from '../../lib/api';
 import { useRequirePerms } from '../../hooks/useRequirePerms';
-import { AdminDetailSection, AdminLoadingSkeleton, formatDate } from '../../components/detail';
+import { AdminDetailSection, AdminLoadingSkeleton } from '../../components/detail';
 
 function AnalyticsContent() {
   const { hasAccess } = useRequirePerms(['analytics:read']);
@@ -63,7 +63,7 @@ function AnalyticsContent() {
     } finally {
       if (requestId === eventsRequestVersion.current) setEventsLoading(false);
     }
-  }, [fromDate, toDate]);
+  }, [fromDate, toDate, locale]);
 
   const loadActivity = useCallback(async () => {
     const requestId = ++activityRequestVersion.current;
@@ -79,7 +79,7 @@ function AnalyticsContent() {
     } finally {
       if (requestId === activityRequestVersion.current) setActivityLoading(false);
     }
-  }, [activityLimit]);
+  }, [activityLimit, locale]);
 
   useEffect(() => {
     if (!ready || !hasAccess) return;
@@ -334,7 +334,7 @@ function AnalyticsContent() {
                 fontFamily: 'inherit',
               }}
             >
-              Refresh
+              {t('refresh')}
             </button>
           </div>
 
@@ -405,7 +405,7 @@ function AnalyticsContent() {
                     </span>
                     <span style={{ flex: 1 }} />
                     <span style={{ fontSize: 11, color: '#9ca3af' }}>
-                      {formatDate(entry.createdAt)}
+                      {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.createdAt))}
                     </span>
                   </div>
                 ))}
