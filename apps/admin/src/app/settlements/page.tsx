@@ -88,12 +88,12 @@ export default function AdminSettlementsPage() {
       }
     } catch (err: any) {
       if (requestId === requestVersion.current) {
-        setLoadError(err.message || 'Failed to load settlements');
+        setLoadError(err.message || t('settlementsLoadFailed'));
       }
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [filter, hasAccess, page, queryKey]);
+  }, [filter, hasAccess, page, queryKey, t]);
 
   useEffect(() => {
     if (hasAccess) void load();
@@ -114,7 +114,7 @@ export default function AdminSettlementsPage() {
         await load();
       }
     } catch (err: any) {
-      setActionError(err.message || 'Failed to mark settlement as paid');
+      setActionError(err.message || t('markSettlementPaidFailed'));
     } finally {
       setActing(null);
     }
