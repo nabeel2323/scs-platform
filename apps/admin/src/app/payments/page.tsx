@@ -319,7 +319,15 @@ export default function AdminPaymentsPage() {
       {actionSuccess && (
         <div
           role="status"
-          style={{ padding: '10px 14px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: radii.sm, color: '#065f46', marginBottom: 12, fontSize: 13 }}
+          style={{
+            padding: '10px 14px',
+            background: '#ecfdf5',
+            border: '1px solid #a7f3d0',
+            borderRadius: radii.sm,
+            color: '#065f46',
+            marginBottom: 12,
+            fontSize: 13,
+          }}
         >
           {actionSuccess}
         </div>
@@ -410,7 +418,12 @@ export default function AdminPaymentsPage() {
         ) : (
           <Card style={{ overflow: 'auto' }}>
             <div
-              style={{ padding: '14px 16px', borderBottom: `1px solid ${colors.borderLight}`, fontSize: 13, color: colors.muted }}
+              style={{
+                padding: '14px 16px',
+                borderBottom: `1px solid ${colors.borderLight}`,
+                fontSize: 13,
+                color: colors.muted,
+              }}
             >
               {t('manualCompletionWarning')}
             </div>
