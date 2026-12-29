@@ -217,3 +217,6 @@ export * from './admin-dashboard-messages';
 export * from './admin-create-user-messages';
 
 export * from './admin-product-types-messages';
+
+export { getAdminProductTypeBuilderMessage, adminProductTypeBuilderMessages } from './admin-product-type-builder-messages';
+export type { AdminProductTypeBuilderMessageKey } from './admin-product-type-builder-messages';
