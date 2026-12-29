@@ -152,12 +152,12 @@ describe('admin settlements read recovery', () => {
 
     render(<AdminSettlementsPage />);
 
-    expect(await screen.findByText('Showing 1–25 of 26 settlements')).toBeTruthy();
+    expect((await screen.findByRole('navigation', { name: 'Settlement pages' })).textContent).toContain('Showing 1–25 of 26 settlements');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     expect(await screen.findByText('page-two')).toBeTruthy();
     expect(fetchAdminSettlements).toHaveBeenLastCalledWith({ limit: 25, offset: 25 });
-    expect(await screen.findByText('Page 2 of 2')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Settlement pages' }).textContent).toContain('Page 2 of 2');
   });
 
   it('preserves the last successful rows after a failed same-filter refresh', async () => {
