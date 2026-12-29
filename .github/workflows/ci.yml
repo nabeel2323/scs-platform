@@ -219,15 +219,11 @@ jobs:
       # apps/web: the whole suite runs. It was green at the Phase 1 baseline, and
       # Phase 1 added the Buyer document-root hydration specs to it.
       - run: pnpm --filter @scs/web test
-      # apps/admin: position-filtered to the Phase 1 files rather than the whole
-      # package, because 2 tests in src/__tests__/management.test.tsx were
-      # already failing at baseline 09f6d7d5 (verified by running that file
-      # against an untouched checkout of the same commit: the same 2 failures,
-      # with a byte-identical 6-file import graph). They assert on the shared
-      # management components, not on hydration, and fixing them is outside
-      # Phase 1's scope. Tracked as a remaining issue; when they are fixed,
-      # replace this step with `pnpm --filter @scs/admin test`.
-      - name: Admin hydration + global-styles regression tests
+      # apps/admin: retain the focused hydration/global-style set and include
+      # the shared management suite as part of the Admin localization work.
+      # This suite was previously excluded because two baseline assertions were
+      # failing; those cases now need to be resolved rather than hidden from CI.
+      - name: Admin hydration, management + global-styles regression tests
         run: >
           pnpm --filter @scs/admin test --
           src/__tests__/hydration-document-root.test.tsx
@@ -245,6 +241,7 @@ jobs:
           src/__tests__/admin-role-permission-editor.test.tsx
           src/__tests__/rbac-role-assignment.test.ts
           src/__tests__/verification-org-status-permissions.test.tsx
+          src/__tests__/management.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:
