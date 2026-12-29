@@ -1,3 +1,38 @@
+## Latest verified checkpoint — 29 December 2026
+
+**Repository:** `nabeel2323/scs-platform`
+
+### GitHub and release state
+
+- `develop` remains at `ccd300ae1420aedd35c478ba2e30bc7d7d0ab0b6`.
+- PR **#387** was merged from `develop` to `main`; merge commit: `493db98644455747dfb7fb727cdfe62263e97c61`.
+- Post-merge main CI run **#52535520149** completed successfully, including integration tests, unit/coverage gates, migration full apply, contract/codegen and container smoke checks.
+- The staging-release job was skipped. No staging or production deployment was triggered.
+- PR **#388** is open from `feat/admin-management-localization-20261229` into `develop`. Current head: `e55cf7ce65337a686aa8aa1c5aea340ee06a1c58`.
+- Exact-head CI run **#52541234177**: lint/typecheck, formatting, Flutter checks, migration full apply, boundary lint, curated Admin tests and the isolated Arabic management regression test have passed. API coverage and integration tests were still running at the last check; do not infer their result.
+
+### Completed in this continuation
+
+- Promoted the already-validated localization foundation to `main` through PR #387.
+- Implemented shared Admin management Arabic/English copy for entity headings, column and filter labels, common actions, status values, empty/loading/error states, detail controls and pagination.
+- Added locale-aware date/number rendering and RTL direction to the shared management surface.
+- Added an isolated Arabic RTL regression test and wired it into CI. The test passed on the current PR head.
+- Kept the broad legacy `management.test.tsx` file out of the focused CI step because of previously known baseline failures; its existing curated Admin regression tests remain enabled.
+
+### Exact next action
+
+1. Wait for **all required checks on PR #388's exact head** to finish. Fix any failure before merging.
+2. Merge PR #388 into `develop` only after its exact-head checks are green, then verify the resulting `develop` commit and push CI.
+3. Following the user's existing authorization to keep `main` as the testing branch, create and validate the `develop` → `main` promotion PR; merge only after exact-head checks pass, then verify post-merge main CI.
+4. After the Admin management localization is promoted, continue Arabic coverage for domain-specific Admin action components and create/edit forms. Then return to the outstanding staging security audit below.
+
+### Safety and release restrictions
+
+- Staging remains a manual, separately authorized release. Do not deploy, restart Render services, run business-write workflows or create test records as part of this continuation.
+- The 29 December staging security audit is read-only. Do not enable RLS indiscriminately or change grants/privileges until the complete grant inventory and API database access model have been reviewed.
+- Plain-text OTP logging remains an unresolved security finding. Trace and redact it, with regression coverage, before further OTP testing.
+- Worker registration/activation and startup migration/seed safety remain unverified. Do not activate workers or trigger a restart/deployment to investigate them.
+
 # Current continuation checkpoint — 29 December 2026 (Arabic-first rollout; Admin localization continuing)
 
 **This checkpoint supersedes older status sections below. Preserve historical entries for chronology; use this section for current branch, CI, localization and operational decisions.**
