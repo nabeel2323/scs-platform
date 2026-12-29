@@ -232,6 +232,7 @@ jobs:
           src/__tests__/hydration-admin-session.test.tsx
           src/__tests__/hydration-admin-perms.test.tsx
           src/__tests__/admin-user-role-permissions.test.tsx
+          src/__tests__/entity-actions-self-lockout.test.tsx
           src/__tests__/admin-create-user-recovery.test.tsx
           src/__tests__/admin-roles-recovery.test.tsx
           src/__tests__/admin-mutation-permission-guard.test.tsx
@@ -244,6 +245,11 @@ jobs:
         run: >
           pnpm --filter @scs/admin test --
           src/__tests__/admin-management-localization.test.tsx
+      - name: Admin entity actions localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-entity-actions-localization.test.tsx
+          src/__tests__/admin-product-form-localization.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:

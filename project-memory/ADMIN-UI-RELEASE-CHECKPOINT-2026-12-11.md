@@ -1,15 +1,52 @@
-## Release promotion update — 29 December 2026
+# Current verified continuation checkpoint — 29 December 2026
 
-- PR #387 successfully promoted `develop` to `main`.
-- Merge commit on main: `493db98644455747dfb7fb727cdfe62263e97c61`.
-- Post-merge main CI run #52535520149 completed successfully, including integration, unit/coverage, migration, contract/codegen and container smoke checks.
-- Staging release was skipped; no deployment was triggered.
-- PR #388 is the next shared Admin management localization change and remains open against develop. Exact-head CI #52541234177 had passed lint/typecheck, Flutter, migration, boundary and Admin/Web tests (including the new Arabic RTL regression) while API coverage and integration checks remained in progress.
-- Next release action: complete PR #388 exact-head checks, merge to develop, verify develop CI, then promote develop to main through a PR and verify post-merge CI. Do not deploy staging without separate authorization.
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI state
+
+- `develop`: `171e265416090fb374e96b3f2acb58fe218d841e` (PR #390 merge).
+- `main`: `5b2b0ffa59cd778e06f260b3b970179b33e870a0` (PR #389 promotion).
+- PR #390 (product moderation Arabic/English localization) merged successfully. Exact-head CI run #52557863739 completed successfully across all required jobs. k6 and staging-release jobs were skipped.
+- Post-merge `main` CI run #52557003845 completed successfully across all required jobs; k6 and staging-release jobs were skipped.
+- Post-merge `develop` push CI run #52567314249 was still in progress at the last check. Lint/typecheck, Flutter, boundary lint, Web/Admin tests and migration full apply passed; unit/coverage and integration tests were still running.
+- PR #391 is open against `develop`: [feat(admin): localize entity management actions](https://github.com/nabeel2323/scs-platform/pull/391). Source head before this memory refresh: `4643b7ec9ed1e2eabec2d433f4d725d365ce8b95`; exact-head CI had not yet appeared when checked. The documentation refresh will advance its head and trigger/refresh PR CI.
+- PR #391 covers user status actions, organization memberships, dispute resolution templates, category and brand editors, and offer governance controls. It preserves existing RBAC, self-account protection, role assignment/removal guards, API routes/methods/payloads, required rejection reason, and workflow state gates.
+- No staging release or production deployment occurred.
+
+## Binding localization decisions
+
+- Arabic is the default locale; supported locales are exactly `ar|en`.
+- Scope is all applications: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile.
+- Product content remains bilingual. Arabic uses RTL; English uses LTR.
+- Preserve explicit URL and saved locale preferences; do not mass-change existing user preferences or overwrite canonical merchant-entered content.
+- New visitors/new accounts default to Arabic when no explicit preference exists.
+
+## Exact next action
+
+1. Complete PR #391 exact-head CI. Fix formatting, typecheck, or test failures before merge.
+2. Merge PR #391 into `develop` only when every required check is green; verify the merge SHA and post-merge develop CI.
+3. Continue Admin product create/edit form localization, including bilingual fields, validation, media labels/alt text and dynamic attribute controls, while preserving existing save contracts and idempotency.
+4. After the validated Admin slices, continue Buyer/Merchant/Flutter coverage and plan manual browser acceptance. The user's earlier report that Arabic was not visible in the UI remains unresolved until visually verified.
+5. Keep the staging security work read-only until separately authorized: full grants/access-model inventory, OTP plaintext log source tracing/redaction, worker registration tracing and safe migration/seed deployment documentation.
+
+## Security and release restrictions
+
+Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before security/staging work. Preserve the separate 111/111 and 119-relation RLS-disabled snapshots until scope/time are reconciled. Do not enable RLS indiscriminately, change grants/roles/policies, run SQL remediation, expose service-role credentials, trigger OTP/provider/payment/shipping/notification calls, activate workers, restart/redeploy Render, run business-data writes, clean QA records, or dispatch staging release without the separately reviewed authorization. Plain-text OTP logging remains unresolved; do not run OTP tests until a fix is verified.
 
 ---
 
-# SCS Platform — 11 December 2026 continuation checkpoint
+## Release promotion update — 29 December 2026
+
+- PR #388 shared Admin management localization merged into develop.
+- PR #389 promoted develop to main; merge commit/current main: `5b2b0ffa59cd778e06f260b3b970179b33e870a0`.
+- PR #389 exact-head CI workflows #52550132148 and #52550175110 passed all required checks; staging release and k6 were skipped.
+- Post-merge main CI #52557003845 remains in progress at last verification.
+- PR #390 is open against develop at `52563cea8e1b17af6fbc29b641eb2c3487711519`, localizing product moderation actions. Exact-head CI #52557378254 is running.
+- Next: finish PR #390 CI, merge to develop only when green, then continue remaining Admin entity actions and create/edit forms. Do not deploy staging without separate authorization.
+
+---
+
+# SCS Platform — 11 December 2026 continuation checkpoint# SCS Platform — 11 December 2026 continuation checkpoint
 
 ## Release and integration state
 

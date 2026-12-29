@@ -6,6 +6,7 @@ const { getUser, adminRequest } = vi.hoisted(() => ({
   adminRequest: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({ usePathname: () => '/en/users' }));
 vi.mock('../lib/auth', () => ({ getUser: () => getUser() }));
 vi.mock('../lib/api', () => ({ adminRequest: (...args: unknown[]) => adminRequest(...args) }));
 vi.mock('../hooks/useRequirePerms', () => ({
@@ -36,7 +37,9 @@ describe('Admin user status actions', () => {
       />,
     );
 
-    expect(screen.getByRole('note').textContent).toContain('Current account');
+    expect(screen.getByRole('note').textContent).toBe(
+      'This is your current account; status changes are disabled.',
+    );
     expect(screen.queryByRole('button')).toBeNull();
     expect(adminRequest).not.toHaveBeenCalled();
   });
