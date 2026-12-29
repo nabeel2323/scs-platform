@@ -6,7 +6,7 @@
 - `develop` is `3720986468243135cd371b697b6e0b1e3b1c707a`; its post-merge push CI run #52625061741 completed successfully.
 - `main` remains `4b448383e90f26c068d30d26ff12e62dd4b6bf0c`. No develop-to-main promotion PR has been opened in this checkpoint.
 - PR #397 remains open: https://github.com/nabeel2323/scs-platform/pull/397. Branch: `feat/admin-financial-oversight-localization-20261230`.
-- Current PR #397 head: `ab87658ffcbb4166e0196d58b52766816f265b30`.
+- The source/test repair head is `ab87658ffcbb4166e0196d58b52766816f265b30`; the subsequent project-memory checkpoint commits are on the same PR branch. The current branch head is verified from the PR metadata before each merge decision.
 - Previous exact-head CI run #52625405073 failed only in the Admin financial oversight regression step. The failing assertion expected the pagination phrase as a single text node, while the rendered UI splits it across text nodes. All other jobs in that run passed.
 - The repair corrects pagination wording to render “Showing 1–25 of 26 settlements” and “Page 2 of 2”, and updates the regression to assert the pagination navigation's text content. Related commits: `83e5d8d07d7d2b273eecc7c97da51096d82aec22`, `552abd787c8b02b901a0339c006fcdaeca46a4e3`, and `ab87658ffcbb4166e0196d58b52766816f265b30`.
 - Exact-head CI run #52628486549 was cancelled during a branch-ref correction; it is not a passing validation. A fresh run must be triggered and verified for the current head before merge.
