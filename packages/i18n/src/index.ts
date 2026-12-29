@@ -209,6 +209,7 @@ export * from './merchant-offers-messages';
 export { merchantProductStudioMessages, getMerchantProductStudioMessage } from './merchant-product-studio-messages';
 
 export * from './admin-management-messages';
+export * from './admin-product-form-messages';
 export type { MerchantProductStudioMessageKey } from './merchant-product-studio-messages';
 
 export * from './admin-dashboard-messages';

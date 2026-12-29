@@ -14,7 +14,7 @@
  * - Arabic RTL fields
  */
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   adminCreateProduct,
@@ -35,6 +35,7 @@ import {
 } from '../../lib/api';
 import styles from './product-form.module.css';
 import { loadAdminProductEditData } from '../../lib/product-editor-hydration';
+import { DEFAULT_LOCALE, getDirection, getAdminProductFormMessage, normalizeLocale } from '@scs/i18n';
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -86,6 +87,10 @@ const s = (name: string) => styles[name] ?? name;
 
 export default function ProductForm({ mode, productId, canWrite }: ProductFormProps) {
   const router = useRouter();
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = getDirection(locale);
+  const t = (key: Parameters<typeof getAdminProductFormMessage>[1], values?: Record<string, string | number>) => getAdminProductFormMessage(locale, key, values);
 
   // Core state
   const [form, setForm] = useState<ProductFormData>(EMPTY_FORM);
@@ -211,7 +216,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         setProductTypes(types);
         setVariants(vars || []);
         setMedia(med || []);
-        persistedMediaAlt.current = new Map((med || []).map((item) => [item.id, item.altText || '']));
+        persistedMediaAlt.current = new Map((med || []).flatMap((item) => [[`${item.id}:en`, item.altText || ''], [`${item.id}:ar`, item.altTextAr || '']]));
         setMediaError('');
         setAttrValues(mapped);
         setInitialAttrValues(mapped);
@@ -223,7 +228,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
       } catch (err) {
         if (!cancelled) {
           setEditLoadComplete(false);
-          setError(err instanceof Error ? err.message : 'Failed to load complete product data');
+          setError(err instanceof Error ? err.message : t('failedLoad'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -277,7 +282,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           return;
         }
         setTypeSchema(null);
-        setError(err instanceof Error ? err.message : 'Failed to load product type schema');
+        setError(err instanceof Error ? err.message : t('failedSchema'));
         if (mode === 'edit') setEditLoadComplete(false);
       });
 
@@ -297,11 +302,11 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const handleUploadMedia = useCallback(async (file: File) => {
     if (!productId || mediaBusy || pendingMediaUpload) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setMediaError('Only JPG, PNG and WebP images are allowed.');
+      setMediaError(t('invalidImageType'));
       return;
     }
     if (file.size < 1 || file.size > 5 * 1024 * 1024) {
-      setMediaError('Image size must be between 1 byte and 5 MB.');
+      setMediaError(t('invalidImageSize'));
       return;
     }
 
@@ -338,7 +343,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
       setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
     } catch (err) {
       if (storageKey && uploadedSuccessfully) setPendingMediaUpload({ storageKey, fileName: file.name });
-      setMediaError(err instanceof Error ? err.message : 'Failed to upload product image');
+      setMediaError(err instanceof Error ? err.message : t('failedUpload'));
     } finally {
       setMediaBusy(false);
     }
@@ -360,7 +365,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
       setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
       setPendingMediaUpload(null);
     } catch (err) {
-      setMediaError(err instanceof Error ? err.message : 'Failed to attach the uploaded image');
+      setMediaError(err instanceof Error ? err.message : t('failedAttach'));
     } finally {
       setMediaBusy(false);
     }
@@ -383,7 +388,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
       setMedia((prev) => [...prev, created].sort((a, b) => a.sortOrder - b.sortOrder));
       setMediaUrl('');
     } catch (err) {
-      setMediaError(err instanceof Error ? err.message : 'Failed to add product media');
+      setMediaError(err instanceof Error ? err.message : t('failedAddMedia'));
     } finally {
       setMediaBusy(false);
     }
@@ -402,7 +407,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         .sort((a, b) => a.sortOrder - b.sortOrder)
         .map((item, index) => ({ ...item, sortOrder: index })));
     } catch (err) {
-      setMediaError(err instanceof Error ? err.message : 'Failed to remove product media');
+      setMediaError(err instanceof Error ? err.message : t('failedRemoveMedia'));
     } finally {
       setMediaBusy(false);
     }
@@ -425,37 +430,40 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
       });
       setMedia(ordered.map((item, index) => ({ ...item, sortOrder: index })));
     } catch (err) {
-      setMediaError(err instanceof Error ? err.message : 'Failed to reorder product media');
+      setMediaError(err instanceof Error ? err.message : t('failedReorderMedia'));
     } finally {
       setMediaBusy(false);
     }
   }, [productId, media, mediaBusy]);
 
   const handleUpdateMediaAlt = useCallback(async (
-    item: { id: string; altText?: string | null },
+    item: { id: string; altText?: string | null; altTextAr?: string | null },
     nextValue: string,
+    language: 'en' | 'ar',
   ) => {
     if (!productId) return;
-    const previous = persistedMediaAlt.current.get(item.id) ?? item.altText ?? '';
+    const field = language === 'ar' ? 'altTextAr' : 'altText';
+    const mapKey = `${item.id}:${language}`;
+    const previous = persistedMediaAlt.current.get(mapKey) ?? item[field] ?? '';
     try {
       const updated = await adminRequest<{ altText?: string | null }>(
         `admin/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(item.id)}`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ altText: nextValue }),
+          body: JSON.stringify(language === 'ar' ? { altTextAr: nextValue } : { altText: nextValue }),
         },
       );
-      const savedAltText = updated.altText ?? '';
-      persistedMediaAlt.current.set(item.id, savedAltText);
+      const savedAltText = (language === 'ar' ? updated.altTextAr : updated.altText) ?? '';
+      persistedMediaAlt.current.set(mapKey, savedAltText);
       setMedia((prev) => prev.map((mediaItem) => mediaItem.id === item.id
-        ? { ...mediaItem, altText: savedAltText }
+        ? { ...mediaItem, [field]: savedAltText }
         : mediaItem));
     } catch (err) {
       setMedia((prev) => prev.map((mediaItem) => mediaItem.id === item.id
-        ? { ...mediaItem, altText: previous }
+        ? { ...mediaItem, [field]: previous }
         : mediaItem));
-      setMediaError(err instanceof Error ? err.message : 'Failed to save image alt text');
+      setMediaError(err instanceof Error ? err.message : t('failedSaveAlt'));
     }
   }, [productId]);
 
@@ -497,7 +505,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
             })),
           );
         }
-        setSuccessMsg('Product created successfully as DRAFT.');
+        setSuccessMsg(t('created'));
         setInitialForm(form);
         setInitialAttrValues(attrValues);
         if (newId) router.push(`/products/${newId}/edit`);
@@ -533,13 +541,13 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         setProduct(refreshed);
         setInitialForm(form);
         setInitialAttrValues(attrValues);
-        setSuccessMsg('Product saved successfully.');
+        setSuccessMsg(t('saved'));
       }
     } catch (err) {
       if (err instanceof AdminApiError && err.status === 409) {
         setConflict({ currentUpdatedAt: (err.body['currentUpdatedAt'] as string) || '' });
       } else {
-        setError(err instanceof Error ? err.message : 'Save failed');
+        setError(err instanceof Error ? err.message : t('saveFailed'));
       }
     } finally {
       savePending.current = false;
@@ -575,13 +583,13 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   // ── Loading / error states ───────────────────────────────────
   if (loading) {
     return (
-      <div style={{ padding: 48, textAlign: 'center', color: '#5b6b74' }}>Loading product…</div>
+      <div dir={direction} lang={locale} style={{ padding: 48, textAlign: 'center', color: '#5b6b74' }}>{t('loading')}</div>
     );
   }
 
   if (mode === 'edit' && error && !product) {
     return (
-      <div className={s('content')} style={{ padding: 24 }}>
+      <div className={s('content')} dir={direction} lang={locale} style={{ padding: 24 }}>
         <div className={s('errorBanner')}>{error}</div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <button type="button" className={s('btnPrimary')} onClick={() => setEditLoadRevision((revision) => revision + 1)}>
@@ -599,7 +607,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
   const hasVariantsOrOffers = variants.length > 0;
 
   return (
-    <div className={s('shell')}>
+    <div className={s('shell')} dir={direction} lang={locale}>
       {/* Header */}
       <div className={s('header')}>
         <div style={{ marginBottom: 8 }}>
@@ -611,13 +619,13 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           </Link>
         </div>
         <h1>
-          {mode === 'create' ? 'Create Product' : `Edit: ${product?.title || productId}`}
-          {isDirty && <span className={s('dirtyIndicator')} title="Unsaved changes" />}
+          {mode === 'create' ? t('createTitle') : t('editTitle', { title: product?.title || productId || '' })}
+          {isDirty && <span className={s('dirtyIndicator')} title={t("unsaved")} />}
         </h1>
         <p>
           {mode === 'create'
-            ? 'New canonical product — will be created as DRAFT'
-            : `Status: ${status}`}
+            ? t('newProductSubtitle')
+            : t('status', { status })}
         </p>
       </div>
 
@@ -625,10 +633,9 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         {/* Conflict banner (P3.10) */}
         {conflict && (
           <div className={s('conflictBanner')} role="alert">
-            <h3>⚠ Edit Conflict Detected</h3>
+            <h3>{t('conflictTitle')}</h3>
             <p>
-              Another user changed this product while you were editing. Your changes cannot be saved
-              automatically.
+              {t('conflictBody')}
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className={s('btnPrimary')} onClick={handleConflictReload}>
@@ -660,22 +667,22 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
 
         {/* ── Identity Section ─────────────────────────────────── */}
         <div className={s('section')}>
-          <h2 className={s('sectionTitle')}>Identity</h2>
+          <h2 className={s('sectionTitle')}>{t('identity')}</h2>
           <div className={s('fieldGrid')}>
             <div className={s('field')}>
               <label htmlFor="title">
-                Title<span className={s('required')}>*</span>
+                {t('title')}<span className={s('required')}>*</span>
               </label>
               <input
                 id="title"
                 value={form.title}
                 onChange={(e) => updateField('title', e.target.value)}
                 required
-                placeholder="Product title"
+                placeholder={t("titlePlaceholder")}
               />
             </div>
             <div className={s('field')}>
-              <label htmlFor="titleAr">Title (Arabic)</label>
+              <label htmlFor="titleAr">{t('titleAr')}</label>
               <input
                 id="titleAr"
                 dir="rtl"
@@ -686,7 +693,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
             </div>
             <div className={s('field')}>
               <label htmlFor="slug">
-                Slug<span className={s('required')}>*</span>
+                {t('slug')}<span className={s('required')}>*</span>
               </label>
               <input
                 id="slug"
@@ -696,31 +703,31 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
               />
             </div>
             <div className={s('field')}>
-              <label htmlFor="condition">Condition</label>
+              <label htmlFor="condition">{t('condition')}</label>
               <select
                 id="condition"
                 value={form.condition}
                 onChange={(e) => updateField('condition', e.target.value)}
               >
-                <option value="NEW">New</option>
-                <option value="USED">Used</option>
-                <option value="REFURBISHED">Refurbished</option>
+                <option value="NEW">{t('newCondition')}</option>
+                <option value="USED">{t('usedCondition')}</option>
+                <option value="REFURBISHED">{t('refurbishedCondition')}</option>
               </select>
             </div>
           </div>
           <div className={s('fieldGrid')} style={{ marginTop: 14 }}>
             <div className={s('field')}>
-              <label htmlFor="description">Description</label>
+              <label htmlFor="description">{t('description')}</label>
               <textarea
                 id="description"
                 value={form.description}
                 onChange={(e) => updateField('description', e.target.value)}
                 rows={3}
-                placeholder="Product description"
+                placeholder={t("descriptionPlaceholder")}
               />
             </div>
             <div className={s('field')}>
-              <label htmlFor="descriptionAr">Description (Arabic)</label>
+              <label htmlFor="descriptionAr">{t('descriptionAr')}</label>
               <textarea
                 id="descriptionAr"
                 dir="rtl"
@@ -742,9 +749,9 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                   id="gtin"
                   value={form.gtin}
                   onChange={(e) => updateField('gtin', e.target.value)}
-                  placeholder="Global Trade Item Number"
+                  placeholder={t("gtinPlaceholder")}
                 />
-                <span className={s('help')}>Unique across products</span>
+                <span className={s('help')}>{t('uniqueAcrossProducts')}</span>
               </div>
               <div className={s('field')}>
                 <label htmlFor="ean">EAN</label>
@@ -752,9 +759,9 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                   id="ean"
                   value={form.ean}
                   onChange={(e) => updateField('ean', e.target.value)}
-                  placeholder="European Article Number"
+                  placeholder={t("eanPlaceholder")}
                 />
-                <span className={s('help')}>Unique across products</span>
+                <span className={s('help')}>{t('uniqueAcrossProducts')}</span>
               </div>
               <div className={s('field')}>
                 <label htmlFor="mpn">MPN</label>
@@ -762,9 +769,9 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                   id="mpn"
                   value={form.mpn}
                   onChange={(e) => updateField('mpn', e.target.value)}
-                  placeholder="Manufacturer Part Number"
+                  placeholder={t("mpnPlaceholder")}
                 />
-                <span className={s('help')}>Not unique</span>
+                <span className={s('help')}>{t('notUnique')}</span>
               </div>
             </div>
           </div>
@@ -772,16 +779,16 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
 
         {/* ── Classification Section ───────────────────────────── */}
         <div className={s('section')}>
-          <h2 className={s('sectionTitle')}>Classification</h2>
+          <h2 className={s('sectionTitle')}>{t('classification')}</h2>
           <div className={s('fieldGrid')}>
             <div className={s('field')}>
-              <label htmlFor="categoryId">Category</label>
+              <label htmlFor="categoryId">{t('category')}</label>
               <select
                 id="categoryId"
                 value={form.categoryId}
                 onChange={(e) => updateField('categoryId', e.target.value)}
               >
-                <option value="">Select category…</option>
+                <option value="">{t('selectCategory')}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -790,13 +797,13 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
               </select>
             </div>
             <div className={s('field')}>
-              <label htmlFor="brandId">Brand</label>
+              <label htmlFor="brandId">{t('brand')}</label>
               <select
                 id="brandId"
                 value={form.brandId}
                 onChange={(e) => updateField('brandId', e.target.value)}
               >
-                <option value="">Select brand…</option>
+                <option value="">{t('selectBrand')}</option>
                 {brands.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -805,7 +812,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
               </select>
             </div>
             <div className={s('field')}>
-              <label htmlFor="productTypeId">Product Type</label>
+              <label htmlFor="productTypeId">{t('productType')}</label>
               <select
                 id="productTypeId"
                 value={form.productTypeId}
@@ -826,7 +833,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                   setInitialAttrValues([]);
                 }}
               >
-                <option value="">Select product type…</option>
+                <option value="">{t('selectProductType')}</option>
                 {productTypes
                   .filter((pt) => pt.status === 'PUBLISHED')
                   .map((pt) => (
@@ -848,12 +855,12 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         {typeSchema && (
           <div className={s('section')}>
             <h2 className={s('sectionTitle')}>
-              Attributes{' '}
+              {t('attributes')}{' '}
               <span className={s('badge') + ' ' + s('badgeOptional')}>
-                {typeSchema.attributes.length} attributes
+                {t('attributeCount', { count: typeSchema.attributes.length })}
               </span>
             </h2>
-            <p className={s('sectionSubtitle')}>From product type: {typeSchema.name}</p>
+            <p className={s('sectionSubtitle')}>{t('fromProductType', { name: typeSchema.name })}</p>
             {typeSchema.groups.map((group) => {
               const groupAttrs = typeSchema.attributes
                 .filter((a) => !!a.definition)
@@ -878,6 +885,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                         attr.isRequired,
                         attr.options || [],
                         (v) => updateAttrValue(attr.attributeDefinitionId, v),
+                        locale,
                       );
                     })}
                   </div>
@@ -911,15 +919,15 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
         {/* ── Variants Section (P3.6, read-only) ───────────────── */}
         <div className={s('section')}>
           <h2 className={s('sectionTitle')}>
-            Variants <span className={s('badge') + ' ' + s('badgeOptional')}>Read-only</span>
+            {t('variants')} <span className={s('badge') + ' ' + s('badgeOptional')}>{t('readOnly')}</span>
           </h2>
           {variants.length > 0 ? (
             <table className={s('variantTable')}>
               <thead>
                 <tr>
-                  <th>SKU</th>
-                  <th>Title</th>
-                  <th>Active</th>
+                  <th>{t('sku')}</th>
+                  <th>{t('title')}</th>
+                  <th>{t('active')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -927,7 +935,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                   <tr key={String(v['id'] || i)}>
                     <td>{String(v['sku'] || '—')}</td>
                     <td>{String(v['title'] || '—')}</td>
-                    <td>{v['isActive'] === false ? 'Inactive' : 'Active'}</td>
+                    <td>{v['isActive'] === false ? t('inactive') : t('active')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -935,20 +943,20 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           ) : (
             <p style={{ color: '#5b6b74', fontSize: 13 }}>
               {mode === 'create'
-                ? 'Variants can be added after product creation.'
-                : 'No variants yet.'}
+                ? t('variantsAfterCreate')
+                : t('noVariants')}
             </p>
           )}
         </div>
 
         {/* ── Media Section (P3.7) ─────────────────────────────── */}
         <div className={s('section')}>
-          <h2 className={s('sectionTitle')}>Media</h2>
+          <h2 className={s('sectionTitle')}>{t('media')}</h2>
           {mediaError && <div className={s('errorBanner')} role="alert">{mediaError}</div>}
           {mode === 'edit' && productId && (
             <div className={s('fieldGrid')} style={{ marginBottom: 14 }}>
               <div className={s('field')}>
-                <label htmlFor="admin-product-media-file">Upload image</label>
+                <label htmlFor="admin-product-media-file">{t('uploadImage')}</label>
                 <input
                   id="admin-product-media-file"
                   type="file"
@@ -960,10 +968,10 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                     if (file) void handleUploadMedia(file);
                   }}
                 />
-                <span className={s('help')}>JPG, PNG or WebP; maximum 5 MB</span>
+                <span className={s('help')}>{t('uploadHelp')}</span>
               </div>
               <div className={s('field')}>
-                <label htmlFor="admin-product-media-url">Or add external image URL</label>
+                <label htmlFor="admin-product-media-url">{t('externalImageUrl')}</label>
                 <input
                   id="admin-product-media-url"
                   type="url"
@@ -977,16 +985,16 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                 <button type="button" className={s('btnPrimary')}
                   disabled={mediaBusy || !mediaUrl.trim() || media.length >= 20 || !!pendingMediaUpload}
                   onClick={() => void handleAddMedia()}>
-                  {mediaBusy ? 'Saving…' : 'Add URL'}
+                  {mediaBusy ? t('saving') : t('addUrl')}
                 </button>
               </div>
             </div>
           )}
           {pendingMediaUpload && (
             <div className={s('warningBanner')} role="status" style={{ marginBottom: 12 }}>
-              {pendingMediaUpload.fileName} uploaded; attachment needs retry.
+              {t('pendingUpload', { fileName: pendingMediaUpload.fileName })}
               <button type="button" className={s('btnSecondary')} disabled={mediaBusy}
-                onClick={() => void handleRetryMediaAttach()}>Retry attachment</button>
+                onClick={() => void handleRetryMediaAttach()}>{t('retryAttachment')}</button>
             </div>
           )}
           {media.length > 0 ? (
@@ -1003,37 +1011,43 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                       </div>
                     )}
                     <div className={s('field')} style={{ padding: '6px 8px' }}>
-                      <label htmlFor={`media-alt-${item.id}`}>Alt text</label>
+                      <label htmlFor={`media-alt-${item.id}`}>{t('altTextEnglish')}</label>
                       <input
                         id={`media-alt-${item.id}`}
                         value={item.altText || ''}
                         maxLength={300}
                         onChange={(e) => setMedia((prev) => prev.map((m) => m.id === item.id ? { ...m, altText: e.target.value } : m))}
-                        onBlur={(e) => void handleUpdateMediaAlt(item, e.currentTarget.value)}
+                        onBlur={(e) => void handleUpdateMediaAlt(item, e.currentTarget.value, 'en')}
                         disabled={mediaBusy}
                       />
                     </div>
+                    <div className={s('field')} style={{ padding: '6px 8px' }}>
+                      <label htmlFor={`media-alt-ar-${item.id}`}>{t('altTextArabic')}</label>
+                      <input id={`media-alt-ar-${item.id}`} dir="rtl" value={item.altTextAr || ''} maxLength={300}
+                        onChange={(e) => setMedia((prev) => prev.map((m) => m.id === item.id ? { ...m, altTextAr: e.target.value } : m))}
+                        onBlur={(e) => void handleUpdateMediaAlt(item, e.currentTarget.value, 'ar')} disabled={mediaBusy} />
+                    </div>
                     <div className={s('mediaActions')}>
                       <button type="button" disabled={mediaBusy || index === 0}
-                        onClick={() => void handleReorderMedia(item.id, -1)}>Move up</button>
+                        onClick={() => void handleReorderMedia(item.id, -1)}>{t('moveUp')}</button>
                       <button type="button" disabled={mediaBusy || index === ordered.length - 1}
-                        onClick={() => void handleReorderMedia(item.id, 1)}>Move down</button>
+                        onClick={() => void handleReorderMedia(item.id, 1)}>{t('moveDown')}</button>
                       <button type="button" disabled={mediaBusy}
-                        onClick={() => void handleRemoveMedia(item.id)}>Remove</button>
+                        onClick={() => void handleRemoveMedia(item.id)}>{t('remove')}</button>
                     </div>
                   </div>
                 ))}
             </div>
           ) : (
             <p style={{ color: '#5b6b74', fontSize: 13 }}>
-              {mode === 'create' ? 'Save the product before attaching media.' : 'No media attached to this product.'}
+              {mode === 'create' ? t('saveBeforeMedia') : t('noMedia')}
             </p>
           )}
         </div>
 
         {/* ── Review Section (P3.8) ────────────────────────────── */}
         <div className={s('section')}>
-          <h2 className={s('sectionTitle')}>Review / Publish</h2>
+          <h2 className={s('sectionTitle')}>{t('reviewPublish')}</h2>
           <div>
             <div className={s('reviewItem')}>
               <span>Title</span>
@@ -1041,7 +1055,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                 {form.title ? (
                   '✓'
                 ) : (
-                  <span className={s('badge') + ' ' + s('badgeMissing')}>Missing</span>
+                  <span className={s('badge') + ' ' + s('badgeMissing')}>{t('missing')}</span>
                 )}
               </span>
             </div>
@@ -1051,7 +1065,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                 {form.slug ? (
                   '✓'
                 ) : (
-                  <span className={s('badge') + ' ' + s('badgeMissing')}>Missing</span>
+                  <span className={s('badge') + ' ' + s('badgeMissing')}>{t('missing')}</span>
                 )}
               </span>
             </div>
@@ -1061,7 +1075,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                 {form.categoryId ? (
                   '✓'
                 ) : (
-                  <span className={s('badge') + ' ' + s('badgeOptional')}>Optional</span>
+                  <span className={s('badge') + ' ' + s('badgeOptional')}>{t('optional')}</span>
                 )}
               </span>
             </div>
@@ -1071,7 +1085,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                 {form.productTypeId ? (
                   '✓'
                 ) : (
-                  <span className={s('badge') + ' ' + s('badgeOptional')}>Optional</span>
+                  <span className={s('badge') + ' ' + s('badgeOptional')}>{t('optional')}</span>
                 )}
               </span>
             </div>
@@ -1084,12 +1098,12 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                   );
                   return (
                     <div key={attr.attributeDefinitionId} className={s('reviewItem')}>
-                      <span>{attr.definition?.name || 'Attribute'} (required)</span>
+                      <span>{attr.definition?.name || t('attributes')} ({t('required')})</span>
                       <span>
                         {hasValue ? (
                           '✓'
                         ) : (
-                          <span className={s('badge') + ' ' + s('badgeMissing')}>Missing</span>
+                          <span className={s('badge') + ' ' + s('badgeMissing')}>{t('missing')}</span>
                         )}
                       </span>
                     </div>
@@ -1098,8 +1112,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           </div>
           {mode === 'create' && (
             <div className={s('warningBanner')} style={{ marginTop: 12 }}>
-              Product will be created as <strong>DRAFT</strong>. Publishing occurs after creation
-              through moderation.
+              {t('draftNotice')}.
             </div>
           )}
         </div>
@@ -1112,13 +1125,13 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
             disabled={!canWrite || saving || !form.title || !form.slug || (mode === 'edit' && !editLoadComplete)}
             onClick={handleSave}
           >
-            {saving ? 'Saving…' : mode === 'create' ? 'Create Product' : 'Save Changes'}
+            {saving ? t('saving') : mode === 'create' ? t('createProduct') : t('saveChanges')}
           </button>
           <Link
             href={productId ? `/products/${productId}` : '/products'}
             className={s('btnSecondary')}
           >
-            Cancel
+            {t('cancel')}
           </Link>
           {isDirty && (
             <span style={{ fontSize: 12, color: '#f59e0b', fontWeight: 500 }}>Unsaved changes</span>
@@ -1139,7 +1152,9 @@ function renderAttrField(
   isRequired: boolean,
   options: Array<{ id: string; value: string; label: string | null }>,
   onChange: (value: string) => void,
+  locale: 'ar' | 'en',
 ) {
+  const t = (key: Parameters<typeof getAdminProductFormMessage>[1]) => getAdminProductFormMessage(locale, key);
   const lbl = (
     <label htmlFor={`attr-${attrId}`}>
       {label}
@@ -1152,7 +1167,7 @@ function renderAttrField(
       <div key={attrId} className={s('field')}>
         {lbl}
         <select id={`attr-${attrId}`} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Select…</option>
+          <option value="">{t('select')}</option>
           {options.map((o) => (
             <option key={o.id} value={o.value}>
               {o.label || o.value}
@@ -1167,9 +1182,9 @@ function renderAttrField(
       <div key={attrId} className={s('field')}>
         {lbl}
         <select id={`attr-${attrId}`} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Select…</option>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
+          <option value="">{t('select')}</option>
+          <option value="true">{t('yes')}</option>
+          <option value="false">{t('no')}</option>
         </select>
       </div>
     );
