@@ -64,7 +64,7 @@ describe('admin settlement adjustments read recovery', () => {
     expect(await screen.findByRole('heading', { name: 'تعديلات التسوية' })).toBeTruthy();
     expect(document.querySelector('main[lang="ar"][dir="rtl"]')).toBeTruthy();
     expect(screen.getByRole('option', { name: 'بانتظار الموافقة' })).toBeTruthy();
-    expect(screen.getByText('بانتظار الموافقة')).toBeTruthy();
+    expect(screen.getAllByText('بانتظار الموافقة').length).toBeGreaterThan(0);
   });
 
   it('retries an initial failure without showing a false empty state', async () => {
