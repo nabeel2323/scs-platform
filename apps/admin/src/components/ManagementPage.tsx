@@ -398,7 +398,7 @@ function ManagementTable({ entity }: { entity: ManagementEntity }) {
                             {state.sortBy === field ? (state.sortDir === 'asc' ? '↑' : '↓') : '↕'}
                           </button>
                         ) : (
-                          {getAdminManagementFieldLabel(locale, field, fieldLabel(field))}
+                          getAdminManagementFieldLabel(locale, field, fieldLabel(field))
                         )}
                       </th>
                     ))}
