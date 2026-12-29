@@ -1,34 +1,40 @@
-# Latest verified continuation — 30 December 2026 (PR #397 merged; post-merge CI pending)
+# Latest verified continuation — 30 December 2026 (PR #397 merged; PR #398 in validation)
 
 **Repository:** `nabeel2323/scs-platform`
 
 ## Verified Git and CI state
-- PR #397, “feat(admin): localize commission and settlements dashboards”, merged successfully to `develop` at `07df34027cc6d95cfb8a17dcdef55c5735a894d2`.
-- PR #397 exact-head CI run #52628862163 passed all required jobs: Lint & Typecheck, Mobile Flutter analyze/test, Boundary Lint, Migration Full Apply, Web & Admin App Tests, Integration Tests, Unit Tests + Coverage Gates, Container Build & Smoke Test, Build, and Contract Spec & Codegen. k6 Smoke Test and Trigger Staging Release were skipped.
-- The five permanent project-memory docs were refreshed after the merge. Current `develop` head after the docs checkpoint is `ab6a2d4324184ae7f145f2d09663619062fd1165`.
-- Exact-head post-merge develop CI run #52638827349 is pending for `ab6a2d4324184ae7f145f2d09663619062fd1165`. A prior run #52638717966 on merge commit `07df34027cc6d95cfb8a17dcdef55c5735a894d2` was queued/in progress at last observation. Do not promote to main until the latest develop head has terminal-success CI.
+- PR #397 (Admin commission and settlements localization) merged to `develop` at `07df34027cc6d95cfb8a17dcdef55c5735a894d2`.
+- PR #397 exact-head CI run #52628862163 passed all required jobs: Lint & Typecheck, Mobile Flutter analyze/test, Boundary Lint, Migration Full Apply, Web & Admin App Tests, Integration Tests, Unit Tests + Coverage Gates, Container Build & Smoke Test, Build, and Contract Spec & Codegen. k6 and staging release were skipped.
+- Current `develop` head after the memory/security checkpoint is `3d84271a69ec51314adfded9b79adaa90bb8f2d0`. Post-merge develop CI run #52639047949 was pending at last observation; verify terminal success for the latest develop head before any main promotion.
 - `main` remains `4b448383e90f26c068d30d26ff12e62dd4b6bf0c`. No develop-to-main PR has been opened.
-- No staging/production deployment, financial write, database change, provider call or worker activation occurred.
+- PR #398 is open: https://github.com/nabeel2323/scs-platform/pull/398. Branch: `feat/admin-financial-workflows-localization-20261230`. Source head before this memory checkpoint: `2b13b94ac3364737be0d305e0aa59982762856b9`. Re-verify the current PR head and its exact-head CI after the checkpoint commit.
+- PR #398 localizes Admin Payments/refunds, Reconciliation and Settlement Adjustments in Arabic/English, applies route-derived `lang`/`dir`, locale-aware dates/amounts, translated statuses/controls/recovery states, and adds Arabic route regression coverage to CI. Existing API routes/payloads, permissions, refund evidence requirements, reconciliation write gates, adjustment approval and FX posting guards are preserved.
+- No financial actions, staging/production deployment, database changes, provider calls or worker activation occurred.
 
 ## Localization status
-- Admin slices merged: PRs #391, #393, #394, #395, #396 and #397.
-- PR #397 covers commission and settlements with Arabic/English copy, route-derived `lang`/`dir`, locale-aware dates/amounts, translated statuses/filters/tables/loading/empty/error/recovery/pagination and regression coverage. APIs, permissions, pagination, payout guards and financial semantics were preserved.
-- Remaining high-priority Admin financial routes identified in the 56-route source inventory: `payments`, `reconciliation`, and `settlement-adjustments`. Audit the rest of the routes and shared navigation rather than assuming these are the only remaining gaps.
-- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content bilingual. Arabic RTL, English LTR. Respect explicit URL and saved locale preferences; do not infer from browser language, mass-change saved preferences, or overwrite canonical merchant-entered content.
+- Admin localization slices merged: PRs #391, #393, #394, #395, #396 and #397.
+- PR #398 (in progress): payments/refunds, reconciliation and settlement-adjustment workflows.
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content bilingual. Arabic RTL; English LTR. Respect explicit URL and saved locale preferences; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
 - User-reported Arabic invisibility remains unresolved until authenticated browser/mobile acceptance verifies rendered UI across app surfaces.
 
+## Read-only staging security findings
+- Current `develop` source includes pino request/response body redaction, masked OTP identifiers, sanitized provider exception logging, and OTP redaction regression tests. Tests were inspected but not run in staging.
+- Render staging still reports a live deploy at `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6` (28 Dec), older than current develop. The source-level protections are not proof that the deployed service is remediated.
+- Render workspace has one API web service and no separate background-worker service. Worker code is registered inside API modules behind explicit opt-in flags. Service-level environment variable names did not list those flags, but inherited environment-group variables are omitted, so effective activation is unknown.
+- No Render service changes, OTP/provider calls, log retrieval, SQL, grants, RLS policies, business-data writes or deployments occurred.
+
 ## Exact next actions
-1. Verify run #52638827349 on exact current develop head; inspect logs and repair if any required job fails.
-2. After latest develop CI passes, open a history-preserving `develop` → `main` promotion PR. Verify exact base/head and all required checks; merge only when green. Verify main merge SHA and post-merge CI. Source promotion is not deployment authorization.
-3. Localize `payments`, `reconciliation`, and `settlement-adjustments` with Arabic/English route regressions, preserving permission gates, manual-refund safeguards, reconciliation semantics and financial write guards.
-4. Continue Buyer/Merchant/Flutter coverage and authenticated browser/mobile acceptance for Arabic default, locale switching, persistence, translated controls and RTL.
-5. Continue the read-only staging audit. Source review now shows OTP redaction protections and explicit worker opt-in gates; deployed-runtime verification is still outstanding (details in the security audit document).
+1. Verify PR #398 latest exact-head CI, including all three financial localization regressions. Fix any failures on its branch; merge only after every required job passes.
+2. Verify develop CI run #52639047949 and any newer run for the exact current develop head. Only after green, open a history-preserving develop-to-main PR, validate it, merge and verify post-merge main CI. Do not deploy.
+3. Complete remaining Admin route/shared-navigation audit, then Buyer/Merchant/Flutter localization and authenticated browser/mobile Arabic acceptance.
+4. Continue read-only staging security work: resolve whether environment groups supply worker flags, correlate historic OTP log evidence with deployed revisions, complete database grants/access-model inventory, and document migration/seed/backup/rollback procedures. No OTP tests until deployed redaction is verified.
 
 ## Security and release restrictions
 - Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before security work.
 - No RLS/grant/role/policy changes, SQL remediation, Render restarts/redeploys, worker activation, OTP/provider calls, business-data writes, QA cleanup or staging release without separate reviewed authorization.
-- Do not run OTP tests against staging until the deployed revision and log redaction are verified.
-- The supplied Advanced UX Enhancement Prompt reiterates the read-only audit sequence; it does not authorize SQL or runtime changes.
+- Source promotion to `main` is not deployment authorization.
+
+---
 
 ---
 
