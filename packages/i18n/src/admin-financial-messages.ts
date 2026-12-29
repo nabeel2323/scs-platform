@@ -155,6 +155,8 @@ export const adminFinancialMessages = {
     paymentVerificationFailed: 'تعذر التحقق من الدفعة.',
     refundApprovalFailed: 'تعذرت الموافقة على الاسترداد.',
     manualRefundFailed: 'تعذر تسجيل إكمال الاسترداد اليدوي.',
+    adjustmentsLoadFailed: 'تعذر تحميل تعديلات التسوية.',
+    adjustmentActionFailed: 'تعذر تنفيذ إجراء التعديل.',
 
   },
   en: {
@@ -313,6 +315,8 @@ export const adminFinancialMessages = {
     paymentVerificationFailed: 'Payment verification failed.',
     refundApprovalFailed: 'Refund approval failed.',
     manualRefundFailed: 'Manual refund completion failed.',
+    adjustmentsLoadFailed: 'Failed to load settlement adjustments.',
+    adjustmentActionFailed: 'Failed to perform adjustment action.',
 
   },
 } as const;
