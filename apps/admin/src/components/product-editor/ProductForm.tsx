@@ -596,7 +596,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
             {t('retryLoad')}
           </button>
           <Link href="/products" style={{ color: '#1e6178' }}>
-            ← Back to products
+            {t('backToProducts')}
           </Link>
         </div>
       </div>
@@ -639,10 +639,10 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className={s('btnPrimary')} onClick={handleConflictReload}>
-                Reload
+                {t('reload')}
               </button>
               <button type="button" className={s('btnSecondary')} onClick={handleConflictDiscard}>
-                Discard &amp; Leave
+                {t('discardLeave')}
               </button>
             </div>
           </div>
@@ -740,7 +740,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
           </div>
           <div style={{ marginTop: 18 }}>
             <h3 style={{ fontSize: 14, fontWeight: 600, color: '#0f3340', marginBottom: 12 }}>
-              Identifiers
+              {t('identifiers')}
             </h3>
             <div className={s('fieldGrid')}>
               <div className={s('field')}>
@@ -824,7 +824,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
                     e.target.value !== form.productTypeId
                   ) {
                     setError(
-                      'Cannot change product type: this product has variants or merchant offers. Remove them first.',
+                      t('cannotChangeType'),
                     );
                     return;
                   }
@@ -844,7 +844,7 @@ export default function ProductForm({ mode, productId, canWrite }: ProductFormPr
               </select>
               {hasVariantsOrOffers && mode === 'edit' && (
                 <span className={s('help')} style={{ color: '#b3372f' }}>
-                  Cannot change: product has variants/offers
+                  {t('cannotChangeTypeHint')}
                 </span>
               )}
             </div>
