@@ -505,7 +505,7 @@ export default function AdminPaymentsPage() {
                         disabled={acting === payment.id}
                         onClick={() => handleVerify(payment.id, 'REJECTED')}
                       >
-                        Reject
+                        {t('reject')}
                       </Button>
                     </td>
                   )}
