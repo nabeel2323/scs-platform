@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, normalizeLocale, getAdminProductTypeBuilderMessage, type AdminProductTypeBuilderMessageKey } from '@scs/i18n';
 import Link from 'next/link';
 import {
   ProductTypeSchema,
@@ -52,7 +53,8 @@ function fetchProductTypePublishReadiness(id: string): Promise<PublishValidation
 }
 
 /** Banner showing publish-readiness errors/warnings for DRAFT product types. */
-function PublishReadinessBanner({ readiness }: { readiness: PublishValidationResult | null }) {
+function PublishReadinessBanner({ readiness, locale }: { readiness: PublishValidationResult | null; locale: 'ar' | 'en' }) {
+  const t = (key: AdminProductTypeBuilderMessageKey, values?: Record<string, string | number>) => getAdminProductTypeBuilderMessage(locale, key, values);
   if (!readiness) return null;
   if (readiness.canPublish && readiness.warnings.length === 0) return null;
   return (
@@ -68,11 +70,11 @@ function PublishReadinessBanner({ readiness }: { readiness: PublishValidationRes
     >
       {readiness.canPublish ? (
         <div style={{ fontWeight: 600, color: '#92400e', marginBottom: 4 }}>
-          Publishable with warnings
+          {t('publishableWarnings')}
         </div>
       ) : (
         <div style={{ fontWeight: 600, color: '#991b1b', marginBottom: 4 }}>
-          Cannot publish — {readiness.errors.length} error(s)
+          {t('cannotPublish', { count: readiness.errors.length })}
         </div>
       )}
       {readiness.errors.map((e, i) => (
@@ -95,6 +97,10 @@ function PublishReadinessBanner({ readiness }: { readiness: PublishValidationRes
  */
 export default function ProductTypeBuilderPage() {
   const { hasAccess, missingPerms } = useRequirePerms(['catalog:product-types:manage']);
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = (key: AdminProductTypeBuilderMessageKey, values?: Record<string, string | number>) => getAdminProductTypeBuilderMessage(locale, key, values);
   const params = useParams();
   const id = params?.['id'] as string;
 
@@ -195,7 +201,7 @@ export default function ProductTypeBuilderPage() {
       }
     } catch (e: unknown) {
       if (requestId === schemaRequestVersion.current) {
-        setError(e instanceof Error ? e.message : 'Failed to load product type schema');
+        setError(e instanceof Error ? e.message : t('productTypeLoadFailed'));
       }
     } finally {
       if (requestId === schemaRequestVersion.current) setLoading(false);
@@ -231,7 +237,7 @@ export default function ProductTypeBuilderPage() {
       }
     } catch (err) {
       if (requestId === ptProductsRequestVersion.current) {
-        setPtProdError(err instanceof Error ? err.message : 'Failed to load product-type products');
+        setPtProdError(err instanceof Error ? err.message : t('productsLoadFailed'));
       }
     } finally {
       if (requestId === ptProductsRequestVersion.current) setPtProdLoading(false);
@@ -370,11 +376,11 @@ export default function ProductTypeBuilderPage() {
         }
       }
       setDirty(false);
-      setSaveSuccess('Saved successfully');
+      setSaveSuccess(t('saved'));
       setTimeout(() => setSaveSuccess(null), 3000);
       return true;
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Save failed');
+      setError(e instanceof Error ? e.message : t('saveFailed'));
       return false;
     } finally {
       savePending.current = false;
@@ -389,7 +395,7 @@ export default function ProductTypeBuilderPage() {
   // Publish
   const handlePublish = async () => {
     if (!hasAccess || publishPending.current || savePending.current) return;
-    if (!window.confirm('Publish this product type? It will become available for merchants.'))
+    if (!window.confirm(t('publishConfirm')))
       return;
     if (!hasAccess || publishPending.current || savePending.current) return;
 
@@ -403,7 +409,7 @@ export default function ProductTypeBuilderPage() {
       await publishProductType(id);
       await load();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Publish failed');
+      setError(e instanceof Error ? e.message : t('publishFailed'));
     } finally {
       publishPending.current = false;
       setPublishing(false);
@@ -430,58 +436,58 @@ export default function ProductTypeBuilderPage() {
   if (!schema)
     return (
       <AdminErrorState
-        title="Product type not found"
-        message={error || 'The requested product type could not be loaded.'}
+        title={t('productTypeNotFound')}
+        message={error || t('productTypeLoadFailed')}
         onRetry={load}
       />
     );
 
   const tabs = [
-    { key: 'overview', label: 'Overview' },
-    { key: 'builder', label: 'Attribute Builder' },
-    { key: 'products', label: 'Products', count: ptProducts.totalCount },
+    { key: 'overview', label: t('overview') },
+    { key: 'builder', label: t('builder') },
+    { key: 'products', label: t('products'), count: ptProducts.totalCount },
   ];
 
   const overviewItems: KVItem[] = [
-    { key: 'name', label: 'Name', value: schema.name || 'Not set' },
-    { key: 'nameAr', label: 'Name (Arabic)', value: schema.nameAr || 'Not set' },
+    { key: 'name', label: t('name'), value: schema.name || 'Not set' },
+    { key: 'nameAr', label: t('nameArabic'), value: schema.nameAr || 'Not set' },
     {
       key: 'code',
-      label: 'Code',
+      label: t('code'),
       value: <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{schema.code}</span>,
     },
-    { key: 'description', label: 'Description', value: schema.description || '—' },
-    { key: 'status', label: 'Status', value: <AdminStatusBadge status={schema.status} /> },
-    { key: 'version', label: 'Version', value: `v${schema.version}` },
+    { key: 'description', label: t('description'), value: schema.description || '—' },
+    { key: 'status', label: t('status'), value: <AdminStatusBadge status={schema.status} /> },
+    { key: 'version', label: t('version'), value: `v${schema.version}` },
     {
       key: 'categoryId',
-      label: 'Category',
+      label: t('category'),
       value: schema.categoryId ? (
         <AdminEntityLink
           type="category"
           id={schema.categoryId}
-          name={categoryName ?? 'View category'}
+          name={categoryName ?? t('viewCategory')}
           showIcon
         />
       ) : (
-        'Not assigned'
+        t('notAssigned')
       ),
     },
-    { key: 'attributeCount', label: 'Attributes', value: String(schema.attributes.length) },
+    { key: 'attributeCount', label: t('attributes'), value: String(schema.attributes.length) },
     {
       key: 'variantDimensions',
-      label: 'Variant Dimensions',
+      label: t('variantDimensions'),
       value:
         schema.variantDimensions.length > 0
-          ? `${schema.variantDimensions.length} dimension(s)`
-          : 'None',
+          ? t('dimensionCount', { count: schema.variantDimensions.length })
+          : t('none'),
     },
-    { key: 'publishedAt', label: 'Published', value: formatDate(schema.publishedAt) },
-    { key: 'createdAt', label: 'Created', value: formatDate(schema.createdAt) },
-    { key: 'updatedAt', label: 'Updated', value: formatDate(schema.updatedAt) },
+    { key: 'publishedAt', label: t('published'), value: formatDate(schema.publishedAt) },
+    { key: 'createdAt', label: t('created'), value: formatDate(schema.createdAt) },
+    { key: 'updatedAt', label: t('updated'), value: formatDate(schema.updatedAt) },
     {
       key: 'id',
-      label: 'Product Type ID',
+      label: t('id'),
       value: (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{id}</span>
@@ -492,15 +498,15 @@ export default function ProductTypeBuilderPage() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', color: '#16232b' }}>
+    <div lang={locale} dir={direction} style={{ display: 'flex', flexDirection: 'column', height: '100vh', color: '#16232b' }}>
       {/* Detail Header with breadcrumbs */}
       <AdminDetailHeader
         breadcrumbs={[
-          { label: 'Catalog', href: '/product-types' },
-          { label: 'Product Types', href: '/product-types' },
+          { label: t('catalog'), href: `/${locale}/product-types` },
+          { label: t('productTypes'), href: `/${locale}/product-types` },
         ]}
-        backLabel="Back to Product Types"
-        backHref="/product-types"
+        backLabel={t('backToTypes')}
+        backHref={`/${locale}/product-types`}
         title={schema.name || schema.code}
         subtitle={
           <>
@@ -529,7 +535,7 @@ export default function ProductTypeBuilderPage() {
                 opacity: dirty ? 1 : 0.5,
               }}
             >
-              {savingAttributes ? 'Saving…' : 'Save'}
+              {savingAttributes ? t('saving') : t('save')}
             </button>
             {schema.status === 'DRAFT' && (
               <button
@@ -548,7 +554,7 @@ export default function ProductTypeBuilderPage() {
                   opacity: publishing ? 0.65 : 1,
                 }}
               >
-                {publishing ? 'Publishing…' : 'Publish'}
+                {publishing ? t('publishing') : t('publish')}
               </button>
             )}
           </>
@@ -562,7 +568,7 @@ export default function ProductTypeBuilderPage() {
           backend reports at least one error or warning. Sits above the
           tab content so admins see why Publish will fail before clicking. */}
       {readiness && (readiness.errors.length > 0 || readiness.warnings.length > 0) && (
-        <PublishReadinessBanner readiness={readiness} />
+        <PublishReadinessBanner readiness={readiness} locale={locale} />
       )}
 
       {/* Overview Tab */}
@@ -570,7 +576,7 @@ export default function ProductTypeBuilderPage() {
         <div style={{ padding: '0 32px 48px', display: 'flex', flexDirection: 'column', gap: 24 }}>
           {error && <div className={styles['error']}>{error}</div>}
           {saveSuccess && <div className={styles['notice']}>{saveSuccess}</div>}
-          <AdminDetailSection title="Product Type Identity">
+          <AdminDetailSection title={t('identity')}>
             <AdminKeyValueGrid items={overviewItems} />
           </AdminDetailSection>
         </div>
@@ -607,6 +613,7 @@ export default function ProductTypeBuilderPage() {
               <AttributeTree
                 allAttributes={allAttributes}
                 groups={schema.groups}
+                locale={locale}
                 assignedIds={assignedIds}
                 selectedId={selectedAttrId}
                 onSelect={setSelectedAttrId}
@@ -621,6 +628,7 @@ export default function ProductTypeBuilderPage() {
                 <AttributeConfigPanel
                   attribute={selectedAttr}
                   config={selectedConfig}
+                  locale={locale}
                   onChange={(updates) => handleConfigChange(selectedAttr.id, updates)}
                 />
               ) : (
@@ -635,11 +643,10 @@ export default function ProductTypeBuilderPage() {
                 >
                   <div style={{ textAlign: 'center', color: '#5b6b74' }}>
                     <p style={{ fontSize: 14, fontWeight: 500, marginBottom: 8 }}>
-                      Select an attribute
+                      {t('selectAttribute')}
                     </p>
                     <p style={{ fontSize: 12 }}>
-                      Click an assigned attribute on the left to configure its properties, or add
-                      new attributes from the available list.
+                      {t('selectAttributeHelp')}
                     </p>
                   </div>
                 </div>
@@ -661,6 +668,7 @@ export default function ProductTypeBuilderPage() {
                 allAttributes={allAttributes}
                 assignedIds={assignedIds}
                 variantDimensionIds={variantDimIds}
+                locale={locale}
                 onToggle={handleToggleVariantDimension}
               />
             </div>
@@ -672,24 +680,24 @@ export default function ProductTypeBuilderPage() {
       {activeTab === 'products' && (
         <div style={{ padding: '0 32px 48px', display: 'flex', flexDirection: 'column', gap: 24 }}>
           <AdminDetailSection
-            title={`Products (${ptProducts.totalCount}) · ${ptProducts.totalVariantCount} variants`}
+            title={t('productsCount', { count: ptProducts.totalCount, variants: ptProducts.totalVariantCount })}
           >
             {ptProdLoading && (
               <div role="status" style={{ padding: 16, color: '#6b7280', fontSize: 13 }}>
-                Loading products…
+                {t('loadingProducts')}
               </div>
             )}
             {!ptProdLoading && ptProdError && (
               <AdminErrorState
-                title="Unable to load product-type products"
+                title={t('productsLoadFailed')}
                 message={ptProdError}
                 onRetry={loadProducts}
               />
             )}
             {!ptProdLoading && !ptProdError && ptProducts.products.length === 0 && (
               <AdminEmptyState
-                title="No products"
-                description="No canonical products use this Product Type yet."
+                title={t('noProducts')}
+                description={t('noCanonicalProducts')}
               />
             )}
             {!ptProdLoading && !ptProdError && ptProducts.products.length > 0 && (
@@ -697,7 +705,7 @@ export default function ProductTypeBuilderPage() {
                 {ptProducts.products.map((p) => (
                   <Link
                     key={p.id}
-                    href={`/products/${p.id}`}
+                    href={`/${locale}/products/${p.id}`}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -725,7 +733,7 @@ export default function ProductTypeBuilderPage() {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 12, color: '#5b6b74' }}>
-                        {String(p['variantCount'] ?? 0)} variants
+                        {String(p['variantCount'] ?? 0)} {t('variants')}
                       </span>
                       <AdminStatusBadge status={String(p['status'] || 'DRAFT')} />
                     </div>
