@@ -9,7 +9,7 @@
 - PR #383 promoted the then-current develop tree to main. Its exact-head CI run #52507421781 passed all required jobs; Trigger Staging Release and k6 were skipped.
 - PR #384 merged the Arabic-first locale resolver into develop and was included in PR #383's main promotion.
 - PR #385 merged Admin Dashboard Arabic/English localization into develop at `206df80224fefb06b94749970f3394bbf8eb5f84`. Exact-head CI run #52512116647 passed all required jobs, including application tests, API integration, coverage, migrations, build and container smoke test. k6 and Trigger Staging Release were skipped.
-- PR #386 is open against develop: Admin Users screen and Create User form localization, with Arabic as the default locale for newly created accounts. Latest exact-head CI run #52514398415 is in progress; lint/typecheck, Flutter and boundary lint have passed, with Web/Admin tests, integration tests and coverage still running at checkpoint time.
+- PR #386 is open against develop: Admin Users screen and Create User form localization, with Arabic as the default locale for newly created accounts. Latest exact-head CI run #52515530481 is in progress; lint/typecheck, Flutter, boundary lint, migration full-apply and Web/Admin tests have passed, while API integration and coverage jobs are still running at checkpoint time.
 - Do not interpret source promotion as authorization to launch production. Keep the manual-only staging release gate intact.
 
 ## Localization decisions and implemented coverage
