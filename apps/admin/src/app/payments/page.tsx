@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, getAdminFinancialMessage, normalizeLocale, type AdminFinancialMessageKey } from '@scs/i18n';
 import {
   fetchAdminPayments,
   fetchPaymentVerificationQueue,
@@ -30,7 +32,18 @@ const STATUS_COLORS: Record<string, string> = {
   REFUNDED: '#8b5cf6',
 };
 
-function PaymentStatusBadge({ status }: { status: string }) {
+const PAYMENT_STATUS_KEYS: Partial<Record<string, AdminFinancialMessageKey>> = {
+  AWAITING_VERIFICATION: 'paymentStatusAwaitingVerification',
+  AWAITING_PAYMENT: 'paymentStatusAwaitingPayment',
+  CONFIRMED: 'paymentStatusConfirmed',
+  REJECTED: 'paymentStatusRejected',
+  CANCELLED: 'paymentStatusCancelled',
+  EXPIRED: 'paymentStatusExpired',
+  PARTIALLY_REFUNDED: 'paymentStatusPartiallyRefunded',
+  REFUNDED: 'paymentStatusRefunded',
+};
+
+function PaymentStatusBadge({ status, locale }: { status: string; locale: 'ar' | 'en' }) {
   return (
     <span
       style={{
@@ -43,17 +56,21 @@ function PaymentStatusBadge({ status }: { status: string }) {
         background: STATUS_COLORS[status] || '#6b7280',
       }}
     >
-      {status.replace(/_/g, ' ')}
+      {PAYMENT_STATUS_KEYS[status] ? getAdminFinancialMessage(locale, PAYMENT_STATUS_KEYS[status]!) : status.replace(/_/g, ' ')}
     </span>
   );
 }
 
-function formatMinor(minor: number | null, currency?: string) {
+function formatMinor(minor: number | null, currency: string | undefined, locale: string) {
   if (minor == null) return '—';
-  return `${(minor / 100).toLocaleString()} ${currency || 'SYP'}`;
+  return `${(minor / 100).toLocaleString(locale)} ${currency || 'SYP'}`;
 }
 
 export default function AdminPaymentsPage() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback((key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key), [locale]);
   const { hasAccess } = useRequirePerms(['admin:payments:read']);
   const { hasAccess: canVerifyPayments } = useRequirePerms(['admin:payments:verify']);
   const { hasAccess: canReadRefunds } = useRequirePerms(['admin:refunds:read']);
@@ -128,12 +145,12 @@ export default function AdminPaymentsPage() {
       }
     } catch (err: any) {
       if (requestId === requestVersion.current) {
-        setLoadError(err.message || 'Failed to load payments');
+        setLoadError(err.message || t('paymentsLoadFailed'));
       }
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [tab, hasAccess, canVerifyPayments, canReadRefunds]);
+  }, [tab, hasAccess, canVerifyPayments, canReadRefunds, t]);
 
   useEffect(() => {
     if (hasAnyPaymentAccess) void load();
@@ -150,17 +167,17 @@ export default function AdminPaymentsPage() {
       await verifyPayment(paymentId, decision);
       await load();
     } catch (err: any) {
-      setActionError(err.message || 'Verification failed');
+      setActionError(err.message || t('paymentVerificationFailed'));
     } finally {
       setActing(null);
     }
   };
 
   const handleApproveRefund = async (refund: AdminRefund) => {
-    const amount = formatMinor(refund.amountMinor, refund.currency);
+    const amount = formatMinor(refund.amountMinor, refund.currency, locale);
     if (
       !canCompleteManualRefunds ||
-      !window.confirm(`Approve refund of ${amount} for order ${refund.orderId.slice(0, 8)}?`)
+      !window.confirm(t('approveRefundConfirm').replace('{amount}', amount).replace('{order}', refund.orderId.slice(0, 8)))
     ) {
       return;
     }
@@ -171,7 +188,7 @@ export default function AdminPaymentsPage() {
       await approveRefund(refund.id);
       await load();
     } catch (err: any) {
-      setActionError(err.message || 'Refund approval failed');
+      setActionError(err.message || t('refundApprovalFailed'));
     } finally {
       setActing(null);
     }
@@ -180,12 +197,12 @@ export default function AdminPaymentsPage() {
   const handleCompleteManualRefund = async (refund: AdminRefund) => {
     const evidence = (completionEvidence[refund.id] || '').trim();
     if (!canCompleteManualRefunds || evidence.length < 10 || evidence.length > 1000) {
-      setActionError('Completion evidence must be between 10 and 1000 characters.');
+      setActionError(t('completionEvidenceLength'));
       return;
     }
-    const amount = formatMinor(refund.amountMinor, refund.currency);
+    const amount = formatMinor(refund.amountMinor, refund.currency, locale);
     if (!window.confirm(
-      `Record manual completion for ${amount} on order ${refund.orderId.slice(0, 8)}? This does not transfer money. Confirm the refund was already returned outside SCS Platform.`,
+      t('manualRefundConfirm').replace('{amount}', amount).replace('{order}', refund.orderId.slice(0, 8)),
     )) return;
 
     setActing(refund.id);
@@ -199,26 +216,26 @@ export default function AdminPaymentsPage() {
         return next;
       });
       await load();
-      setActionSuccess('Manual refund completion evidence recorded. No funds were moved by this action.');
+      setActionSuccess(t('manualRefundRecorded'));
     } catch (err: any) {
-      setActionError(err.message || 'Manual refund completion failed');
+      setActionError(err.message || t('manualRefundFailed'));
     } finally {
       setActing(null);
     }
   };
 
   const tabs: { key: Tab; label: string }[] = [
-    ...(canVerifyPayments ? [{ key: 'queue' as const, label: 'Verification Queue' }] : []),
+    ...(canVerifyPayments ? [{ key: 'queue' as const, label: t('verificationQueue') }] : []),
     ...(hasAccess
       ? [
-          { key: 'all' as const, label: 'All Payments' },
-          { key: 'stale' as const, label: 'Stale / Expiring' },
+          { key: 'all' as const, label: t('allPayments') },
+          { key: 'stale' as const, label: t('staleExpiring') },
         ]
       : []),
     ...(canReadRefunds
       ? [
-          { key: 'refunds' as const, label: 'Refund Requests' },
-          { key: 'approved' as const, label: 'Approved — Manual Completion' },
+          { key: 'refunds' as const, label: t('refundRequests') },
+          { key: 'approved' as const, label: t('approvedManualCompletion') },
         ]
       : []),
   ];
@@ -227,19 +244,15 @@ export default function AdminPaymentsPage() {
 
   if (!hasAnyPaymentAccess) {
     return (
-      <AccessDenied
-        requiredPerms={['admin:payments:read', 'admin:payments:verify', 'admin:refunds:read']}
-        missingPerms={missingPaymentPermissions}
-      />
+      <main lang={locale} dir={direction}>
+        <AccessDenied requiredPerms={['admin:payments:read', 'admin:payments:verify', 'admin:refunds:read']} missingPerms={missingPaymentPermissions} />
+      </main>
     );
   }
 
   return (
-    <div style={{ padding: '24px 28px' }}>
-      <PageHeader
-        title="Payments"
-        subtitle="P12 — Manual verification, refunds & payment management"
-      />
+    <main lang={locale} dir={direction} style={{ padding: '24px 28px' }}>
+      <PageHeader title={t('paymentsTitle')} subtitle={t('paymentsSubtitle')} />
 
       <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
         {tabs.map((item) => (
@@ -315,7 +328,7 @@ export default function AdminPaymentsPage() {
         </div>
       )}
       {loading && !hasLoadedCurrentTab ? (
-        <div style={{ padding: 40, textAlign: 'center', color: colors.muted }}>Loading…</div>
+        <div style={{ padding: 40, textAlign: 'center', color: colors.muted }}>{t('loading')}</div>
       ) : !hasLoadedCurrentTab ? null : tab === 'refunds' ? (
         refunds.length === 0 ? (
           <Card style={{ padding: 32, textAlign: 'center', color: colors.muted }}>
@@ -326,12 +339,12 @@ export default function AdminPaymentsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>Order</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>Payment</th>
-                  <th style={{ textAlign: 'right', padding: '10px 8px' }}>Refund amount</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>Reason</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>Requested</th>
-                  <th style={{ textAlign: 'center', padding: '10px 8px' }}>Action</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('order')}</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('payment')}</th>
+                  <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('refundAmount')}</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('reason')}</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('requested')}</th>
+                  <th style={{ textAlign: 'center', padding: '10px 8px' }}>{t('action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -348,7 +361,7 @@ export default function AdminPaymentsPage() {
                     </td>
                     <td style={{ padding: '10px 8px' }}>{refund.reason.replace(/_/g, ' ')}</td>
                     <td style={{ padding: '10px 8px', fontSize: 11 }}>
-                      {new Date(refund.createdAt).toLocaleString()}
+                      {new Date(refund.createdAt).toLocaleString(locale)}
                     </td>
                     <td style={{ padding: '10px 8px', textAlign: 'center' }}>
                       {canCompleteManualRefunds ? (
@@ -361,7 +374,7 @@ export default function AdminPaymentsPage() {
                           Approve refund
                         </Button>
                       ) : (
-                        <span style={{ fontSize: 12, color: colors.muted }}>Platform staff only</span>
+                        <span style={{ fontSize: 12, color: colors.muted }}>{t('platformStaffOnly')}</span>
                       )}
                     </td>
                   </tr>
@@ -383,11 +396,11 @@ export default function AdminPaymentsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>Order</th>
-                  <th style={{ textAlign: 'right', padding: '10px 8px' }}>Refund amount</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>Reason</th>
-                  <th style={{ textAlign: 'left', padding: '10px 8px', minWidth: 280 }}>Completion evidence</th>
-                  <th style={{ textAlign: 'center', padding: '10px 8px' }}>Action</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('order')}</th>
+                  <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('refundAmount')}</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('reason')}</th>
+                  <th style={{ textAlign: 'left', padding: '10px 8px', minWidth: 280 }}>{t('completionEvidence')}</th>
+                  <th style={{ textAlign: 'center', padding: '10px 8px' }}>{t('action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -402,7 +415,7 @@ export default function AdminPaymentsPage() {
                         {canCompleteManualRefunds ? (
                           <>
                             <textarea
-                              aria-label={`Completion evidence for refund ${refund.id}`}
+                              aria-label={`${t('completionEvidence')} for refund ${refund.id}`}
                               value={evidence}
                               maxLength={1000}
                               rows={3}
@@ -413,7 +426,7 @@ export default function AdminPaymentsPage() {
                             <div style={{ fontSize: 11, color: colors.muted }}>{evidence.trim().length}/1000 characters (minimum 10)</div>
                           </>
                         ) : (
-                          <span style={{ fontSize: 12, color: colors.muted }}>Platform staff only</span>
+                          <span style={{ fontSize: 12, color: colors.muted }}>{t('platformStaffOnly')}</span>
                         )}
                       </td>
                       <td style={{ padding: '10px 8px', textAlign: 'center' }}>
@@ -444,14 +457,14 @@ export default function AdminPaymentsPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ borderBottom: `2px solid ${colors.border}` }}>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>Order</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>Method</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>Status</th>
-                <th style={{ textAlign: 'right', padding: '10px 8px' }}>Amount</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>Reference</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px' }}>Created</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('order')}</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('method')}</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('status')}</th>
+                <th style={{ textAlign: 'right', padding: '10px 8px' }}>{t('amount')}</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('reference')}</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px' }}>{t('created')}</th>
                 {tab === 'queue' && canVerifyPayments && (
-                  <th style={{ textAlign: 'center', padding: '10px 8px' }}>Actions</th>
+                  <th style={{ textAlign: 'center', padding: '10px 8px' }}>{t('actions')}</th>
                 )}
               </tr>
             </thead>
@@ -465,16 +478,16 @@ export default function AdminPaymentsPage() {
                     {payment.paymentMethod?.replace(/_/g, ' ')}
                   </td>
                   <td style={{ padding: '10px 8px' }}>
-                    <PaymentStatusBadge status={payment.status} />
+                    <PaymentStatusBadge status={payment.status} locale={locale} />
                   </td>
                   <td style={{ padding: '10px 8px', textAlign: 'right' }}>
-                    {formatMinor(payment.amountMinor, payment.currency)}
+                    {formatMinor(payment.amountMinor, payment.currency, locale)}
                   </td>
                   <td style={{ padding: '10px 8px', fontSize: 11, color: colors.muted }}>
                     {payment.receiptReference || '—'}
                   </td>
                   <td style={{ padding: '10px 8px', fontSize: 11 }}>
-                    {new Date(payment.createdAt).toLocaleDateString()}
+                    {new Date(payment.createdAt).toLocaleDateString(locale)}
                   </td>
                   {tab === 'queue' && canVerifyPayments && (
                     <td style={{ padding: '10px 8px', textAlign: 'center', whiteSpace: 'nowrap' }}>
