@@ -120,7 +120,7 @@ describe('Admin product type builder localization', () => {
     await screen.findByRole('heading', { name: 'Laptop' });
     fireEvent.click(screen.getByRole('button', { name: 'منشئ الخصائص' }));
     fireEvent.click(screen.getAllByText('RAM')[0]!);
-    fireEvent.click(screen.getByLabelText('مطلوب'));
+    fireEvent.click(screen.getAllByRole('checkbox')[0]!);
     fireEvent.click(screen.getByRole('button', { name: 'حفظ' }));
     expect(await screen.findByText('تم الحفظ بنجاح')).toBeTruthy();
     expect(api.setProductTypeAttributes).toHaveBeenCalledWith('type-1', expect.arrayContaining([
