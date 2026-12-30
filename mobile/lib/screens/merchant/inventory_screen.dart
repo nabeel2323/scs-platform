@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -53,10 +54,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final storeAsync = ref.watch(activeStoreProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Inventory'),
+        title: Text(AppLocalizations.of(context).inventoryTitle),
         actions: [
           IconButton(
-            tooltip: 'Refresh inventory',
+            tooltip: AppLocalizations.of(context).refreshInventory,
             icon: const Icon(Icons.refresh),
             onPressed: _refreshInventory,
           ),
@@ -67,17 +68,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         skipError: true,
         loading: () => const LoadingSpinner(),
         error: (e, _) => EmptyState(
-          title: 'Could not load store',
+          title: AppLocalizations.of(context).couldNotLoadStore,
           description: ApiService.errorMessage(e),
-          actionLabel: 'Retry store',
+          actionLabel: AppLocalizations.of(context).retryStore,
           onAction: () => ref.invalidate(activeStoreProvider),
         ),
         data: (store) {
           final content = store == null
-              ? const EmptyState(
-                  title: 'No store',
+              ? EmptyState(
+                  title: AppLocalizations.of(context).noStore,
                   description:
-                      'Complete merchant registration to manage inventory.',
+                      AppLocalizations.of(context).inventoryNoStoreDescription,
                   icon: Icons.inventory_2_outlined,
                 )
               : _InventoryBody(
@@ -94,9 +95,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             children: [
               _readNotice(
                 message: storeAsync.isRefreshing
-                    ? 'Refreshing store… showing the last successfully loaded store.'
-                    : 'Could not refresh store: ${ApiService.errorMessage(storeAsync.error!)}. Showing the last successfully loaded store.',
-                retryLabel: 'Retry store',
+                    ? AppLocalizations.of(context).refreshingStore
+                    : AppLocalizations.of(context).storeRefreshFailed(ApiService.errorMessage(storeAsync.error!)),
+                retryLabel: AppLocalizations.of(context).retryStore,
                 onRetry: _refreshInventory,
                 busy: storeAsync.isRefreshing,
               ),
@@ -180,17 +181,17 @@ class _InventoryBody extends ConsumerWidget {
         const Divider(height: 1),
         if (warehouses.isRefreshing)
           _readNotice(
-            message: 'Refreshing warehouses… showing the last successful list.',
-            retryLabel: 'Retry warehouses',
+            message: AppLocalizations.of(context).refreshingWarehouses,
+            retryLabel: AppLocalizations.of(context).retryWarehouses,
             onRetry: () => ref.invalidate(storeWarehousesProvider(storeId)),
             busy: true,
           )
         else if (warehouses.hasError)
           _readNotice(
             message: warehouses.hasValue
-                ? 'Could not refresh warehouses: ${ApiService.errorMessage(warehouses.error!)}. Showing the last successful list.'
-                : 'Could not load warehouses: ${ApiService.errorMessage(warehouses.error!)}. Stock transfers are unavailable until the warehouse list loads.',
-            retryLabel: 'Retry warehouses',
+                ? AppLocalizations.of(context).warehousesRefreshFailed(ApiService.errorMessage(warehouses.error!))
+                : AppLocalizations.of(context).warehousesLoadFailed(ApiService.errorMessage(warehouses.error!)),
+            retryLabel: AppLocalizations.of(context).retryWarehouses,
             onRetry: () => ref.invalidate(storeWarehousesProvider(storeId)),
           ),
         Expanded(
@@ -199,9 +200,9 @@ class _InventoryBody extends ConsumerWidget {
             skipError: true,
             loading: () => const LoadingSpinner(),
             error: (e, _) => EmptyState(
-              title: 'Could not load inventory',
+              title: AppLocalizations.of(context).couldNotLoadInventory,
               description: ApiService.errorMessage(e),
-              actionLabel: 'Retry inventory',
+              actionLabel: AppLocalizations.of(context).retryInventory,
               onAction: () => ref.invalidate(
                 storeInventoryProvider((storeId: storeId, page: page)),
               ),
@@ -213,13 +214,13 @@ class _InventoryBody extends ConsumerWidget {
                   ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(12),
-                      children: const [
+                      children: [
                         SizedBox(
                           height: 260,
                           child: EmptyState(
-                            title: 'No inventory',
+                            title: AppLocalizations.of(context).noInventory,
                             description:
-                                'Assign variants to warehouses to start tracking stock.',
+                                AppLocalizations.of(context).inventoryNoInventoryDescription,
                             icon: Icons.inventory_2_outlined,
                           ),
                         ),
@@ -261,7 +262,7 @@ class _InventoryBody extends ConsumerWidget {
                         children: [
                           TextButton.icon(
                             icon: const Icon(Icons.chevron_left, size: 18),
-                            label: const Text('Prev'),
+                            label: Text(AppLocalizations.of(context).previousPage),
                             onPressed: page > 0
                                 ? () => onPageChanged(page - 1)
                                 : null,
@@ -269,7 +270,7 @@ class _InventoryBody extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
-                              'Page ${page + 1} of $totalPages',
+                              AppLocalizations.of(context).inventoryPage(page + 1, totalPages),
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: Color(0xFF5B6B74),
@@ -278,7 +279,7 @@ class _InventoryBody extends ConsumerWidget {
                           ),
                           TextButton.icon(
                             icon: const Icon(Icons.chevron_right, size: 18),
-                            label: const Text('Next'),
+                            label: Text(AppLocalizations.of(context).nextPage),
                             onPressed: (page + 1) < totalPages
                                 ? () => onPageChanged(page + 1)
                                 : null,
@@ -298,8 +299,8 @@ class _InventoryBody extends ConsumerWidget {
                   if (inventory.isRefreshing)
                     _readNotice(
                       message:
-                          'Refreshing inventory… showing the last successful page.',
-                      retryLabel: 'Retry inventory',
+                          AppLocalizations.of(context).refreshingInventoryPage,
+                      retryLabel: AppLocalizations.of(context).retryInventory,
                       onRetry: () => ref.invalidate(
                         storeInventoryProvider(
                           (storeId: storeId, page: page),
@@ -310,8 +311,8 @@ class _InventoryBody extends ConsumerWidget {
                   if (inventory.hasError)
                     _readNotice(
                       message:
-                          'Could not refresh inventory: ${ApiService.errorMessage(inventory.error!)}. Showing the last successfully loaded page.',
-                      retryLabel: 'Retry inventory',
+                          AppLocalizations.of(context).inventoryRefreshFailed(ApiService.errorMessage(inventory.error!)),
+                      retryLabel: AppLocalizations.of(context).retryInventory,
                       onRetry: () => ref.invalidate(
                         storeInventoryProvider(
                           (storeId: storeId, page: page),
@@ -341,17 +342,17 @@ class _ActionBar extends ConsumerWidget {
       child: Wrap(spacing: 8, children: [
         if (canWrite) OutlinedButton.icon(
           icon: const Icon(Icons.warning_amber, size: 16),
-          label: const Text('Check Low Stock'),
+          label: Text(AppLocalizations.of(context).checkLowStock),
           onPressed: () => _checkLowStock(context, ref),
         ),
         OutlinedButton.icon(
           icon: const Icon(Icons.download, size: 16),
-          label: const Text('Export CSV'),
+          label: Text(AppLocalizations.of(context).exportCsv),
           onPressed: () => _exportCsv(context, ref),
         ),
         OutlinedButton.icon(
           icon: const Icon(Icons.move_down, size: 16),
-          label: const Text('Movements'),
+          label: Text(AppLocalizations.of(context).inventoryMovements),
           onPressed: () => _exportMovements(context, ref),
         ),
       ]),
@@ -365,15 +366,15 @@ class _ActionBar extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(alerted.isEmpty
-              ? 'All stock levels are healthy'
-              : '${alerted.length} item(s) below reorder point — notifications sent'),
+              ? AppLocalizations.of(context).allStockHealthy
+               : AppLocalizations.of(context).lowStockAlertSent(alerted.length)),
           backgroundColor: alerted.isEmpty ? TaifTokens.ok : TaifTokens.warn,
         ));
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).inventoryOperationFailed(e.toString()))));
       }
     }
   }
@@ -384,14 +385,14 @@ class _ActionBar extends ConsumerWidget {
           await ref.read(apiServiceProvider).exportInventoryCsv(storeId);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Exported ${csv.split('\n').length - 1} rows'),
+          content: Text(AppLocalizations.of(context).inventoryExportedRows(csv.split('\\n').length - 1)),
           backgroundColor: TaifTokens.ok,
         ));
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+            .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).inventoryExportFailed(e.toString()))));
       }
     }
   }
@@ -402,14 +403,14 @@ class _ActionBar extends ConsumerWidget {
           await ref.read(apiServiceProvider).exportMovementsCsv(storeId);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Exported ${csv.split('\n').length - 1} movements'),
+          content: Text(AppLocalizations.of(context).inventoryExportedMovements(csv.split('\\n').length - 1)),
           backgroundColor: TaifTokens.ok,
         ));
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+            .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).inventoryExportFailed(e.toString()))));
       }
     }
   }
@@ -450,7 +451,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
           ),
         ),
         title: Text(
-          'Variant ${_shortId(item.variantId)}',
+          AppLocalizations.of(context).inventoryVariant(_shortId(item.variantId)),
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
         subtitle: Column(
@@ -459,12 +460,12 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
             Text(whName, style: const TextStyle(fontSize: 12)),
             const SizedBox(height: 4),
             Wrap(spacing: 6, children: [
-              _chip('On Hand', '${item.qtyOnHand}', TaifTokens.info),
-              _chip('Reserved', '${item.qtyReserved}', TaifTokens.muted),
-              _chip('Available', '${item.available}',
+              _chip(AppLocalizations.of(context).inventoryOnHand, '${item.qtyOnHand}', TaifTokens.info),
+              _chip(AppLocalizations.of(context).inventoryReserved, '${item.qtyReserved}', TaifTokens.muted),
+              _chip(AppLocalizations.of(context).inventoryAvailable, '${item.available}',
                   isLow ? TaifTokens.warn : TaifTokens.ok),
               if (item.reorderPoint > 0)
-                _chip('Reorder', '${item.reorderPoint}', TaifTokens.muted),
+                _chip(AppLocalizations.of(context).inventoryReorder, '${item.reorderPoint}', TaifTokens.muted),
             ]),
           ],
         ),
@@ -473,9 +474,9 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
           onSelected: (v) =>
               _onAction(context, v, warehouses.valueOrNull ?? []),
           itemBuilder: (_) => [
-            const PopupMenuItem(value: 'adjust', child: Text('Adjust Stock')),
+            PopupMenuItem(value: 'adjust', child: Text(AppLocalizations.of(context).adjustStock)),
             if ((warehouses.valueOrNull ?? []).length > 1)
-              const PopupMenuItem(value: 'transfer', child: Text('Transfer')),
+              PopupMenuItem(value: 'transfer', child: Text(AppLocalizations.of(context).transferStock)),
           ],
         ) : null,
       ),
@@ -515,30 +516,31 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
   }
 
   Future<void> _showAdjustDialog(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('merchant:inventory:write') != true) return;
     final qtyCtrl = TextEditingController();
     final reasonCtrl = TextEditingController();
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Adjust Stock'),
+        title: Text(l10n.adjustStock),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
             controller: qtyCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-                labelText: 'Quantity (+/-)',
-                hintText: 'Positive to add, negative to remove'),
+            decoration: InputDecoration(
+                labelText: l10n.inventoryQuantityAdjustment,
+                hintText: l10n.inventoryQuantityAdjustmentHint),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: reasonCtrl,
-            decoration: const InputDecoration(labelText: 'Reason (optional)'),
+            decoration: InputDecoration(labelText: l10n.inventoryReasonOptional),
           ),
         ]),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
           ElevatedButton(
             onPressed: () {
               final qty = int.tryParse(qtyCtrl.text);
@@ -548,7 +550,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
                 'reason': reasonCtrl.text.isEmpty ? null : reasonCtrl.text,
               });
             },
-            child: const Text('Adjust'),
+            child: Text(l10n.adjust),
           ),
         ],
       ),
@@ -564,19 +566,20 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
       ref.invalidate(
           storeInventoryProvider((storeId: storeId, page: widget.page)));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Stock adjusted'), backgroundColor: TaifTokens.ok));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(l10n.stockAdjusted), backgroundColor: TaifTokens.ok));
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text(l10n.inventoryOperationFailed(e.toString()))));
       }
     }
   }
 
   Future<void> _showTransferDialog(
       BuildContext context, List<Map<String, dynamic>> warehouses) async {
+    final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('merchant:inventory:write') != true) return;
     final otherWarehouses =
         warehouses.where((w) => w['id'] != item.warehouseId).toList();
@@ -590,11 +593,11 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Transfer Stock'),
+          title: Text(l10n.transferStock),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             DropdownButtonFormField<String>(
               initialValue: destWhId,
-              decoration: const InputDecoration(labelText: 'Destination'),
+              decoration: InputDecoration(labelText: l10n.inventoryDestination),
               items: otherWarehouses.map((w) {
                 return DropdownMenuItem(
                   value: w['id'] as String,
@@ -607,18 +610,18 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
             TextField(
               controller: qtyCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Quantity'),
+              decoration: InputDecoration(labelText: l10n.inventoryQuantity),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: reasonCtrl,
-              decoration: const InputDecoration(labelText: 'Reason (optional)'),
+              decoration: InputDecoration(labelText: l10n.inventoryReasonOptional),
             ),
           ]),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel')),
+                child: Text(AppLocalizations.of(ctx).cancel)),
             ElevatedButton(
               onPressed: () {
                 final qty = int.tryParse(qtyCtrl.text);
@@ -629,7 +632,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
                   'reason': reasonCtrl.text.isEmpty ? null : reasonCtrl.text,
                 });
               },
-              child: const Text('Transfer'),
+              child: Text(l10n.transfer),
             ),
           ],
         ),
@@ -648,14 +651,14 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
       ref.invalidate(
           storeInventoryProvider((storeId: storeId, page: widget.page)));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Stock transferred'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(l10n.stockTransferred),
             backgroundColor: TaifTokens.ok));
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).inventoryOperationFailed(e.toString()))));
       }
     }
   }

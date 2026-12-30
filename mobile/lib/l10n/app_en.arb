@@ -370,5 +370,129 @@
       }
     }
   },
-  "catalogDeleteAction": "Delete"
+  "catalogDeleteAction": "Delete",
+  "inventoryTitle": "Inventory",
+  "refreshInventory": "Refresh inventory",
+  "retryStore": "Retry store",
+  "inventoryNoStoreDescription": "Complete merchant registration to manage inventory.",
+  "refreshingStore": "Refreshing store… showing the last successfully loaded store.",
+  "storeRefreshFailed": "Could not refresh store: {error}. Showing the last successfully loaded store.",
+  "refreshingWarehouses": "Refreshing warehouses… showing the last successful list.",
+  "retryWarehouses": "Retry warehouses",
+  "warehousesRefreshFailed": "Could not refresh warehouses: {error}. Showing the last successful list.",
+  "warehousesLoadFailed": "Could not load warehouses: {error}. Stock transfers are unavailable until the warehouse list loads.",
+  "couldNotLoadInventory": "Could not load inventory",
+  "retryInventory": "Retry inventory",
+  "noInventory": "No inventory",
+  "inventoryNoInventoryDescription": "Assign variants to warehouses to start tracking stock.",
+  "previousPage": "Prev",
+  "nextPage": "Next",
+  "inventoryPage": "Page {current} of {total}",
+  "refreshingInventoryPage": "Refreshing inventory… showing the last successful page.",
+  "inventoryRefreshFailed": "Could not refresh inventory: {error}. Showing the last successfully loaded page.",
+  "checkLowStock": "Check Low Stock",
+  "exportCsv": "Export CSV",
+  "inventoryMovements": "Movements",
+  "allStockHealthy": "All stock levels are healthy",
+  "lowStockAlertSent": "{count, plural, one{# item below reorder point — notifications sent} other{# items below reorder point — notifications sent}}",
+  "inventoryOperationFailed": "Failed: {error}",
+  "inventoryExportedRows": "Exported {count} rows",
+  "inventoryExportedMovements": "Exported {count} movements",
+  "inventoryExportFailed": "Export failed: {error}",
+  "inventoryVariant": "Variant {id}",
+  "inventoryOnHand": "On Hand",
+  "inventoryReserved": "Reserved",
+  "inventoryAvailable": "Available",
+  "inventoryReorder": "Reorder",
+  "adjustStock": "Adjust Stock",
+  "transferStock": "Transfer Stock",
+  "inventoryQuantityAdjustment": "Quantity (+/-)",
+  "inventoryQuantityAdjustmentHint": "Positive to add, negative to remove",
+  "inventoryReasonOptional": "Reason (optional)",
+  "adjust": "Adjust",
+  "stockAdjusted": "Stock adjusted",
+  "inventoryDestination": "Destination",
+  "inventoryQuantity": "Quantity",
+  "transfer": "Transfer",
+  "stockTransferred": "Stock transferred",
+  "@storeRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehousesRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehousesLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryPage": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@lowStockAlertSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryOperationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryExportedRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryExportedMovements": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryVariant": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  }
 }
