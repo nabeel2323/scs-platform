@@ -19,13 +19,14 @@ const ctl = vi.hoisted(() => ({
   search: new URLSearchParams(''),
   params: { id: 'ship-1' },
   replace: vi.fn(),
+  pathname: '/en/shipments',
 }));
 
 vi.mock('next/navigation', () => ({
   useParams: () => ctl.params,
   useRouter: () => ({ replace: ctl.replace, push: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => ctl.search,
-  usePathname: () => '/shipments',
+  usePathname: () => ctl.pathname,
 }));
 vi.mock('../lib/auth', () => ({
   getUser: () => ({ id: 'u-1', phone: '0', fullName: 'Admin', role: 'ADMIN', perms: ctl.perms }),
@@ -74,6 +75,7 @@ beforeEach(() => {
   ctl.resource = { data: undefined, loading: false, error: '', reload: ctl.resource.reload };
   ctl.busy = false; ctl.mutationError = '';
   ctl.search = new URLSearchParams('');
+  ctl.pathname = '/en/shipments';
   ctl.params = { id: 'ship-1' };
   vi.spyOn(window, 'confirm').mockImplementation(() => true);
 });
@@ -187,9 +189,9 @@ describe('ShipmentDetailConsole — carrier operations', () => {
     render(<ShipmentDetailPage />);
     fireEvent.click(await screen.findByRole('tab', { name: /Carrier/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Queue carrier create' }));
-    expect(ctl.run).toHaveBeenCalledWith('shipments/ship-1/create', 'POST');
+    expect(ctl.run).toHaveBeenCalledWith('shipments/ship-1/create', 'POST', undefined, expect.any(Function));
     fireEvent.click(screen.getByRole('button', { name: 'Reconcile / recover' }));
-    expect(ctl.run).toHaveBeenCalledWith('carrier/shipments/ship-1/recover', 'POST');
+    expect(ctl.run).toHaveBeenCalledWith('carrier/shipments/ship-1/recover', 'POST', undefined, expect.any(Function));
   });
 
   it('withholds recovery from operators without the recovery permission', async () => {
@@ -211,6 +213,17 @@ describe('ShipmentsConsole — list', () => {
     expect(screen.getByText(/1 shipment\(s\)/)).toBeTruthy();
     expect(screen.getByText('Acme Store')).toBeTruthy();
     expect(screen.getByText('TRK-1')).toBeTruthy();
+  });
+
+  it('renders Arabic shipment queue copy and RTL direction on the Arabic route', async () => {
+    ctl.perms = [READ];
+    ctl.pathname = '/ar/shipments';
+    ctl.resource.data = { data: [], total: 0 };
+    render(<ShipmentsPage />);
+    expect(await screen.findByRole('heading', { name: 'عمليات الشحن' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'كل الشحنات' })).toBeTruthy();
+    expect(screen.getByText('لا توجد شحنات في قائمة الانتظار هذه')).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
   });
 
   it('denies access without the read permission', async () => {
