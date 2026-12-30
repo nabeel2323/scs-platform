@@ -302,5 +302,65 @@
         "type": "String"
       }
     }
+  },
+  "catalogNoStoreDescription": "لا يوجد لنشاطك التجاري متجر حتى الآن. أكمل تسجيل التاجر أولًا.",
+  "refreshCatalog": "تحديث الكتالوج",
+  "newProduct": "منتج جديد",
+  "refreshingCatalogProducts": "جارٍ تحديث المنتجات… يتم عرض آخر كتالوج تم تحميله بنجاح.",
+  "catalogProductsRefreshFailed": "تعذّر تحديث المنتجات: {error}. يتم عرض آخر كتالوج تم تحميله بنجاح.",
+  "noProducts": "لا توجد منتجات",
+  "catalogNoProductsDescription": "اضغط على «منتج جديد» لإضافة أول منتج.",
+  "searchYourProducts": "ابحث في منتجاتك…",
+  "catalogProductCount": "{filtered} من أصل {total} منتجًا",
+  "catalogNoMatches": "لا توجد نتائج مطابقة",
+  "catalogTryDifferentSearch": "جرّب كلمة بحث أو مرشحًا مختلفًا.",
+  "catalogMoq": "الحد الأدنى للطلب: {quantity}",
+  "catalogVariantsLabel": "متغيرات",
+  "typedProduct": "محدد النوع",
+  "deleteProduct": "حذف المنتج",
+  "catalogDeleteConfirmation": "هل تريد حذف «{product}»؟ لا يمكن التراجع عن هذا الإجراء.",
+  "catalogProductDeleted": "تم حذف المنتج",
+  "catalogDeleteFailed": "تعذّر حذف المنتج: {error}",
+  "catalogStatusDraft": "مسودة",
+  "catalogStatusActive": "نشط",
+  "catalogStatusRejected": "مرفوض",
+  "catalogStatusPending": "قيد الانتظار",
+  "@catalogProductsRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogProductCount": {
+    "placeholders": {
+      "filtered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@catalogMoq": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogDeleteConfirmation": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }
