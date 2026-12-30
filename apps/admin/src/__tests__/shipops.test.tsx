@@ -93,15 +93,21 @@ describe('ShipmentDetailConsole — read + permissions', () => {
   });
 
   it('renders Arabic shipment detail copy and RTL direction on the Arabic route', async () => {
-    ctl.perms = [READ];
+    ctl.perms = [READ, WRITE];
     ctl.pathname = '/ar/shipments/ship-1';
-    ctl.resource.data = detailFixture();
+    ctl.resource.data = detailFixture({ exceptionStatus: 'OPEN', exceptionType: 'OTHER' });
     render(<ShipmentDetailPage />);
-    expect(await screen.findByRole('heading', { name: 'الشحنة ship-1' })).toBeTruthy();
+    expect((await screen.findAllByText('الشحنة ship-1')).length).toBeGreaterThan(0);
     expect(screen.getByRole('tab', { name: 'نظرة عامة' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'الجدول الزمني' })).toBeTruthy();
     expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
     expect(screen.getByText('Acme Store')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'الاستثناءات والإرجاع' }));
+    expect(await screen.findByText('استثناء التوصيل')).toBeTruthy();
+    expect(screen.getByText('إجراءات الاستثناء')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'شركة النقل والملصقات' }));
+    expect(await screen.findByText('حالة شركة النقل')).toBeTruthy();
+    expect(screen.getByText('لا توجد ملصقات')).toBeTruthy();
   });
 
   it('renders the overview from the read model', async () => {
