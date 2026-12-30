@@ -410,7 +410,7 @@ class _ActionBar extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+            .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).inventoryExportFailed(e.toString()))));
       }
     }
   }
@@ -621,7 +621,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel')),
+                child: Text(AppLocalizations.of(ctx).cancel)),
             ElevatedButton(
               onPressed: () {
                 final qty = int.tryParse(qtyCtrl.text);
@@ -658,7 +658,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).inventoryOperationFailed(e.toString()))));
       }
     }
   }
