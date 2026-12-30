@@ -615,7 +615,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
             const SizedBox(height: 12),
             TextField(
               controller: reasonCtrl,
-              decoration: const InputDecoration(labelText: 'Reason (optional)'),
+              decoration: InputDecoration(labelText: l10n.inventoryReasonOptional),
             ),
           ]),
           actions: [
