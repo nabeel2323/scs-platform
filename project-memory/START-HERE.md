@@ -1,3 +1,30 @@
+# Continuation checkpoint — 30 December 2026 (Admin Returns localization in PR #400)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified source/CI state
+- PR #399 (permanent project-memory refresh after PR #398) merged successfully. Current `develop` head before PR #400: `294f3e0188ae2648228aabe4513dc403682841b6`.
+- Develop push CI run #52713147498 on that exact head completed successfully. Lint/typecheck, mobile, Web/Admin tests, integration, API unit/coverage, full migration apply, boundary lint, contract/codegen, container smoke and build passed. k6 and staging-release jobs were skipped.
+- PR #400: https://github.com/nabeel2323/scs-platform/pull/400, branch `feat/admin-returns-localization-20261230`.
+- Initial PR #400 head `19c4fd850b21bf1bd85098a7b976a61d58467cb5` failed only the new Admin returns regression. Exact cause: the test queried for a “Retry returns” button while the component rendered the shared generic “Retry” button. CI run #52713445505 otherwise passed lint/typecheck, mobile, integration, migration, API coverage, boundary, contract/codegen, container smoke and build.
+- Corrected the recovery UI so its retry action is translated in the Returns page (instead of relying on a generic unlocalized shared error component); localized the refresh and loading labels as well. Added commit `6b4f338c4e8a4f05c6a66e5b9dce78cb2ae507ff` to PR #400.
+- New exact-head PR CI run #52716260835 is running on `6b4f338c4e8a4f05c6a66e5b9dce78cb2ae507ff`. At last verification, lint and mobile jobs were in progress. Do not merge PR #400 until all required checks on the final exact head pass.
+- `main` remains at `4b448383e90f26c068d30d26ff12e62dd4b6bf0c`; no develop-to-main PR is open. Do not promote until PR #400 is merged and post-merge develop CI passes. No deployment is authorized.
+
+## PR #400 implementation scope
+- Admin Returns Oversight now has Arabic/English message dictionaries; locale is resolved from explicit route prefix, with Arabic RTL and English LTR.
+- Localized page heading/subtitle, filters, status labels, table headings, dates, amounts, empty/loading/error/retry/refresh states and recovery messaging.
+- Added Arabic route regression coverage and CI step. Existing permissions, API requests, status filtering, stale-result handling and retry behavior are preserved.
+- Do not treat CI as authenticated browser acceptance. User previously reported Arabic not visible in UI; authenticated browser/mobile acceptance remains required across Admin, Buyer, Merchant and Flutter.
+
+## Next exact actions
+1. Verify run #52716260835 for the exact current PR #400 head. Fix failures, rerun and merge only after all required checks pass.
+2. Verify the merge commit and post-merge `develop` CI. Then create and validate a history-preserving `develop` → `main` PR, merge after green checks, and verify main CI. Do not deploy.
+3. Continue the Admin route-by-route localization audit without repeating already localized routes/sidebar. Then continue Buyer, Merchant and Flutter localization, bilingual product content parity, and authenticated Arabic/RTL acceptance.
+4. Maintain existing restrictions: no RLS/grant/role/policy changes, SQL remediation, Render restart/redeploy, worker activation, OTP/provider calls, business-data writes, QA cleanup or staging release without separate reviewed authorization. Do not run OTP tests against staging.
+
+---
+
 # Latest verified continuation — 30 December 2026 (PR #398 merged; develop CI running)
 
 **Repository:** `nabeel2323/scs-platform`

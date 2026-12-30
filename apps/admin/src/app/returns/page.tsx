@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, getAdminReturnsMessage, getAdminReturnStatusMessage, normalizeLocale } from '@scs/i18n';
 import { adminRequest } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader, colors, radii } from '@scs/ui-kit';
-import { AdminErrorState } from '../../components/detail';
 
 interface ReturnRow {
   id: string;
@@ -37,9 +38,9 @@ const STATUS_COLORS: Record<string, string> = {
   ESCALATED: '#dc2626',
 };
 
-function fmtDate(s: string) {
+function fmtDate(s: string, locale: 'ar' | 'en') {
   try {
-    return new Date(s).toLocaleDateString('en-GB', {
+    return new Date(s).toLocaleDateString(locale, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -50,6 +51,10 @@ function fmtDate(s: string) {
 }
 
 export default function AdminReturnsPage() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback((key: Parameters<typeof getAdminReturnsMessage>[1]) => getAdminReturnsMessage(locale, key), [locale]);
   const { hasAccess, missingPerms } = useRequirePerms(['admin:returns:read']);
   const [returns, setReturns] = useState<ReturnRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,13 +85,13 @@ export default function AdminReturnsPage() {
       })
       .catch((e) => {
         if (requestId === requestVersion.current) {
-          setError(e instanceof Error ? e.message : 'Failed to load returns');
+          setError(e instanceof Error ? e.message : t('loadFailed'));
         }
       })
       .finally(() => {
         if (requestId === requestVersion.current) setLoading(false);
       });
-  }, [statusFilter, hasAccess]);
+  }, [statusFilter, hasAccess, t]);
 
   useEffect(() => {
     setReady(true);
@@ -99,18 +104,18 @@ export default function AdminReturnsPage() {
   }, [load]);
 
   if (!ready) {
-    return <div style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: 'rgba(255,255,255,0.7)' }}>Loading…</div>;
+    return <div dir={direction} style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: 'rgba(255,255,255,0.7)' }}>{t('loading')}</div>;
   }
   if (!hasAccess) {
     return (
-      <div style={{ padding: '24px 28px' }}>
+      <div dir={direction} style={{ padding: '24px 28px' }}>
         <AccessDenied requiredPerms={['admin:returns:read']} missingPerms={missingPerms} />
       </div>
     );
   }
 
   return (
-    <div style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}>
+    <div dir={direction} style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}>
       <div
         style={{
           display: 'flex',
@@ -121,10 +126,10 @@ export default function AdminReturnsPage() {
       >
         <div>
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#fff' }}>
-            Returns Oversight
+            {t('title')}
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
-            Cross-organization return request management
+            {t('subtitle')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -140,14 +145,14 @@ export default function AdminReturnsPage() {
               fontSize: 13,
             }}
           >
-            <option value="">All Statuses</option>
-            <option value="REQUESTED">Requested</option>
-            <option value="MERCHANT_APPROVED">Approved</option>
-            <option value="REFUND_PENDING">Refund Pending</option>
-            <option value="REFUNDED">Refunded</option>
-            <option value="CANCELLED">Cancelled</option>
-            <option value="EXPIRED">Expired</option>
-            <option value="ESCALATED">Escalated</option>
+            <option value="">{t('allStatuses')}</option>
+            <option value="REQUESTED">{t('requested')}</option>
+            <option value="MERCHANT_APPROVED">{t('approved')}</option>
+            <option value="REFUND_PENDING">{t('refundPending')}</option>
+            <option value="REFUNDED">{t('refunded')}</option>
+            <option value="CANCELLED">{t('cancelled')}</option>
+            <option value="EXPIRED">{t('expired')}</option>
+            <option value="ESCALATED">{t('escalated')}</option>
           </select>
           <button
             type="button"
@@ -162,7 +167,7 @@ export default function AdminReturnsPage() {
               cursor: 'pointer',
             }}
           >
-            Refresh
+            {t('refresh')}
           </button>
         </div>
       </div>
@@ -184,32 +189,58 @@ export default function AdminReturnsPage() {
               fontSize: 13,
             }}
           >
-            <span>{error} Showing the last successfully loaded results.</span>
+            <span>{error} {t('lastResults')}</span>
             <button
               onClick={load}
               style={{ padding: '4px 12px', border: 0, borderRadius: 6, cursor: 'pointer' }}
             >
-              Retry returns
+              {t('retryReturns')}
             </button>
           </div>
         ) : (
-          <AdminErrorState title="Unable to load returns" message={error} onRetry={load} />
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              padding: 12,
+              marginBottom: 12,
+              borderRadius: 8,
+              background: '#7f1d1d',
+              color: '#fff',
+              fontSize: 13,
+            }}
+          >
+            <div>
+              <strong style={{ display: 'block', marginBottom: 4 }}>{t('unableToLoad')}</strong>
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={load}
+              style={{ padding: '4px 12px', border: 0, borderRadius: 6, cursor: 'pointer' }}
+            >
+              {t('retryReturns')}
+            </button>
+          </div>
         ))}
       {loading && hasCurrentResults && (
         <div
           role="status"
           style={{ color: 'rgba(255,255,255,0.5)', padding: '6px 0', fontSize: 12 }}
         >
-          Refreshing returns… showing the last successful results.
+          {t('refreshing')}
         </div>
       )}
       {loading && !hasCurrentResults ? (
         <div style={{ color: 'rgba(255,255,255,0.5)', padding: 40, textAlign: 'center' }}>
-          Loading…
+          {t('loading')}
         </div>
       ) : !hasCurrentResults ? null : returns.length === 0 ? (
         <div style={{ color: 'rgba(255,255,255,0.5)', padding: 40, textAlign: 'center' }}>
-          No return requests found.
+          {t('noReturns')}
         </div>
       ) : (
         <div
@@ -223,20 +254,20 @@ export default function AdminReturnsPage() {
             <thead>
               <tr style={{ background: 'rgba(255,255,255,0.06)' }}>
                 {[
-                  'Status',
-                  'Reason',
-                  'Order',
-                  'Refund',
-                  'Escalated',
-                  'Deadline',
-                  'Created',
-                  'Action',
+                  t('status'),
+                  t('reason'),
+                  t('order'),
+                  t('refund'),
+                  t('escalatedAt'),
+                  t('deadline'),
+                  t('created'),
+                  t('action'),
                 ].map((h) => (
                   <th
                     key={h}
                     style={{
                       padding: '10px 14px',
-                      textAlign: 'left',
+                      textAlign: 'start',
                       fontWeight: 600,
                       color: 'rgba(255,255,255,0.7)',
                       borderBottom: '1px solid rgba(255,255,255,0.1)',
@@ -263,7 +294,7 @@ export default function AdminReturnsPage() {
                         background: STATUS_COLORS[ret.status] || '#6b7280',
                       }}
                     >
-                      {ret.status}
+                      {getAdminReturnStatusMessage(locale, ret.status)}
                     </span>
                   </td>
                   <td style={{ padding: '10px 14px', color: '#fff' }}>{ret.reason}</td>
@@ -279,10 +310,10 @@ export default function AdminReturnsPage() {
                     </span>
                   </td>
                   <td style={{ padding: '10px 14px', color: '#fff', fontWeight: 600 }}>
-                    {(Number(ret.requestedRefundMinor) / 100).toFixed(2)}
+                    {(Number(ret.requestedRefundMinor) / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
                   <td style={{ padding: '10px 14px', color: 'rgba(255,255,255,0.6)' }}>
-                    {ret.escalatedAt ? fmtDate(ret.escalatedAt) : '—'}
+                    {ret.escalatedAt ? fmtDate(ret.escalatedAt, locale) : '—'}
                   </td>
                   <td
                     style={{
@@ -293,10 +324,10 @@ export default function AdminReturnsPage() {
                           : 'rgba(255,255,255,0.6)',
                     }}
                   >
-                    {ret.escalationDeadline ? fmtDate(ret.escalationDeadline) : '—'}
+                    {ret.escalationDeadline ? fmtDate(ret.escalationDeadline, locale) : '—'}
                   </td>
                   <td style={{ padding: '10px 14px', color: 'rgba(255,255,255,0.6)' }}>
-                    {fmtDate(ret.createdAt)}
+                    {fmtDate(ret.createdAt, locale)}
                   </td>
                   <td style={{ padding: '10px 14px' }}>
                     {ret.status === 'ESCALATED' && (

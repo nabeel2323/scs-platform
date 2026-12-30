@@ -262,6 +262,10 @@ jobs:
         run: >
           pnpm --filter @scs/admin test --
           src/__tests__/admin-analytics-race.test.tsx
+      - name: Admin returns localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-returns-recovery.test.tsx
       - name: Admin financial oversight localization regression
         run: >
           pnpm --filter @scs/admin test --

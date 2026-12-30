@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-const { adminRequest, hasAccess } = vi.hoisted(() => ({
+const { adminRequest, hasAccess, pathname } = vi.hoisted(() => ({
   adminRequest: vi.fn(),
   hasAccess: vi.fn(),
+  pathname: { value: '/en/returns' },
 }));
 
+vi.mock('next/navigation', () => ({ usePathname: () => pathname.value }));
 vi.mock('../lib/api', () => ({ adminRequest: (...args: unknown[]) => adminRequest(...args) }));
 vi.mock('../hooks/useRequirePerms', () => ({
   useRequirePerms: () => ({ hasAccess: hasAccess(), missingPerms: [] }),
@@ -54,9 +56,18 @@ describe('admin returns read recovery', () => {
   beforeEach(() => {
     hasAccess.mockReset().mockReturnValue(true);
     adminRequest.mockReset().mockResolvedValue([]);
+    pathname.value = '/en/returns';
   });
 
   afterEach(() => cleanup());
+
+  it('renders Arabic copy and RTL direction for the Arabic route', async () => {
+    pathname.value = '/ar/returns';
+    render(<AdminReturnsPage />);
+    expect(await screen.findByRole('heading', { name: 'متابعة المرتجعات' })).toBeTruthy();
+    expect(screen.getByText('لم يتم العثور على طلبات إرجاع.')).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
+  });
 
   it('retries an initial failure without showing a false empty state', async () => {
     adminRequest
