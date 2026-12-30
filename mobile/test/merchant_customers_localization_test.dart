@@ -72,7 +72,7 @@ void main() {
       );
       expect(find.text(isArabic ? 'الأحدث' : 'Recent'), findsOneWidget);
       expect(find.text('Visible Buyer'), findsOneWidget);
-      expect(find.text(isArabic ? 'متوسط الطلب' : 'Avg Order'), findsOneWidget);
+      expect(find.text(isArabic ? 'متوسط الطلب' : 'AVG ORDER'), findsOneWidget);
       expect(
         find.textContaining(isArabic ? 'آخر طلب' : 'last 2026-11-22'),
         findsOneWidget,
