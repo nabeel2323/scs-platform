@@ -172,4 +172,43 @@ void main() {
     expect(find.textContaining('أكمل تسجيل التاجر'), findsOneWidget);
   });
 
+
+  testWidgets('renders English catalog labels and English product title',
+      (tester) async {
+    final product = Product(
+      id: 'product-en',
+      storeId: 'store-1',
+      slug: 'visible-product-en',
+      title: 'Visible Product',
+      titleAr: 'منتج ظاهر',
+      status: 'ACTIVE',
+      isAvailable: true,
+      moq: 1,
+      createdAt: '2026-11-22T10:00:00.000Z',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          profileProvider.overrideWith((ref) async => _profile()),
+          activeStoreProvider.overrideWith((ref) async => _store()),
+          storeProductsProvider('store-1').overrideWith((ref) async => [product]),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MerchantCatalogScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('Catalog'), findsOneWidget);
+    expect(find.byTooltip('Refresh catalog'), findsOneWidget);
+    expect(find.text('New Product'), findsOneWidget);
+    expect(find.text('Visible Product'), findsOneWidget);
+    expect(find.text('منتج ظاهر'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+  });
+
 }
