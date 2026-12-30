@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:scs_platform/l10n/app_localizations.dart';
 import 'package:scs_platform/models/models.dart';
 import 'package:scs_platform/providers/providers.dart';
 import 'package:scs_platform/screens/merchant/merchant_orders_screen.dart';
@@ -56,7 +57,11 @@ void main() {
                 'merchant:orders:write',
               ])),
         ],
-        child: const MaterialApp(home: MerchantOrdersScreen()),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantOrdersScreen(),
+        ),
       ),
     );
 
@@ -79,7 +84,11 @@ void main() {
                 'fulfillment:shipments:assign',
               ])),
         ],
-        child: const MaterialApp(home: MerchantOrdersScreen()),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantOrdersScreen(),
+        ),
       ),
     );
 
@@ -102,7 +111,11 @@ void main() {
           }),
           profileProvider.overrideWith((ref) async => throw Exception('Profile unavailable')),
         ],
-        child: const MaterialApp(home: MerchantOrdersScreen()),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantOrdersScreen(),
+        ),
       ),
     );
 
@@ -133,7 +146,11 @@ void main() {
           }),
           profileProvider.overrideWith((ref) async => throw Exception('Profile unavailable')),
         ],
-        child: const MaterialApp(home: MerchantOrdersScreen()),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantOrdersScreen(),
+        ),
       ),
     );
 
@@ -163,7 +180,11 @@ void main() {
             (ref) async => throw Exception('Profile unavailable'),
           ),
         ],
-        child: const MaterialApp(home: MerchantOrdersScreen()),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantOrdersScreen(),
+        ),
       ),
     );
 
