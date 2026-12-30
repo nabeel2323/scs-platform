@@ -49,7 +49,7 @@ class CategoryManageScreen extends ConsumerWidget {
             onAction: () => ref.invalidate(myStoresProvider)),
         data: (store) {
           if (store == null) {
-            return const EmptyState(
+            return EmptyState(
                 title: l10n.noStore,
                 description: l10n.noStoreRegistrationMessage,
                 icon: Icons.storefront_outlined);
@@ -129,18 +129,18 @@ class CategoryManageScreen extends ConsumerWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     labelText: l10n.categoryNameRequired, border: OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: nameArCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     labelText: l10n.categoryNameArabic, border: OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: descCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     labelText: l10n.categoryDescription,
                     alignLabelWithHint: true,
                     border: OutlineInputBorder())),
@@ -221,7 +221,7 @@ class CategoryManageScreen extends ConsumerWidget {
       await ref.read(apiServiceProvider).deleteCategory(c.id);
       ref.invalidate(storeCategoriesProvider(storeId));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(l10n.categoryDeleted), backgroundColor: TaifTokens.ok));
       }
     } catch (e) {
