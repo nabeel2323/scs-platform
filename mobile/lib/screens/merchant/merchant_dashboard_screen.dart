@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -29,14 +30,15 @@ class MerchantDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final profile = ref.watch(profileProvider);
     final storeAsync = ref.watch(activeStoreProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Merchant Dashboard'),
+        title: Text(l10n.merchantDashboard),
         actions: [
           IconButton(
-            tooltip: 'Refresh merchant dashboard',
+            tooltip: l10n.refreshMerchantDashboard,
             icon: const Icon(Icons.refresh),
             onPressed: () => _refreshDashboard(ref),
           ),
@@ -53,12 +55,12 @@ class MerchantDashboardScreen extends ConsumerWidget {
           final notices = <Widget>[
             if (profile.isRefreshing)
               _readNotice(
-                'Refreshing merchant identity… showing the last successfully loaded profile.',
+                l10n.refreshingMerchantIdentity,
                 () => ref.invalidate(profileProvider),
               ),
             if (profile.hasError)
               _readNotice(
-                'Could not refresh merchant identity: ${ApiService.errorMessage(profile.error!)}. Showing the last successfully loaded profile.',
+                l10n.merchantIdentityRefreshFailed(ApiService.errorMessage(profile.error!)),
                 () => ref.invalidate(profileProvider),
               ),
           ];
@@ -69,15 +71,15 @@ class MerchantDashboardScreen extends ConsumerWidget {
                 context,
                 icon: Icons.store_outlined,
                 title: p.hasPermission('identity:organizations:create')
-                    ? 'No business yet'
-                    : 'No active business',
+                    ? l10n.noBusinessYet
+                    : l10n.noActiveBusiness,
                 message: p.hasPermission('identity:organizations:create')
-                    ? 'Register your store to start managing products and orders.'
-                    : 'Use an invitation code to join an existing business before managing merchant tools.',
+                    ? l10n.registerStoreToManage
+                    : l10n.invitationToJoinBusiness,
                 actionLabel:
                     p.hasPermission('identity:organizations:create')
-                        ? 'Register Your Store'
-                        : 'Join an Organization',
+                        ? l10n.registerYourStore
+                        : l10n.joinOrganization,
               ),
               notices,
             );
@@ -92,7 +94,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
               if (storeAsync.isRefreshing) {
                 allNotices.add(
                   _readNotice(
-                    'Refreshing storefront… showing the last successfully loaded store.',
+                    l10n.refreshingStorefront,
                     () => ref.invalidate(activeStoreProvider),
                   ),
                 );
@@ -100,7 +102,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
               if (storeAsync.hasError) {
                 allNotices.add(
                   _readNotice(
-                    'Could not refresh storefront: ${ApiService.errorMessage(storeAsync.error!)}. Showing the last successfully loaded store.',
+                    l10n.storefrontRefreshFailed(ApiService.errorMessage(storeAsync.error!)),
                     () => ref.invalidate(activeStoreProvider),
                   ),
                 );
@@ -111,15 +113,14 @@ class MerchantDashboardScreen extends ConsumerWidget {
                       ? _onboardCta(
                           context,
                           icon: Icons.storefront_outlined,
-                          title: 'No store yet',
+                          title: l10n.noStoreYet,
                           message:
-                              'Your organization has no storefront. Complete registration to create one.',
-                          actionLabel: 'Create Your Store',
+                              l10n.noStoreRegistrationMessage,
+                          actionLabel: l10n.createYourStore,
                         )
                       : const EmptyState(
-                          title: 'No store available',
-                          description:
-                              'Your active organization can view merchant tools but does not have merchant:stores:write to create a storefront.',
+                          title: l10n.noStoreAvailable,
+                          description: l10n.noStorePermissionDescription,
                           icon: Icons.lock_outline,
                         ))
                   : _hub(context, ref, store, p);
@@ -132,7 +133,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
             },
             loading: () => const LoadingSpinner(),
             error: (e, _) => EmptyState(
-              title: 'Error',
+              title: l10n.error,
               description: ApiService.errorMessage(e),
               onAction: () => ref.invalidate(activeStoreProvider),
             ),
@@ -140,7 +141,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
         },
         loading: () => const LoadingSpinner(),
         error: (e, _) => EmptyState(
-          title: 'Error',
+          title: l10n.error,
           description: ApiService.errorMessage(e),
           onAction: () => ref.invalidate(profileProvider),
         ),
@@ -193,7 +194,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
                 style: const TextStyle(fontSize: 12, color: TaifTokens.err),
               ),
             ),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+            TextButton(onPressed: onRetry, child: Text(l10n.retry)),
           ],
         ),
       );
@@ -237,34 +238,34 @@ class MerchantDashboardScreen extends ConsumerWidget {
           childAspectRatio: 1.2,
           children: [
             if (profile.hasPermission('merchant:stores:read'))
-              _card(context, 'Store Profile', Icons.storefront, '/merchant/store',
+              _card(context, l10n.storeProfile, Icons.storefront, '/merchant/store',
                 TaifTokens.brandPrimary),
             if (profile.hasPermission('catalog:products:read'))
-              _card(context, 'Catalog', Icons.inventory_2, '/merchant/catalog',
+              _card(context, l10n.catalog, Icons.inventory_2, '/merchant/catalog',
                 TaifTokens.info,
                 onTap: () => _open(context, 'catalog', '/merchant/catalog')),
             if (profile.hasPermission('merchant:inventory:read'))
-              _card(context, 'Inventory', Icons.bar_chart, '/merchant/inventory',
+              _card(context, l10n.inventory, Icons.bar_chart, '/merchant/inventory',
                 const Color(0xFF059669),
                 onTap: () =>
                     _open(context, 'inventory', '/merchant/inventory')),
             if (profile.hasPermission('catalog:categories:read'))
-              _card(context, 'Categories', Icons.category, '/merchant/categories',
+              _card(context, l10n.categories, Icons.category, '/merchant/categories',
                 TaifTokens.warn),
             if (profile.hasPermission('merchant:orders:read'))
-              _card(context, 'Orders', Icons.receipt_long, '/merchant/orders',
+              _card(context, l10n.orders, Icons.receipt_long, '/merchant/orders',
                 const Color(0xFF7C3AED),
                 onTap: () => _open(context, 'orders', '/merchant/orders')),
             if (profile.hasPermission('merchant:orders:read'))
-              _card(context, 'Customers', Icons.people, '/merchant/customers',
+              _card(context, l10n.customers, Icons.people, '/merchant/customers',
                 TaifTokens.ok),
             if (profile.hasPermission('merchant:stores:read'))
-              _card(context, 'Offers', Icons.local_offer, '/merchant/offers',
+              _card(context, l10n.offers, Icons.local_offer, '/merchant/offers',
                 TaifTokens.brandAccent),
             if (profile.hasPermission('merchant:pricing:read'))
-              _card(context, 'Pricing', Icons.price_change, '/merchant/pricing',
+              _card(context, l10n.pricing, Icons.price_change, '/merchant/pricing',
                 TaifTokens.info),
-            _card(context, 'Organization', Icons.business, '/organizations',
+            _card(context, l10n.organization, Icons.business, '/organizations',
                 const Color(0xFF0891B2)),
           ],
         ),
@@ -311,12 +312,12 @@ class MerchantDashboardScreen extends ConsumerWidget {
       error: (e, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('KPIs unavailable',
+          const Text(l10n.kpisUnavailable,
               style: TextStyle(fontSize: 12, color: TaifTokens.muted)),
           TextButton.icon(
             onPressed: () => ref.invalidate(merchantKpisProvider),
             icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('Retry KPIs'),
+            label: const Text(l10n.retryKpis),
           ),
         ],
       ),
@@ -326,7 +327,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
           if (kpis.isRefreshing)
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
-              child: Text('Refreshing dashboard metrics… showing the last successful values.',
+              child: Text(l10n.refreshingDashboardMetrics,
                   style: TextStyle(fontSize: 11, color: TaifTokens.muted)),
             ),
           if (kpis.hasError)
@@ -341,13 +342,13 @@ class MerchantDashboardScreen extends ConsumerWidget {
               child: Row(children: [
                 Expanded(
                   child: Text(
-                    'Could not refresh dashboard metrics: ${ApiService.errorMessage(kpis.error!)}. Showing the last successful values.',
+                    l10n.dashboardMetricsRefreshFailed(ApiService.errorMessage(kpis.error!)),
                     style: const TextStyle(fontSize: 11, color: TaifTokens.err),
                   ),
                 ),
                 TextButton(
                   onPressed: () => ref.invalidate(merchantKpisProvider),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retry),
                 ),
               ]),
             ),
@@ -361,23 +362,23 @@ class MerchantDashboardScreen extends ConsumerWidget {
         children: [
           _kpiTile(
               context,
-              'Revenue',
+              l10n.revenue,
               k.revenueMinor == null
                   ? '—'
                   : formatMinor(k.revenueMinor!, k.currency),
-              sub: k.unitsSold == null ? null : '${k.unitsSold} units sold',
+              sub: k.unitsSold == null ? null : l10n.unitsSold(k.unitsSold.toString()),
               onTap: () => _open(context, 'orders', '/merchant/orders')),
-          _kpiTile(context, 'Orders', '${k.ordersCount}',
-              sub: 'total sub-orders',
+          _kpiTile(context, l10n.orders, '${k.ordersCount}',
+              sub: l10n.totalSubOrders,
               onTap: () => _open(context, 'orders', '/merchant/orders')),
-          _kpiTile(context, 'Pending', '${k.pendingCount}',
-              sub: 'awaiting action',
+          _kpiTile(context, l10n.pending, '${k.pendingCount}',
+              sub: l10n.awaitingAction,
               accent: k.pendingCount > 0 ? TaifTokens.warn : null,
               onTap: () => _open(context, 'orders', '/merchant/orders')),
           if (canReadInventory)
-            _kpiTile(context, 'Low stock',
+            _kpiTile(context, l10n.lowStock,
                 k.lowStockCount == null ? '—' : '${k.lowStockCount}',
-                sub: 'at/below reorder',
+                sub: l10n.atOrBelowReorder,
                 accent: (k.lowStockCount ?? 0) > 0 ? TaifTokens.err : null,
                 onTap: () => _open(context, 'inventory', '/merchant/inventory')),
         ],
