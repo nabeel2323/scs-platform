@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:scs_platform/l10n/app_localizations.dart';
+
 import 'package:scs_platform/models/models.dart';
 import 'package:scs_platform/providers/providers.dart';
 import 'package:scs_platform/screens/merchant/merchant_customers_screen.dart';
@@ -29,7 +31,7 @@ void main() {
             throw Exception('Customer directory unavailable');
           }),
         ],
-        child: const MaterialApp(home: MerchantCustomersScreen()),
+        child: MaterialApp(locale: const Locale('en'), localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: const MerchantCustomersScreen()),
       ),
     );
 
@@ -63,7 +65,7 @@ void main() {
             return <CustomerSummary>[];
           }),
         ],
-        child: const MaterialApp(home: MerchantCustomersScreen()),
+        child: MaterialApp(locale: const Locale('en'), localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: const MerchantCustomersScreen()),
       ),
     );
 

@@ -494,5 +494,49 @@
         "type": "String"
       }
     }
+  },
+  "refreshCustomers": "Refresh customers",
+  "searchCustomersHint": "Search by name or phone…",
+  "customerSortRecent": "Recent",
+  "customerSortTopSpent": "Top Spent",
+  "customerSortMostOrders": "Most Orders",
+  "couldNotLoadCustomers": "Could not load customers",
+  "retryCustomers": "Retry customers",
+  "noCustomersYet": "No customers yet",
+  "noCustomersMatchSearch": "No customers match your search",
+  "customersAppearAfterOrder": "Customers appear here once buyers order from your store.",
+  "tryDifferentCustomerSearch": "Try a different search term.",
+  "refreshingCustomers": "Refreshing customers… showing the last successful results.",
+  "customersRefreshFailed": "Could not refresh customers: {error}. Showing the last successfully loaded results.",
+  "customerAverageOrder": "Avg Order",
+  "unknownCustomer": "Unknown",
+  "customerSummary": "{phone} · {count, plural, one{# order} other{# orders}} · last {date}",
+  "customerAverageAmount": "avg {amount}",
+  "@customersRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@customerSummary": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@customerAverageAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

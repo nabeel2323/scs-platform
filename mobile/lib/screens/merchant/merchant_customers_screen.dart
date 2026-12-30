@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -31,12 +32,13 @@ class _MerchantCustomersScreenState
   @override
   Widget build(BuildContext context) {
     final customers = ref.watch(merchantCustomersProvider);
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Customers'),
+        title: Text(l10n.customers),
         actions: [
           IconButton(
-            tooltip: 'Refresh customers',
+            tooltip: l10n.refreshCustomers,
             icon: const Icon(Icons.refresh),
             onPressed: _refreshCustomers,
           ),
@@ -51,8 +53,8 @@ class _MerchantCustomersScreenState
                 Expanded(
                   child: TextField(
                     onChanged: (v) => setState(() => _search = v),
-                    decoration: const InputDecoration(
-                      hintText: 'Search by name or phone...',
+                    decoration: InputDecoration(
+                      hintText: l10n.searchCustomersHint,
                       prefixIcon: Icon(Icons.search),
                       isDense: true,
                       border: OutlineInputBorder(),
@@ -63,10 +65,10 @@ class _MerchantCustomersScreenState
                 DropdownButton<String>(
                   value: _sortBy,
                   underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 'recent', child: Text('Recent')),
-                    DropdownMenuItem(value: 'total', child: Text('Top Spent')),
-                    DropdownMenuItem(value: 'orders', child: Text('Most Orders')),
+                  items: [
+                    DropdownMenuItem(value: 'recent', child: Text(l10n.customerSortRecent)),
+                    DropdownMenuItem(value: 'total', child: Text(l10n.customerSortTopSpent)),
+                    DropdownMenuItem(value: 'orders', child: Text(l10n.customerSortMostOrders)),
                   ],
                   onChanged: (v) {
                     if (v != null) setState(() => _sortBy = v);
@@ -82,20 +84,20 @@ class _MerchantCustomersScreenState
               skipError: true,
               loading: () => const LoadingSpinner(),
               error: (e, _) => EmptyState(
-                title: 'Could not load customers',
+                title: l10n.couldNotLoadCustomers,
                 description: ApiService.errorMessage(e),
-                actionLabel: 'Retry customers',
+                actionLabel: l10n.retryCustomers,
                 onAction: () => ref.invalidate(merchantCustomersProvider),
               ),
               data: (list) {
                 final filtered = _applyFilter(list);
                 final emptyState = EmptyState(
                   title: _search.isEmpty
-                      ? 'No customers yet'
-                      : 'No customers match your search',
+                      ? l10n.noCustomersYet
+                      : l10n.noCustomersMatchSearch,
                   description: _search.isEmpty
-                      ? 'Customers appear here once buyers order from your store'
-                      : 'Try a different search term',
+                      ? l10n.customersAppearAfterOrder
+                      : l10n.tryDifferentCustomerSearch,
                   icon: Icons.people_outline,
                 );
                 final customerList = filtered.isEmpty
@@ -110,9 +112,9 @@ class _MerchantCustomersScreenState
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.all(16),
                         children: [
-                          _statsGrid(filtered),
+                          _statsGrid(filtered, l10n),
                           const SizedBox(height: 16),
-                          ...filtered.map(_customerCard),
+                          ...filtered.map((customer) => _customerCard(customer, l10n)),
                         ],
                       );
                 final content = RefreshIndicator(
@@ -127,10 +129,10 @@ class _MerchantCustomersScreenState
                 return Column(
                   children: [
                     if (customers.isRefreshing)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(8),
                         child: Text(
-                          'Refreshing customers… showing the last successful results.',
+                          l10n.refreshingCustomers,
                           style: TextStyle(
                             fontSize: 12,
                             color: TaifTokens.muted,
@@ -140,7 +142,7 @@ class _MerchantCustomersScreenState
                     if (customers.hasError)
                       ErrorBanner(
                         message:
-                            'Could not refresh customers: ${ApiService.errorMessage(customers.error!)}. Showing the last successful results.',
+                            l10n.customersRefreshFailed(ApiService.errorMessage(customers.error!)),
                         onRetry: () => ref.invalidate(merchantCustomersProvider),
                       ),
                     Expanded(child: content),
@@ -181,7 +183,7 @@ class _MerchantCustomersScreenState
     return filtered;
   }
 
-  Widget _statsGrid(List<CustomerSummary> list) {
+  Widget _statsGrid(List<CustomerSummary> list, AppLocalizations l10n) {
     final revenue = list.fold<int>(0, (s, c) => s + c.totalSpentMinor);
     final orders = list.fold<int>(0, (s, c) => s + c.orderCount);
     final avg = orders > 0 ? (revenue / orders).round() : 0;
@@ -193,10 +195,10 @@ class _MerchantCustomersScreenState
       crossAxisSpacing: 12,
       childAspectRatio: 1.6,
       children: [
-        _statCard('Customers', '${list.length}'),
-        _statCard('Revenue', formatMinor(revenue)),
-        _statCard('Orders', '$orders'),
-        _statCard('Avg Order', formatMinor(avg)),
+        _statCard(l10n.customers, '${list.length}'),
+        _statCard(l10n.revenue, formatMinor(revenue)),
+        _statCard(l10n.orders, '$orders'),
+        _statCard(l10n.customerAverageOrder, formatMinor(avg)),
       ],
     );
   }
@@ -225,7 +227,7 @@ class _MerchantCustomersScreenState
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           ]));
 
-  Widget _customerCard(CustomerSummary c) {
+  Widget _customerCard(CustomerSummary c, AppLocalizations l10n) {
     final avg =
         c.orderCount > 0 ? (c.totalSpentMinor / c.orderCount).round() : 0;
     return Card(
@@ -238,10 +240,10 @@ class _MerchantCustomersScreenState
                     ? c.buyerName!.substring(0, 1).toUpperCase()
                     : '?',
                 style: const TextStyle(color: TaifTokens.brandPrimary))),
-        title: Text(c.buyerName ?? 'Unknown',
+        title: Text(c.buyerName ?? l10n.unknownCustomer,
             style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(
-            '${c.buyerPhone ?? '—'} · ${c.orderCount} orders · last ${_fmtDate(c.lastOrderAt)}'),
+            l10n.customerSummary(c.buyerPhone ?? '—', c.orderCount, _fmtDate(c.lastOrderAt))),
         trailing: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -249,7 +251,7 @@ class _MerchantCustomersScreenState
               Text(formatMinor(c.totalSpentMinor),
                   style: const TextStyle(
                       fontWeight: FontWeight.w700, color: TaifTokens.ok)),
-              Text('avg ${formatMinor(avg)}',
+              Text(l10n.customerAverageAmount(formatMinor(avg)),
                   style:
                       const TextStyle(fontSize: 11, color: TaifTokens.muted)),
             ]),
