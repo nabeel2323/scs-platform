@@ -46,3 +46,12 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Keep route content inside the viewport when RTL text or wide children are
+ * rendered. Individual tables and data grids retain their own scroll regions. */
+#main-content {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}

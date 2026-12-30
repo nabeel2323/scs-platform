@@ -34,6 +34,7 @@ const REQUIRED_RESET_DECLARATIONS = [
   "body{margin:0;font-family:var(--font-inter),'Segoe UI',system-ui,-apple-system,sans-serif}",
   ':focus-visible{outline:3px solid rgba(30,97,120,0.35);outline-offset:2px}',
   '@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}',
+  '#main-content{width:100%;max-width:100%;min-width:0}',
 ];
 
 vi.mock('next/headers', () => ({

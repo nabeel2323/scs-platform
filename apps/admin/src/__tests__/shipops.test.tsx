@@ -13,25 +13,27 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 const ctl = vi.hoisted(() => ({
   perms: [] as string[],
   resource: { data: undefined as any, loading: false, error: '' as string, reload: vi.fn() },
+  resources: {} as Record<string, any>,
   run: vi.fn(),
   busy: false,
   mutationError: '',
   search: new URLSearchParams(''),
   params: { id: 'ship-1' },
   replace: vi.fn(),
+  pathname: '/en/shipments',
 }));
 
 vi.mock('next/navigation', () => ({
   useParams: () => ctl.params,
   useRouter: () => ({ replace: ctl.replace, push: vi.fn(), prefetch: vi.fn() }),
   useSearchParams: () => ctl.search,
-  usePathname: () => '/shipments',
+  usePathname: () => ctl.pathname,
 }));
 vi.mock('../lib/auth', () => ({
   getUser: () => ({ id: 'u-1', phone: '0', fullName: 'Admin', role: 'ADMIN', perms: ctl.perms }),
 }));
 vi.mock('../hooks/useAdminTable', () => ({
-  useAdminResource: () => ctl.resource,
+  useAdminResource: (path: string | null) => (path ? ctl.resources[path] ?? ctl.resource : ctl.resource),
   useAdminTableQuery: () => ({}),
 }));
 vi.mock('../components/EntityActions', () => ({
@@ -40,6 +42,7 @@ vi.mock('../components/EntityActions', () => ({
 
 import ShipmentDetailPage from '../app/shipments/[id]/page';
 import ShipmentsPage from '../app/shipments/page';
+import CarrierPage from '../app/carrier/page';
 
 const READ = 'fulfillment:shipments:read';
 const WRITE = 'fulfillment:shipments:write';
@@ -72,8 +75,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   ctl.perms = [];
   ctl.resource = { data: undefined, loading: false, error: '', reload: ctl.resource.reload };
+  ctl.resources = {};
   ctl.busy = false; ctl.mutationError = '';
   ctl.search = new URLSearchParams('');
+  ctl.pathname = '/en/shipments';
   ctl.params = { id: 'ship-1' };
   vi.spyOn(window, 'confirm').mockImplementation(() => true);
 });
@@ -88,6 +93,24 @@ describe('ShipmentDetailConsole — read + permissions', () => {
     ctl.perms = [];
     render(<ShipmentDetailPage />);
     expect(await screen.findByText('Access Denied')).toBeTruthy();
+  });
+
+  it('renders Arabic shipment detail copy and RTL direction on the Arabic route', async () => {
+    ctl.perms = [READ, WRITE];
+    ctl.pathname = '/ar/shipments/ship-1';
+    ctl.resource.data = detailFixture({ exceptionStatus: 'OPEN', exceptionType: 'OTHER' });
+    render(<ShipmentDetailPage />);
+    expect((await screen.findAllByText('الشحنة ship-1')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('tab', { name: 'نظرة عامة' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /الجدول الزمني/ })).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
+    expect(screen.getAllByText('Acme Store').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'الاستثناءات والإرجاع' }));
+    expect(await screen.findByText('استثناء التوصيل')).toBeTruthy();
+    expect(screen.getByText('إجراءات الاستثناء')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /شركة النقل والملصقات/ }));
+    expect(await screen.findByText('حالة شركة النقل')).toBeTruthy();
+    expect(screen.getByText('لا توجد ملصقات')).toBeTruthy();
   });
 
   it('renders the overview from the read model', async () => {
@@ -187,9 +210,9 @@ describe('ShipmentDetailConsole — carrier operations', () => {
     render(<ShipmentDetailPage />);
     fireEvent.click(await screen.findByRole('tab', { name: /Carrier/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Queue carrier create' }));
-    expect(ctl.run).toHaveBeenCalledWith('shipments/ship-1/create', 'POST');
+    expect(ctl.run).toHaveBeenCalledWith('shipments/ship-1/create', 'POST', undefined, expect.any(Function));
     fireEvent.click(screen.getByRole('button', { name: 'Reconcile / recover' }));
-    expect(ctl.run).toHaveBeenCalledWith('carrier/shipments/ship-1/recover', 'POST');
+    expect(ctl.run).toHaveBeenCalledWith('carrier/shipments/ship-1/recover', 'POST', undefined, expect.any(Function));
   });
 
   it('withholds recovery from operators without the recovery permission', async () => {
@@ -202,6 +225,30 @@ describe('ShipmentDetailConsole — carrier operations', () => {
   });
 });
 
+describe('CarrierConsole — localization and recovery visibility', () => {
+  it('renders Arabic carrier configuration and recovery queues with RTL', async () => {
+    ctl.perms = ['admin:carrier:read', 'admin:shipping:recovery'];
+    ctl.pathname = '/ar/carrier';
+    ctl.resources = {
+      'admin/organizations': { data: [{ id: 'org-1', name: 'متجر الاختبار', type: 'TENANT' }], loading: false, error: '', reload: vi.fn() },
+      'carrier/recovery/queue?limit=100': { data: { queue: [], count: 0 }, loading: false, error: '', reload: vi.fn() },
+      'carrier/labels/recovery/queue?limit=100': { data: { queue: [], count: 0 }, loading: false, error: '', reload: vi.fn() },
+    };
+    render(<CarrierPage />);
+    expect(await screen.findByRole('heading', { name: 'إعدادات شركات النقل والاسترداد' })).toBeTruthy();
+    expect(screen.getByText('اختر مؤسسة لعرض إعدادات شركة النقل')).toBeTruthy();
+    expect(screen.getByText(/استرداد الملصقات غير المؤكدة/)).toBeTruthy();
+    expect(screen.getAllByText(/قائمة الاسترداد/).length).toBeGreaterThan(0);
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'org-1' } });
+    expect(await screen.findByText('بيانات اعتماد شركة النقل')).toBeTruthy();
+    expect(screen.getByText('إعدادات شركات النقل')).toBeTruthy();
+    expect(screen.getByText('لا توجد بيانات اعتماد')).toBeTruthy();
+    expect(screen.getByText('لا توجد إعدادات')).toBeTruthy();
+    expect(screen.getByText('لا توجد ملصقات غير مؤكدة')).toBeTruthy();
+  });
+});
+
 describe('ShipmentsConsole — list', () => {
   it('renders shipment rows and a total', async () => {
     ctl.perms = [READ];
@@ -211,6 +258,17 @@ describe('ShipmentsConsole — list', () => {
     expect(screen.getByText(/1 shipment\(s\)/)).toBeTruthy();
     expect(screen.getByText('Acme Store')).toBeTruthy();
     expect(screen.getByText('TRK-1')).toBeTruthy();
+  });
+
+  it('renders Arabic shipment queue copy and RTL direction on the Arabic route', async () => {
+    ctl.perms = [READ];
+    ctl.pathname = '/ar/shipments';
+    ctl.resource.data = { data: [], total: 0 };
+    render(<ShipmentsPage />);
+    expect(await screen.findByRole('heading', { name: 'عمليات الشحن' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'كل الشحنات' })).toBeTruthy();
+    expect(screen.getByText('لا توجد شحنات في قائمة الانتظار هذه')).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
   });
 
   it('denies access without the read permission', async () => {

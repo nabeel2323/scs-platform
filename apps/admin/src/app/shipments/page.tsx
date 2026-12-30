@@ -11,7 +11,8 @@
  */
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { DEFAULT_LOCALE, getAdminShipmentsMessage, normalizeLocale } from '@scs/i18n';
 import { useRequirePerms, AccessDenied } from '../../hooks/useRequirePerms';
 import { useAdminResource } from '../../hooks/useAdminTable';
 import { PaginatedResult } from '../../lib/api';
@@ -33,15 +34,20 @@ import {
 import { SkeletonTable } from '@scs/ui-kit';
 
 const PAGE_SIZE = 25;
-const SCOPES: { key: string; label: string }[] = [
-  { key: 'all', label: 'All Shipments' },
-  { key: 'exceptions', label: 'Delivery Exceptions' },
-  { key: 'rts', label: 'Return-to-Sender' },
-  { key: 'recovery', label: 'Carrier Recovery' },
+const SCOPES: { key: string; message: 'allShipments' | 'deliveryExceptions' | 'returnToSender' | 'carrierRecovery' }[] = [
+  { key: 'all', message: 'allShipments' },
+  { key: 'exceptions', message: 'deliveryExceptions' },
+  { key: 'rts', message: 'returnToSender' },
+  { key: 'recovery', message: 'carrierRecovery' },
 ];
 
 function ShipmentsConsole() {
   const { hasAccess, missingPerms } = useRequirePerms(['fulfillment:shipments:read']);
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = (key: Parameters<typeof getAdminShipmentsMessage>[1]) => getAdminShipmentsMessage(locale, key);
+  const routePrefix = `/${locale}`;
   const router = useRouter();
   const params = useSearchParams();
   const [ready, setReady] = useState(false);
@@ -85,10 +91,10 @@ function ShipmentsConsole() {
       const next = new URLSearchParams(params.toString());
       if (searchDraft.trim()) next.set('search', searchDraft.trim()); else next.delete('search');
       next.delete('page');
-      router.replace(`/shipments?${next.toString()}`, { scroll: false });
+      router.replace(`${routePrefix}/shipments?${next.toString()}`, { scroll: false });
     }, 300);
     return () => clearTimeout(t);
-  }, [searchDraft, search, params, router]);
+  }, [searchDraft, search, params, router, routePrefix]);
 
   const setParam = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params.toString());
@@ -96,24 +102,24 @@ function ShipmentsConsole() {
       if (v) next.set(k, v); else next.delete(k);
     }
     if (!('page' in patch)) next.delete('page');
-    router.replace(`/shipments?${next.toString()}`, { scroll: false });
+    router.replace(`${routePrefix}/shipments?${next.toString()}`, { scroll: false });
   };
 
   if (!ready) return <div style={{ padding: 32 }}><SkeletonTable rows={6} cols={6} /></div>;
   if (!hasAccess) return <div style={{ padding: 32 }}><AccessDenied requiredPerms={['fulfillment:shipments:read']} missingPerms={missingPerms} /></div>;
 
   return (
-    <div style={{ padding: '0 0 48px' }}>
+    <div dir={direction} style={{ padding: '0 0 48px' }}>
       <header style={{ padding: '24px 32px', borderBottom: '1px solid #e5eef1' }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#0f3340' }}>Ship Operations</h1>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#0f3340' }}>{t('title')}</h1>
         <p style={{ margin: '6px 0 0', fontSize: 13, color: '#5b6b74' }}>
-          Deliveries, exceptions, return-to-sender and carrier recovery across the platform.
+          {t('subtitle')}
         </p>
       </header>
 
       <div style={{ padding: '20px 32px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         {/* Scope tabs */}
-        <div role="tablist" aria-label="Shipment queues" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div role="tablist" aria-label={t('shipmentQueues')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {SCOPES.map((s) => {
             const active = scope === s.key;
             return (
@@ -129,7 +135,7 @@ function ShipmentsConsole() {
                   color: active ? '#1e6178' : '#5b6b74',
                 }}
               >
-                {s.label}
+                {t(s.message)}
               </button>
             );
           })}
@@ -138,48 +144,48 @@ function ShipmentsConsole() {
         {/* Filters */}
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#5b6b74' }}>
-            Search
+            {t('search')}
             <input
               value={searchDraft}
               onChange={(e) => setSearchDraft(e.target.value)}
-              placeholder="Shipment ID, tracking, store…"
+              placeholder={t('searchPlaceholder')}
               style={{ padding: '8px 10px', border: '1px solid #d9e2e6', borderRadius: 6, fontSize: 13, minWidth: 240, fontFamily: 'inherit' }}
             />
           </label>
           <select value={status} onChange={(e) => setParam({ status: e.target.value })} style={selectStyle}>
-            <option value="">All statuses</option>
+            <option value="">{t('allStatuses')}</option>
             {SHIPMENT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <select value={exceptionStatus} onChange={(e) => setParam({ exceptionStatus: e.target.value })} style={selectStyle}>
-            <option value="">All exception states</option>
+            <option value="">{t('allExceptionStates')}</option>
             {EXCEPTION_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <select value={exceptionType} onChange={(e) => setParam({ exceptionType: e.target.value })} style={selectStyle}>
-            <option value="">All exception types</option>
+            <option value="">{t('allExceptionTypes')}</option>
             {EXCEPTION_TYPES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <button type="button" onClick={() => list.reload()} style={selectStyle}>Refresh</button>
+          <button type="button" onClick={() => list.reload()} style={selectStyle}>{t('refresh')}</button>
         </div>
 
         <p style={{ margin: 0, fontSize: 12, color: '#5b6b74' }}>
-          {total} shipment(s) · click a row to open the operations console
+          {t('shipmentCount').replace('{count}', new Intl.NumberFormat(locale).format(total))}
         </p>
 
-        {list.error && <AdminErrorState title="Unable to load shipments" message={list.error} onRetry={list.reload} />}
+        {list.error && <AdminErrorState title={t('unableToLoad')} message={list.error} onRetry={list.reload} />}
 
         {!list.error && (
           list.loading ? <SkeletonTable rows={6} cols={7} /> :
-          rows.length === 0 ? <AdminEmptyState title="No shipments in this queue" description="Nothing matches the current scope and filters." /> :
-          <ShipmentsTable rows={rows} />
+          rows.length === 0 ? <AdminEmptyState title={t('emptyTitle')} description={t('emptyDescription')} /> :
+          <ShipmentsTable rows={rows} locale={locale} t={t} />
         )}
 
         {/* Pagination */}
         {total > PAGE_SIZE && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, color: '#5b6b74' }}>
-            <span>Page {page + 1} of {totalPages}</span>
+            <span>{t('pageOf').replace('{page}', new Intl.NumberFormat(locale).format(page + 1)).replace('{total}', new Intl.NumberFormat(locale).format(totalPages))}</span>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" disabled={page === 0} onClick={() => setParam({ page: String(page - 1) })} style={navBtn}>Previous</button>
-              <button type="button" disabled={page + 1 >= totalPages} onClick={() => setParam({ page: String(page + 1) })} style={navBtn}>Next</button>
+              <button type="button" disabled={page === 0} onClick={() => setParam({ page: String(page - 1) })} style={navBtn}>{t('previous')}</button>
+              <button type="button" disabled={page + 1 >= totalPages} onClick={() => setParam({ page: String(page + 1) })} style={navBtn}>{t('next')}</button>
             </div>
           </div>
         )}
@@ -188,14 +194,14 @@ function ShipmentsConsole() {
   );
 }
 
-function ShipmentsTable({ rows }: { rows: ShipRow[] }) {
+function ShipmentsTable({ rows, locale, t }: { rows: ShipRow[]; locale: 'ar' | 'en'; t: (key: Parameters<typeof getAdminShipmentsMessage>[1]) => string }) {
   return (
     <div style={{ overflowX: 'auto', border: '1px solid #e5eef1', borderRadius: 10 }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
-          <tr style={{ background: '#f7fafb', textAlign: 'left' }}>
-            {['Shipment', 'Store', 'Status', 'Exception', 'RTS', 'Carrier', 'Attempts', 'Updated'].map((h) => (
-              <th key={h} scope="col" style={{ padding: '10px 14px', fontWeight: 600, color: '#0f3340', whiteSpace: 'nowrap' }}>{h}</th>
+          <tr style={{ background: '#f7fafb', textAlign: 'start' }}>
+            {(['shipment', 'store', 'status', 'exception', 'rts', 'carrier', 'attempts', 'updated'] as const).map((h) => (
+              <th key={h} scope="col" style={{ padding: '10px 14px', fontWeight: 600, color: '#0f3340', whiteSpace: 'nowrap' }}>{t(h)}</th>
             ))}
           </tr>
         </thead>
@@ -205,11 +211,11 @@ function ShipmentsTable({ rows }: { rows: ShipRow[] }) {
             return (
               <tr
                 key={r.id}
-                onClick={() => { window.location.href = `/shipments/${r.id}`; }}
+                onClick={() => { window.location.href = `/${locale}/shipments/${r.id}`; }}
                 style={{ borderTop: '1px solid #eef3f5', cursor: 'pointer' }}
               >
                 <td style={{ padding: '10px 14px' }}>
-                  <Link href={`/shipments/${r.id}`} onClick={(e) => e.stopPropagation()} style={{ fontFamily: 'monospace', fontSize: 12, color: '#1e6178', textDecoration: 'none' }}>
+                  <Link href={`/${locale}/shipments/${r.id}`} onClick={(e) => e.stopPropagation()} style={{ fontFamily: 'monospace', fontSize: 12, color: '#1e6178', textDecoration: 'none' }}>
                     {r.id.slice(0, 12)}…
                   </Link>
                   {r.carrierTrackingId && <div style={{ fontSize: 11, color: '#5b6b74' }}>{r.carrierTrackingId}</div>}
@@ -225,7 +231,7 @@ function ShipmentsTable({ rows }: { rows: ShipRow[] }) {
                   {isRts ? <AdminStatusDot status={r.exceptionStatus!} color="info" /> : <span style={{ color: '#8a97a0' }}>—</span>}
                 </td>
                 <td style={{ padding: '10px 14px' }}>
-                  {r.carrierCreateStatus ? <AdminStatusDot status={r.carrierCreateStatus} color={carrierTone(r.carrierCreateStatus)} /> : <span style={{ color: '#8a97a0' }}>Not queued</span>}
+                  {r.carrierCreateStatus ? <AdminStatusDot status={r.carrierCreateStatus} color={carrierTone(r.carrierCreateStatus)} /> : <span style={{ color: '#8a97a0' }}>{t('notQueued')}</span>}
                 </td>
                 <td style={{ padding: '10px 14px' }}>{r.deliveryAttempts}/{r.maxDeliveryAttempts}</td>
                 <td style={{ padding: '10px 14px', whiteSpace: 'nowrap', color: '#5b6b74' }}>{formatDateShort(r.updatedAt)}</td>
