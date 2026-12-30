@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-const { adminRequest, hasAccess } = vi.hoisted(() => ({
+const { adminRequest, hasAccess, route } = vi.hoisted(() => ({
   adminRequest: vi.fn(),
   hasAccess: vi.fn(),
+  route: { pathname: '/en/reconciliation' },
 }));
+
+vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
 
 vi.mock('../lib/api', () => ({ adminRequest: (...args: unknown[]) => adminRequest(...args) }));
 vi.mock('../hooks/useRequirePerms', () => ({
@@ -51,12 +54,24 @@ const run = {
 
 describe('admin reconciliation detail recovery', () => {
   beforeEach(() => {
+    route.pathname = '/en/reconciliation';
     hasAccess.mockReset().mockReturnValue(true);
     adminRequest.mockReset();
     adminRequest.mockResolvedValue([run]);
   });
 
   afterEach(() => cleanup());
+
+  it('renders Arabic reconciliation labels and RTL metadata from the route locale', async () => {
+    route.pathname = '/ar/reconciliation';
+
+    render(<ReconciliationPage />);
+
+    expect(await screen.findByRole('heading', { name: 'التسوية المحاسبية' })).toBeTruthy();
+    expect(document.querySelector('main[lang="ar"][dir="rtl"]')).toBeTruthy();
+    expect(screen.getByText('سجل التنفيذ')).toBeTruthy();
+    expect(screen.getByText('مكتملة')).toBeTruthy();
+  });
 
   it('keeps the last successful run details visible when a detail refresh fails', async () => {
     adminRequest
