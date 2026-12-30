@@ -226,7 +226,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
           Expanded(
               child: SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.available),
+                  title: Text(l10n.inventoryAvailable),
                   value: _isAvailable,
                   onChanged: (v) => setState(() => _isAvailable = v))),
         ]),
