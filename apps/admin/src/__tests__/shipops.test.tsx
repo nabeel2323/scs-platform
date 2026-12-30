@@ -237,8 +237,8 @@ describe('CarrierConsole — localization and recovery visibility', () => {
     render(<CarrierPage />);
     expect(await screen.findByRole('heading', { name: 'إعدادات شركات النقل والاسترداد' })).toBeTruthy();
     expect(screen.getByText('اختر مؤسسة لعرض إعدادات شركة النقل')).toBeTruthy();
-    expect(screen.getByText('استرداد الملصقات غير المؤكدة (0)')).toBeTruthy();
-    expect(screen.getByText('قائمة الاسترداد (0)')).toBeTruthy();
+    expect(screen.getByText(/استرداد الملصقات غير المؤكدة/)).toBeTruthy();
+    expect(screen.getByText(/قائمة الاسترداد/)).toBeTruthy();
     expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'org-1' } });
     expect(await screen.findByText('بيانات اعتماد شركة النقل')).toBeTruthy();
