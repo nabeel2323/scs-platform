@@ -79,5 +79,74 @@
         "type": "String"
       }
     }
+  },
+  "merchantOffersTitle": "Offers",
+  "refreshOffers": "Refresh offers",
+  "couldNotLoadStore": "Could not load store",
+  "noStore": "No store",
+  "registerStoreForOffers": "Register your store to manage offers and pricing.",
+  "couldNotLoadOffers": "Could not load offers",
+  "noOffersYet": "No offers yet",
+  "createFirstOffer": "Create your first offer to set pricing and start selling products.",
+  "noOffersAvailable": "No offers are available for this store yet.",
+  "createOffer": "Create Offer",
+  "noOffersForStatus": "No {status} offers",
+  "tryDifferentOfferFilter": "Try a different status filter or create a new offer.",
+  "showAll": "Show All",
+  "newOffer": "New Offer",
+  "all": "All",
+  "total": "Total",
+  "active": "Active",
+  "draft": "Draft",
+  "minimumOrderQuantity": "MOQ",
+  "leadTimeDays": "Lead time: {days} days",
+  "wasPrice": "was {price}",
+  "ordersLabel": "orders",
+  "unitsLabel": "units",
+  "offerSemantics": "Offer {status}, {price}",
+  "productReference": "Product {id}",
+  "offerStatusDraft": "Draft",
+  "offerStatusProposed": "Proposed",
+  "offerStatusActive": "Active",
+  "offerStatusSuspended": "Suspended",
+  "offerStatusRejected": "Rejected",
+  "offerStatusWithdrawn": "Withdrawn",
+  "@noOffersForStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@leadTimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@wasPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerSemantics": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@productReference": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
   }
 }

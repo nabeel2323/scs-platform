@@ -79,5 +79,74 @@
         "type": "String"
       }
     }
+  },
+  "merchantOffersTitle": "العروض",
+  "refreshOffers": "تحديث العروض",
+  "couldNotLoadStore": "تعذّر تحميل المتجر",
+  "noStore": "لا يوجد متجر",
+  "registerStoreForOffers": "سجّل متجرك لإدارة العروض والأسعار.",
+  "couldNotLoadOffers": "تعذّر تحميل العروض",
+  "noOffersYet": "لا توجد عروض بعد",
+  "createFirstOffer": "أنشئ عرضك الأول لتحديد الأسعار والبدء في بيع المنتجات.",
+  "noOffersAvailable": "لا توجد عروض متاحة لهذا المتجر حاليًا.",
+  "createOffer": "إنشاء عرض",
+  "noOffersForStatus": "لا توجد عروض بحالة {status}",
+  "tryDifferentOfferFilter": "جرّب مرشح حالة مختلفًا أو أنشئ عرضًا جديدًا.",
+  "showAll": "عرض الكل",
+  "newOffer": "عرض جديد",
+  "all": "الكل",
+  "total": "الإجمالي",
+  "active": "نشط",
+  "draft": "مسودة",
+  "minimumOrderQuantity": "الحد الأدنى للطلب",
+  "leadTimeDays": "مدة التجهيز: {days} يومًا",
+  "wasPrice": "السعر السابق {price}",
+  "ordersLabel": "طلبات",
+  "unitsLabel": "وحدات",
+  "offerSemantics": "عرض بحالة {status}، السعر {price}",
+  "productReference": "المنتج {id}",
+  "offerStatusDraft": "مسودة",
+  "offerStatusProposed": "مقترح",
+  "offerStatusActive": "نشط",
+  "offerStatusSuspended": "موقوف",
+  "offerStatusRejected": "مرفوض",
+  "offerStatusWithdrawn": "مسحوب",
+  "@noOffersForStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@leadTimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@wasPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerSemantics": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@productReference": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
   }
 }
