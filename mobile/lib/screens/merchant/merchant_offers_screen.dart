@@ -260,7 +260,7 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
 
   Widget _summaryItem(String value, String label, Color color) => Expanded(
         child: Column(children: [
-          if (value != null) Text(value,
+          Text(value,
               style: TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w700, color: color)),
           const SizedBox(height: 2),
