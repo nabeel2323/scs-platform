@@ -1,3 +1,39 @@
+# Verified continuation — 30 December 2026 (Arabic carrier-tab selector correction)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified state
+- PR #404 remains open against `develop`: https://github.com/nabeel2323/scs-platform/pull/404.
+- Feature branch: `feat/admin-shipment-detail-localization-20261230`.
+- Code head: `1d849e2ef24601fa95f36d924c35a97293bba12c`.
+- `develop`: `ef6d8f769bee1bd11a9d4b4d514abb374977cad0`; `main`: `a05afbca1055da4781dcc129754920ea49ea2dd8`.
+- Run #52749062181 on prior head `8a4ea8ff9da0bd820c4cfa459139a4824d4242f7` failed only in Admin Ship Operations Arabic test: the carrier tab accessible name includes count `0`, while test expected exact label. Other required jobs passed.
+- Corrected selector to a regex matching the localized tab label irrespective of count. Latest code commit: `1d849e2ef24601fa95f36d924c35a97293bba12c`.
+- At checkpoint, latest exact-head checks were queued: Mobile (flutter analyze · test), Lint & Typecheck. Remaining required checks not yet reported. Do not merge until all required checks complete successfully.
+- No merge or deployment has occurred.
+
+## Completed
+- Shipment detail and carrier configuration/recovery localization included in PR #404.
+- Admin fixed-sidebar content offset changed from physical margin-left to logical `margin-inline-start`, aligned with sidebar placement in LTR/RTL; mobile resets offset.
+- Buyer/Merchant shared main content constrained to viewport width and min-width zero, preserving table/grid local horizontal scroll.
+- Regression selectors corrected for tab counts and repeated Arabic/fixture text. Latest carrier tab count selector correction is on the current code head.
+- Permission checks, canonical status values, API payloads, justifications, evidence requirements and confirmation guards preserved.
+
+## Visual acceptance still required
+User screenshot showed Arabic Admin content covered by fixed right sidebar. The logical offset correction is implemented, but no authenticated browser geometry evidence is yet available. Verify Arabic and English in Admin and Buyer/Merchant at desktop, tablet and mobile: no sidebar overlap, clipping or page-wide horizontal overflow; table/grid scroll remains local. Do not claim visual acceptance from stylesheet tests alone.
+
+## Exact next actions
+1. Verify all required CI checks on current PR head; resolve failures and rerun.
+2. Merge PR #404 to develop only after green required CI; verify merge SHA and integrated develop CI.
+3. Perform authenticated browser acceptance for RTL/LTR shell geometry and record evidence.
+4. Continue remaining Buyer, Merchant and Flutter localization and authenticated mobile acceptance.
+5. Promote validated develop to main through PR and verify main CI. No deployment as part of source promotion.
+
+## Restrictions
+No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separately reviewed authorization. Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work.
+
+---
+
 # Verified continuation — 30 December 2026 (Admin RTL shell correction; PR #404 CI reruns)
 
 **Repository:** `nabeel2323/scs-platform`
