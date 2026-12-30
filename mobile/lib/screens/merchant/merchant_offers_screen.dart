@@ -356,7 +356,7 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
                         analytics.revenueMinor > 0
                             ? formatMinor(analytics.revenueMinor, currency)
                             : '—',
-                        'revenue'),
+                        l10n.revenue),
                   ]),
                 ],
               ],
