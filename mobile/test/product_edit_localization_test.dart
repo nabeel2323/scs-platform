@@ -76,6 +76,13 @@ void main() {
           find.text(isArabic ? 'العلامة التجارية' : 'Brand'),
           findsOneWidget,
         );
+        await tester.scrollUntilVisible(
+          find.text(
+            isArabic ? 'الحد الأدنى للطلب (MOQ)' : 'Minimum order quantity (MOQ)',
+          ),
+          240,
+          scrollable: find.byType(Scrollable),
+        );
         expect(
           find.text(
             isArabic ? 'الحد الأدنى للطلب (MOQ)' : 'Minimum order quantity (MOQ)',
