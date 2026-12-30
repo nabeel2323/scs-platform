@@ -12,7 +12,8 @@
  * with the shipment event timeline as the audit trail.
  */
 import { Suspense, useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, getAdminShipmentsMessage, normalizeLocale } from '@scs/i18n';
 import { useRequirePerms, AccessDenied } from '../../../hooks/useRequirePerms';
 import { useAdminResource } from '../../../hooks/useAdminTable';
 import { useAdminMutation } from '../../../components/EntityActions';
@@ -40,6 +41,13 @@ import {
   type RelatedColumn,
 } from '../../../components/detail';
 
+
+type ShipMessageKey = Parameters<typeof getAdminShipmentsMessage>[1];
+function useShipmentsMessages() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  return { locale, direction: locale === 'ar' ? 'rtl' : 'ltr', t: (key: ShipMessageKey) => getAdminShipmentsMessage(locale, key) };
+}
 type Tone = 'ok' | 'warn' | 'err' | 'info' | 'muted';
 function statusTone(s: string): Tone {
   if (s === 'DELIVERED') return 'ok';
@@ -63,6 +71,8 @@ function carrierTone(s: string | null): Tone {
 }
 
 function ShipmentDetailConsole({ id }: { id: string }) {
+  const { locale, direction, t } = useShipmentsMessages();
+  const routePrefix = `/${locale}`;
   const { hasAccess: canRead } = useRequirePerms(['fulfillment:shipments:read']);
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState('overview');
@@ -98,7 +108,7 @@ function ShipmentDetailConsole({ id }: { id: string }) {
     return (
       <div style={{ padding: 32 }}>
         <AdminErrorState
-          title="Unable to load shipment"
+          title={t('detailLoadError')}
           message={detail.error}
           onRetry={detail.reload}
         />
@@ -114,19 +124,19 @@ function ShipmentDetailConsole({ id }: { id: string }) {
   const isRts = !!exceptionStatus && exceptionStatus.startsWith('RTS_');
 
   const tabs = [
-    { key: 'overview', label: 'Overview' },
-    { key: 'timeline', label: 'Timeline', count: d.events.length },
-    { key: 'exceptions', label: 'Exceptions & RTS' },
-    { key: 'carrier', label: 'Carrier & Labels', count: d.labels.length },
+    { key: 'overview', label: t('overview') },
+    { key: 'timeline', label: t('timeline'), count: d.events.length },
+    { key: 'exceptions', label: t('exceptionsRts') },
+    { key: 'carrier', label: t('carrierLabels'), count: d.labels.length },
   ];
 
   return (
-    <div>
+    <div dir={direction}>
       <AdminDetailHeader
-        breadcrumbs={[{ label: 'Ship Operations', href: '/shipments' }]}
-        backLabel="Back to Shipments"
-        backHref="/shipments"
-        title={`Shipment ${id.slice(0, 10)}`}
+        breadcrumbs={[{ label: t('title'), href: `${routePrefix}/shipments` }]}
+        backLabel={t('backToShipments')}
+        backHref={`${routePrefix}/shipments`}
+        title={`${t('shipment')} ${id.slice(0, 10)}`}
         subtitle={
           <>
             {d.store && (
@@ -141,7 +151,7 @@ function ShipmentDetailConsole({ id }: { id: string }) {
             {exceptionStatus ? (
               <AdminStatusDot status={exceptionStatus} color={exceptionTone(exceptionStatus)} />
             ) : (
-              <span>no exception</span>
+              <span>{t('noException')}</span>
             )}
           </>
         }
@@ -153,15 +163,15 @@ function ShipmentDetailConsole({ id }: { id: string }) {
 
       <div style={{ padding: '0 32px 48px', display: 'flex', flexDirection: 'column', gap: 20 }}>
         {tab === 'overview' && (
-          <AdminDetailSection title="Shipment">
-            <AdminKeyValueGrid items={overviewItems(d)} />
+          <AdminDetailSection title={t('shipment')}>
+            <AdminKeyValueGrid items={overviewItems(d, t)} />
           </AdminDetailSection>
         )}
 
         {tab === 'timeline' && (
           <AdminDetailSection
-            title="Status timeline"
-            description="Append-only shipment events (audit trail)."
+            title={t('statusTimeline')}
+            description={t('appendOnlyTimeline')}
           >
             <AdminAuditTimeline
               entries={d.events.map((e) => ({
@@ -180,27 +190,27 @@ function ShipmentDetailConsole({ id }: { id: string }) {
 
         {tab === 'exceptions' && (
           <>
-            <AdminDetailSection title="Delivery exception">
+            <AdminDetailSection title={t('deliveryException')}>
               <AdminKeyValueGrid
                 items={[
                   {
                     key: 'exceptionStatus',
-                    label: 'State',
+                    label: t('state'),
                     value: exceptionStatus ? (
                       <AdminStatusDot
                         status={exceptionStatus}
                         color={exceptionTone(exceptionStatus)}
                       />
                     ) : (
-                      <span style={{ color: '#5b6b74' }}>No exception</span>
+                      <span style={{ color: '#5b6b74' }}>{t('noException')}</span>
                     ),
                   },
-                  { key: 'exceptionType', label: 'Type', value: exceptionType || '—' },
-                  { key: 'exceptionAt', label: 'Raised', value: formatDate(asStr('exceptionAt')) },
-                  { key: 'exceptionNotes', label: 'Notes', value: asStr('exceptionNotes') || '—' },
+                  { key: 'exceptionType', label: t('type'), value: exceptionType || '—' },
+                  { key: 'exceptionAt', label: t('raised'), value: formatDate(asStr('exceptionAt')) },
+                  { key: 'exceptionNotes', label: t('notes'), value: asStr('exceptionNotes') || '—' },
                   {
                     key: 'attempts',
-                    label: 'Delivery attempts',
+                    label: t('deliveryAttempts'),
                     value: `${d.shipment.deliveryAttempts} / ${d.shipment.maxDeliveryAttempts}`,
                   },
                 ]}
@@ -229,27 +239,27 @@ function ShipmentDetailConsole({ id }: { id: string }) {
 
         {tab === 'carrier' && (
           <>
-            <AdminDetailSection title="Carrier state">
+            <AdminDetailSection title={t('carrierState')}>
               <AdminKeyValueGrid
                 items={[
                   {
                     key: 'provider',
-                    label: 'Provider',
+                    label: t('provider'),
                     value: d.shipment.shippingProviderKey || '—',
                   },
                   {
                     key: 'carrierShipmentId',
-                    label: 'Carrier shipment',
+                    label: t('carrierShipment'),
                     value: d.shipment.carrierShipmentId || '—',
                   },
                   {
                     key: 'carrierTrackingId',
-                    label: 'Tracking',
+                    label: t('tracking'),
                     value: d.shipment.carrierTrackingId || '—',
                   },
                   {
                     key: 'carrierCreateStatus',
-                    label: 'Create status',
+                    label: t('createStatus'),
                     value: (
                       <AdminStatusDot
                         status={d.shipment.carrierCreateStatus || 'NONE'}
@@ -259,12 +269,12 @@ function ShipmentDetailConsole({ id }: { id: string }) {
                   },
                   {
                     key: 'carrierCreateRetries',
-                    label: 'Create retries',
+                    label: t('createRetries'),
                     value: String(d.shipment.carrierCreateRetries),
                   },
                   {
                     key: 'carrierCancelStatus',
-                    label: 'Cancel status',
+                    label: t('cancelStatus'),
                     value: (
                       <AdminStatusDot
                         status={d.shipment.carrierCancelStatus || 'NONE'}
@@ -274,12 +284,12 @@ function ShipmentDetailConsole({ id }: { id: string }) {
                   },
                   {
                     key: 'recoveryStatus',
-                    label: 'Recovery',
+                    label: t('recovery'),
                     value: asStr('recoveryStatus') || '—',
                   },
                   {
                     key: 'carrierStatusMapped',
-                    label: 'Mapped status',
+                    label: t('mappedStatus'),
                     value: d.shipment.carrierStatusMapped || '—',
                   },
                 ]}
@@ -294,15 +304,14 @@ function ShipmentDetailConsole({ id }: { id: string }) {
               onDone={detail.reload}
             />
 
-            <AdminDetailSection title="Labels" bare>
+            <AdminDetailSection title={t('labels')} bare>
               <LabelsTable labels={d.labels} />
             </AdminDetailSection>
 
             {isRts && (
-              <AdminDetailSection title="Return-to-Sender">
+              <AdminDetailSection title={t('returnToSender')}>
                 <p style={{ margin: 0, fontSize: 13, color: '#5b6b74' }}>
-                  This shipment is in an RTS cycle (<strong>{exceptionStatus}</strong>). Manage it
-                  from the Exceptions &amp; RTS tab.
+                  This shipment is in an RTS cycle (<strong>{exceptionStatus}</strong>). {t('manageFromExceptions')}
                 </p>
               </AdminDetailSection>
             )}
@@ -313,17 +322,17 @@ function ShipmentDetailConsole({ id }: { id: string }) {
   );
 }
 
-function overviewItems(d: ShipDetail): KVItem[] {
+function overviewItems(d: ShipDetail, t: (key: ShipMessageKey) => string): KVItem[] {
   const s = d.shipment as unknown as Record<string, unknown>;
   return [
     {
       key: 'status',
-      label: 'Shipment status',
+      label: t('shipmentStatus'),
       value: <AdminStatusBadge status={String(s['status'])} />,
     },
     {
       key: 'order',
-      label: 'Order',
+      label: t('order'),
       value: d.order ? (
         <AdminEntityLink
           type="order"
@@ -337,34 +346,34 @@ function overviewItems(d: ShipDetail): KVItem[] {
     },
     {
       key: 'orderStatus',
-      label: 'Order status',
+      label: t('orderStatus'),
       value: d.order ? <AdminStatusBadge status={d.order.status} /> : '—',
     },
     {
       key: 'store',
-      label: 'Store',
+      label: t('store'),
       value: d.store ? (
         <AdminEntityLink type="merchant" id={d.store.id} name={d.store.displayName} showIcon />
       ) : (
         '—'
       ),
     },
-    { key: 'provider', label: 'Provider', value: String(s['shippingProviderKey'] || '—') },
+    { key: 'provider', label: t('provider'), value: String(s['shippingProviderKey'] || '—') },
     {
       key: 'attempts',
-      label: 'Delivery attempts',
+      label: t('deliveryAttempts'),
       value: `${d.shipment.deliveryAttempts} / ${d.shipment.maxDeliveryAttempts}`,
     },
-    { key: 'pickedUp', label: 'Picked up', value: formatDate(d.shipment.pickedUpAt) },
+    { key: 'pickedUp', label: t('pickedUp'), value: formatDate(d.shipment.pickedUpAt) },
     {
       key: 'outForDelivery',
-      label: 'Out for delivery',
+      label: t('outForDelivery'),
       value: formatDate(d.shipment.outForDeliveryAt),
     },
-    { key: 'delivered', label: 'Delivered', value: formatDate(d.shipment.deliveredAt) },
-    { key: 'cancelled', label: 'Cancelled', value: formatDate(d.shipment.cancelledAt) },
-    { key: 'createdAt', label: 'Created', value: formatDate(d.shipment.createdAt) },
-    { key: 'updatedAt', label: 'Updated', value: formatDate(d.shipment.updatedAt) },
+    { key: 'delivered', label: t('delivered'), value: formatDate(d.shipment.deliveredAt) },
+    { key: 'cancelled', label: t('cancelled'), value: formatDate(d.shipment.cancelledAt) },
+    { key: 'createdAt', label: t('created'), value: formatDate(d.shipment.createdAt) },
+    { key: 'updatedAt', label: t('updated'), value: formatDate(d.shipment.updatedAt) },
   ];
 }
 
@@ -391,6 +400,7 @@ function ExceptionActionsPanel({
   exceptionType: string | null;
   onDone: () => void;
 }) {
+  const { t } = useShipmentsMessages();
   const { hasAccess } = useRequirePerms(['fulfillment:shipments:write']);
   const action = useAdminMutation(onDone, () => hasAccess);
   const [type, setType] = useState(exceptionType || EXCEPTION_TYPES[0]);
@@ -398,7 +408,7 @@ function ExceptionActionsPanel({
   if (!hasAccess) return null;
   const canRetry = exceptionStatus === 'OPEN' || exceptionStatus === 'RETRY_PENDING';
   return (
-    <AdminDetailSection title="Exception actions">
+    <AdminDetailSection title={t('exceptionActions')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <select value={type} onChange={(e) => setType(e.target.value)} style={field}>
@@ -411,7 +421,7 @@ function ExceptionActionsPanel({
           <input
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Notes (optional)"
+            placeholder={t('optionalNotes')}
             style={{ ...field, minWidth: 240 }}
           />
           <button
@@ -425,7 +435,7 @@ function ExceptionActionsPanel({
               })
             }
           >
-            Report exception
+            {t('reportException')}
           </button>
           {canRetry && (
             <button
@@ -433,11 +443,11 @@ function ExceptionActionsPanel({
               disabled={action.busy}
               style={{ ...btn, background: '#1b7a4b', borderColor: '#1b7a4b', color: '#fff' }}
               onClick={() => {
-                if (window.confirm('Authorize another delivery attempt?'))
+                if (window.confirm(t('confirmRetry')))
                   action.run(`shipments/${encodeURIComponent(id)}/retry`, 'POST');
               }}
             >
-              Authorize retry
+              {t('authorizeRetry')}
             </button>
           )}
         </div>
@@ -459,6 +469,7 @@ function RtsActionsPanel({
   exceptionType: string | null;
   onDone: () => void;
 }) {
+  const { t } = useShipmentsMessages();
   const { hasAccess } = useRequirePerms(['fulfillment:shipments:write']);
   const action = useAdminMutation(onDone, () => hasAccess);
   const [notes, setNotes] = useState('');
@@ -477,7 +488,7 @@ function RtsActionsPanel({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={
-                isLost ? 'LOST justification (required)' : 'RTS request notes (optional)'
+                isLost ? t('lostJustification') : t('rtsRequestNotes')
               }
               style={{ ...field, minWidth: 260 }}
             />
@@ -491,7 +502,7 @@ function RtsActionsPanel({
                 })
               }
             >
-              {isLost ? 'Resolve as LOST (auto-approve RTS)' : 'Request RTS'}
+              {isLost ? t('resolveLost') : t('requestRts')}
             </button>
           </div>
         )}
@@ -499,23 +510,23 @@ function RtsActionsPanel({
         {rtsState === 'RTS_PENDING' && (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: 13, color: '#5b6b74' }}>
-              RTS requested — awaiting decision.
+              {t('rtsAwaitingDecision')}
             </span>
             <button
               type="button"
               disabled={action.busy}
               style={{ ...btn, background: '#1b7a4b', borderColor: '#1b7a4b', color: '#fff' }}
               onClick={() => {
-                if (window.confirm('Approve this return-to-sender?'))
+                if (window.confirm(t('confirmApproveRts')))
                   action.run(`shipments/${encodeURIComponent(id)}/rts/approve`, 'POST');
               }}
             >
-              Approve RTS
+              {t('approveRts')}
             </button>
             <input
               value={rejectNotes}
               onChange={(e) => setRejectNotes(e.target.value)}
-              placeholder="Rejection reason (required)"
+              placeholder={t('rejectionReason')}
               style={{ ...field, minWidth: 220 }}
             />
             <button
@@ -528,7 +539,7 @@ function RtsActionsPanel({
                 })
               }
             >
-              Reject RTS
+              {t('rejectRts')}
             </button>
           </div>
         )}
@@ -536,12 +547,12 @@ function RtsActionsPanel({
         {rtsState === 'RTS_IN_PROGRESS' && (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: 13, color: '#5b6b74' }}>
-              RTS approved — return in transit to sender.
+              {t('rtsInTransit')}
             </span>
             <input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Completion notes (optional)"
+              placeholder={t('completionNotes')}
               style={{ ...field, minWidth: 240 }}
             />
             <button
@@ -549,20 +560,20 @@ function RtsActionsPanel({
               disabled={action.busy}
               style={{ ...btn, background: '#1b7a4b', borderColor: '#1b7a4b', color: '#fff' }}
               onClick={() => {
-                if (window.confirm('Confirm the physical return is complete?'))
+                if (window.confirm(t('confirmRtsComplete')))
                   action.run(`shipments/${encodeURIComponent(id)}/rts/complete`, 'POST', {
                     notes: notes.trim() || undefined,
                   });
               }}
             >
-              Complete RTS
+              {t('completeRts')}
             </button>
           </div>
         )}
 
         {rtsState === 'RTS_COMPLETED' && (
           <p style={{ margin: 0, fontSize: 13, color: '#1b7a4b' }}>
-            RTS completed. No further action required.
+            {t('rtsCompleted')}
           </p>
         )}
 
@@ -584,6 +595,7 @@ function ReturnActionsPanel({
   exceptionType: string | null;
   onDone: () => void;
 }) {
+  const { t } = useShipmentsMessages();
   const { hasAccess } = useRequirePerms(['fulfillment:shipments:return']);
   const eligible = exceptionStatus === 'RTS_COMPLETED' && exceptionType !== 'LOST';
   const elig = useAdminResource<ReturnEligibility>(
@@ -612,21 +624,20 @@ function ReturnActionsPanel({
   };
 
   return (
-    <AdminDetailSection title="Inventory return (record return)">
+    <AdminDetailSection title={t('inventoryReturn')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {elig.loading && (
-          <span style={{ fontSize: 13, color: '#5b6b74' }}>Loading eligible lines…</span>
+          <span style={{ fontSize: 13, color: '#5b6b74' }}>{t('loadingEligibleLines')}</span>
         )}
         {elig.error && <ActionError error={elig.error} />}
         {e && !e.eligible && (
           <span style={{ fontSize: 13, color: '#5b6b74' }}>
-            This shipment is not eligible for return (requires RTS completed, not LOST, order not
-            cancelled).
+            {t('notEligibleReturn')}
           </span>
         )}
         {e && e.eligible && active.length === 0 && (
           <span style={{ fontSize: 13, color: '#5b6b74' }}>
-            All reserved units have already been returned.
+            {t('allUnitsReturned')}
           </span>
         )}
         {e && e.eligible && active.length > 0 && (
@@ -635,13 +646,13 @@ function ReturnActionsPanel({
               <thead>
                 <tr style={{ background: '#f7fafb', textAlign: 'left' }}>
                   {[
-                    'Item',
-                    'Reserved',
-                    'Returned',
-                    'Remaining',
-                    'Quantity',
-                    'Condition',
-                    'Warehouse',
+                    t('item'),
+                    t('reserved'),
+                    t('returned'),
+                    t('remaining'),
+                    t('quantity'),
+                    t('condition'),
+                    t('warehouse'),
                   ].map((h) => (
                     <th
                       key={h}
@@ -713,7 +724,7 @@ function ReturnActionsPanel({
                 style={{ ...btn, background: '#1b7a4b', borderColor: '#1b7a4b', color: '#fff' }}
                 onClick={submit}
               >
-                Submit return
+                {t('submitReturn')}
               </button>
             </div>
           </div>
@@ -738,6 +749,7 @@ function CarrierActionsPanel({
   recoverable: boolean;
   onDone: () => void;
 }) {
+  const { t } = useShipmentsMessages();
   const { hasAccess: canWrite } = useRequirePerms(['fulfillment:shipments:write']);
   const { hasAccess: canRecover } = useRequirePerms(['admin:shipping:recovery']);
   const action = useAdminMutation(onDone, () => canWrite || canRecover);
@@ -745,7 +757,7 @@ function CarrierActionsPanel({
   if (!canWrite && !canRecover) return null;
 
   return (
-    <AdminDetailSection title="Carrier operations">
+    <AdminDetailSection title={t('carrierOperations')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {canWrite && carrierCreateStatus !== 'SUCCESS' && !cancelled && (
@@ -762,7 +774,7 @@ function CarrierActionsPanel({
                 )
               }
             >
-              Queue carrier create
+              {t('queueCarrierCreate')}
             </button>
           )}
           {canWrite && !cancelled && (
@@ -770,7 +782,7 @@ function CarrierActionsPanel({
               <input
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Cancellation reason"
+                placeholder={t('cancellationReason')}
                 style={{ ...field, minWidth: 200 }}
               />
               <button
@@ -781,12 +793,12 @@ function CarrierActionsPanel({
                   action.run(
                     `shipments/${encodeURIComponent(id)}/cancel`,
                     'POST',
-                    { reason: reason.trim() || 'Cancelled by admin' },
+                    { reason: reason.trim() || t('cancelledByAdmin') },
                     () => canWrite,
                   )
                 }
               >
-                Cancel shipment
+                {t('cancelShipment')}
               </button>
             </>
           )}
@@ -796,7 +808,7 @@ function CarrierActionsPanel({
               disabled={action.busy}
               style={{ ...btn, background: '#b45309', borderColor: '#b45309', color: '#fff' }}
               onClick={() => {
-                if (canRecover && window.confirm('Run carrier reconciliation for this shipment?'))
+                if (canRecover && window.confirm(t('confirmCarrierRecovery')))
                   action.run(
                     `carrier/shipments/${encodeURIComponent(id)}/recover`,
                     'POST',
@@ -805,13 +817,13 @@ function CarrierActionsPanel({
                   );
               }}
             >
-              Reconcile / recover
+              {t('reconcileRecover')}
             </button>
           )}
         </div>
         {cancelled && (
           <p style={{ margin: 0, fontSize: 13, color: '#b3372f' }}>
-            This shipment has been cancelled.
+            {t('shipmentCancelled')}
           </p>
         )}
         <ActionError error={action.error} />
@@ -821,28 +833,29 @@ function CarrierActionsPanel({
 }
 
 function LabelsTable({ labels }: { labels: ShipDetail['labels'] }) {
+  const { t } = useShipmentsMessages();
   if (labels.length === 0)
     return (
       <div style={{ padding: 16 }}>
         <AdminEmptyState
-          title="No labels"
-          description="No carrier labels have been generated for this shipment."
+          title={t('noLabels')}
+          description={t('noCarrierLabels')}
         />
       </div>
     );
   const cols: RelatedColumn[] = [
-    { key: 'labelNumber', label: 'Label #', render: (v) => (v ? String(v) : '—') },
-    { key: 'labelType', label: 'Type', render: (v) => (v ? String(v) : '—') },
-    { key: 'mimeType', label: 'MIME', render: (v) => (v ? String(v) : '—') },
+    { key: 'labelNumber', label: t('labelNumber'), render: (v) => (v ? String(v) : '—') },
+    { key: 'labelType', label: t('type'), render: (v) => (v ? String(v) : '—') },
+    { key: 'mimeType', label: t('mime'), render: (v) => (v ? String(v) : '—') },
     {
       key: 'trackingUrl',
-      label: 'Tracking',
+      label: t('tracking'),
       render: (v, row) =>
         row['isVoid'] ? (
-          <span style={{ color: '#b3372f' }}>void</span>
+          <span style={{ color: '#b3372f' }}>{t('void')}</span>
         ) : v ? (
           <a href={String(v)} target="_blank" rel="noreferrer" style={{ color: '#1e6178' }}>
-            open ↗
+            {t('openTracking')}
           </a>
         ) : (
           '—'
@@ -850,10 +863,10 @@ function LabelsTable({ labels }: { labels: ShipDetail['labels'] }) {
     },
     {
       key: 'storageKey',
-      label: 'Storage key',
+      label: t('storageKey'),
       render: (v) => (v ? <code style={{ fontSize: 11 }}>{String(v)}</code> : '—'),
     },
-    { key: 'createdAt', label: 'Created', render: (v) => formatDate(v as string) },
+    { key: 'createdAt', label: t('created'), render: (v) => formatDate(v as string) },
   ];
   return <AdminRelatedTable columns={cols} data={labels as unknown as Record<string, unknown>[]} />;
 }
