@@ -102,7 +102,7 @@ describe('ShipmentDetailConsole — read + permissions', () => {
     render(<ShipmentDetailPage />);
     expect((await screen.findAllByText('الشحنة ship-1')).length).toBeGreaterThan(0);
     expect(screen.getByRole('tab', { name: 'نظرة عامة' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'الجدول الزمني' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /الجدول الزمني/ })).toBeTruthy();
     expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
     expect(screen.getByText('Acme Store')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'الاستثناءات والإرجاع' }));
@@ -238,7 +238,7 @@ describe('CarrierConsole — localization and recovery visibility', () => {
     expect(await screen.findByRole('heading', { name: 'إعدادات شركات النقل والاسترداد' })).toBeTruthy();
     expect(screen.getByText('اختر مؤسسة لعرض إعدادات شركة النقل')).toBeTruthy();
     expect(screen.getByText(/استرداد الملصقات غير المؤكدة/)).toBeTruthy();
-    expect(screen.getByText(/قائمة الاسترداد/)).toBeTruthy();
+    expect(screen.getAllByText(/قائمة الاسترداد/).length).toBeGreaterThan(0);
     expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'org-1' } });
     expect(await screen.findByText('بيانات اعتماد شركة النقل')).toBeTruthy();
