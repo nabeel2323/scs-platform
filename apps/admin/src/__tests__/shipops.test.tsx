@@ -243,6 +243,8 @@ describe('CarrierConsole — localization and recovery visibility', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'org-1' } });
     expect(await screen.findByText('بيانات اعتماد شركة النقل')).toBeTruthy();
     expect(screen.getByText('إعدادات شركات النقل')).toBeTruthy();
+    expect(screen.getByText('لا توجد بيانات اعتماد')).toBeTruthy();
+    expect(screen.getByText('لا توجد إعدادات')).toBeTruthy();
     expect(screen.getByText('لا توجد ملصقات غير مؤكدة')).toBeTruthy();
   });
 });
