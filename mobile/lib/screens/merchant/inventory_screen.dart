@@ -75,7 +75,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         ),
         data: (store) {
           final content = store == null
-              ? const EmptyState(
+              ? EmptyState(
                   title: AppLocalizations.of(context).noStore,
                   description:
                       AppLocalizations.of(context).inventoryNoStoreDescription,
@@ -214,7 +214,7 @@ class _InventoryBody extends ConsumerWidget {
                   ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(12),
-                      children: const [
+                      children: [
                         SizedBox(
                           height: 260,
                           child: EmptyState(
@@ -474,9 +474,9 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
           onSelected: (v) =>
               _onAction(context, v, warehouses.valueOrNull ?? []),
           itemBuilder: (_) => [
-            const PopupMenuItem(value: 'adjust', child: Text(AppLocalizations.of(context).adjustStock)),
+            PopupMenuItem(value: 'adjust', child: Text(AppLocalizations.of(context).adjustStock)),
             if ((warehouses.valueOrNull ?? []).length > 1)
-              const PopupMenuItem(value: 'transfer', child: Text(AppLocalizations.of(context).transferStock)),
+              PopupMenuItem(value: 'transfer', child: Text(AppLocalizations.of(context).transferStock)),
           ],
         ) : null,
       ),
@@ -528,14 +528,14 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
           TextField(
             controller: qtyCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
                 labelText: l10n.inventoryQuantityAdjustment,
                 hintText: l10n.inventoryQuantityAdjustmentHint),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: reasonCtrl,
-            decoration: const InputDecoration(labelText: l10n.inventoryReasonOptional),
+            decoration: InputDecoration(labelText: l10n.inventoryReasonOptional),
           ),
         ]),
         actions: [
@@ -566,7 +566,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
       ref.invalidate(
           storeInventoryProvider((storeId: storeId, page: widget.page)));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(l10n.stockAdjusted), backgroundColor: TaifTokens.ok));
       }
     } catch (e) {
@@ -597,7 +597,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             DropdownButtonFormField<String>(
               initialValue: destWhId,
-              decoration: const InputDecoration(labelText: l10n.inventoryDestination),
+              decoration: InputDecoration(labelText: l10n.inventoryDestination),
               items: otherWarehouses.map((w) {
                 return DropdownMenuItem(
                   value: w['id'] as String,
@@ -610,7 +610,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
             TextField(
               controller: qtyCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: l10n.inventoryQuantity),
+              decoration: InputDecoration(labelText: l10n.inventoryQuantity),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -651,7 +651,7 @@ class _InventoryTileState extends ConsumerState<_InventoryTile> {
       ref.invalidate(
           storeInventoryProvider((storeId: storeId, page: widget.page)));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(l10n.stockTransferred),
             backgroundColor: TaifTokens.ok));
       }
