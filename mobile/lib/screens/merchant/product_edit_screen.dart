@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -22,7 +23,9 @@ class ProductEditScreen extends ConsumerStatefulWidget {
 
 class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   final _titleCtrl = TextEditingController();
+  final _titleArCtrl = TextEditingController();
   final _descriptionCtrl = TextEditingController();
+  final _descriptionArCtrl = TextEditingController();
   final _moqCtrl = TextEditingController(text: '1');
   final _imagesCtrl = TextEditingController();
 
@@ -46,13 +49,16 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   @override
   void dispose() {
     _titleCtrl.dispose();
+    _titleArCtrl.dispose();
     _descriptionCtrl.dispose();
+    _descriptionArCtrl.dispose();
     _moqCtrl.dispose();
     _imagesCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _loading = true;
       _error = null;
@@ -61,7 +67,9 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       final p =
           await ref.read(apiServiceProvider).fetchProduct(widget.productId!);
       _titleCtrl.text = p.title;
+      _titleArCtrl.text = p.titleAr ?? '';
       _descriptionCtrl.text = p.description ?? '';
+      _descriptionArCtrl.text = p.descriptionAr ?? '';
       _moqCtrl.text = p.moq.toString();
       _imagesCtrl.text = p.images.map((e) => e.toString()).join('\n');
       _categoryId = p.categoryId;
@@ -73,7 +81,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       });
     } catch (e) {
       setState(() {
-        _error = 'Failed to load product: $e';
+        _error = l10n.productLoadFailed(e.toString());
         _loading = false;
       });
     }
@@ -86,13 +94,14 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       .toList();
 
   Future<void> _save(String storeId) async {
+    final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('merchant:products:write') != true) return;
     if (_titleCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'Title is required');
+      setState(() => _error = l10n.productTitleRequiredError);
       return;
     }
     if (!_isEdit && storeId.isEmpty) {
-      setState(() => _error = 'No store resolved for your account');
+      setState(() => _error = l10n.noStoreResolved);
       return;
     }
     setState(() {
@@ -106,7 +115,9 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         await api.updateProduct(
           widget.productId!,
           title: _titleCtrl.text.trim(),
+          titleAr: _titleArCtrl.text.trim(),
           description: _descriptionCtrl.text.trim(),
+          descriptionAr: _descriptionArCtrl.text.trim(),
           categoryId: _categoryId,
           brandId: _brandId,
           moq: moq,
@@ -115,8 +126,8 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         );
         ref.invalidate(storeProductsProvider(storeId));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Product saved'), backgroundColor: TaifTokens.ok));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(l10n.productSaved), backgroundColor: TaifTokens.ok));
           setState(() {
             _saving = false;
           });
@@ -125,9 +136,13 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         final created = await api.createProduct(
           storeId: storeId,
           title: _titleCtrl.text.trim(),
+          titleAr: _titleArCtrl.text.trim().isEmpty ? null : _titleArCtrl.text.trim(),
           description: _descriptionCtrl.text.trim().isEmpty
               ? null
               : _descriptionCtrl.text.trim(),
+          descriptionAr: _descriptionArCtrl.text.trim().isEmpty
+              ? null
+              : _descriptionArCtrl.text.trim(),
           categoryId: _categoryId,
           brandId: _brandId,
           moq: moq,
@@ -135,15 +150,15 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         );
         ref.invalidate(storeProductsProvider(storeId));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Product created'),
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(l10n.productCreated),
               backgroundColor: TaifTokens.ok));
           // Move to edit mode so Variants/Media become available.
           context.pushReplacement('/merchant/catalog/product/${created.id}');
         }
       }
     } catch (e) {
-      setState(() => _error = 'Failed to save: $e');
+      setState(() => _error = l10n.productSaveFailed(e.toString()));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -151,16 +166,17 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (_isEdit && _loading) {
       return Scaffold(
-          appBar: AppBar(title: const Text('Product')),
+          appBar: AppBar(title: Text(l10n.product)),
           body: const LoadingSpinner());
     }
     final storeId = _isEdit
         ? (_product?.storeId ?? '')
         : (ref.watch(activeStoreProvider).valueOrNull?.id ?? '');
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit Product' : 'New Product')),
+      appBar: AppBar(title: Text(_isEdit ? l10n.editProduct : l10n.newProduct)),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (_error != null) ...[
           ErrorBanner(message: _error!),
@@ -168,16 +184,31 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         ],
         TextField(
             controller: _titleCtrl,
-            decoration: const InputDecoration(
-                labelText: 'Title *', border: OutlineInputBorder())),
+            decoration: InputDecoration(
+                labelText: l10n.productTitleRequired,
+                border: const OutlineInputBorder())),
+        const SizedBox(height: 16),
+        TextField(
+            controller: _titleArCtrl,
+            decoration: InputDecoration(
+                labelText: l10n.productTitleArabic,
+                border: const OutlineInputBorder())),
         const SizedBox(height: 16),
         TextField(
             controller: _descriptionCtrl,
             maxLines: 3,
-            decoration: const InputDecoration(
-                labelText: 'Description',
+            decoration: InputDecoration(
+                labelText: l10n.categoryDescription,
                 alignLabelWithHint: true,
-                border: OutlineInputBorder())),
+                border: const OutlineInputBorder())),
+        const SizedBox(height: 16),
+        TextField(
+            controller: _descriptionArCtrl,
+            maxLines: 3,
+            decoration: InputDecoration(
+                labelText: l10n.productDescriptionArabic,
+                alignLabelWithHint: true,
+                border: const OutlineInputBorder())),
         const SizedBox(height: 16),
         _categoryDropdown(storeId),
         const SizedBox(height: 16),
@@ -188,13 +219,14 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
               child: TextField(
                   controller: _moqCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                      labelText: 'MOQ', border: OutlineInputBorder()))),
+                  decoration: InputDecoration(
+                      labelText: l10n.moqLabel,
+                      border: const OutlineInputBorder()))),
           const SizedBox(width: 16),
           Expanded(
               child: SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Available'),
+                  title: Text(l10n.available),
                   value: _isAvailable,
                   onChanged: (v) => setState(() => _isAvailable = v))),
         ]),
@@ -202,10 +234,10 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         TextField(
             controller: _imagesCtrl,
             maxLines: 3,
-            decoration: const InputDecoration(
-                labelText: 'Image URLs (one per line)',
+            decoration: InputDecoration(
+                labelText: l10n.imageUrlsLabel,
                 alignLabelWithHint: true,
-                border: OutlineInputBorder())),
+                border: const OutlineInputBorder())),
         const SizedBox(height: 24),
         SizedBox(
             width: double.infinity,
@@ -218,7 +250,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.save),
-                label: Text(_saving ? 'Saving...' : 'Save Product'),
+                label: Text(_saving ? l10n.saving : l10n.saveProduct),
                 style: ElevatedButton.styleFrom(
                     backgroundColor: TaifTokens.brandPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 14)))),
@@ -233,6 +265,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   }
 
   Widget _categoryDropdown(String storeId) {
+    final l10n = AppLocalizations.of(context);
     final cats = ref.watch(storeCategoriesProvider(storeId)).valueOrNull ?? [];
     final value = (_categoryId != null && cats.any((c) => c.id == _categoryId))
         ? _categoryId!
@@ -240,10 +273,11 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
     return DropdownButtonFormField<String>(
       initialValue: value,
       isExpanded: true,
-      decoration: const InputDecoration(
-          labelText: 'Category', border: OutlineInputBorder()),
+      decoration: InputDecoration(
+          labelText: l10n.categoryLabel,
+          border: const OutlineInputBorder()),
       items: [
-        const DropdownMenuItem(value: '', child: Text('— None —')),
+        DropdownMenuItem(value: '', child: Text(l10n.noneOption)),
         ...cats.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))),
       ],
       onChanged: (v) =>
@@ -252,6 +286,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   }
 
   Widget _brandDropdown() {
+    final l10n = AppLocalizations.of(context);
     final brands = ref.watch(brandsProvider).valueOrNull ?? [];
     final value = (_brandId != null && brands.any((b) => b.id == _brandId))
         ? _brandId!
@@ -259,8 +294,9 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
     return DropdownButtonFormField<String>(
       initialValue: value,
       isExpanded: true,
-      decoration: const InputDecoration(
-          labelText: 'Brand', border: OutlineInputBorder()),
+      decoration: InputDecoration(
+          labelText: l10n.brandLabel,
+          border: const OutlineInputBorder()),
       items: [
         const DropdownMenuItem(value: '', child: Text('— None —')),
         ...brands
@@ -273,17 +309,18 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
 
   // ── Variants (edit only) ──────────────────────────────────
   Widget _variantsSection() {
+    final l10n = AppLocalizations.of(context);
     final pid = widget.productId!;
     final variants = ref.watch(productVariantsProvider(pid));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Text('Variants',
+        Text(l10n.variantsTitle,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         const Spacer(),
         TextButton.icon(
             onPressed: () => _addVariant(pid),
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add')),
+            label: Text(l10n.addAction)),
       ]),
       variants.when(
         loading: () => const Padding(
@@ -293,7 +330,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         data: (list) => list.isEmpty
             ? const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('No variants yet.',
+                child: Text(l10n.noVariantsYet,
                     style: TextStyle(color: TaifTokens.muted, fontSize: 13)))
             : Column(
                 children: list
@@ -314,51 +351,59 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   }
 
   Future<void> _addVariant(String pid) async {
+    final l10n = AppLocalizations.of(context);
     final skuCtrl = TextEditingController();
     final titleCtrl = TextEditingController();
+    final titleArCtrl = TextEditingController();
     final unitCtrl = TextEditingController(text: 'piece');
     final barcodeCtrl = TextEditingController();
     final weightCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add Variant'),
+        title: Text(l10n.addVariantTitle),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
                 controller: skuCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'SKU *', border: OutlineInputBorder())),
+                    labelText: l10n.skuRequired, border: const OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: titleCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Title', border: OutlineInputBorder())),
+                    labelText: l10n.titleLabel, border: const OutlineInputBorder())),
+            const SizedBox(height: 12),
+            TextField(
+                controller: titleArCtrl,
+                decoration: InputDecoration(
+                    labelText: l10n.variantTitleArabic,
+                    border: const OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: unitCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Unit', border: OutlineInputBorder())),
+                    labelText: l10n.unitLabel, border: const OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: barcodeCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Barcode', border: OutlineInputBorder())),
+                    labelText: l10n.barcodeLabel, border: const OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: weightCtrl,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                    labelText: 'Weight (grams)', border: OutlineInputBorder())),
+                    labelText: l10n.weightGramsLabel, border: const OutlineInputBorder())),
           ]),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(l10n.cancel)),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Add')),
+              child: Text(l10n.addAction)),
         ],
       ),
     );
@@ -369,6 +414,9 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
               sku: skuCtrl.text.trim(),
               title:
                   titleCtrl.text.trim().isEmpty ? null : titleCtrl.text.trim(),
+              titleAr: titleArCtrl.text.trim().isEmpty
+                  ? null
+                  : titleArCtrl.text.trim(),
               unit: unitCtrl.text.trim().isEmpty ? null : unitCtrl.text.trim(),
               barcode: barcodeCtrl.text.trim().isEmpty
                   ? null
@@ -378,37 +426,38 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         ref.invalidate(productVariantsProvider(pid));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Variant added'), backgroundColor: TaifTokens.ok));
+              content: Text(l10n.variantAdded), backgroundColor: TaifTokens.ok));
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Failed: $e')));
+              .showSnackBar(SnackBar(content: Text(l10n.productActionFailed(e.toString()))));
         }
       }
     }
-    for (final c in [skuCtrl, titleCtrl, unitCtrl, barcodeCtrl, weightCtrl]) {
+    for (final c in [skuCtrl, titleCtrl, titleArCtrl, unitCtrl, barcodeCtrl, weightCtrl]) {
       c.dispose();
     }
   }
 
   // ── Media (edit only) ─────────────────────────────────────
   Widget _mediaSection() {
+    final l10n = AppLocalizations.of(context);
     final pid = widget.productId!;
     final media = ref.watch(productMediaProvider(pid));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Text('Media',
+        Text(l10n.mediaTitle,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         const Spacer(),
         TextButton.icon(
             onPressed: () => _addMediaByUrl(pid),
             icon: const Icon(Icons.link, size: 18),
-            label: const Text('URL')),
+            label: Text(l10n.urlLabel)),
         TextButton.icon(
             onPressed: () => _uploadMedia(pid),
             icon: const Icon(Icons.upload_file, size: 18),
-            label: const Text('Upload')),
+            label: Text(l10n.uploadLabel)),
       ]),
       media.when(
         loading: () => const Padding(
@@ -418,7 +467,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         data: (list) => list.isEmpty
             ? const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('No media yet.',
+                child: Text(l10n.noMediaYet,
                     style: TextStyle(color: TaifTokens.muted, fontSize: 13)))
             : Column(
                 children: list
@@ -439,15 +488,16 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   }
 
   Future<void> _addMediaByUrl(String pid) async {
+    final l10n = AppLocalizations.of(context);
     final urlCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add Media by URL'),
+        title: Text(l10n.addMediaByUrlTitle),
         content: TextField(
             controller: urlCtrl,
             decoration: const InputDecoration(
-                labelText: 'Image URL *',
+                labelText: l10n.imageUrlRequired,
                 hintText: 'https://...',
                 border: OutlineInputBorder())),
         actions: [
@@ -456,7 +506,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
               child: const Text('Cancel')),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Add')),
+              child: Text(l10n.addAction)),
         ],
       ),
     );
@@ -468,7 +518,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         ref.invalidate(productMediaProvider(pid));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Media added'), backgroundColor: TaifTokens.ok));
+              content: Text(l10n.mediaAdded), backgroundColor: TaifTokens.ok));
         }
       } catch (e) {
         if (mounted) {
@@ -481,6 +531,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   }
 
   Future<void> _uploadMedia(String pid) async {
+    final l10n = AppLocalizations.of(context);
     final result = await FilePicker.platform.pickFiles(
       type: FileType.image,
       withData: true,
@@ -519,7 +570,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       ref.invalidate(productMediaProvider(pid));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Media uploaded'), backgroundColor: TaifTokens.ok));
+            content: Text(l10n.mediaUploaded), backgroundColor: TaifTokens.ok));
       }
     } catch (e) {
       if (mounted) {

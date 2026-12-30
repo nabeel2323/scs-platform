@@ -721,5 +721,63 @@
   },
   "inactive": "غير نشط",
   "create": "إنشاء",
-  "singleTierCount": "شريحة واحدة"
+  "singleTierCount": "شريحة واحدة",
+  "productTitleRequired": "اسم المنتج *",
+  "productTitleArabic": "اسم المنتج (بالعربية)",
+  "productDescriptionArabic": "الوصف (بالعربية)",
+  "categoryLabel": "الفئة",
+  "brandLabel": "العلامة التجارية",
+  "noneOption": "— لا شيء —",
+  "moqLabel": "الحد الأدنى للطلب (MOQ)",
+  "imageUrlsLabel": "روابط الصور (رابط واحد في كل سطر)",
+  "saving": "جارٍ الحفظ…",
+  "saveProduct": "حفظ المنتج",
+  "editProduct": "تعديل المنتج",
+  "productLoadFailed": "تعذّر تحميل المنتج: {error}",
+  "productTitleRequiredError": "اسم المنتج مطلوب",
+  "noStoreResolved": "لم يتم العثور على متجر مرتبط بحسابك",
+  "productSaveFailed": "تعذّر حفظ المنتج: {error}",
+  "productSaved": "تم حفظ المنتج",
+  "productCreated": "تم إنشاء المنتج",
+  "variantsTitle": "المتغيرات",
+  "addAction": "إضافة",
+  "noVariantsYet": "لا توجد متغيرات بعد.",
+  "addVariantTitle": "إضافة متغير",
+  "skuRequired": "رمز SKU *",
+  "titleLabel": "العنوان",
+  "variantTitleArabic": "العنوان (بالعربية)",
+  "unitLabel": "الوحدة",
+  "barcodeLabel": "الباركود",
+  "weightGramsLabel": "الوزن (غرام)",
+  "variantAdded": "تمت إضافة المتغير",
+  "mediaTitle": "الوسائط",
+  "urlLabel": "رابط",
+  "uploadLabel": "رفع",
+  "noMediaYet": "لا توجد وسائط بعد.",
+  "addMediaByUrlTitle": "إضافة وسائط عبر رابط",
+  "imageUrlRequired": "رابط الصورة *",
+  "mediaAdded": "تمت إضافة الوسائط",
+  "mediaUploaded": "تم رفع الوسائط",
+  "productActionFailed": "فشلت العملية: {error}",
+  "@productLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@productSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@productActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }
