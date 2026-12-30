@@ -320,10 +320,10 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
                 const SizedBox(height: 4),
                 // Row 3: commercial terms
                 Row(children: [
-                  _term(context, l10n.minimumOrderQuantity, '${offer.moq}'),
+                  _term(l10n.minimumOrderQuantity, '${offer.moq}'),
                   const SizedBox(width: 12),
                   if (offer.leadTimeDays != null) ...[
-                    _term(context, l10n.leadTimeDays('${offer.leadTimeDays}')),
+                    _term(l10n.leadTimeDays('${offer.leadTimeDays}')),
                     const SizedBox(width: 12),
                   ],
                   if (offer.compareAtPriceMinor != null &&
@@ -367,7 +367,7 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
     );
   }
 
-  Widget _term(BuildContext context, String label, [String? value]) =>
+  Widget _term(String label, [String? value]) =>
       Row(mainAxisSize: MainAxisSize.min, children: [
         if (value != null)
           Text('$label: ',
