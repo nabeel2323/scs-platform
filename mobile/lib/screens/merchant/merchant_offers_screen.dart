@@ -67,7 +67,7 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
         ),
         data: (store) {
           if (store == null) {
-            return const EmptyState(
+            return EmptyState(
               title: AppLocalizations.of(context).noStore,
               description: AppLocalizations.of(context).registerStoreForOffers,
               icon: Icons.storefront_outlined,
