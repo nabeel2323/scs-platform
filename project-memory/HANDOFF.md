@@ -1,3 +1,38 @@
+# Verified continuation — 30 December 2026 (PR #404 merged; RTL shared-shell correction)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- PR #404 merged into `develop`: https://github.com/nabeel2323/scs-platform/pull/404.
+- Squash merge SHA / current develop head at checkpoint: `912e1a45de99ace86ec5e704cd895a10ed31fe17`.
+- PR head: `0f3672812186c4ac9ab831597b22f9a7c1f2ee35`.
+- Main remains at `a05afbca1055da4781dcc129754920ea49ea2dd8`; not yet promoted.
+- Exact PR-head CI run #52780257571 completed **success** on `0f3672812186c4ac9ab831597b22f9a7c1f2ee35`: Lint & Typecheck, Mobile, Integration Tests, Web & Admin App Tests, Boundary Lint, Migration Full Apply, Unit Tests + Coverage Gates, Contract Spec & Codegen, Build, Container Build & Smoke Test all passed. k6 Smoke Test and Trigger Staging Release were skipped by workflow.
+- Integrated develop CI run #52784874960 on merge SHA `912e1a45de99ace86ec5e704cd895a10ed31fe17` was still running at checkpoint: Lint & Typecheck and Mobile jobs active; no failures reported yet. Verify terminal result before promotion.
+- Admin and Web Vercel preview deployments for PR head are READY (preview only, not production): Admin `https://scs-platform-admin-png4fm8aq-taif3.vercel.app`; Web `https://scs-platform-nzvnvk8i5-taif3.vercel.app`.
+- Unauthenticated preview fetch confirms Arabic route document metadata `lang="ar" dir="rtl"`; Admin root displays authentication-check state. Authenticated visual browser acceptance remains outstanding. No user credentials were available or used.
+- No production deployment or staging release was performed.
+
+## Completed in PR #404
+- Admin shipment detail and carrier configuration/recovery surfaces localized for Arabic and English with route-derived RTL/LTR, while preserving canonical state values and API payloads.
+- Fixed Admin content-shell sidebar reservation from physical `margin-left` to logical `margin-inline-start`, driven by sidebar width. Sidebar is on the right in RTL and left in LTR; mobile breakpoint resets the offset.
+- Constrained Buyer/Merchant shared `#main-content` width/max-width to 100% and min-width to zero to avoid wide RTL descendants expanding the viewport; local table/grid scroll remains.
+- Added/updated Admin and Web global stylesheet tests and Arabic shipment route regression tests. Fixed count-bearing accessible-name assertions and duplicate fixture text assertions.
+- Preserved permission checks, carrier recovery/return safeguards, justifications, evidence requirements, confirmations, API payloads and canonical statuses.
+- User-provided screenshot identified the fixed right sidebar covering Arabic Admin content. Root cause was physical left margin; correction implemented. Actual authenticated visual geometry still requires acceptance.
+
+## Exact next actions
+1. Verify integrated develop run #52784874960 to terminal success; resolve any failures and rerun.
+2. Once integrated develop CI is green, promote `develop` to `main` via a PR (not direct push); verify PR checks, merge SHA and main CI.
+3. Complete authenticated browser acceptance of Admin and Buyer/Merchant Arabic and English shell layout at desktop/tablet/mobile widths. Confirm no sidebar overlap, clipping or page-wide horizontal overflow and that data tables retain local horizontal scrolling. Record evidence; do not claim visual acceptance based only on server HTML or unit tests.
+4. Continue remaining Buyer, Merchant and Flutter localization gaps, plus authenticated mobile acceptance.
+5. No production deployment as part of source promotion.
+
+## Restrictions
+No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separately reviewed authorization. Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work.
+
+---
+
 # Verified continuation — 30 December 2026 (Arabic carrier-tab selector correction)
 
 **Repository:** `nabeel2323/scs-platform`
