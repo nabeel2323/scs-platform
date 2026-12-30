@@ -538,5 +538,36 @@
         "type": "String"
       }
     }
+  },
+  "refreshCategories": "تحديث الفئات",
+  "newCategory": "فئة جديدة",
+  "editCategory": "تعديل الفئة",
+  "noCategoriesYet": "لا توجد فئات",
+  "tapNewCategoryToCreate": "اضغط على «فئة جديدة» لإنشاء فئة.",
+  "categoriesManagedByAdmins": "تتم إدارة الفئات بواسطة مسؤولي كتالوج المنصة.",
+  "categoryNameRequired": "الاسم *",
+  "categoryNameArabic": "الاسم (بالعربية)",
+  "categoryDescription": "الوصف",
+  "createCategory": "إنشاء",
+  "categoryCreated": "تم إنشاء الفئة",
+  "categoryUpdated": "تم تحديث الفئة",
+  "deleteCategory": "حذف الفئة",
+  "deleteCategoryConfirmation": "هل تريد حذف «{name}»؟ لا يمكن التراجع عن هذا الإجراء.",
+  "categoryDeleted": "تم حذف الفئة",
+  "categoryActionFailed": "فشلت العملية: {error}",
+  "delete": "حذف",
+  "@deleteCategoryConfirmation": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@categoryActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }
