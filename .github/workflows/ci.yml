@@ -250,6 +250,30 @@ jobs:
           pnpm --filter @scs/admin test --
           src/__tests__/admin-entity-actions-localization.test.tsx
           src/__tests__/admin-product-form-localization.test.tsx
+      - name: Admin product types localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-product-types-localization.test.tsx
+      - name: Admin product type builder localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-product-type-builder-localization.test.tsx
+      - name: Admin analytics and data quality localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-analytics-race.test.tsx
+      - name: Admin returns localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-returns-recovery.test.tsx
+      - name: Admin financial oversight localization regression
+        run: >
+          pnpm --filter @scs/admin test --
+          src/__tests__/admin-commission-recovery.test.tsx
+          src/__tests__/admin-settlements-recovery.test.tsx
+          src/__tests__/admin-payments-recovery.test.tsx
+          src/__tests__/admin-reconciliation-detail-recovery.test.tsx
+          src/__tests__/admin-settlement-adjustments-recovery.test.tsx
 
   # â”€â”€ Integration Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   test-integration:

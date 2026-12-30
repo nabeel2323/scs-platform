@@ -1,54 +1,61 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  DEFAULT_LOCALE,
+  getAdminAnalyticsMessage,
+  normalizeLocale,
+  type AdminAnalyticsMessageKey,
+} from '@scs/i18n';
 import { fetchDataQualityMetrics, DataQualityMetrics } from '../../lib/api';
-import { useRequirePerms, AccessDenied } from '../../hooks/useRequirePerms';
+import { useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader, colors, typeScale, radii, shadows } from '@scs/ui-kit';
 
 // ── Metric card config ───────────────────────────────────────────
 
 interface MetricCard {
   key: keyof Omit<DataQualityMetrics, 'totalProducts'>;
-  label: string;
-  description: string;
+  labelKey: AdminAnalyticsMessageKey;
+  descriptionKey: AdminAnalyticsMessageKey;
   severity: 'error' | 'warn' | 'info';
 }
 
 const METRIC_CARDS: MetricCard[] = [
   {
     key: 'missingImages',
-    label: 'Missing Images',
-    description: 'Products without any media entries',
+    labelKey: 'missingImages',
+    descriptionKey: 'missingImagesDescription',
     severity: 'error',
   },
   {
     key: 'missingDescription',
-    label: 'Missing Description',
-    description: 'Products with empty or null description',
+    labelKey: 'missingDescription',
+    descriptionKey: 'missingDescriptionDescription',
     severity: 'warn',
   },
   {
     key: 'missingCategory',
-    label: 'No Category',
-    description: 'Products not assigned to any category',
+    labelKey: 'noCategory',
+    descriptionKey: 'noCategoryDescription',
     severity: 'warn',
   },
   {
     key: 'missingBrand',
-    label: 'No Brand',
-    description: 'Products without a brand association',
+    labelKey: 'noBrand',
+    descriptionKey: 'noBrandDescription',
     severity: 'info',
   },
   {
     key: 'orphanedVariants',
-    label: 'Orphaned Variants',
-    description: 'Variants whose parent product is deleted',
+    labelKey: 'orphanedVariants',
+    descriptionKey: 'orphanedVariantsDescription',
     severity: 'error',
   },
   {
     key: 'incompleteOffers',
-    label: 'Incomplete Offers',
-    description: 'Merchant offers with no active price',
+    labelKey: 'incompleteOffers',
+    descriptionKey: 'incompleteOffersDescription',
     severity: 'error',
   },
 ];
@@ -65,7 +72,14 @@ const severityStyles: Record<
 // ── Page ─────────────────────────────────────────────────────────
 
 export default function DataQualityPage() {
-  const { hasAccess, missingPerms } = useRequirePerms(['catalog:product-types:manage']);
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback(
+    (key: AdminAnalyticsMessageKey) => getAdminAnalyticsMessage(locale, key),
+    [locale],
+  );
+  const { hasAccess } = useRequirePerms(['catalog:product-types:manage']);
   const [metrics, setMetrics] = useState<DataQualityMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -82,12 +96,12 @@ export default function DataQualityPage() {
       if (requestId === requestVersion.current) setMetrics(data);
     } catch (e: unknown) {
       if (requestId === requestVersion.current) {
-        setError(e instanceof Error ? e.message : 'Failed to load metrics');
+        setError(e instanceof Error ? e.message : t('failedToLoadMetrics'));
       }
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [hasAccess]);
+  }, [hasAccess, t]);
 
   useEffect(() => {
     if (!hasAccess) {
@@ -102,11 +116,16 @@ export default function DataQualityPage() {
 
   if (!hasAccess)
     return (
-      <AccessDenied requiredPerms={['catalog:product-types:manage']} missingPerms={missingPerms} />
+      <main lang={locale} dir={direction}>
+        <div role="alert" style={{ padding: 32, color: colors.err }}>{t('dataQualityAccessDenied')}</div>
+      </main>
     );
 
   const total = metrics?.totalProducts ?? 0;
-  const pct = (n: number) => (total > 0 ? ((n / total) * 100).toFixed(1) : '0.0');
+  const pct = (n: number) =>
+    new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
+      total > 0 ? (n / total) * 100 : 0,
+    );
 
   // Overall health score: 100% minus weighted penalties
   const healthScore = metrics
@@ -134,8 +153,8 @@ export default function DataQualityPage() {
       : colors.muted;
 
   return (
-    <>
-      <PageHeader title="Data Quality" subtitle="Catalog completeness and data hygiene metrics" />
+    <main lang={locale} dir={direction}>
+      <PageHeader title={t('dataQualityTitle')} subtitle={t('dataQualitySubtitle')} />
       <div style={{ padding: '20px 24px 48px', maxWidth: 1200, margin: '0 auto' }}>
         {/* Error state */}
         {error && (
@@ -164,7 +183,7 @@ export default function DataQualityPage() {
                 fontSize: 12,
               }}
             >
-              Retry
+              {t('refresh')}
             </button>
           </div>
         )}
@@ -200,20 +219,20 @@ export default function DataQualityPage() {
                 flexShrink: 0,
               }}
             >
-              {healthScore}
+              {healthScore?.toLocaleString(locale)}
             </div>
             <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ ...typeScale.h2, color: colors.ink, marginBottom: 4 }}>
-                Catalog Health Score
+                {t('catalogHealthScore')}
               </div>
               <div style={{ ...typeScale.bodySm, color: colors.muted }}>
-                {total.toLocaleString()} active products tracked.
+                {total.toLocaleString(locale)} {t('activeProductsTracked')}
                 {healthScore !== null &&
                   healthScore < 80 &&
-                  ' Focus on the highlighted issues below to improve data quality.'}
+                  ` ${t('improveDataQuality')}`}
                 {healthScore !== null &&
                   healthScore >= 80 &&
-                  ' Catalog quality is good. Keep monitoring for regressions.'}
+                  ` ${t('qualityGood')}`}
               </div>
             </div>
             <button
@@ -230,7 +249,7 @@ export default function DataQualityPage() {
                 opacity: loading ? 0.6 : 1,
               }}
             >
-              {loading ? 'Loading…' : 'Refresh'}
+              {loading ? t('loading') : t('refresh')}
             </button>
           </div>
         )}
@@ -294,16 +313,16 @@ export default function DataQualityPage() {
                   >
                     <div>
                       <div style={{ ...typeScale.bodySm, fontWeight: 600, color: styles.text }}>
-                        {mc.label}
+                        {t(mc.labelKey)}
                       </div>
                       <div style={{ ...typeScale.caption, color: colors.muted, marginTop: 2 }}>
-                        {mc.description}
+                        {t(mc.descriptionKey)}
                       </div>
                     </div>
                     <div
                       style={{ fontSize: 28, fontWeight: 800, color: styles.text, lineHeight: 1 }}
                     >
-                      {value.toLocaleString()}
+                      {value.toLocaleString(locale)}
                     </div>
                   </div>
                   {/* Progress bar */}
@@ -326,7 +345,7 @@ export default function DataQualityPage() {
                     />
                   </div>
                   <div style={{ ...typeScale.caption, color: colors.muted }}>
-                    {percentage}% of {total.toLocaleString()} products
+                    {percentage}{t('percentOf')} {total.toLocaleString(locale)} {t('products')}
                   </div>
                 </div>
               );
@@ -341,6 +360,6 @@ export default function DataQualityPage() {
           }
         `}</style>
       </div>
-    </>
+    </main>
   );
 }

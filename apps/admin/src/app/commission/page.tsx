@@ -1,9 +1,16 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  DEFAULT_LOCALE,
+  getAdminFinancialMessage,
+  normalizeLocale,
+  type AdminFinancialMessageKey,
+} from '@scs/i18n';
 import { adminRequest } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
-import { PageHeader, Card, colors, radii, typeScale } from '@scs/ui-kit';
+import { PageHeader } from '@scs/ui-kit';
 
 interface CommissionReversal {
   id: string;
@@ -34,13 +41,13 @@ const CATEGORY_COLORS: Record<string, string> = {
   BUYER_REMORSE: '#6b7280',
 };
 
-function fmtMinor(minor: number, currency: string) {
-  return `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })} ${currency}`;
+function fmtMinor(minor: number, currency: string, locale: string) {
+  return `${(minor / 100).toLocaleString(locale, { minimumFractionDigits: 2 })} ${currency}`;
 }
 
-function fmtDate(s: string) {
+function fmtDate(s: string, locale: string) {
   try {
-    return new Date(s).toLocaleDateString('en-GB', {
+    return new Date(s).toLocaleDateString(locale, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -53,6 +60,13 @@ function fmtDate(s: string) {
 }
 
 export default function CommissionOversightPage() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback(
+    (key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key),
+    [locale],
+  );
   const { hasAccess, missingPerms } = useRequirePerms(['admin:commission:read']);
   const [reversals, setReversals] = useState<CommissionReversal[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,12 +89,12 @@ export default function CommissionOversightPage() {
       if (requestId === requestVersion.current) setReversals(data);
     } catch (err) {
       if (requestId === requestVersion.current) {
-        setError(err instanceof Error ? err.message : 'Failed to load commission reversals');
+        setError(err instanceof Error ? err.message : t('commissionLoadFailed'));
       }
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [hasAccess, statusFilter]);
+  }, [hasAccess, statusFilter, t]);
 
   useEffect(() => {
     if (hasAccess) void load();
@@ -91,7 +105,9 @@ export default function CommissionOversightPage() {
 
   if (!hasAccess) {
     return (
-      <div
+      <main
+        lang={locale}
+        dir={direction}
         style={{
           padding: '24px 28px',
           minHeight: '100vh',
@@ -100,21 +116,19 @@ export default function CommissionOversightPage() {
         }}
       >
         <PageHeader
-          title="Commission Oversight"
-          subtitle="Commission reversals and responsibility tracking"
+          title={t('commissionTitle')}
+          subtitle={t('commissionSubtitle')}
         />
         <AccessDenied requiredPerms={['admin:commission:read']} missingPerms={missingPerms} />
-      </div>
+      </main>
     );
   }
 
   return (
-    <div
-      style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}
-    >
+    <main lang={locale} dir={direction} style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}>
       <PageHeader
-        title="Commission Oversight"
-        subtitle="Commission reversals and responsibility tracking"
+        title={t('commissionTitle')}
+        subtitle={t('commissionSubtitle')}
       />
 
       <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
@@ -130,10 +144,10 @@ export default function CommissionOversightPage() {
             fontSize: 13,
           }}
         >
-          <option value="">All statuses</option>
-          <option value="POSTED">Posted</option>
-          <option value="REVERSED">Reversed</option>
-          <option value="FAILED">Failed</option>
+          <option value="">{t('allStatuses')}</option>
+          <option value="POSTED">{t('posted')}</option>
+          <option value="REVERSED">{t('reversed')}</option>
+          <option value="FAILED">{t('failed')}</option>
         </select>
         <button
           onClick={load}
@@ -147,7 +161,7 @@ export default function CommissionOversightPage() {
             fontSize: 13,
           }}
         >
-          Refresh
+          {t('refresh')}
         </button>
       </div>
 
@@ -164,15 +178,17 @@ export default function CommissionOversightPage() {
         >
           {error}{' '}
           <button type="button" onClick={() => void load()}>
-            Retry commission reversals
+            {t('retryCommission')}
           </button>
         </div>
       )}
-      {loading && <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>Loading...</div>}
+      {loading && (
+        <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>{t('loading')}</div>
+      )}
 
       {!loading && !error && reversals.length === 0 && (
         <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: 13 }}>
-          No commission reversals found.
+          {t('noCommission')}
         </div>
       )}
 
@@ -182,14 +198,14 @@ export default function CommissionOversightPage() {
             <thead>
               <tr style={{ borderBottom: '1px solid #333' }}>
                 {[
-                  'Status',
-                  'Return',
-                  'Category',
-                  'Original Commission',
-                  'Reversal',
-                  'Currency',
-                  'Idempotency Key',
-                  'Created',
+                  t('status'),
+                  t('return'),
+                  t('category'),
+                  t('originalCommission'),
+                  t('reversal'),
+                  t('currency'),
+                  t('idempotencyKey'),
+                  t('created'),
                 ].map((h) => (
                   <th
                     key={h}
@@ -222,7 +238,7 @@ export default function CommissionOversightPage() {
                         background: STATUS_COLORS[r.status] || '#6b7280',
                       }}
                     >
-                      {r.status}
+                      {r.status === 'POSTED' ? t('posted') : r.status === 'REVERSED' ? t('reversed') : r.status === 'FAILED' ? t('failed') : r.status}
                     </span>
                   </td>
                   <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: 11 }}>
@@ -240,14 +256,14 @@ export default function CommissionOversightPage() {
                         background: CATEGORY_COLORS[r.responsibilityCategory] || '#6b7280',
                       }}
                     >
-                      {r.responsibilityCategory}
+                      {r.responsibilityCategory === 'MERCHANT' ? t('merchant') : r.responsibilityCategory === 'PLATFORM' ? t('platform') : r.responsibilityCategory === 'CARRIER_DAMAGE' ? t('carrierDamage') : r.responsibilityCategory === 'BUYER_REMORSE' ? t('buyerRemorse') : r.responsibilityCategory}
                     </span>
                   </td>
                   <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>
-                    {fmtMinor(r.originalCommissionMinor, r.currency)}
+                    {fmtMinor(r.originalCommissionMinor, r.currency, locale)}
                   </td>
                   <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: '#22c55e' }}>
-                    {fmtMinor(r.reversalMinor, r.currency)}
+                    {fmtMinor(r.reversalMinor, r.currency, locale)}
                   </td>
                   <td style={{ padding: '8px 10px' }}>{r.currency}</td>
                   <td
@@ -263,7 +279,7 @@ export default function CommissionOversightPage() {
                     {r.idempotencyKey}
                   </td>
                   <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.6)', fontSize: 12 }}>
-                    {fmtDate(r.createdAt)}
+                    {fmtDate(r.createdAt, locale)}
                   </td>
                 </tr>
               ))}
@@ -271,6 +287,6 @@ export default function CommissionOversightPage() {
           </table>
         </div>
       )}
-    </div>
+    </main>
   );
 }

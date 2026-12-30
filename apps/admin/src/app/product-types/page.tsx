@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, normalizeLocale, getAdminProductTypesMessage, type AdminProductTypesMessageKey, type Locale } from '@scs/i18n';
 import Link from 'next/link';
 import {
   ProductType,
@@ -21,6 +23,10 @@ import styles from '../../components/management.module.css';
 /* ── Page ──────────────────────────────────────────────────── */
 
 export default function ProductTypesPage() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback((key: AdminProductTypesMessageKey, values?: Record<string, string | number>) => getAdminProductTypesMessage(locale, key, values), [locale]);
   const { hasAccess, missingPerms } = useRequirePerms(['catalog:product-types:manage']);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -63,12 +69,12 @@ export default function ProductTypesPage() {
       }
     } catch (e: unknown) {
       if (requestId === requestVersion.current) {
-        setError(e instanceof Error ? e.message : 'Failed to load product types');
+        setError(e instanceof Error ? e.message : t('loadFailed'));
       }
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [ready, hasAccess, categoryFilter, statusFilter]);
+  }, [ready, hasAccess, categoryFilter, statusFilter, t]);
 
   useEffect(() => {
     if (!ready || !hasAccess) return;
@@ -106,7 +112,7 @@ export default function ProductTypesPage() {
 
   const handlePublish = async (id: string) => {
     if (!hasAccess || publishingIds.current.size > 0) return;
-    if (!window.confirm('Publish this product type? It will become available for merchants.'))
+    if (!window.confirm(t('confirmPublish')))
       return;
     if (!hasAccess || publishingIds.current.size > 0) return;
     publishingIds.current.add(id);
@@ -116,7 +122,7 @@ export default function ProductTypesPage() {
       await load();
       if (selected?.id === id) setSelected(null);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Publish failed');
+      setError(e instanceof Error ? e.message : t('publishFailed'));
     } finally {
       publishingIds.current.delete(id);
       setPublishingId(null);
@@ -125,19 +131,18 @@ export default function ProductTypesPage() {
 
   const categoryById = new Map(categories.map((c) => [c.id, c]));
 
-  if (!ready) return <p style={{ padding: 32 }}>Loading…</p>;
+  if (!ready) return <p style={{ padding: 32 }} lang={locale} dir={direction}>{t('loading')}</p>;
   if (!hasAccess)
     return (
       <AccessDenied requiredPerms={['catalog:product-types:manage']} missingPerms={missingPerms} />
     );
 
   return (
-    <div className={styles['shell']}>
+    <div className={styles['shell']} lang={locale} dir={direction}>
       <header className={styles['header']}>
-        <h1>Product Types</h1>
+        <h1>{t('title')}</h1>
         <p>
-          {types.length} type{types.length !== 1 ? 's' : ''} — templates defining attributes and
-          variant dimensions for products
+          {t(types.length === 1 ? 'summaryOne' : 'summaryMany', { count: types.length })}
         </p>
       </header>
 
@@ -145,9 +150,9 @@ export default function ProductTypesPage() {
         {/* Toolbar */}
         <div className={styles['toolbar']}>
           <label>
-            Category
+            {t('category')}
             <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
-              <option value="">All categories</option>
+              <option value="">{t('allCategories')}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -156,19 +161,19 @@ export default function ProductTypesPage() {
             </select>
           </label>
           <label>
-            Status
+            {t('status')}
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="">All statuses</option>
-              <option value="DRAFT">DRAFT</option>
-              <option value="PUBLISHED">PUBLISHED</option>
-              <option value="DEPRECATED">DEPRECATED</option>
+              <option value="">{t('allStatuses')}</option>
+              <option value="DRAFT">{t('draft')}</option>
+              <option value="PUBLISHED">{t('published')}</option>
+              <option value="DEPRECATED">{t('deprecated')}</option>
             </select>
           </label>
           <button type="button" onClick={load}>
-            Refresh
+            {t('refresh')}
           </button>
           <button type="button" onClick={() => setCreating(true)}>
-            Create product type
+            {t('create')}
           </button>
         </div>
 
@@ -176,7 +181,7 @@ export default function ProductTypesPage() {
           <div className={styles['error']}>
             {error}{' '}
             <button type="button" onClick={load} style={{ marginLeft: 8 }}>
-              Retry
+              {t('retry')}
             </button>
           </div>
         )}
@@ -186,18 +191,18 @@ export default function ProductTypesPage() {
           <div className={styles['tableWrap']}>
             <table>
               <caption style={{ textAlign: 'left', padding: 12 }}>
-                Product Types — {types.length} results
+                {t('tableCaption', { count: types.length })}
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Code</th>
-                  <th scope="col">Name</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Version</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Variant Dims</th>
-                  <th scope="col">Updated</th>
-                  <th scope="col">Actions</th>
+                  <th scope="col">{t('code')}</th>
+                  <th scope="col">{t('name')}</th>
+                  <th scope="col">{t('category')}</th>
+                  <th scope="col">{t('version')}</th>
+                  <th scope="col">{t('status')}</th>
+                  <th scope="col">{t('variantDims')}</th>
+                  <th scope="col">{t('updated')}</th>
+                  <th scope="col">{t('actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -240,18 +245,18 @@ export default function ProductTypesPage() {
                     </td>
                     <td>v{pt.version}</td>
                     <td>
-                      <TypeStatusBadge status={pt.status} />
+                      <TypeStatusBadge status={pt.status} locale={locale} />
                     </td>
                     <td>{pt.variantDimensions?.length ?? 0}</td>
                     <td>
                       <time dateTime={pt.updatedAt}>
-                        {new Date(pt.updatedAt).toLocaleDateString()}
+                        {new Date(pt.updatedAt).toLocaleDateString(locale)}
                       </time>
                     </td>
                     <td>
                       <div className={styles['actions']}>
-                        <Link href={`/product-types/${pt.id}`} className={styles['viewLink']}>
-                          View
+                        <Link href={`/${locale}/product-types/${pt.id}`} className={styles['viewLink']}>
+                          {t('view')}
                         </Link>
                         {pt.status === 'DRAFT' && (
                           <button
@@ -259,7 +264,7 @@ export default function ProductTypesPage() {
                             disabled={publishingId !== null}
                             onClick={() => void handlePublish(pt.id)}
                           >
-                            {publishingId === pt.id ? 'Publishing…' : 'Publish'}
+                            {publishingId === pt.id ? t('publishing') : t('publish')}
                           </button>
                         )}
                       </div>
@@ -268,7 +273,7 @@ export default function ProductTypesPage() {
                 ))}
                 {!types.length && (
                   <tr>
-                    <td colSpan={8}>No product types found.</td>
+                    <td colSpan={8}>{t('noTypes')}</td>
                   </tr>
                 )}
               </tbody>
@@ -278,9 +283,10 @@ export default function ProductTypesPage() {
 
         {/* Create dialog */}
         {creating && (
-          <DetailDialog title="New Product Type" onClose={() => setCreating(false)}>
+          <DetailDialog title={t('newType')} onClose={() => setCreating(false)}>
             <ProductTypeForm
               categories={categories}
+              locale={locale}
               canManage={hasAccess}
               onDone={() => {
                 setCreating(false);
@@ -293,14 +299,15 @@ export default function ProductTypesPage() {
 
         {/* Detail / schema dialog */}
         {selected && (
-          <DetailDialog title={`Product Type — ${selected.name}`} onClose={() => setSelected(null)}>
+          <DetailDialog title={t('detailTitle', { name: selected.name })} onClose={() => setSelected(null)}>
             {schemaLoading ? (
-              <p role="status">Loading schema…</p>
+              <p role="status">{t('schemaLoading')}</p>
             ) : (
               <ProductTypeDetail
                 productType={selected}
                 schema={schema}
                 categories={categories}
+                locale={locale}
                 canManage={hasAccess}
                 publishing={publishingId === selected.id}
                 onPublish={() => handlePublish(selected.id)}
@@ -319,7 +326,8 @@ export default function ProductTypesPage() {
 
 /* ── Badges ────────────────────────────────────────────────── */
 
-function TypeStatusBadge({ status }: { status: string }) {
+function TypeStatusBadge({ status, locale }: { status: string; locale: Locale }) {
+  const label = getAdminProductTypesMessage(locale, status === 'PUBLISHED' ? 'published' : status === 'DEPRECATED' ? 'deprecated' : 'draft');
   const colors: Record<string, { bg: string; fg: string }> = {
     DRAFT: { bg: '#fef3c7', fg: '#92400e' },
     PUBLISHED: { bg: '#dcfce7', fg: '#166534' },
@@ -337,14 +345,14 @@ function TypeStatusBadge({ status }: { status: string }) {
         color: c.fg,
       }}
     >
-      {status}
+      {label}
     </span>
   );
 }
 
 /* ── Scope badges for attribute display ────────────────────── */
 
-function ScopeTag({ scope }: { scope: string }) {
+function ScopeTag({ scope, locale }: { scope: string; locale: Locale }) {
   const colors: Record<string, { bg: string; fg: string }> = {
     PRODUCT: { bg: '#e0f2fe', fg: '#0369a1' },
     VARIANT: { bg: '#fef3c7', fg: '#92400e' },
@@ -362,7 +370,7 @@ function ScopeTag({ scope }: { scope: string }) {
         color: c.fg,
       }}
     >
-      {scope}
+      {scope === 'PRODUCT' ? (locale === 'ar' ? 'منتج' : 'Product') : scope === 'VARIANT' ? (locale === 'ar' ? 'متغير' : 'Variant') : (locale === 'ar' ? 'عرض' : 'Offer')}
     </span>
   );
 }
@@ -371,15 +379,18 @@ function ScopeTag({ scope }: { scope: string }) {
 
 function ProductTypeForm({
   categories,
+  locale, 
   canManage,
   onDone,
   onCancel,
 }: {
   categories: AdminCategory[];
+  locale: Locale;
   canManage: boolean;
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const t = (key: AdminProductTypesMessageKey) => getAdminProductTypesMessage(locale, key);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [nameAr, setNameAr] = useState('');
@@ -391,11 +402,11 @@ function ProductTypeForm({
   const handleSave = async () => {
     if (!canManage || busy) return;
     if (!code.trim()) {
-      setFormError('Code is required');
+      setFormError(t('codeRequired'));
       return;
     }
     if (!name.trim()) {
-      setFormError('Name is required');
+      setFormError(t('nameRequired'));
       return;
     }
     setBusy(true);
@@ -410,41 +421,41 @@ function ProductTypeForm({
       });
       onDone();
     } catch (e: unknown) {
-      setFormError(e instanceof Error ? e.message : 'Failed to create product type');
+      setFormError(e instanceof Error ? e.message : t('createFailed'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div>
+    <div lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
       {formError && <div className={styles['error']}>{formError}</div>}
       <div className={styles['fields']}>
         <div>
-          <dt>Code *</dt>
+          <dt>{t('code')} *</dt>
           <dd>
             <input
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="e.g. laptop"
+              placeholder={t('codePlaceholder')}
               maxLength={100}
             />
-            <small className={styles['muted']}>Unique identifier. Use snake_case.</small>
+            <small className={styles['muted']}>{t('codeHint')}</small>
           </dd>
         </div>
         <div>
-          <dt>Name *</dt>
+          <dt>{t('name')} *</dt>
           <dd>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Laptop"
+              placeholder={t('namePlaceholder')}
               maxLength={200}
             />
           </dd>
         </div>
         <div>
-          <dt>Name (Arabic)</dt>
+          <dt>{t('nameArabic')}</dt>
           <dd>
             <input
               value={nameAr}
@@ -456,10 +467,10 @@ function ProductTypeForm({
           </dd>
         </div>
         <div>
-          <dt>Category</dt>
+          <dt>{t('category')}</dt>
           <dd>
             <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <option value="">— None —</option>
+              <option value="">{t('none')}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -469,7 +480,7 @@ function ProductTypeForm({
           </dd>
         </div>
         <div>
-          <dt>Description</dt>
+          <dt>{t('description')}</dt>
           <dd>
             <textarea
               value={description}
@@ -482,10 +493,10 @@ function ProductTypeForm({
       </div>
       <div className={styles['actions']} style={{ marginTop: 20 }}>
         <button type="button" disabled={!canManage || busy} onClick={handleSave}>
-          {busy ? 'Creating…' : 'Create Draft'}
+          {busy ? t('creating') : t('createDraft')}
         </button>
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t('cancel')}
         </button>
       </div>
     </div>
@@ -496,6 +507,7 @@ function ProductTypeForm({
 
 function ProductTypeDetail({
   productType,
+  locale, 
   schema,
   categories,
   canManage,
@@ -504,6 +516,7 @@ function ProductTypeDetail({
   onUpdate,
 }: {
   productType: ProductType;
+  locale: Locale;
   schema: ProductTypeSchema | null;
   categories: AdminCategory[];
   canManage: boolean;
@@ -511,6 +524,7 @@ function ProductTypeDetail({
   onPublish: () => void;
   onUpdate: () => void;
 }) {
+  const t = (key: AdminProductTypesMessageKey, values?: Record<string, string | number>) => getAdminProductTypesMessage(locale, key, values);
   const pt = productType;
   const [editCatId, setEditCatId] = useState(pt.categoryId ?? '');
   const [catBusy, setCatBusy] = useState(false);
@@ -532,38 +546,38 @@ function ProductTypeDetail({
       await updateProductTypeCategory(pt.id, editCatId || null);
       onUpdate();
     } catch (e: unknown) {
-      setCatError(e instanceof Error ? e.message : 'Failed to update category');
+      setCatError(e instanceof Error ? e.message : t('updateCategoryFailed'));
     } finally {
       setCatBusy(false);
     }
   };
 
   return (
-    <div>
+    <div lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
       {/* Metadata */}
       <div className={styles['fields']}>
         <div>
-          <dt>ID</dt>
+          <dt>{t('id')}</dt>
           <dd>
             <code style={{ fontSize: 12 }}>{pt.id}</code>
           </dd>
         </div>
         <div>
-          <dt>Code</dt>
+          <dt>{t('code')}</dt>
           <dd>
             <code style={{ fontSize: 12 }}>{pt.code}</code>
           </dd>
         </div>
         <div>
-          <dt>Name</dt>
+          <dt>{t('name')}</dt>
           <dd>{pt.name}</dd>
         </div>
         <div>
-          <dt>Name (Arabic)</dt>
+          <dt>{t('nameArabic')}</dt>
           <dd dir="rtl">{pt.nameAr ?? '—'}</dd>
         </div>
         <div>
-          <dt>Category</dt>
+          <dt>{t('category')}</dt>
           <dd>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <select
@@ -572,7 +586,7 @@ function ProductTypeDetail({
                 disabled={catBusy}
                 style={{ minWidth: 160 }}
               >
-                <option value="">— None —</option>
+                <option value="">{t('none')}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -585,7 +599,7 @@ function ProductTypeDetail({
                 onClick={handleSaveCategory}
                 style={{ fontSize: 12, padding: '4px 12px' }}
               >
-                {catBusy ? 'Saving…' : 'Save'}
+                {catBusy ? t('saving') : t('save')}
               </button>
             </div>
             {catError && (
@@ -596,33 +610,33 @@ function ProductTypeDetail({
           </dd>
         </div>
         <div>
-          <dt>Version</dt>
+          <dt>{t('version')}</dt>
           <dd>v{pt.version}</dd>
         </div>
         <div>
-          <dt>Status</dt>
+          <dt>{t('status')}</dt>
           <dd>
-            <TypeStatusBadge status={pt.status} />
+            <TypeStatusBadge status={pt.status} locale={locale} />
           </dd>
         </div>
         <div>
-          <dt>Published</dt>
+          <dt>{t('published')}</dt>
           <dd>
             {pt.publishedAt ? (
-              <time dateTime={pt.publishedAt}>{new Date(pt.publishedAt).toLocaleString()}</time>
+              <time dateTime={pt.publishedAt}>{new Date(pt.publishedAt).toLocaleString(locale)}</time>
             ) : (
               '—'
             )}
           </dd>
         </div>
         <div>
-          <dt>Created</dt>
+          <dt>{locale === 'ar' ? 'تاريخ الإنشاء' : 'Created'}</dt>
           <dd>
-            <time dateTime={pt.createdAt}>{new Date(pt.createdAt).toLocaleString()}</time>
+            <time dateTime={pt.createdAt}>{new Date(pt.createdAt).toLocaleString(locale)}</time>
           </dd>
         </div>
         <div>
-          <dt>Description</dt>
+          <dt>{t('description')}</dt>
           <dd>{pt.description ?? '—'}</dd>
         </div>
       </div>
@@ -630,7 +644,7 @@ function ProductTypeDetail({
       {/* Variant Dimensions */}
       {pt.variantDimensions && pt.variantDimensions.length > 0 && (
         <div style={{ margin: '16px 0' }}>
-          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Variant Dimensions</h3>
+          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>{t('variantDimensions')}</h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {pt.variantDimensions.map((dim) => (
               <span
@@ -655,7 +669,7 @@ function ProductTypeDetail({
       <div className={styles['actions']} style={{ margin: '16px 0' }}>
         {pt.status === 'DRAFT' && (
           <button type="button" disabled={!canManage || publishing} onClick={onPublish}>
-            {publishing ? 'Publishing…' : 'Publish'}
+            {publishing ? t('publishing') : t('publish')}
           </button>
         )}
       </div>
@@ -664,19 +678,19 @@ function ProductTypeDetail({
       {schema && schema.attributes.length > 0 && (
         <div style={{ marginTop: 20 }}>
           <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>
-            Assigned Attributes ({schema.attributes.length})
+            {t('assignedAttributes', { count: schema.attributes.length })}
           </h3>
           <div className={styles['tableWrap']}>
             <table>
               <thead>
                 <tr>
                   <th scope="col">#</th>
-                  <th scope="col">Attribute</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Scope</th>
-                  <th scope="col">Required</th>
-                  <th scope="col">Filterable</th>
-                  <th scope="col">Comparable</th>
+                  <th scope="col">{t('attribute')}</th>
+                  <th scope="col">{t('type')}</th>
+                  <th scope="col">{t('scope')}</th>
+                  <th scope="col">{t('required')}</th>
+                  <th scope="col">{t('filterable')}</th>
+                  <th scope="col">{t('comparable')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -691,11 +705,11 @@ function ProductTypeDetail({
                     </td>
                     <td>{attr.definition?.type ?? '—'}</td>
                     <td>
-                      {attr.definition?.scope ? <ScopeTag scope={attr.definition.scope} /> : '—'}
+                      {attr.definition?.scope ? <ScopeTag scope={attr.definition.scope} locale={locale} /> : '—'}
                     </td>
-                    <td>{attr.isRequired ? 'Yes' : 'No'}</td>
-                    <td>{attr.isFilterable ? 'Yes' : 'No'}</td>
-                    <td>{attr.isComparable ? 'Yes' : 'No'}</td>
+                    <td>{attr.isRequired ? t('yes') : t('no')}</td>
+                    <td>{attr.isFilterable ? t('yes') : t('no')}</td>
+                    <td>{attr.isComparable ? t('yes') : t('no')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -707,7 +721,7 @@ function ProductTypeDetail({
       {schema && schema.groups.length > 0 && (
         <div style={{ marginTop: 20 }}>
           <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
-            Attribute Groups ({schema.groups.length})
+            {t('attributeGroups', { count: schema.groups.length })}
           </h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {schema.groups.map((g) => (

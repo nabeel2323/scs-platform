@@ -11,6 +11,7 @@ const {
   fetchApprovedRefunds,
   approveRefund,
   completeManualRefund,
+  route,
 } = vi.hoisted(() => ({
   perms: [] as string[],
   fetchAdminPayments: vi.fn(),
@@ -21,9 +22,12 @@ const {
   fetchApprovedRefunds: vi.fn(),
   approveRefund: vi.fn(),
   completeManualRefund: vi.fn(),
+  route: { pathname: '/en/payments' },
 }));
 
 const mockState = vi.hoisted(() => ({ currentRole: 'ADMIN' as string }));
+
+vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
 
 vi.mock('../lib/api', () => ({
   fetchAdminPayments: (...args: unknown[]) => fetchAdminPayments(...args),
@@ -93,6 +97,7 @@ const payment = {
 
 describe('admin payments read recovery', () => {
   beforeEach(() => {
+    route.pathname = '/en/payments';
     mockState.currentRole = 'ADMIN';
     perms.splice(
       0,
@@ -117,23 +122,31 @@ describe('admin payments read recovery', () => {
     vi.restoreAllMocks();
   });
 
-  it('preserves the last successful payment rows when a refresh fails', async () => {
-    fetchPaymentVerificationQueue
-      .mockResolvedValueOnce([payment])
-      .mockRejectedValueOnce(new Error('Payment service temporarily unavailable'));
+  it('renders Arabic payment labels and RTL metadata from the route locale', async () => {
+    route.pathname = '/ar/payments';
 
     render(<AdminPaymentsPage />);
 
-    expect(await screen.findByText('REF-001')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry payments' }));
+    expect(await screen.findByRole('heading', { name: 'المدفوعات' })).toBeTruthy();
+    expect(document.querySelector('main[lang="ar"][dir="rtl"]')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'قائمة انتظار التحقق' })).toBeTruthy();
+    expect(screen.getByText('بانتظار التحقق')).toBeTruthy();
+  });
+
+  it('retries an initial payment load failure without showing a false empty state', async () => {
+    fetchPaymentVerificationQueue
+      .mockRejectedValueOnce(new Error('Payment service temporarily unavailable'))
+      .mockResolvedValueOnce([payment]);
+
+    render(<AdminPaymentsPage />);
 
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Payment service temporarily unavailable',
     );
-    expect(screen.getByText('REF-001')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Showing the last successfully loaded results.',
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry payments' }));
+
+    expect(await screen.findByText('REF-001')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('No payments found in this view.')).toBeNull();
   });
 

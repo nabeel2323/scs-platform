@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-const { adminRequest, hasAccess } = vi.hoisted(() => ({
+const { adminRequest, hasAccess, route } = vi.hoisted(() => ({
   adminRequest: vi.fn(),
   hasAccess: vi.fn(),
+  route: { pathname: '/en/settlement-adjustments' },
 }));
+
+vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
 
 vi.mock('../lib/api', () => ({ adminRequest: (...args: unknown[]) => adminRequest(...args) }));
 vi.mock('../hooks/useRequirePerms', () => ({
@@ -45,11 +48,24 @@ const adjustment = (id: string, status: string, reason: string) => ({
 
 describe('admin settlement adjustments read recovery', () => {
   beforeEach(() => {
+    route.pathname = '/en/settlement-adjustments';
     hasAccess.mockReset().mockReturnValue(true);
     adminRequest.mockReset().mockResolvedValue([]);
   });
 
   afterEach(() => cleanup());
+
+  it('renders Arabic adjustment labels and RTL metadata from the route locale', async () => {
+    route.pathname = '/ar/settlement-adjustments';
+    adminRequest.mockResolvedValueOnce([adjustment('adjustment-ar', 'PENDING_APPROVAL', 'تعديل استرداد')]);
+
+    render(<SettlementAdjustmentsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'تعديلات التسوية' })).toBeTruthy();
+    expect(document.querySelector('main[lang="ar"][dir="rtl"]')).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'بانتظار الموافقة' })).toBeTruthy();
+    expect(screen.getAllByText('بانتظار الموافقة').length).toBeGreaterThan(0);
+  });
 
   it('retries an initial failure without showing a false empty state', async () => {
     adminRequest

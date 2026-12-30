@@ -1,6 +1,13 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  DEFAULT_LOCALE,
+  getAdminFinancialMessage,
+  normalizeLocale,
+  type AdminFinancialMessageKey,
+} from '@scs/i18n';
 import { adminRequest } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader } from '@scs/ui-kit';
@@ -55,9 +62,9 @@ const SEVERITY_COLORS: Record<string, string> = {
   INCOMPLETE_SOURCE_DATA: '#6b7280',
 };
 
-function fmtDate(s: string) {
+function fmtDate(s: string, locale: string) {
   try {
-    return new Date(s).toLocaleDateString('en-GB', {
+    return new Date(s).toLocaleDateString(locale, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -69,12 +76,39 @@ function fmtDate(s: string) {
   }
 }
 
-function fmtMinor(minor: number | null) {
+function fmtMinor(minor: number | null, locale: string) {
   if (minor == null) return '—';
-  return `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+  return `${(minor / 100).toLocaleString(locale, { minimumFractionDigits: 2 })}`;
 }
 
+const RUN_STATUS_KEYS: Record<string, AdminFinancialMessageKey> = {
+  RUNNING: 'runStatusRunning',
+  COMPLETED: 'runStatusCompleted',
+  FAILED: 'runStatusFailed',
+  PARTIAL: 'runStatusPartial',
+};
+const DISCREPANCY_KEYS: Record<string, AdminFinancialMessageKey> = {
+  MISSING_REFUND: 'discrepancyMissingRefund',
+  EXCESSIVE_REFUND: 'discrepancyExcessiveRefund',
+  DUPLICATE_REFUND: 'discrepancyDuplicateRefund',
+  MISSING_COMMISSION_REVERSAL: 'discrepancyMissingCommissionReversal',
+  EXCESSIVE_REVERSAL: 'discrepancyExcessiveReversal',
+  DUPLICATE_REVERSAL: 'discrepancyDuplicateReversal',
+  SETTLEMENT_MISMATCH: 'discrepancySettlementMismatch',
+  UNAPPROVED_ADJUSTMENT: 'discrepancyUnapprovedAdjustment',
+  DELIVERY_FEE_OVER_REFUND: 'discrepancyDeliveryFeeOverRefund',
+  REFUND_STATUS_MISMATCH: 'discrepancyRefundStatusMismatch',
+  INCOMPLETE_SOURCE_DATA: 'discrepancyIncompleteSourceData',
+};
+
 export default function ReconciliationPage() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback(
+    (key: AdminFinancialMessageKey) => getAdminFinancialMessage(locale, key),
+    [locale],
+  );
   const { hasAccess, missingPerms } = useRequirePerms(['admin:reconciliation:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:reconciliation:write']);
   const [runs, setRuns] = useState<ReconciliationRun[]>([]);
@@ -102,11 +136,11 @@ export default function ReconciliationPage() {
       if (requestId === requestVersion.current) setRuns(data);
     } catch (e: any) {
       if (requestId === requestVersion.current)
-        setLoadError(e.message || 'Failed to load reconciliation runs');
+        setLoadError(e.message || t('reconciliationLoadFailed'));
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [hasAccess]);
+  }, [hasAccess, t]);
 
   useEffect(() => {
     if (hasAccess) void load();
@@ -128,12 +162,12 @@ export default function ReconciliationPage() {
         if (requestId === detailRequestVersion.current) setSelectedRun(run);
       } catch (e: any) {
         if (requestId === detailRequestVersion.current)
-          setDetailError(e.message || 'Failed to load reconciliation details');
+          setDetailError(e.message || t('reconciliationDetailLoadFailed'));
       } finally {
         if (requestId === detailRequestVersion.current) setDetailLoading(false);
       }
     },
-    [hasAccess, selectedRunId],
+    [hasAccess, selectedRunId, t],
   );
 
   useEffect(
@@ -146,7 +180,7 @@ export default function ReconciliationPage() {
   const handleRun = async () => {
     if (!canWrite) return;
     if (!periodStart || !periodEnd) {
-      setActionError('Period start and end are required');
+      setActionError(t('periodRequired'));
       return;
     }
     setRunning(true);
@@ -159,7 +193,7 @@ export default function ReconciliationPage() {
       });
       await load();
     } catch (e: any) {
-      setActionError(e.message);
+      setActionError(e.message || t('reconciliationRunFailed'));
     } finally {
       setRunning(false);
     }
@@ -167,7 +201,7 @@ export default function ReconciliationPage() {
 
   const handleResolve = async (discrepancyId: string) => {
     if (!canWrite) return;
-    const notes = prompt('Resolution notes (required):');
+    const notes = prompt(t('resolutionNotesPrompt'));
     if (!notes) return;
     try {
       await adminRequest(`admin/reconciliation/discrepancies/${discrepancyId}/resolve`, {
@@ -177,23 +211,32 @@ export default function ReconciliationPage() {
       });
       if (selectedRunId) await loadRunDetail(selectedRunId);
     } catch (e: any) {
-      setActionError(e.message);
+      setActionError(e.message || t('adjustmentActionFailed'));
     }
   };
 
   if (!hasAccess)
     return (
-      <AccessDenied requiredPerms={['admin:reconciliation:read']} missingPerms={missingPerms} />
+      <main lang={locale} dir={direction}>
+        <AccessDenied
+          requiredPerms={['admin:reconciliation:read']}
+          missingPerms={missingPerms}
+        />
+      </main>
     );
 
   return (
-    <div
-      style={{ padding: '24px 28px', minHeight: '100vh', background: '#0f1115', color: '#e5e7eb' }}
+    <main
+      lang={locale}
+      dir={direction}
+      style={{
+        padding: '24px 28px',
+        minHeight: '100vh',
+        background: '#0f1115',
+        color: '#e5e7eb',
+      }}
     >
-      <PageHeader
-        title="Reconciliation"
-        subtitle="Monthly financial reconciliation and discrepancy management"
-      />
+      <PageHeader title={t('reconciliationTitle')} subtitle={t('reconciliationSubtitle')} />
 
       {/* Run new reconciliation */}
       {canWrite && (
@@ -207,7 +250,7 @@ export default function ReconciliationPage() {
           }}
         >
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-            Execute Reconciliation
+            {t('executeReconciliation')}
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <input
@@ -223,7 +266,7 @@ export default function ReconciliationPage() {
                 fontSize: 13,
               }}
             />
-            <span style={{ color: 'rgba(255,255,255,0.4)' }}>to</span>
+            <span style={{ color: 'rgba(255,255,255,0.4)' }}>{t('to')}</span>
             <input
               type="date"
               value={periodEnd}
@@ -251,7 +294,7 @@ export default function ReconciliationPage() {
                 fontWeight: 600,
               }}
             >
-              {running ? 'Running...' : 'Run'}
+              {running ? t('running') : t('run')}
             </button>
           </div>
         </div>
@@ -283,7 +326,7 @@ export default function ReconciliationPage() {
               cursor: 'pointer',
             }}
           >
-            Retry
+            {t('retry')}
           </button>
         </div>
       )}
@@ -301,16 +344,16 @@ export default function ReconciliationPage() {
           {actionError}
         </div>
       )}
-      {loading && <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>Loading...</div>}
+      {loading && <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>{t('loading')}</div>}
 
       {/* Run history */}
-      <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>Execution History</div>
+      <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>{t('executionHistory')}</div>
       {loadError
         ? null
         : runs.length === 0 &&
           !loading && (
             <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: 13 }}>
-              No reconciliation runs yet.
+              {t('noReconciliationRuns')}
             </div>
           )}
 
@@ -340,11 +383,11 @@ export default function ReconciliationPage() {
                     background: STATUS_COLORS[run.status] || '#6b7280',
                   }}
                 >
-                  {run.status}
+                  {RUN_STATUS_KEYS[run.status] ? t(RUN_STATUS_KEYS[run.status]!) : run.status}
                 </span>
                 <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>v{run.version}</span>
                 <span style={{ fontSize: 12 }}>
-                  {run.periodStart} to {run.periodEnd}
+                  {run.periodStart} {t('to')} {run.periodEnd}
                 </span>
                 <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
                   ({run.currency})
@@ -354,10 +397,10 @@ export default function ReconciliationPage() {
                 <span
                   style={{ fontSize: 12, color: run.discrepancyCount > 0 ? '#ef4444' : '#22c55e' }}
                 >
-                  {run.discrepancyCount} discrepancy{run.discrepancyCount !== 1 ? 'ies' : 'y'}
+                  {run.discrepancyCount} {run.discrepancyCount === 1 ? t('discrepancy') : t('discrepancies')}
                 </span>
                 <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
-                  {fmtDate(run.createdAt)}
+                  {fmtDate(run.createdAt, locale)}
                 </span>
               </div>
             </div>
@@ -368,7 +411,7 @@ export default function ReconciliationPage() {
       {/* Discrepancy detail */}
       {detailLoading && (
         <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13, marginBottom: 12 }}>
-          Loading run details…
+          {t('loadingRunDetails')}
         </div>
       )}
       {detailError && (
@@ -397,7 +440,7 @@ export default function ReconciliationPage() {
               cursor: 'pointer',
             }}
           >
-            Retry
+            {t('retry')}
           </button>
         </div>
       )}
@@ -414,7 +457,7 @@ export default function ReconciliationPage() {
             }}
           >
             <div style={{ fontSize: 14, fontWeight: 600 }}>
-              Discrepancies for Run {selectedRun.id.slice(0, 8)}... (v{selectedRun.version})
+              {t('discrepancyForRun')} {selectedRun.id.slice(0, 8)}... (v{selectedRun.version})
             </div>
             <button
               type="button"
@@ -430,17 +473,16 @@ export default function ReconciliationPage() {
                 fontSize: 12,
               }}
             >
-              {detailLoading ? 'Refreshing…' : 'Refresh run details'}
+              {detailLoading ? t('refreshingRunDetails') : t('refreshRunDetails')}
             </button>
           </div>
           <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginBottom: 12 }}>
-            Marking a discrepancy resolved does NOT change financial records. It only records that
-            the issue has been reviewed.
+            {t('reconciliationNoFinancialChange')}
           </div>
 
           {selectedRun.discrepancies.length === 0 && (
             <div style={{ color: '#22c55e', fontSize: 13 }}>
-              No discrepancies found in this run.
+              {t('noDiscrepancies')}
             </div>
           )}
 
@@ -474,7 +516,9 @@ export default function ReconciliationPage() {
                       background: SEVERITY_COLORS[d.discrepancyType] || '#6b7280',
                     }}
                   >
-                    {d.discrepancyType}
+                    {DISCREPANCY_KEYS[d.discrepancyType]
+                      ? t(DISCREPANCY_KEYS[d.discrepancyType]!)
+                      : d.discrepancyType}
                   </span>
                   {d.resolved || !canWrite ? (
                     <span
@@ -483,7 +527,7 @@ export default function ReconciliationPage() {
                         color: d.resolved ? '#22c55e' : 'rgba(255,255,255,0.5)',
                       }}
                     >
-                      {d.resolved ? 'Resolved' : 'Unresolved'}
+                      {d.resolved ? t('resolved') : t('unresolved')}
                     </span>
                   ) : (
                     <button
@@ -499,7 +543,7 @@ export default function ReconciliationPage() {
                         fontWeight: 600,
                       }}
                     >
-                      Resolve
+                      {t('resolve')}
                     </button>
                   )}
                 </div>
@@ -507,12 +551,13 @@ export default function ReconciliationPage() {
                   {d.description}
                 </div>
                 <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
-                  Source: {d.sourceRef} | Expected: {fmtMinor(d.expectedMinor)} | Actual:{' '}
-                  {fmtMinor(d.actualMinor)} | Delta: {fmtMinor(d.deltaMinor)}
+                  {t('source')}: {d.sourceRef} | {t('expected')}: {fmtMinor(d.expectedMinor, locale)} |{' '}
+                  {t('actual')}: {fmtMinor(d.actualMinor, locale)} | {t('delta')}:{' '}
+                  {fmtMinor(d.deltaMinor, locale)}
                 </div>
                 {d.resolutionNotes && (
                   <div style={{ fontSize: 11, color: '#22c55e', marginTop: 4 }}>
-                    Resolution: {d.resolutionNotes}
+                    {t('resolution')}: {d.resolutionNotes}
                   </div>
                 )}
               </div>
@@ -520,6 +565,6 @@ export default function ReconciliationPage() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

@@ -1,3 +1,48 @@
+# Verified source, runtime and Supabase audit — 30 December 2026
+
+Read-only checks only. No SQL writes, grant/RLS changes, OTP tests, provider calls, business-data writes, log retrieval containing OTP values, Render restarts or deployments were performed.
+
+## OTP logging: deployed source review
+- Render's latest listed live deploy is commit `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6` (28 Dec 2026). The deployed revision itself contains `http-log-redaction.ts`, the pino request/response body redaction setup in `main.ts`, and the OTP logging protections in `OtpDeliveryService`, `IdentityService` and the email/SMS/WhatsApp providers.
+- The deployed pino configuration redacts `req.body` and `res.body` and sanitizes URLs/query strings and sensitive route parameters. OTP service logs delivery channel/outcome and sanitized error class, not raw OTP or provider response body. Identity logs use masked phone/email values. Provider logs omit OTP values.
+- OTP redaction regression tests were already present at the deployed revision, including `otp-delivery-log-redaction.spec.ts` and `otp-redaction.spec.ts`. They were inspected, not run against staging.
+- Conclusion: the deployed source contains the intended redaction protections. The historical plaintext OTP log observation is still unresolved because it may predate this revision or originate from an unreviewed logger/path. Correlate its timestamp to deploy history and any other log source without retrieving or copying OTP values. Do not claim runtime remediation solely from source inspection.
+
+## Render startup and database identity
+- Render service `srv-daklr78ae00c73bstr50` is the single `scs-api-staging` web service in the inspected workspace, branch `develop`, auto-deploy disabled, one instance, start command `pnpm --filter @scs/api start:prod`. No separate background-worker service was found.
+- `start:prod` is `node dist/main`. `DatabaseService` runs migrations/RBAC seed only in development/test; production startup checks runtime database identity and does not automatically apply migrations or seed. No matching migration/seed completion entries were found in the inspected Render app-log window (28–30 Dec). Earlier claims of 63 migrations/seed at startup need correlation to a different revision or manual operation.
+- Filtered Render startup logs for “Runtime database identity” show API session/current role `scs_rt_52284610195_1`, TLS verified, not superuser, not BYPASSRLS, no CREATEROLE/CREATEDB, and not owner of public tables/schema. No secret values were read.
+- API source uses direct `DATABASE_URL` with node-postgres/Drizzle. Runtime identity logs establish the active role above; no app session was present in the later `pg_stat_activity` snapshot.
+- The API role has effective SELECT/INSERT/UPDATE/DELETE on 117 of 119 public tables. All 117 are RLS-disabled. Two tables (`backfill_errors`, `_migration_log`) have no CRUD for this role. Thus row-level authorization/tenant isolation is enforced by the application layer, not database RLS. The role is not BYPASSRLS or table owner, so RLS could apply if policies were later designed and enabled.
+- No Render environment values were read. Direct service-level variable names did not list worker flags; linked environment-group values are not exposed by the inspected response, so effective worker activation cannot be inferred.
+
+## Worker and outbox source review
+- Worker providers are registered inside API Nest modules and fail closed unless their individual `*_WORKER_ENABLED` flag is literally `true`. Reviewed flags include `AUTO_COMPLETE_WORKER_ENABLED`, `P13_WORKER_ENABLED`, `SHIPPING_CARRIER_WORKER_ENABLED`, `CARRIER_LABEL_CLEANUP_WORKER_ENABLED`, `PAYMENT_EXPIRY_WORKER_ENABLED`, `PAYMENT_PROOF_CLEANUP_WORKER_ENABLED`, `MERCHANT_DOCUMENT_CLEANUP_WORKER_ENABLED`, and `MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED` plus its rollout selector.
+- Generic outbox dispatch is deliberately disabled: no polling/dispatch loop, no generic delivery adapter, and no automatic dispatched-state transition. Pending outbox rows remain pending until an explicitly supported consumer exists.
+- Worker code is embedded in the API process; no separate Render worker service was found. Linked environment groups remain unverified.
+
+## Supabase read-only catalog and advisor results
+Project: `wplsxxevoevzqbgtpctw`.
+- 119 public tables; 0 have RLS enabled.
+- Existing-table effective CRUD: `anon` and `authenticated` have no SELECT/INSERT/UPDATE/DELETE on the 119 public tables. `service_role` also has no CRUD, but has REFERENCES/TRIGGER/TRUNCATE/MAINTAIN on the current public tables and BYPASSRLS. Keep service-role credentials server-only.
+- The API runtime role `scs_rt_52284610195_1` has CRUD on 117 tables, all with RLS disabled. This is broad server-side access; tenant and permission checks must remain enforced in API services/controllers.
+- All 119 public tables are owned by `postgres`. `postgres` has full CRUD; it is not the runtime role.
+- 32 public-schema functions; none are SECURITY DEFINER. All are executable by anon/authenticated; inventory shows pg_trgm extension functions plus `normalize_arabic(text)` (immutable, invoker, search_path pg_catalog), not data-access RPCs.
+- One public sequence; no effective sequence access for anon/authenticated/service_role. Public schema USAGE is granted, CREATE is not.
+- Default privileges need attention in any future reviewed remediation: `supabase_admin` defaults grant full table CRUD to anon/authenticated/service_role for future public tables; `postgres` defaults grant full CRUD to the runtime role `scs_rt_52284610195_1`. These are defaults for future objects, not evidence that anon/authenticated can access current tables.
+- Supabase advisor: `pg_trgm` extension in public schema warning; performance advisor reports 61 unindexed foreign keys (earlier inventory's 55 is stale). No changes were made.
+- The API runtime role's non-superuser/non-BYPASSRLS identity is a positive control, but RLS-disabled tables mean database row-level isolation is not currently active. Review the full application authorization/tenant-scope model before any RLS design.
+
+## Remaining read-only actions
+1. Correlate historical OTP log timestamps with the deployed revision and any unreviewed logging paths; never retrieve/copy OTP values.
+2. Identify the ownership/purpose of the `scs_rt_52284610195_1` generated runtime role and the `supabase_admin` default ACLs; confirm future table creation pathways.
+3. Complete the API application-level tenant/permission audit because 117 tables are accessible to the runtime role with RLS disabled.
+4. Establish whether Render linked environment groups provide worker flags; do not reveal secret values.
+5. Document migration/seed/backup/rollback procedure. No RLS/grant changes, OTP tests against staging, worker activation or deployment without separate reviewed authorization.
+
+---
+---
+
 # Staging security and deployment audit — 29 December 2026
 
 **Status:** read-only audit snapshot. No SQL, privileges, application code, Render services or business data were changed as part of this audit.
