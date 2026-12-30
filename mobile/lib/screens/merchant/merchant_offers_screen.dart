@@ -369,9 +369,10 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
 
   Widget _term(BuildContext context, String label, [String? value]) =>
       Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('$label: ',
-            style: const TextStyle(fontSize: 12, color: TaifTokens.muted)),
-        Text(value,
+        if (value != null)
+          Text('$label: ',
+              style: const TextStyle(fontSize: 12, color: TaifTokens.muted)),
+        Text(value ?? label,
             style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
