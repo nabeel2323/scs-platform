@@ -81,7 +81,7 @@ void main() {
             isArabic ? 'الحد الأدنى للطلب (MOQ)' : 'Minimum order quantity (MOQ)',
           ),
           240,
-          scrollable: find.byType(ListView).first,
+          scrollable: find.byType(Scrollable).first,
         );
         expect(
           find.text(
@@ -97,7 +97,7 @@ void main() {
                 : 'Image URLs (one per line)',
           ),
           240,
-          scrollable: find.byType(ListView).first,
+          scrollable: find.byType(Scrollable).first,
         );
         expect(
           find.text(
