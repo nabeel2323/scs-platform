@@ -302,5 +302,65 @@
         "type": "String"
       }
     }
+  },
+  "catalogNoStoreDescription": "Your organization has no storefront yet. Complete merchant registration first.",
+  "refreshCatalog": "Refresh catalog",
+  "newProduct": "New Product",
+  "refreshingCatalogProducts": "Refreshing products… showing the last successfully loaded catalogue.",
+  "catalogProductsRefreshFailed": "Could not refresh products: {error}. Showing the last successfully loaded catalogue.",
+  "noProducts": "No products",
+  "catalogNoProductsDescription": "Tap \"New Product\" to add your first product.",
+  "searchYourProducts": "Search your products…",
+  "catalogProductCount": "{filtered} of {total} products",
+  "catalogNoMatches": "No matches",
+  "catalogTryDifferentSearch": "Try a different search term or filter.",
+  "catalogMoq": "MOQ: {quantity}",
+  "catalogVariantsLabel": "variants",
+  "typedProduct": "Typed",
+  "deleteProduct": "Delete product",
+  "catalogDeleteConfirmation": "Delete \"{product}\"? This cannot be undone.",
+  "catalogProductDeleted": "Product deleted",
+  "catalogDeleteFailed": "Could not delete product: {error}",
+  "catalogStatusDraft": "Draft",
+  "catalogStatusActive": "Active",
+  "catalogStatusRejected": "Rejected",
+  "catalogStatusPending": "Pending",
+  "@catalogProductsRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogProductCount": {
+    "placeholders": {
+      "filtered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@catalogMoq": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogDeleteConfirmation": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }
