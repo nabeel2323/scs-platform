@@ -9,7 +9,7 @@
 - Integrated develop CI #52834562429 on merge SHA `bdf409f4c4b9bcf3c5b3602a31ca84f32cd59f49` was in progress at this checkpoint. Verify terminal success before describing integrated develop as green.
 - `main` remains `9416651fbaa99d7e18834197789c452e18f7502e`; no promotion or deployment.
 - PR #409 is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/409.
-- Feature branch: `feat/flutter-merchant-catalog-arabic-20261230`; latest code head before this project-memory refresh: `e1cef9095109c988a1bce0ef61fe902a34338be8`. Project-memory checkpoint updates will advance this branch; verify the latest PR head and its exact-head CI before merge.
+- Feature branch: `feat/flutter-merchant-catalog-arabic-20261230`; latest code head before this project-memory refresh: `5eba75f2f3c859c2c2140a2a8c8172578666a799`. Project-memory checkpoint updates will advance this branch; verify the latest PR head and its exact-head CI before merge.
 - No staging release, provider/OTP calls, business-data writes, worker activation, database/security-policy changes or production deployment occurred.
 
 ## Completed in PR #408
@@ -22,9 +22,9 @@
 - Localizes Catalog title and navigation/refresh actions, store/product empty and recovery states, retry, search, status filters, result counts, MOQ/variant/type labels, delete confirmation and success/failure feedback.
 - Displays Arabic product title as primary in Arabic locale and English title as secondary; reverses this in English. Does not rewrite canonical bilingual catalog content.
 - Localizes known product status labels for display only; filtering continues to use canonical status values.
-- Adds Arabic product-card and no-store widget regressions and loads Flutter localization delegates in existing recovery tests.
+- Adds Arabic and English product-card rendering regressions plus Arabic no-store coverage, and loads Flutter localization delegates in existing recovery tests.
 - English and Arabic ARB catalogs have matching keys and typed placeholders.
-- Exact-head PR CI #52834941560 on code head `e1cef9095109c988a1bce0ef61fe902a34338be8` was still in progress when the last source check was taken. Project-memory commits advance the branch, so verify the newest exact-head CI after these documentation updates; do not merge on partial or stale-head checks.
+- The earlier PR CI #52834941560 on code head `e1cef9095109c988a1bce0ef61fe902a34338be8` was cancelled when the branch advanced. Checks for exact code head `5eba75f2f3c859c2c2140a2a8c8172578666a799` were queued/in progress at this checkpoint. Project-memory commits advance the branch, so verify the newest exact-head CI after these documentation updates; do not merge on partial or stale-head checks.
 
 ## Exact next actions
 1. Verify integrated develop CI #52834562429 reaches terminal success on `bdf409f4c4b9bcf3c5b3602a31ca84f32cd59f49`.
