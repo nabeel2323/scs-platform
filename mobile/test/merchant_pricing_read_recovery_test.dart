@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:scs_platform/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -59,7 +60,7 @@ void main() {
             throw Exception('Price list service unavailable');
           }),
         ],
-        child: const MaterialApp(home: MerchantPricingScreen()),
+        child: MaterialApp(locale: const Locale('en'), localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: const MerchantPricingScreen()),
       ),
     );
 
@@ -90,7 +91,7 @@ void main() {
             return <PriceList>[];
           }),
         ],
-        child: const MaterialApp(home: MerchantPricingScreen()),
+        child: MaterialApp(locale: const Locale('en'), localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: const MerchantPricingScreen()),
       ),
     );
 
@@ -120,9 +121,7 @@ void main() {
             throw Exception('Tier service unavailable');
           }),
         ],
-        child: const MaterialApp(
-          home: PriceListDetailScreen(priceListId: 'price-list-1'),
-        ),
+        child: MaterialApp(locale: const Locale('en'), localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: const PriceListDetailScreen(priceListId: 'price-list-1')),
       ),
     );
 
@@ -155,9 +154,7 @@ void main() {
             return <PriceTier>[];
           }),
         ],
-        child: const MaterialApp(
-          home: PriceListDetailScreen(priceListId: 'price-list-1'),
-        ),
+        child: MaterialApp(locale: const Locale('en'), localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: const PriceListDetailScreen(priceListId: 'price-list-1')),
       ),
     );
 

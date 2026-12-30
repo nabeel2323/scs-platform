@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -39,6 +40,7 @@ class PriceListDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final listAsync = ref.watch(priceListDetailProvider(priceListId));
     final tiersAsync = ref.watch(priceListTiersProvider(priceListId));
     final canWrite = ref.watch(profileProvider).valueOrNull
@@ -47,17 +49,17 @@ class PriceListDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Price list'),
+        title: Text(l10n.priceList),
         actions: [
           if (canWrite && listAsync.valueOrNull != null)
             IconButton(
-              tooltip: 'Edit price list',
+              tooltip: l10n.editPriceList,
               icon: const Icon(Icons.edit_outlined),
               onPressed: () =>
                   _editList(context, ref, listAsync.valueOrNull!),
             ),
           IconButton(
-            tooltip: 'Refresh price list',
+            tooltip: l10n.refreshPriceList,
             icon: const Icon(Icons.refresh),
             onPressed: () => _refresh(ref),
           ),
@@ -67,7 +69,7 @@ class PriceListDetailScreen extends ConsumerWidget {
           ? FloatingActionButton.extended(
               onPressed: () => _addTier(context, ref, listAsync.valueOrNull!),
               icon: const Icon(Icons.add),
-              label: const Text('Add tier'),
+              label: Text(l10n.addTier),
             )
           : null,
       body: listAsync.when(
@@ -77,13 +79,12 @@ class PriceListDetailScreen extends ConsumerWidget {
         skipError: true,
         loading: () => const LoadingSpinner(),
         error: (e, _) => EmptyState(
-          title: 'Could not load price list',
+          title: l10n.couldNotLoadPriceList,
           description: ApiService.errorMessage(e),
-          actionLabel: 'Retry price list',
+          actionLabel: l10n.retryPriceList,
           onAction: () => ref.invalidate(priceListDetailProvider(priceListId)),
         ),
         data: (list) {
-          final tierCount = tiersAsync.valueOrNull?.length.toString() ?? '—';
           final header = Card(
             margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Padding(
@@ -102,7 +103,7 @@ class PriceListDetailScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      Chip(label: Text(list.isActive ? 'Active' : 'Inactive')),
+                      Chip(label: Text(list.isActive ? l10n.active : l10n.inactive)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -113,7 +114,7 @@ class PriceListDetailScreen extends ConsumerWidget {
                       _MetaChip(label: list.currency),
                       _MetaChip(label: list.channel),
                       _MetaChip(label: list.audience),
-                      _MetaChip(label: 'Priority ${list.priority}'),
+                      _MetaChip(label: l10n.priorityValue(list.priority)),
                     ],
                   ),
                 ],
@@ -128,9 +129,9 @@ class PriceListDetailScreen extends ConsumerWidget {
             skipError: true,
             loading: () => const LoadingSpinner(),
             error: (e, _) => EmptyState(
-              title: 'Could not load tiers',
+              title: l10n.couldNotLoadTiers,
               description: ApiService.errorMessage(e),
-              actionLabel: 'Retry tiers',
+              actionLabel: l10n.retryTiers,
               onAction: () => ref.invalidate(priceListTiersProvider(priceListId)),
             ),
             data: (tiers) {
@@ -142,10 +143,10 @@ class PriceListDetailScreen extends ConsumerWidget {
                         SizedBox(
                           height: 260,
                           child: EmptyState(
-                            title: 'No quantity tiers',
+                            title: l10n.noQuantityTiers,
                             description: canWrite
-                                ? 'Add a tier for a product variant to enable quantity-based pricing.'
-                                : 'No tiers have been configured for this list.',
+                                ? l10n.addTierForVariant
+                                : l10n.noTiersConfigured,
                             icon: Icons.stacked_bar_chart,
                             actionLabel: canWrite ? 'Add tier' : null,
                             onAction: canWrite
@@ -167,10 +168,10 @@ class PriceListDetailScreen extends ConsumerWidget {
                                 ? tier.variantTitle!
                                 : (tier.variantSku?.isNotEmpty == true
                                     ? tier.variantSku!
-                                    : 'Variant ${tier.variantId.substring(0, tier.variantId.length < 8 ? tier.variantId.length : 8)}');
+                                    : l10n.variantFallback(tier.variantId.substring(0, tier.variantId.length < 8 ? tier.variantId.length : 8)));
                         final quantity = tier.maxQty == null
-                            ? 'Qty ≥ ${tier.minQty}'
-                            : 'Qty ${tier.minQty}–${tier.maxQty! - 1}';
+                            ? l10n.quantityAtLeast(tier.minQty)
+                            : l10n.quantityRange(tier.minQty, tier.maxQty! - 1);
                         return Card(
                           child: ListTile(
                             title: Text(
@@ -202,11 +203,11 @@ class PriceListDetailScreen extends ConsumerWidget {
                                     itemBuilder: (_) => const [
                                       PopupMenuItem(
                                         value: 'edit',
-                                        child: Text('Edit tier'),
+                                        child: Text(l10n.editTier),
                                       ),
                                       PopupMenuItem(
                                         value: 'delete',
-                                        child: Text('Delete tier'),
+                                        child: Text(l10n.deleteTier),
                                       ),
                                     ],
                                   )
@@ -231,14 +232,14 @@ class PriceListDetailScreen extends ConsumerWidget {
                     const Padding(
                       padding: EdgeInsets.all(8),
                       child: Text(
-                        'Refreshing quantity tiers… showing the last successful results.',
+                        l10n.refreshingQuantityTiers,
                         style: TextStyle(fontSize: 12, color: TaifTokens.muted),
                       ),
                     ),
                   if (tiersAsync.hasError)
                     ErrorBanner(
                       message:
-                          'Could not refresh tiers: ${ApiService.errorMessage(tiersAsync.error!)}. Showing the last successful results.',
+                          l10n.tiersRefreshError(ApiService.errorMessage(tiersAsync.error!)),
                       onRetry: () =>
                           ref.invalidate(priceListTiersProvider(priceListId)),
                     ),
@@ -257,7 +258,7 @@ class PriceListDetailScreen extends ConsumerWidget {
                   children: [
                     const Expanded(
                       child: Text(
-                        'QUANTITY TIERS',
+                        l10n.quantityTiersHeading,
                         style: TextStyle(
                           fontSize: 11,
                           color: TaifTokens.muted,
@@ -266,7 +267,7 @@ class PriceListDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      '$tierCount tiers',
+                      tiersAsync.valueOrNull == null ? '—' : l10n.tierCount(tiersAsync.valueOrNull!.length),
                       style: const TextStyle(
                         fontSize: 12,
                         color: TaifTokens.muted,
@@ -289,14 +290,14 @@ class PriceListDetailScreen extends ConsumerWidget {
                 const Padding(
                   padding: EdgeInsets.all(8),
                   child: Text(
-                    'Refreshing price list… showing the last successfully loaded details.',
+                    l10n.refreshingPriceListDetails,
                     style: TextStyle(fontSize: 12, color: TaifTokens.muted),
                   ),
                 ),
               if (listAsync.hasError)
                 ErrorBanner(
                   message:
-                      'Could not refresh price list: ${ApiService.errorMessage(listAsync.error!)}. Showing the last successfully loaded details.',
+                      l10n.priceListRefreshError(ApiService.errorMessage(listAsync.error!)),
                   onRetry: () =>
                       ref.invalidate(priceListDetailProvider(priceListId)),
                 ),
@@ -385,11 +386,11 @@ class PriceListDetailScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete price tier?'),
-        content: const Text('This removes the quantity rule from this price list.'),
+        title: Text(AppLocalizations.of(context).deletePriceTierTitle),
+        content: Text(AppLocalizations.of(context).deletePriceTierBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppLocalizations.of(context).cancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(AppLocalizations.of(context).delete)),
         ],
       ),
     );
@@ -446,20 +447,20 @@ class _PriceListEditDialogState extends State<_PriceListEditDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Edit price list'),
+        title: Text(AppLocalizations.of(context).editPriceListDialogTitle),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name')),
+          TextField(controller: _name, decoration: InputDecoration(labelText: AppLocalizations.of(context).nameLabel)),
           TextField(controller: _priority, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Priority')),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).priorityLabel)),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Active'),
+            title: Text(AppLocalizations.of(context).active),
             value: _active,
             onChanged: (value) => setState(() => _active = value),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLocalizations.of(context).cancel)),
           FilledButton(
             onPressed: () {
               final name = _name.text.trim();
@@ -470,7 +471,7 @@ class _PriceListEditDialogState extends State<_PriceListEditDialog> {
                 'isActive': _active,
               });
             },
-            child: const Text('Save'),
+            child: Text(AppLocalizations.of(context).save),
           ),
         ],
       );
@@ -504,7 +505,7 @@ class _CreatePriceTierDialogState extends ConsumerState<_CreatePriceTierDialog> 
     final variantsAsync = _productId == null ? null : ref.watch(productVariantsProvider(_productId!));
 
     return AlertDialog(
-      title: const Text('Add quantity tier'),
+      title: Text(AppLocalizations.of(context).addTier),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           productsAsync.when(
@@ -513,7 +514,7 @@ class _CreatePriceTierDialogState extends ConsumerState<_CreatePriceTierDialog> 
             data: (products) => DropdownButtonFormField<String>(
               value: _productId,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Product'),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).product),
               items: products.map((product) => DropdownMenuItem(
                 value: product.id,
                 child: Text(product.title, overflow: TextOverflow.ellipsis),
@@ -528,11 +529,11 @@ class _CreatePriceTierDialogState extends ConsumerState<_CreatePriceTierDialog> 
               error: (e, _) => Text(ApiService.errorMessage(e)),
               data: (variants) {
                 final active = variants.where((variant) => variant.isActive).toList();
-                if (active.isEmpty) return const Text('This product has no active variants.');
+                if (active.isEmpty) return Text(AppLocalizations.of(context).noActiveVariants);
                 return DropdownButtonFormField<String>(
                   value: _variantId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Variant'),
+                  decoration: InputDecoration(labelText: AppLocalizations.of(context).variant),
                   items: active.map((variant) => DropdownMenuItem(
                     value: variant.id,
                     child: Text(
@@ -547,22 +548,22 @@ class _CreatePriceTierDialogState extends ConsumerState<_CreatePriceTierDialog> 
           else
             const Align(
               alignment: Alignment.centerLeft,
-              child: Text('Select a product to load its variants.',
+              child: Text(AppLocalizations.of(context).selectProductForVariants,
                   style: TextStyle(fontSize: 12, color: TaifTokens.muted)),
             ),
           const SizedBox(height: 12),
           TextField(controller: _minQty, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Minimum quantity')),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).minimumQuantity)),
           TextField(controller: _maxQty, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Exclusive upper quantity (blank = unlimited)')),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).exclusiveUpperQuantity)),
           TextField(controller: _price,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Unit price')),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).unitPrice)),
         ]),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Add tier')),
+        FilledButton(onPressed: _save, child: Text(AppLocalizations.of(context).addTier)),
       ],
     );
   }
@@ -576,7 +577,7 @@ class _CreatePriceTierDialogState extends ConsumerState<_CreatePriceTierDialog> 
         (maxText.isNotEmpty && (maxQty == null || maxQty <= minQty)) ||
         amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Choose a variant and enter valid quantity and price values.')),
+        SnackBar(content: Text(AppLocalizations.of(context).chooseVariantValidQuantityPrice)),
       );
       return;
     }
@@ -620,14 +621,14 @@ class _EditPriceTierDialogState extends State<_EditPriceTierDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Edit quantity tier'),
+        title: Text(AppLocalizations.of(context).editQuantityTier),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: _minQty, keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Minimum quantity')),
           TextField(controller: _maxQty, keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Exclusive upper quantity (blank = unlimited)')),
           TextField(controller: _price, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'Unit price (${widget.currency})')),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).unitPriceCurrency(widget.currency))),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
@@ -646,7 +647,7 @@ class _EditPriceTierDialogState extends State<_EditPriceTierDialog> {
                 'unitPriceMinor': (amount * 100).round(),
               });
             },
-            child: const Text('Save'),
+            child: Text(AppLocalizations.of(context).save),
           ),
         ],
       );
