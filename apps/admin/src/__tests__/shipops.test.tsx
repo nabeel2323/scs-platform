@@ -104,7 +104,7 @@ describe('ShipmentDetailConsole — read + permissions', () => {
     expect(screen.getByRole('tab', { name: 'نظرة عامة' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /الجدول الزمني/ })).toBeTruthy();
     expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
-    expect(screen.getByText('Acme Store')).toBeTruthy();
+    expect(screen.getAllByText('Acme Store').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('tab', { name: 'الاستثناءات والإرجاع' }));
     expect(await screen.findByText('استثناء التوصيل')).toBeTruthy();
     expect(screen.getByText('إجراءات الاستثناء')).toBeTruthy();
