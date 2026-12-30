@@ -1,3 +1,30 @@
+# Latest verified continuation — 30 December 2026 (PR #403 Ship Operations queue localization merged)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI checkpoint
+- PR #403 (Admin Ship Operations shipment queue Arabic/English localization) merged by squash. Merge commit and verified `develop` head: `20730d5a605000ec72653a2ebf42bd42d33a04ee`.
+- PR #403 exact-head CI run #52732509443 passed on feature head `069807e126b9dd930675cb38558ee14357003553`. The prior run exposed two carrier mutation test assertions with incorrect mock argument counts; both were corrected before the passing run.
+- Main remains at `a05afbca1055da4781dcc129754920ea49ea2dd8`; main CI run #52728106736 passed on that exact head, including lint/typecheck, mobile, API unit/coverage, integration, Web/Admin tests, migration full apply, boundary lint, contract/codegen, build and container smoke. k6 and staging-release steps were skipped.
+- Post-merge develop CI for `20730d5a605000ec72653a2ebf42bd42d33a04ee` has not yet appeared in the Actions query. Verify it to terminal success before any further promotion.
+- No staging/production deployment, carrier operation, business-data write, database permission change, RLS change, worker activation or OTP/provider call was performed.
+
+## Completed PR #403 scope
+- Localizes the Admin Ship Operations shipment queue in Arabic and English, using explicit route locale and RTL/LTR direction.
+- Localizes queue scopes, filters, search, count, empty/error states, pagination and table headings; preserves locale-prefixed filtering and shipment-detail navigation.
+- Adds an Arabic route/RTL regression to the existing Ship Operations suite and includes that suite in the Admin CI regression step.
+- Preserves API query semantics, canonical status values, permission gates, pagination and read-only behavior.
+- Fixed the carrier-create and carrier-recovery test expectations to include the mutation hook's optional third and fourth arguments; this is test-only and does not alter carrier behavior.
+
+## Exact next actions
+1. Verify the post-merge develop CI run on `20730d5a605000ec72653a2ebf42bd42d33a04ee` to terminal success; resolve any failures before proceeding.
+2. Continue the Admin localization audit with the shipment detail console and carrier configuration/recovery surfaces. Localize presentation only; preserve write-permission, evidence, confirmation and recovery guards. Do not invoke carrier actions in tests against staging.
+3. Then audit remaining Admin routes/shared UI and continue Buyer, Merchant and Flutter localization coverage.
+4. Complete authenticated browser/mobile Arabic acceptance. Automated route tests do not establish that Arabic is visibly rendered in a real authenticated session; this remains an explicit acceptance gap.
+5. Promote `develop` to `main` only after validated changes and required CI, using a PR and verifying main CI separately. Do not deploy without the separately recorded release authorization.
+
+---
+
 # Latest verified continuation — 30 December 2026 (PR #402 promoted develop to main; PR #403 Ship Operations queue localization open)
 
 **Repository:** `nabeel2323/scs-platform`
