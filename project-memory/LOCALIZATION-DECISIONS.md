@@ -1,3 +1,38 @@
+# Verified continuation — 30 December 2026 (PR #405 promotion complete; Flutter merchant dashboard localization in PR #406)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- `develop` base before this feature: `31d8a3937b30337a91004cb355cc7d8e7de0a125`.
+- `main`: `9416651fbaa99d7e18834197789c452e18f7502e`, promoted through merged PR #405.
+- Main push CI run #52803149939 completed **success** on exact main SHA `9416651fbaa99d7e18834197789c452e18f7502e`. Mobile analyze/tests, lint/typecheck/format, integration, unit/coverage, Web/Admin tests, boundary lint, migration full apply, container build/smoke, contract/codegen and build passed. k6 and staging-release jobs were skipped.
+- No open PR existed before this feature. PR #406 is now open: https://github.com/nabeel2323/scs-platform/pull/406.
+- PR #406 branch: `feat/flutter-merchant-dashboard-arabic-20261230`; head before this memory checkpoint: `35dd3288f6824a4af11fa89581864746e78c035e`; base `develop`.
+- Exact-head CI run #52808235584: Mobile (Flutter analyze + full test suite) **success**; Lint & Typecheck (including format check) **success**; Boundary Lint **success**; Migration Full Apply **success**; Web & Admin App Tests **success**; Integration Tests and Unit Tests + Coverage Gates were still running at checkpoint. Verify all required checks on the new memory-checkpoint head before merge.
+- The Flutter test log explicitly confirms the new Arabic merchant dashboard regression test passed.
+- Vercel Web preview reported READY; the Admin preview hit the account's daily deployment build-rate limit. This is a preview-capacity limitation, not a GitHub Actions test failure. No authenticated visual acceptance was established.
+- No staging release, production deployment, provider call, worker activation, database write or security-policy change occurred.
+
+## Completed in PR #406 (pending complete exact-head CI and merge)
+- Added 39 bilingual ARB messages for Flutter Merchant Dashboard onboarding, refresh/recovery states, navigation cards and KPI copy.
+- Replaced visible hard-coded English dashboard copy with generated `AppLocalizations` accessors while preserving canonical permissions, navigation routes, store data, API behavior and KPI values.
+- Added localization delegates to the existing dashboard recovery tests and an Arabic rendering regression test. English and Arabic ARB catalogs currently have 52 matching non-metadata keys.
+- Flutter analyze, full Flutter test suite and the mobile Arabic regression test passed on the pre-checkpoint head. The broader API integration/coverage checks were still running at checkpoint.
+
+## Exact next actions
+1. Verify the newest exact-head CI run after this project-memory commit. Resolve any required-check failures and rerun; do not merge based only on the earlier SHA.
+2. Merge PR #406 into `develop` only after all required GitHub Actions checks pass; verify merge SHA and integrated develop CI to terminal success.
+3. Continue remaining Flutter screen localization, then Buyer/Merchant and outstanding Admin translation coverage, RTL/bidi/accessibility work, bilingual catalog/search and locale-aware notification templates.
+4. Complete authenticated Arabic/English browser and mobile acceptance. The fixed-sidebar RTL correction is implemented but authenticated browser geometry acceptance remains outstanding; Vercel preview rate limiting must not be treated as acceptance.
+5. Keep `main` at the verified PR #405 promotion until the broader localization and acceptance gates are complete. No production deployment as part of source promotion.
+
+## Restrictions
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- The attached staging audit remains read-only: do not modify grants/RLS, run OTP tests, activate workers, restart/redeploy Render, or write staging records. Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before any staging/security work.
+- Preserve the existing permission, evidence, confirmation and recovery guards in operational workflows.
+
+---
+
 # Verified continuation — 30 December 2026 (PR #404 merged; RTL shared-shell correction)
 
 **Repository:** `nabeel2323/scs-platform`

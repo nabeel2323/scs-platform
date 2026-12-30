@@ -16,5 +16,68 @@
   "merchantDashboard": "لوحة التاجر",
   "signOut": "تسجيل الخروج",
   "loading": "جارٍ التحميل…",
-  "error": "خطأ"
+  "error": "خطأ",
+  "refreshMerchantDashboard": "تحديث لوحة التاجر",
+  "refreshingMerchantIdentity": "جارٍ تحديث بيانات التاجر… يتم عرض آخر ملف شخصي تم تحميله بنجاح.",
+  "merchantIdentityRefreshFailed": "تعذّر تحديث بيانات التاجر: {error}. يتم عرض آخر ملف شخصي تم تحميله بنجاح.",
+  "noBusinessYet": "لا يوجد نشاط تجاري بعد",
+  "noActiveBusiness": "لا يوجد نشاط تجاري نشط",
+  "registerStoreToManage": "سجّل متجرك لبدء إدارة المنتجات والطلبات.",
+  "invitationToJoinBusiness": "استخدم رمز دعوة للانضمام إلى نشاط تجاري قائم قبل إدارة أدوات التاجر.",
+  "registerYourStore": "سجّل متجرك",
+  "joinOrganization": "انضم إلى مؤسسة",
+  "refreshingStorefront": "جارٍ تحديث واجهة المتجر… يتم عرض آخر متجر تم تحميله بنجاح.",
+  "storefrontRefreshFailed": "تعذّر تحديث واجهة المتجر: {error}. يتم عرض آخر متجر تم تحميله بنجاح.",
+  "noStoreYet": "لا يوجد متجر بعد",
+  "noStoreRegistrationMessage": "لا تملك مؤسستك واجهة متجر. أكمل التسجيل لإنشاء متجر.",
+  "createYourStore": "أنشئ متجرك",
+  "noStoreAvailable": "لا يوجد متجر متاح",
+  "noStorePermissionDescription": "يمكن لمؤسستك النشطة عرض أدوات التاجر، ولكنها لا تملك صلاحية merchant:stores:write لإنشاء واجهة متجر.",
+  "storeProfile": "ملف المتجر",
+  "catalog": "الكتالوج",
+  "inventory": "المخزون",
+  "categories": "الفئات",
+  "customers": "العملاء",
+  "offers": "العروض",
+  "pricing": "التسعير",
+  "organization": "المؤسسة",
+  "kpisUnavailable": "مؤشرات الأداء غير متاحة",
+  "retryKpis": "إعادة محاولة مؤشرات الأداء",
+  "refreshingDashboardMetrics": "جارٍ تحديث مؤشرات لوحة التحكم… يتم عرض آخر القيم التي تم تحميلها بنجاح.",
+  "dashboardMetricsRefreshFailed": "تعذّر تحديث مؤشرات لوحة التحكم: {error}. يتم عرض آخر القيم التي تم تحميلها بنجاح.",
+  "revenue": "الإيرادات",
+  "unitsSold": "تم بيع {count} وحدة",
+  "totalSubOrders": "إجمالي الطلبات الفرعية",
+  "pending": "قيد الانتظار",
+  "awaitingAction": "بانتظار الإجراء",
+  "lowStock": "مخزون منخفض",
+  "atOrBelowReorder": "عند حد إعادة الطلب أو أقل",
+  "@unitsSold": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@merchantIdentityRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storefrontRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@dashboardMetricsRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }
