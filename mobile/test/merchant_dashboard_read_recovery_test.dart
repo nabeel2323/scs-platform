@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:scs_platform/l10n/app_localizations.dart';
 import 'package:scs_platform/models/models.dart';
 import 'package:scs_platform/providers/providers.dart';
 import 'package:scs_platform/screens/merchant/merchant_dashboard_screen.dart';
@@ -48,7 +49,11 @@ void main() {
             (ref) async => MerchantKpis.empty,
           ),
         ],
-        child: const MaterialApp(home: MerchantDashboardScreen()),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantDashboardScreen(),
+        ),
       ),
     );
 
@@ -66,4 +71,27 @@ void main() {
       findsNWidgets(2),
     );
   });
+  testWidgets('renders merchant dashboard copy in Arabic', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          profileProvider.overrideWith((ref) async => _profile()),
+          activeStoreProvider.overrideWith((ref) async => _store()),
+          merchantKpisProvider.overrideWith((ref) async => MerchantKpis.empty),
+        ],
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantDashboardScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('لوحة التاجر'), findsOneWidget);
+    expect(find.text('ملف المتجر'), findsOneWidget);
+    expect(find.text('المؤسسة'), findsOneWidget);
+  });
+
 }
