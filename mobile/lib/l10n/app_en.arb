@@ -569,5 +569,157 @@
         "type": "String"
       }
     }
-  }
+  },
+  "refreshPriceLists": "Refresh price lists",
+  "newPriceList": "New price list",
+  "noActiveStore": "No active store",
+  "joinRegisterStorePricing": "Join or register a store before managing pricing.",
+  "couldNotLoadPriceLists": "Could not load price lists",
+  "retryPriceLists": "Retry price lists",
+  "noPriceListsYet": "No price lists yet",
+  "createPriceListAddTiers": "Create a price list, then add quantity tiers for product variants.",
+  "noConfiguredPriceLists": "Your store has no configured price lists.",
+  "createPriceList": "Create price list",
+  "priceListSummary": "{currency} · {channel} · {audience} · Priority {priority}",
+  "refreshingPriceLists": "Refreshing price lists… showing the last successful results.",
+  "priceListsRefreshError": "Could not refresh price lists: {error}. Showing the last successful results.",
+  "storeRefreshError": "Could not refresh store: {error}. Showing the last successfully loaded store.",
+  "priceListCreated": "Price list created",
+  "createPriceListDialogTitle": "Create price list",
+  "nameLabel": "Name",
+  "currencyLabel": "Currency",
+  "channelLabel": "Channel",
+  "audienceLabel": "Audience",
+  "publicAudience": "Public",
+  "b2bChannel": "Business to business (B2B)",
+  "b2cChannel": "Business to consumer (B2C)",
+  "priorityLabel": "Priority",
+  "priceList": "Price list",
+  "editPriceList": "Edit price list",
+  "refreshPriceList": "Refresh price list",
+  "addTier": "Add tier",
+  "couldNotLoadPriceList": "Could not load price list",
+  "retryPriceList": "Retry price list",
+  "couldNotLoadTiers": "Could not load tiers",
+  "retryTiers": "Retry tiers",
+  "noQuantityTiers": "No quantity tiers",
+  "addTierForVariant": "Add a tier for a product variant to enable quantity-based pricing.",
+  "noTiersConfigured": "No tiers have been configured for this list.",
+  "variantFallback": "Variant {id}",
+  "quantityAtLeast": "Qty ≥ {quantity}",
+  "quantityRange": "Qty {minimum}–{maximum}",
+  "editTier": "Edit tier",
+  "deleteTier": "Delete tier",
+  "refreshingQuantityTiers": "Refreshing quantity tiers… showing the last successful results.",
+  "tiersRefreshError": "Could not refresh tiers: {error}. Showing the last successful results.",
+  "quantityTiersHeading": "QUANTITY TIERS",
+  "tierCount": "{count, plural, =0{0 tiers} one{# tier} other{# tiers}}",
+  "refreshingPriceListDetails": "Refreshing price list… showing the last successfully loaded details.",
+  "priceListRefreshError": "Could not refresh price list: {error}. Showing the last successfully loaded details.",
+  "deletePriceTierTitle": "Delete price tier?",
+  "deletePriceTierBody": "This removes the quantity rule from this price list.",
+  "editPriceListDialogTitle": "Edit price list",
+  "product": "Product",
+  "variant": "Variant",
+  "noActiveVariants": "This product has no active variants.",
+  "selectProductForVariants": "Select a product to load its variants.",
+  "minimumQuantity": "Minimum quantity",
+  "exclusiveUpperQuantity": "Exclusive upper quantity (blank = unlimited)",
+  "unitPrice": "Unit price",
+  "unitPriceCurrency": "Unit price ({currency})",
+  "chooseVariantValidQuantityPrice": "Choose a variant and enter valid quantity and price values.",
+  "editQuantityTier": "Edit quantity tier",
+  "priorityValue": "Priority {priority}",
+  "@priceListSummary": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      },
+      "audience": {
+        "type": "String"
+      },
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "@priceListsRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@variantFallback": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@quantityAtLeast": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      }
+    }
+  },
+  "@quantityRange": {
+    "placeholders": {
+      "minimum": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "@tiersRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@tierCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@priceListRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@unitPriceCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "@priorityValue": {
+    "placeholders": {
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "inactive": "Inactive",
+  "create": "Create",
+  "singleTierCount": "1 tier"
 }

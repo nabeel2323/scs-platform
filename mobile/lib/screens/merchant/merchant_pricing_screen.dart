@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -38,6 +39,7 @@ class MerchantPricingScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final storeAsync = ref.watch(activeStoreProvider);
     final listsAsync = ref.watch(merchantPriceListsProvider);
     final canWrite = ref.watch(profileProvider).valueOrNull
@@ -46,10 +48,10 @@ class MerchantPricingScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pricing'),
+        title: Text(l10n.pricing),
         actions: [
           IconButton(
-            tooltip: 'Refresh price lists',
+            tooltip: l10n.refreshPriceLists,
             icon: const Icon(Icons.refresh),
             onPressed: () => _refresh(ref),
           ),
@@ -59,7 +61,7 @@ class MerchantPricingScreen extends ConsumerWidget {
           ? FloatingActionButton.extended(
               onPressed: () => _createList(context, ref, storeAsync.valueOrNull!),
               icon: const Icon(Icons.add),
-              label: const Text('New price list'),
+              label: Text(l10n.newPriceList),
             )
           : null,
       body: storeAsync.when(
@@ -69,16 +71,16 @@ class MerchantPricingScreen extends ConsumerWidget {
         skipError: true,
         loading: () => const LoadingSpinner(),
         error: (e, _) => EmptyState(
-          title: 'Could not load store',
+          title: l10n.couldNotLoadStore,
           description: ApiService.errorMessage(e),
-          actionLabel: 'Retry store',
+          actionLabel: l10n.retryStore,
           onAction: () => ref.invalidate(activeStoreProvider),
         ),
         data: (store) {
           if (store == null) {
-            return const EmptyState(
-              title: 'No active store',
-              description: 'Join or register a store before managing pricing.',
+            return EmptyState(
+              title: l10n.noActiveStore,
+              description: l10n.joinRegisterStorePricing,
               icon: Icons.store_outlined,
             );
           }
@@ -90,9 +92,9 @@ class MerchantPricingScreen extends ConsumerWidget {
             skipError: true,
             loading: () => const LoadingSpinner(),
             error: (e, _) => EmptyState(
-              title: 'Could not load price lists',
+              title: l10n.couldNotLoadPriceLists,
               description: ApiService.errorMessage(e),
-              actionLabel: 'Retry price lists',
+              actionLabel: l10n.retryPriceLists,
               onAction: () => ref.invalidate(merchantPriceListsProvider),
             ),
             data: (lists) {
@@ -104,12 +106,12 @@ class MerchantPricingScreen extends ConsumerWidget {
                         SizedBox(
                           height: 280,
                           child: EmptyState(
-                            title: 'No price lists yet',
+                            title: l10n.noPriceListsYet,
                             description: canWrite
-                                ? 'Create a price list, then add quantity tiers for product variants.'
-                                : 'Your store has no configured price lists.',
+                                ? l10n.createPriceListAddTiers
+                                : l10n.noConfiguredPriceLists,
                             icon: Icons.price_change_outlined,
-                            actionLabel: canWrite ? 'Create price list' : null,
+                            actionLabel: canWrite ? l10n.createPriceList : null,
                             onAction: canWrite
                                 ? () => _createList(context, ref, store)
                                 : null,
@@ -135,12 +137,12 @@ class MerchantPricingScreen extends ConsumerWidget {
                               style: const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             subtitle: Text(
-                              '${list.currency} · ${list.channel} · ${list.audience} · Priority ${list.priority}',
+                              l10n.priceListSummary(list.currency, list.channel, list.audience, list.priority),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: Chip(
-                              label: Text(list.isActive ? 'Active' : 'Inactive'),
+                              label: Text(list.isActive ? l10n.active : l10n.inactive),
                               visualDensity: VisualDensity.compact,
                             ),
                             onTap: () =>
@@ -162,17 +164,17 @@ class MerchantPricingScreen extends ConsumerWidget {
               return Column(
                 children: [
                   if (listsAsync.isRefreshing)
-                    const Padding(
-                      padding: EdgeInsets.all(8),
+                    Padding(
+                      padding: const EdgeInsets.all(8),
                       child: Text(
-                        'Refreshing price lists… showing the last successful results.',
+                        l10n.refreshingPriceLists,
                         style: TextStyle(fontSize: 12, color: TaifTokens.muted),
                       ),
                     ),
                   if (listsAsync.hasError)
                     ErrorBanner(
                       message:
-                          'Could not refresh price lists: ${ApiService.errorMessage(listsAsync.error!)}. Showing the last successful results.',
+                          l10n.priceListsRefreshError(ApiService.errorMessage(listsAsync.error!)),
                       onRetry: () => ref.invalidate(merchantPriceListsProvider),
                     ),
                   Expanded(child: content),
@@ -188,17 +190,17 @@ class MerchantPricingScreen extends ConsumerWidget {
           return Column(
             children: [
               if (storeAsync.isRefreshing)
-                const Padding(
-                  padding: EdgeInsets.all(8),
+                Padding(
+                  padding: const EdgeInsets.all(8),
                   child: Text(
-                    'Refreshing store… showing the last successfully loaded store.',
+                    l10n.refreshingStore,
                     style: TextStyle(fontSize: 12, color: TaifTokens.muted),
                   ),
                 ),
               if (storeAsync.hasError)
                 ErrorBanner(
                   message:
-                      'Could not refresh store: ${ApiService.errorMessage(storeAsync.error!)}. Showing the last successfully loaded store.',
+                      l10n.storeRefreshError(ApiService.errorMessage(storeAsync.error!)),
                   onRetry: () => _refresh(ref),
                 ),
               Expanded(child: listContent),
@@ -228,7 +230,7 @@ class MerchantPricingScreen extends ConsumerWidget {
       ref.invalidate(merchantPriceListsProvider);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Price list created')),
+          SnackBar(content: Text(AppLocalizations.of(context).priceListCreated)),
         );
       }
     } catch (e) {
@@ -273,15 +275,15 @@ class _PriceListCreateDialogState extends State<_PriceListCreateDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Create price list'),
+        title: Text(AppLocalizations.of(context).createPriceListDialogTitle),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: _name, autofocus: true,
-                decoration: const InputDecoration(labelText: 'Name')),
+                decoration: InputDecoration(labelText: AppLocalizations.of(context).nameLabel)),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _currency,
-              decoration: const InputDecoration(labelText: 'Currency'),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).currencyLabel),
               items: [
                 DropdownMenuItem(value: _currency, child: Text(_currency)),
                 ...['SAR', 'AED', 'USD', 'EUR'].where((code) => code != _currency)
@@ -292,26 +294,26 @@ class _PriceListCreateDialogState extends State<_PriceListCreateDialog> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _channel,
-              decoration: const InputDecoration(labelText: 'Channel'),
-              items: const [
-                DropdownMenuItem(value: 'B2B', child: Text('B2B')),
-                DropdownMenuItem(value: 'B2C', child: Text('B2C')),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).channelLabel),
+              items: [
+                DropdownMenuItem(value: 'B2B', child: Text(AppLocalizations.of(context).b2bChannel)),
+                DropdownMenuItem(value: 'B2C', child: Text(AppLocalizations.of(context).b2cChannel)),
               ],
               onChanged: (value) { if (value != null) setState(() => _channel = value); },
             ),
             const SizedBox(height: 12),
-            const ListTile(
+            ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('Audience'),
-              subtitle: Text('Public'),
+              title: Text(AppLocalizations.of(context).audienceLabel),
+              subtitle: Text(AppLocalizations.of(context).publicAudience),
             ),
             const SizedBox(height: 12),
             TextField(controller: _priority, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Priority')),
+                decoration: InputDecoration(labelText: AppLocalizations.of(context).priorityLabel)),
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLocalizations.of(context).cancel)),
           FilledButton(
             onPressed: () {
               final name = _name.text.trim();
@@ -324,7 +326,7 @@ class _PriceListCreateDialogState extends State<_PriceListCreateDialog> {
                 'priority': int.tryParse(_priority.text.trim()) ?? 0,
               });
             },
-            child: const Text('Create'),
+            child: Text(AppLocalizations.of(context).create),
           ),
         ],
       );

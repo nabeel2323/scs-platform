@@ -569,5 +569,157 @@
         "type": "String"
       }
     }
-  }
+  },
+  "refreshPriceLists": "تحديث قوائم الأسعار",
+  "newPriceList": "قائمة أسعار جديدة",
+  "noActiveStore": "لا يوجد متجر نشط",
+  "joinRegisterStorePricing": "انضم إلى متجر أو سجّل متجرك قبل إدارة الأسعار.",
+  "couldNotLoadPriceLists": "تعذّر تحميل قوائم الأسعار",
+  "retryPriceLists": "إعادة محاولة تحميل قوائم الأسعار",
+  "noPriceListsYet": "لا توجد قوائم أسعار بعد",
+  "createPriceListAddTiers": "أنشئ قائمة أسعار، ثم أضف شرائح كميات لمتغيرات المنتجات.",
+  "noConfiguredPriceLists": "لا توجد قوائم أسعار مُعدّة لمتجرك.",
+  "createPriceList": "إنشاء قائمة أسعار",
+  "priceListSummary": "{currency} · {channel} · {audience} · الأولوية {priority}",
+  "refreshingPriceLists": "جارٍ تحديث قوائم الأسعار… يتم عرض آخر نتائج ناجحة.",
+  "priceListsRefreshError": "تعذّر تحديث قوائم الأسعار: {error}. يتم عرض آخر نتائج ناجحة.",
+  "storeRefreshError": "تعذّر تحديث المتجر: {error}. يتم عرض آخر متجر تم تحميله بنجاح.",
+  "priceListCreated": "تم إنشاء قائمة الأسعار",
+  "createPriceListDialogTitle": "إنشاء قائمة أسعار",
+  "nameLabel": "الاسم",
+  "currencyLabel": "العملة",
+  "channelLabel": "القناة",
+  "audienceLabel": "الجمهور",
+  "publicAudience": "عام",
+  "b2bChannel": "بين الشركات (B2B)",
+  "b2cChannel": "من الشركات إلى المستهلك (B2C)",
+  "priorityLabel": "الأولوية",
+  "priceList": "قائمة الأسعار",
+  "editPriceList": "تعديل قائمة الأسعار",
+  "refreshPriceList": "تحديث قائمة الأسعار",
+  "addTier": "إضافة شريحة",
+  "couldNotLoadPriceList": "تعذّر تحميل قائمة الأسعار",
+  "retryPriceList": "إعادة محاولة تحميل قائمة الأسعار",
+  "couldNotLoadTiers": "تعذّر تحميل الشرائح",
+  "retryTiers": "إعادة محاولة تحميل الشرائح",
+  "noQuantityTiers": "لا توجد شرائح كميات",
+  "addTierForVariant": "أضف شريحة لمتغير منتج لتفعيل التسعير حسب الكمية.",
+  "noTiersConfigured": "لم يتم إعداد أي شرائح لهذه القائمة.",
+  "variantFallback": "المتغير {id}",
+  "quantityAtLeast": "الكمية ≥ {quantity}",
+  "quantityRange": "الكمية {minimum}–{maximum}",
+  "editTier": "تعديل الشريحة",
+  "deleteTier": "حذف الشريحة",
+  "refreshingQuantityTiers": "جارٍ تحديث شرائح الكميات… يتم عرض آخر نتائج ناجحة.",
+  "tiersRefreshError": "تعذّر تحديث الشرائح: {error}. يتم عرض آخر نتائج ناجحة.",
+  "quantityTiersHeading": "شرائح الكميات",
+  "tierCount": "{count, plural, =0{لا توجد شرائح} one{شريحة واحدة} two{شريحتان} few{# شرائح} many{# شريحة} other{# شريحة}}",
+  "refreshingPriceListDetails": "جارٍ تحديث قائمة الأسعار… يتم عرض آخر تفاصيل تم تحميلها بنجاح.",
+  "priceListRefreshError": "تعذّر تحديث قائمة الأسعار: {error}. يتم عرض آخر تفاصيل تم تحميلها بنجاح.",
+  "deletePriceTierTitle": "هل تريد حذف شريحة السعر؟",
+  "deletePriceTierBody": "سيؤدي ذلك إلى إزالة قاعدة الكمية من قائمة الأسعار هذه.",
+  "editPriceListDialogTitle": "تعديل قائمة الأسعار",
+  "product": "المنتج",
+  "variant": "المتغير",
+  "noActiveVariants": "لا توجد متغيرات نشطة لهذا المنتج.",
+  "selectProductForVariants": "اختر منتجًا لتحميل متغيراته.",
+  "minimumQuantity": "الحد الأدنى للكمية",
+  "exclusiveUpperQuantity": "الحد الأعلى غير الشامل (اتركه فارغًا لعدد غير محدود)",
+  "unitPrice": "سعر الوحدة",
+  "unitPriceCurrency": "سعر الوحدة ({currency})",
+  "chooseVariantValidQuantityPrice": "اختر متغيرًا وأدخل قيمًا صحيحة للكمية والسعر.",
+  "editQuantityTier": "تعديل شريحة الكمية",
+  "priorityValue": "الأولوية {priority}",
+  "@priceListSummary": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      },
+      "audience": {
+        "type": "String"
+      },
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "@priceListsRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@variantFallback": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@quantityAtLeast": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      }
+    }
+  },
+  "@quantityRange": {
+    "placeholders": {
+      "minimum": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "@tiersRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@tierCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@priceListRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@unitPriceCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "@priorityValue": {
+    "placeholders": {
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "inactive": "غير نشط",
+  "create": "إنشاء",
+  "singleTierCount": "شريحة واحدة"
 }
