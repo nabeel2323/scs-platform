@@ -245,7 +245,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
           controller: driverCtrl,
           decoration: InputDecoration(
             labelText: AppLocalizations.of(ctx).driverUserIdRequired,
-            hintText: 'Enter the driver\'s user ID',
+            hintText: AppLocalizations.of(ctx).enterDriverUserId,
             border: OutlineInputBorder(),
           ),
         ),
