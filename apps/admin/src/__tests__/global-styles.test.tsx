@@ -35,8 +35,8 @@ const REQUIRED_RESET_DECLARATIONS = [
   ':focus-visible{outline:3pxsolidrgba(30,97,120,0.35);outline-offset:2px}',
   '@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}',
   // Admin-specific, mandated to survive the move.
-  '.admin-content{margin-left:var(--admin-sidebar-width,220px);min-height:100vh;transition:margin-left0.2sease}',
-  '@media(max-width:1079px){.admin-content{margin-left:0}}',
+  '.admin-content{margin-inline-start:var(--admin-sidebar-width,220px);min-width:0;min-height:100vh;transition:margin-inline-start0.2sease}',
+  '@media(max-width:1079px){.admin-content{margin-inline-start:0}}',
 ];
 
 vi.mock('next/headers', () => ({
