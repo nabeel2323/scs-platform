@@ -17,7 +17,7 @@ import {
   type RoleDetail,
 } from '@/lib/api';
 import { useRequirePerms } from '@/hooks/useRequirePerms';
-import { AdminLoadingSkeleton, AdminErrorState } from '@/components/detail';
+import { AdminLoadingSkeleton } from '@/components/detail';
 
 function RoleDetailContent({ id }: { id: string }) {
   const pathname = usePathname() || '';

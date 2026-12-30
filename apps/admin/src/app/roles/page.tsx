@@ -12,7 +12,7 @@ import { usePathname } from 'next/navigation';
 import { DEFAULT_LOCALE, getAdminRolesMessage, normalizeLocale } from '@scs/i18n';
 import { fetchRoles, type RoleInfo } from '@/lib/api';
 import { useRequirePerms } from '@/hooks/useRequirePerms';
-import { AdminLoadingSkeleton, AdminErrorState } from '@/components/detail';
+import { AdminLoadingSkeleton } from '@/components/detail';
 
 function RolesListContent() {
   const pathname = usePathname() || '';

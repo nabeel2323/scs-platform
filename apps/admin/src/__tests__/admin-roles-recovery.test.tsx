@@ -74,7 +74,7 @@ describe('admin roles list recovery', () => {
     render(<RolesPage />);
 
     expect((await screen.findByRole('alert')).textContent).toContain('Role directory unavailable');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry roles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('MERCHANT_ADMIN')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
