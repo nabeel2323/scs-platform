@@ -9,7 +9,7 @@
 - Integrated develop CI #52834562429 on merge SHA `bdf409f4c4b9bcf3c5b3602a31ca84f32cd59f49` was in progress at this checkpoint. Verify terminal success before describing integrated develop as green.
 - `main` remains `9416651fbaa99d7e18834197789c452e18f7502e`; no promotion or deployment.
 - PR #409 is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/409.
-- Feature branch: `feat/flutter-merchant-catalog-arabic-20261230`; implementation head before this memory checkpoint: `8d87d2e17d755abb6adad24cecd1b46a10a86ec1`. Project-memory checkpoint updates will advance this branch; verify the latest PR head and its exact-head CI before merge.
+- Feature branch: `feat/flutter-merchant-catalog-arabic-20261230`; latest code head before this project-memory refresh: `e1cef9095109c988a1bce0ef61fe902a34338be8`. Project-memory checkpoint updates will advance this branch; verify the latest PR head and its exact-head CI before merge.
 - No staging release, provider/OTP calls, business-data writes, worker activation, database/security-policy changes or production deployment occurred.
 
 ## Completed in PR #408
@@ -24,11 +24,11 @@
 - Localizes known product status labels for display only; filtering continues to use canonical status values.
 - Adds Arabic product-card and no-store widget regressions and loads Flutter localization delegates in existing recovery tests.
 - English and Arabic ARB catalogs have matching keys and typed placeholders.
-- PR #409 exact-head CI must be verified after the memory checkpoint; do not merge on partial or stale-head checks.
+- Exact-head PR CI #52834941560 on code head `e1cef9095109c988a1bce0ef61fe902a34338be8` was still in progress when the last source check was taken. Project-memory commits advance the branch, so verify the newest exact-head CI after these documentation updates; do not merge on partial or stale-head checks.
 
 ## Exact next actions
 1. Verify integrated develop CI #52834562429 reaches terminal success on `bdf409f4c4b9bcf3c5b3602a31ca84f32cd59f49`.
-2. Verify PR #409 latest exact-head CI. Resolve all failures, keep ARB catalogs synchronized, and rerun after any change.
+2. Verify the newest PR #409 exact-head CI after the documentation checkpoint. Resolve all failures, keep ARB catalogs synchronized, and rerun after any change.
 3. Merge PR #409 into `develop` only after every required exact-head job passes; verify PR state, merge SHA, branch head and integrated develop CI.
 4. Continue Flutter Merchant Inventory localization next, then remaining mobile screens. Audit Buyer/Merchant and Admin translation coverage after the mobile merchant slices.
 5. Complete authenticated Arabic/English browser and mobile acceptance. The fixed-sidebar RTL correction is implemented but not authenticated-visual-accepted; preview rate limits do not count as acceptance.
