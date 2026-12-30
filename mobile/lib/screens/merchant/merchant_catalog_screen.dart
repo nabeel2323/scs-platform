@@ -406,7 +406,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 12, color: TaifTokens.muted),
-                            textDirection: TextDirection.rtl),
+                            textDirection: isArabic ? TextDirection.ltr : TextDirection.rtl),
                       ),
                     const SizedBox(height: 6),
                     // Price + MOQ + variants row
@@ -428,8 +428,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                               fontSize: 12, color: TaifTokens.muted)),
                       if (activeVariants > 0) ...[
                         const SizedBox(width: 12),
-                        Text(
-                            '$activeVariants ${l10n.catalogVariantsLabel}',
+                        Text(l10n.catalogVariantsCount(activeVariants),
                             style: const TextStyle(
                                 fontSize: 12, color: TaifTokens.muted)),
                       ],
@@ -487,11 +486,15 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
   Future<void> _confirmDelete(
       BuildContext context, WidgetRef ref, String storeId, Product p) async {
     if (ref.read(profileProvider).valueOrNull?.hasPermission('catalog:products:delete') != true) return;
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final displayTitle = isArabic && p.titleAr?.trim().isNotEmpty == true
+        ? p.titleAr!
+        : p.title;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(AppLocalizations.of(ctx).deleteProduct),
-        content: Text(AppLocalizations.of(ctx).catalogDeleteConfirmation(p.title)),
+        content: Text(AppLocalizations.of(ctx).catalogDeleteConfirmation(displayTitle)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
