@@ -16,5 +16,68 @@
   "merchantDashboard": "Merchant Dashboard",
   "signOut": "Sign out",
   "loading": "Loading…",
-  "error": "Error"
+  "error": "Error",
+  "refreshMerchantDashboard": "Refresh merchant dashboard",
+  "refreshingMerchantIdentity": "Refreshing merchant identity… showing the last successfully loaded profile.",
+  "merchantIdentityRefreshFailed": "Could not refresh merchant identity: {error}. Showing the last successfully loaded profile.",
+  "noBusinessYet": "No business yet",
+  "noActiveBusiness": "No active business",
+  "registerStoreToManage": "Register your store to start managing products and orders.",
+  "invitationToJoinBusiness": "Use an invitation code to join an existing business before managing merchant tools.",
+  "registerYourStore": "Register Your Store",
+  "joinOrganization": "Join an Organization",
+  "refreshingStorefront": "Refreshing storefront… showing the last successfully loaded store.",
+  "storefrontRefreshFailed": "Could not refresh storefront: {error}. Showing the last successfully loaded store.",
+  "noStoreYet": "No store yet",
+  "noStoreRegistrationMessage": "Your organization has no storefront. Complete registration to create one.",
+  "createYourStore": "Create Your Store",
+  "noStoreAvailable": "No store available",
+  "noStorePermissionDescription": "Your active organization can view merchant tools but does not have merchant:stores:write to create a storefront.",
+  "storeProfile": "Store Profile",
+  "catalog": "Catalog",
+  "inventory": "Inventory",
+  "categories": "Categories",
+  "customers": "Customers",
+  "offers": "Offers",
+  "pricing": "Pricing",
+  "organization": "Organization",
+  "kpisUnavailable": "KPIs unavailable",
+  "retryKpis": "Retry KPIs",
+  "refreshingDashboardMetrics": "Refreshing dashboard metrics… showing the last successful values.",
+  "dashboardMetricsRefreshFailed": "Could not refresh dashboard metrics: {error}. Showing the last successful values.",
+  "revenue": "Revenue",
+  "unitsSold": "{count} units sold",
+  "totalSubOrders": "total sub-orders",
+  "pending": "Pending",
+  "awaitingAction": "awaiting action",
+  "lowStock": "Low stock",
+  "atOrBelowReorder": "at/below reorder",
+  "@unitsSold": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@merchantIdentityRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storefrontRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@dashboardMetricsRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }
