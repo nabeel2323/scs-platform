@@ -105,6 +105,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
           return Column(
             children: [
               _catalogReadNotice(
+                context,
                 storeAsync.isRefreshing
                     ? l10n.refreshingStorefront
                     : l10n.storefrontRefreshFailed(
@@ -149,7 +150,12 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
     await _refreshRead(ref.refresh(storeProductsProvider(storeId).future));
   }
 
-  Widget _catalogReadNotice(String message, VoidCallback onRetry) => Container(
+  Widget _catalogReadNotice(
+    BuildContext context,
+    String message,
+    VoidCallback onRetry,
+  ) =>
+      Container(
         width: double.infinity,
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         padding: const EdgeInsets.all(12),
@@ -179,7 +185,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
       skipError: true,
       loading: () => const LoadingSpinner(),
       error: (e, _) => EmptyState(
-        title: 'Error',
+        title: AppLocalizations.of(context).error,
         description: ApiService.errorMessage(e),
         onAction: () => ref.invalidate(storeProductsProvider(storeId)),
       ),
@@ -207,6 +213,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
         final children = <Widget>[
           if (showNotice)
             _catalogReadNotice(
+              context,
               products.isRefreshing
                   ? AppLocalizations.of(context).refreshingCatalogProducts
                   : AppLocalizations.of(context).catalogProductsRefreshFailed(
@@ -254,7 +261,11 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                 children: [
                   _statusChip(AppLocalizations.of(context).all, list.length, ''),
                   ...statusCounts.entries.map(
-                    (e) => _statusChip(e.key, e.value, e.key),
+                    (e) => _statusChip(
+                      _statusLabel(context, e.key),
+                      e.value,
+                      e.key,
+                    ),
                   ),
                 ],
               ),
@@ -295,6 +306,17 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
   }
 
   String get query => _searchCtrl.text.toLowerCase();
+
+  String _statusLabel(BuildContext context, String status) {
+    final l10n = AppLocalizations.of(context);
+    return switch (status) {
+      'DRAFT' => l10n.catalogStatusDraft,
+      'ACTIVE' => l10n.catalogStatusActive,
+      'REJECTED' => l10n.catalogStatusRejected,
+      'PENDING' => l10n.catalogStatusPending,
+      _ => status.replaceAll('_', ' '),
+    };
+  }
 
   Widget _statusChip(String label, int count, String status) {
     final isSelected = _statusFilter == status;
@@ -369,7 +391,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                           color: statusColor.withAlpha(20),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(p.status,
+                        child: Text(_statusLabel(context, p.status),
                             style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
@@ -423,7 +445,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                             color: TaifTokens.brandAccent.withAlpha(20),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Row(
+                          child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(Icons.category,
