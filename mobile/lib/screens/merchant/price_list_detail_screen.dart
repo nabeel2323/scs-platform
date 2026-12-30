@@ -148,7 +148,7 @@ class PriceListDetailScreen extends ConsumerWidget {
                                 ? l10n.addTierForVariant
                                 : l10n.noTiersConfigured,
                             icon: Icons.stacked_bar_chart,
-                            actionLabel: canWrite ? 'Add tier' : null,
+                            actionLabel: canWrite ? l10n.addTier : null,
                             onAction: canWrite
                                 ? () => _addTier(context, ref, list)
                                 : null,
@@ -562,7 +562,7 @@ class _CreatePriceTierDialogState extends ConsumerState<_CreatePriceTierDialog> 
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLocalizations.of(context).cancel)),
         FilledButton(onPressed: _save, child: Text(AppLocalizations.of(context).addTier)),
       ],
     );
@@ -624,14 +624,14 @@ class _EditPriceTierDialogState extends State<_EditPriceTierDialog> {
         title: Text(AppLocalizations.of(context).editQuantityTier),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: _minQty, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Minimum quantity')),
+              decoration: InputDecoration(labelText: AppLocalizations.of(context).minimumQuantity)),
           TextField(controller: _maxQty, keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Exclusive upper quantity (blank = unlimited)')),
           TextField(controller: _price, keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: AppLocalizations.of(context).unitPriceCurrency(widget.currency))),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(AppLocalizations.of(context).cancel)),
           FilledButton(
             onPressed: () {
               final minQty = int.tryParse(_minQty.text.trim());
