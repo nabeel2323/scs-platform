@@ -148,5 +148,159 @@
         "type": "String"
       }
     }
+  },
+  "merchantOrdersTitle": "طلبات التاجر",
+  "refreshOrders": "تحديث الطلبات",
+  "acceptOrder": "قبول الطلب",
+  "acceptOrderConfirmation": "هل تريد قبول الطلب رقم {orderId} بإجمالي {total}؟ سيتم حجز المخزون.",
+  "accept": "قبول",
+  "orderAccepted": "تم قبول الطلب",
+  "rejectOrderTitle": "رفض الطلب رقم {orderId}",
+  "rejectionReasonRequired": "السبب *",
+  "rejectionReasonRequiredMessage": "سبب الرفض مطلوب.",
+  "defaultRejectionReason": "مرفوض من التاجر",
+  "reject": "رفض",
+  "orderRejected": "تم رفض الطلب",
+  "orderHasNoItems": "لا يحتوي هذا الطلب على بنود لتأكيدها.",
+  "partialAcceptTitle": "قبول جزئي للطلب رقم {orderId}",
+  "confirmFulfillableQuantity": "أكد الكمية التي يمكنك توفيرها لكل بند.",
+  "orderedQuantitySku": "الكمية المطلوبة {quantity} · رمز المنتج {sku}",
+  "confirm": "تأكيد",
+  "enterValidQuantity": "أدخل كمية صحيحة لبند واحد على الأقل.",
+  "orderPartiallyAccepted": "تم قبول الطلب جزئيًا",
+  "orderMovedTo": "تم نقل الطلب إلى {status}",
+  "orderMarkedPreparing": "تم تحديث حالة الطلب إلى قيد التجهيز",
+  "orderMarkedReady": "تم تحديث حالة الطلب إلى جاهز",
+  "assignDriverTitle": "تعيين سائق للطلب رقم {orderId}",
+  "driverUserIdRequired": "معرّف مستخدم السائق *",
+  "enterDriverUserId": "أدخل معرّف مستخدم السائق",
+  "assign": "تعيين",
+  "assignDriver": "تعيين سائق",
+  "driverAssigned": "تم تعيين السائق",
+  "noOrders": "لا توجد طلبات",
+  "buyerOrdersAppearHere": "ستظهر طلبات المشترين هنا",
+  "pendingOrders": "قيد الانتظار ({count})",
+  "activeOrders": "النشطة ({count})",
+  "completedOrders": "المكتملة ({count})",
+  "refreshingOrders": "جارٍ تحديث الطلبات… يتم عرض آخر نتائج تم تحميلها بنجاح.",
+  "ordersRefreshFailed": "تعذّر تحديث الطلبات: {error}. يتم عرض آخر نتائج تم تحميلها بنجاح.",
+  "couldNotLoadOrders": "تعذّر تحميل الطلبات",
+  "retryOrders": "إعادة محاولة تحميل الطلبات",
+  "orderTotalAndItemCount": "{total} · {count} عناصر",
+  "partialAccept": "جزئي",
+  "readOnlyOrderPermission": "للقراءة فقط: تتطلب تغييرات الطلب صلاحية merchant:orders:write",
+  "prepare": "بدء التجهيز",
+  "ready": "جاهز",
+  "driverAssignmentPermissionRequired": "يتطلب تعيين السائق صلاحية fulfillment:shipments:assign",
+  "awaitingDriverPickup": "بانتظار استلام السائق…",
+  "orderInTransit": "قيد التوصيل — الطلب مع السائق",
+  "readOnlyFulfillmentPermission": "للقراءة فقط: تتطلب تغييرات التنفيذ صلاحية merchant:orders:write",
+  "orderStatusSubmitted": "مُقدّم",
+  "orderStatusPendingConfirmation": "بانتظار التأكيد",
+  "orderStatusAccepted": "مقبول",
+  "orderStatusPartiallyAccepted": "مقبول جزئيًا",
+  "orderStatusPreparing": "قيد التجهيز",
+  "orderStatusReady": "جاهز",
+  "orderStatusAssigned": "تم التعيين",
+  "orderStatusPickedUp": "تم الاستلام",
+  "orderStatusOutForDelivery": "خرج للتوصيل",
+  "orderStatusDelivered": "تم التسليم",
+  "orderStatusCompleted": "مكتمل",
+  "orderStatusCancelled": "ملغي",
+  "orderStatusRejected": "مرفوض",
+  "orderStatusDisputed": "متنازع عليه",
+  "orderNumber": "الطلب رقم {orderId}",
+  "@acceptOrderConfirmation": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@rejectOrderTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@partialAcceptTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderedQuantitySku": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "sku": {
+        "type": "String"
+      }
+    }
+  },
+  "@assignDriverTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@pendingOrders": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@activeOrders": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@completedOrders": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@ordersRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderTotalAndItemCount": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderMovedTo": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderNumber": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
   }
 }
