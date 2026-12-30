@@ -267,7 +267,11 @@ class PriceListDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      tiersAsync.valueOrNull == null ? '—' : l10n.tierCount(tiersAsync.valueOrNull!.length),
+                      tiersAsync.valueOrNull == null
+                          ? '—'
+                          : (tiersAsync.valueOrNull!.length == 1
+                              ? l10n.singleTierCount
+                              : l10n.tierCount(tiersAsync.valueOrNull!.length)),
                       style: const TextStyle(
                         fontSize: 12,
                         color: TaifTokens.muted,

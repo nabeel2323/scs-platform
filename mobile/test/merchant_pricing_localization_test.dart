@@ -114,7 +114,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text(isArabic ? 'إنشاء قائمة أسعار' : 'Create price list'),
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text(
+              isArabic ? 'إنشاء قائمة أسعار' : 'Create price list',
+            ),
+          ),
           findsOneWidget,
         );
         expect(find.text(isArabic ? 'الاسم' : 'Name'), findsOneWidget);

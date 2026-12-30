@@ -720,5 +720,6 @@
     }
   },
   "inactive": "غير نشط",
-  "create": "إنشاء"
+  "create": "إنشاء",
+  "singleTierCount": "شريحة واحدة"
 }

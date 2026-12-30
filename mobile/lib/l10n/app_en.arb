@@ -720,5 +720,6 @@
     }
   },
   "inactive": "Inactive",
-  "create": "Create"
+  "create": "Create",
+  "singleTierCount": "1 tier"
 }
