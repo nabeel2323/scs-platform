@@ -1,3 +1,41 @@
+# Verified continuation — 30 December 2026 (Admin RTL shell correction; PR #404 CI reruns)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Current GitHub state
+- PR #404 remains open against `develop`: https://github.com/nabeel2323/scs-platform/pull/404.
+- Branch: `feat/admin-shipment-detail-localization-20261230`; current code head before this memory checkpoint: `f20d34126a864642473240c9492b581eb14688f1`.
+- `develop`: `ef6d8f769bee1bd11a9d4b4d514abb374977cad0`; `main`: `a05afbca1055da4781dcc129754920ea49ea2dd8`.
+- Latest run on the prior code head #52748218084 was cancelled when the branch advanced. It showed Mobile, Lint & Typecheck, Boundary Lint and Migration Full Apply passing, but Web & Admin App Tests failed due one additional repeated `Acme Store` link in the Arabic shipment detail fixture. The API unit/coverage and integration jobs had not finished.
+- Corrected that third brittle assertion to use `getAllByText`. The current exact-head run #52748879123 on `f20d34126a864642473240c9492b581eb14688f1` was queued/starting at checkpoint time. Verify the newest exact-head run and do not merge until every required check passes.
+- PR #404 has not been merged. No deployment has occurred.
+
+## Implementation completed in this continuation
+- Admin content shell now reserves sidebar space with logical `margin-inline-start` driven by `--admin-sidebar-width`. This places the offset on the left in LTR and right in RTL, matching the fixed sidebar position. Mobile breakpoint resets the logical offset.
+- Buyer/Merchant shared `#main-content` now has `width:100%`, `max-width:100%`, and `min-width:0` to prevent wide RTL descendants from expanding the shell; local table/grid horizontal scrolling remains available.
+- Admin and Buyer global stylesheet tests assert these shared-shell constraints.
+- Fixed three brittle Admin Ship Operations test selectors discovered by exact-head CI: the Arabic timeline tab has an accessible count suffix; recovery queue wording occurs in both section and empty state; shipment store name appears in two entity links. Assertions now tolerate these legitimate repeated accessible labels.
+- PR #404 body updated to describe the layout corrections and validation scope.
+- Existing shipment/carrier localization work and all operational permissions, canonical status values, API payloads, justifications, evidence and confirmation guards remain unchanged.
+
+## User-reported visual defect / acceptance
+- User-provided 1917×998 Arabic Admin screenshot showed the fixed right sidebar obscuring the main content panel.
+- Root cause: physical `margin-left` on Admin content despite the sidebar moving to the right in RTL.
+- The logical-offset fix is implemented, but browser geometry has not yet been visually accepted. Authenticated browser acceptance must inspect Arabic and English in Admin and Buyer/Merchant at desktop, tablet and mobile widths, verify no overlap/clipping or viewport-wide horizontal overflow, and confirm intentional table/grid scroll regions still work.
+- Automated CSS tests are not a substitute for authenticated visual acceptance.
+
+## Exact next actions
+1. Verify PR #404 exact-head CI #52748879123 and any rerun triggered by this checkpoint. Resolve every required failure before merge.
+2. Merge PR #404 into `develop` only after all required checks pass; verify merge SHA and integrated develop CI.
+3. Run authenticated Arabic/English browser acceptance for the shared shells and record evidence before claiming the screenshot issue fully resolved.
+4. Continue Buyer/Merchant/Flutter localization gaps and authenticated mobile acceptance.
+5. Promote validated `develop` to `main` through a PR and verify main CI. Do not deploy as part of source promotion.
+
+## Restrictions
+No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separately reviewed authorization. Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before any staging/security task.
+
+---
+
 # Verified continuation — 30 December 2026 (RTL shared-shell correction and PR #404 CI rerun)
 
 **Repository:** `nabeel2323/scs-platform`
