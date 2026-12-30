@@ -1,3 +1,44 @@
+# Verified continuation — 31 December 2026 (PR #412 open; Merchant Category Management localization)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- PR #411 (Merchant Customers localization) merged into `develop` at `8546510d7f4fd7b518890ee2b6bda70109327324`. Exact-head CI #52850798011 passed every required check. Integrated develop CI #52854199401 is still running; integration and API unit/coverage jobs are active, while Mobile, lint/typecheck, web/admin, migration and boundary jobs have passed.
+- `develop` currently points to `8546510d7f4fd7b518890ee2b6bda70109327324`.
+- `main` remains at `9416651fbaa99d7e18834197789c452e18f7502e`; no promotion or deployment.
+- PR #412 is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/412.
+- Branch: `feat/flutter-merchant-categories-arabic-20261231`; exact head before this memory update: `cf3daab48b28fdb6412f5d5da5cfb39ca6b61b23`.
+- PR #412 exact-head CI #52854664404: Lint & Typecheck, Mobile (Flutter analysis and full tests), Boundary Lint and Migration Full Apply passed. Web/Admin, Integration Tests and API Unit Tests + Coverage Gates were still running at this checkpoint. This memory update advances the branch head, so verify the new exact-head run before merge.
+- No staging release, production deployment, provider/OTP calls, business-data writes, worker activation or database/security-policy changes occurred.
+
+## PR #412 — Merchant Category Management
+- Localizes title/refresh, no-store/error/empty states, platform-administrator guidance, create/edit form labels, bilingual category name labels, delete confirmation, and success/failure feedback.
+- Adds 17 matching non-metadata translation keys to English and Arabic ARB catalogs, with typed ICU placeholders for delete confirmation and failure feedback.
+- Adds Arabic/English empty-state and bilingual category-name widget coverage.
+- Preserves `canManageMerchantCategories` permission checks, category API payloads and canonical English/Arabic category names. No backend/API contract or business data changes.
+- Files: `mobile/lib/screens/merchant/category_manage_screen.dart`, `mobile/lib/l10n/app_en.arb`, `mobile/lib/l10n/app_ar.arb`, `mobile/test/category_manage_localization_test.dart`.
+
+## Completed recent slices
+- PR #410 — Merchant Inventory localization, merged at `e4c08338081cbdd7c2a765985dee13c113af092f`; exact-head CI passed.
+- PR #411 — Merchant Customers localization, merged at `8546510d7f4fd7b518890ee2b6bda70109327324`; exact-head CI passed.
+- Earlier localization work remains recorded below this checkpoint.
+
+## Exact next actions
+1. Verify integrated develop CI #52854199401 reaches terminal success.
+2. Verify the new PR #412 exact-head CI after this project-memory commit. Fix any failed check, rerun, and merge PR #412 into `develop` only after all required exact-head checks pass.
+3. Verify PR #412 merged state, merge SHA, updated `develop` ref and integrated develop CI.
+4. Continue with Merchant Pricing and Price List Detail localization, then Product Edit and Store Profile; audit current localized coverage and recovery tests before each change.
+5. Complete authenticated Arabic/English browser and mobile acceptance. The shared RTL fixed-sidebar correction is implemented but not authenticated-visual-accepted; preview rate limits do not count as acceptance.
+6. Keep `main` unchanged until broader localization and acceptance gates complete. No staging or production deployment.
+
+## Binding decisions and restrictions
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved locale preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+---
+
 # Verified continuation — 31 December 2026 (Merchant Customers merged; Merchant Categories localization underway)
 
 **Repository:** `nabeel2323/scs-platform`
