@@ -243,7 +243,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
         title: Text(AppLocalizations.of(ctx).assignDriverTitle(o.id.substring(0, 8))),
         content: TextField(
           controller: driverCtrl,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: AppLocalizations.of(ctx).driverUserIdRequired,
             hintText: 'Enter the driver\'s user ID',
             border: OutlineInputBorder(),
@@ -362,8 +362,8 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
           return Column(
             children: [
               if (orders.isRefreshing)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
                     children: [
                       SizedBox(
@@ -462,7 +462,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Order #${o.id.substring(0, 8)}',
+          Text(AppLocalizations.of(context).orderNumber(o.id.substring(0, 8)),
               style:
                   const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
           const SizedBox(height: 4),
@@ -580,15 +580,15 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
           ),
         );
       case 'ASSIGNED':
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 4),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text(AppLocalizations.of(context).awaitingDriverPickup,
               style: TextStyle(color: TaifTokens.muted, fontSize: 13)),
         );
       case 'PICKED_UP':
       case 'OUT_FOR_DELIVERY':
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 4),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text(AppLocalizations.of(context).orderInTransit,
               style: TextStyle(color: TaifTokens.muted, fontSize: 13)),
         );
