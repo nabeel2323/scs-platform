@@ -502,7 +502,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.err),
-              child: Text(AppLocalizations.of(ctx).delete)),
+              child: Text(AppLocalizations.of(ctx).catalogDeleteAction)),
         ],
       ),
     );
