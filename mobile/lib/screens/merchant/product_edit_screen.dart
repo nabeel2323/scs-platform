@@ -426,7 +426,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
             );
         ref.invalidate(productVariantsProvider(pid));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(l10n.variantAdded), backgroundColor: TaifTokens.ok));
         }
       } catch (e) {
@@ -464,10 +464,11 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: LoadingSpinner()),
-        error: (e, _) => ErrorBanner(message: ApiService.errorMessage(e)),
+        error: (e, _) => ErrorBanner(
+            message: l10n.productActionFailed(ApiService.errorMessage(e))),
         data: (list) => list.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(l10n.noMediaYet,
                     style: TextStyle(color: TaifTokens.muted, fontSize: 13)))
             : Column(
@@ -497,7 +498,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         title: Text(l10n.addMediaByUrlTitle),
         content: TextField(
             controller: urlCtrl,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
                 labelText: l10n.imageUrlRequired,
                 hintText: 'https://...',
                 border: OutlineInputBorder())),
@@ -518,7 +519,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
             .addMedia(pid, url: urlCtrl.text.trim(), mediaType: 'IMAGE');
         ref.invalidate(productMediaProvider(pid));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(l10n.mediaAdded), backgroundColor: TaifTokens.ok));
         }
       } catch (e) {
@@ -572,7 +573,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
           fileSize: file.size);
       ref.invalidate(productMediaProvider(pid));
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(l10n.mediaUploaded), backgroundColor: TaifTokens.ok));
       }
     } catch (e) {
