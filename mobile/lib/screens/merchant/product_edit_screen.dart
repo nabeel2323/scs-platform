@@ -298,7 +298,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
           labelText: l10n.brandLabel,
           border: const OutlineInputBorder()),
       items: [
-        const DropdownMenuItem(value: '', child: Text('— None —')),
+        DropdownMenuItem(value: '', child: Text(l10n.noneOption)),
         ...brands
             .map((b) => DropdownMenuItem(value: b.id, child: Text(b.name))),
       ],
@@ -326,10 +326,11 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: LoadingSpinner()),
-        error: (e, _) => ErrorBanner(message: ApiService.errorMessage(e)),
+        error: (e, _) => ErrorBanner(
+            message: l10n.productActionFailed(ApiService.errorMessage(e))),
         data: (list) => list.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(l10n.noVariantsYet,
                     style: TextStyle(color: TaifTokens.muted, fontSize: 13)))
             : Column(
@@ -366,12 +367,12 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
                 controller: skuCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     labelText: l10n.skuRequired, border: const OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: titleCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     labelText: l10n.titleLabel, border: const OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
@@ -382,18 +383,18 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
             const SizedBox(height: 12),
             TextField(
                 controller: unitCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     labelText: l10n.unitLabel, border: const OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: barcodeCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     labelText: l10n.barcodeLabel, border: const OutlineInputBorder())),
             const SizedBox(height: 12),
             TextField(
                 controller: weightCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     labelText: l10n.weightGramsLabel, border: const OutlineInputBorder())),
           ]),
         ),
@@ -503,7 +504,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(l10n.cancel)),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.addAction)),
@@ -523,7 +524,9 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Failed: $e')));
+              .showSnackBar(
+                  SnackBar(content: Text(l10n.productActionFailed(e.toString()))),
+                );
         }
       }
     }
@@ -575,7 +578,9 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+            .showSnackBar(
+                  SnackBar(content: Text(l10n.productActionFailed(e.toString()))),
+                );
       }
     }
   }
