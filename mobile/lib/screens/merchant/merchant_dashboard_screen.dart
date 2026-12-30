@@ -122,7 +122,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
                               l10n.noStoreRegistrationMessage,
                           actionLabel: l10n.createYourStore,
                         )
-                      : const EmptyState(
+                      : EmptyState(
                           title: l10n.noStoreAvailable,
                           description: l10n.noStorePermissionDescription,
                           icon: Icons.lock_outline,
