@@ -494,5 +494,49 @@
         "type": "String"
       }
     }
+  },
+  "refreshCustomers": "تحديث العملاء",
+  "searchCustomersHint": "ابحث بالاسم أو رقم الهاتف…",
+  "customerSortRecent": "الأحدث",
+  "customerSortTopSpent": "الأعلى إنفاقًا",
+  "customerSortMostOrders": "الأكثر طلبات",
+  "couldNotLoadCustomers": "تعذّر تحميل العملاء",
+  "retryCustomers": "إعادة محاولة تحميل العملاء",
+  "noCustomersYet": "لا يوجد عملاء بعد",
+  "noCustomersMatchSearch": "لا يوجد عملاء يطابقون بحثك",
+  "customersAppearAfterOrder": "سيظهر العملاء هنا عندما يطلب المشترون من متجرك.",
+  "tryDifferentCustomerSearch": "جرّب كلمة بحث مختلفة.",
+  "refreshingCustomers": "جارٍ تحديث العملاء… يتم عرض آخر النتائج التي تم تحميلها بنجاح.",
+  "customersRefreshFailed": "تعذّر تحديث العملاء: {error}. يتم عرض آخر النتائج التي تم تحميلها بنجاح.",
+  "customerAverageOrder": "متوسط الطلب",
+  "unknownCustomer": "غير معروف",
+  "customerSummary": "{phone} · {count, plural, zero{لا توجد طلبات} one{طلب واحد} two{طلبان} few{# طلبات} many{# طلبًا} other{# طلب}} · آخر طلب {date}",
+  "customerAverageAmount": "المتوسط {amount}",
+  "@customersRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@customerSummary": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@customerAverageAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }
