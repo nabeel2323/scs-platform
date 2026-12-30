@@ -55,6 +55,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
           final notices = <Widget>[
             if (profile.isRefreshing)
               _readNotice(
+                context,
                 l10n.refreshingMerchantIdentity,
                 () => ref.invalidate(profileProvider),
               ),
@@ -177,7 +178,9 @@ class MerchantDashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _readNotice(String message, VoidCallback onRetry) => Container(
+  Widget _readNotice(BuildContext context, String message, VoidCallback onRetry) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
         width: double.infinity,
         margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         padding: const EdgeInsets.all(12),
@@ -198,8 +201,11 @@ class MerchantDashboardScreen extends ConsumerWidget {
           ],
         ),
       );
+  }
 
-  Widget _hub(BuildContext context, WidgetRef ref, Store store, UserProfile profile) =>
+  Widget _hub(BuildContext context, WidgetRef ref, Store store, UserProfile profile) {
+    final l10n = AppLocalizations.of(context);
+    return
       ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
@@ -270,6 +276,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
           ],
         ),
       ]);
+  }
 
   Widget _card(BuildContext context, String label, IconData icon, String route,
           Color color, {VoidCallback? onTap}) =>
@@ -302,6 +309,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
   /// KPI strip (audit row 190 / spec §29). Every figure is real API data; a
   /// `null` (endpoint unavailable) renders "—", never a fabricated zero.
   Widget _kpis(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final canReadInventory = ref.watch(profileProvider).valueOrNull?.hasPermission('merchant:inventory:read') ?? false;
     final kpis = ref.watch(merchantKpisProvider);
     return kpis.when(
@@ -312,12 +320,12 @@ class MerchantDashboardScreen extends ConsumerWidget {
       error: (e, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(l10n.kpisUnavailable,
+          Text(l10n.kpisUnavailable,
               style: TextStyle(fontSize: 12, color: TaifTokens.muted)),
           TextButton.icon(
             onPressed: () => ref.invalidate(merchantKpisProvider),
             icon: const Icon(Icons.refresh, size: 16),
-            label: const Text(l10n.retryKpis),
+            label: Text(l10n.retryKpis),
           ),
         ],
       ),
@@ -325,8 +333,8 @@ class MerchantDashboardScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (kpis.isRefreshing)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: Text(l10n.refreshingDashboardMetrics,
                   style: TextStyle(fontSize: 11, color: TaifTokens.muted)),
             ),
