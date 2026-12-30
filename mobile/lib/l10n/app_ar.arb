@@ -370,5 +370,129 @@
       }
     }
   },
-  "catalogDeleteAction": "حذف"
+  "catalogDeleteAction": "حذف",
+  "inventoryTitle": "المخزون",
+  "refreshInventory": "تحديث المخزون",
+  "retryStore": "إعادة محاولة تحميل المتجر",
+  "inventoryNoStoreDescription": "أكمل تسجيل التاجر لإدارة المخزون.",
+  "refreshingStore": "جارٍ تحديث المتجر… يتم عرض آخر متجر تم تحميله بنجاح.",
+  "storeRefreshFailed": "تعذّر تحديث المتجر: {error}. يتم عرض آخر متجر تم تحميله بنجاح.",
+  "refreshingWarehouses": "جارٍ تحديث المستودعات… يتم عرض آخر قائمة تم تحميلها بنجاح.",
+  "retryWarehouses": "إعادة محاولة تحميل المستودعات",
+  "warehousesRefreshFailed": "تعذّر تحديث المستودعات: {error}. يتم عرض آخر قائمة تم تحميلها بنجاح.",
+  "warehousesLoadFailed": "تعذّر تحميل المستودعات: {error}. لن تتوفر تحويلات المخزون حتى يتم تحميل قائمة المستودعات.",
+  "couldNotLoadInventory": "تعذّر تحميل المخزون",
+  "retryInventory": "إعادة محاولة تحميل المخزون",
+  "noInventory": "لا يوجد مخزون",
+  "inventoryNoInventoryDescription": "عيّن المتغيرات إلى المستودعات لبدء تتبع المخزون.",
+  "previousPage": "السابق",
+  "nextPage": "التالي",
+  "inventoryPage": "الصفحة {current} من {total}",
+  "refreshingInventoryPage": "جارٍ تحديث المخزون… يتم عرض آخر صفحة تم تحميلها بنجاح.",
+  "inventoryRefreshFailed": "تعذّر تحديث المخزون: {error}. يتم عرض آخر صفحة تم تحميلها بنجاح.",
+  "checkLowStock": "فحص انخفاض المخزون",
+  "exportCsv": "تصدير CSV",
+  "inventoryMovements": "حركات المخزون",
+  "allStockHealthy": "مستويات المخزون كلها سليمة",
+  "lowStockAlertSent": "{count, plural, zero{لا توجد أصناف دون حد إعادة الطلب} one{صنف واحد دون حد إعادة الطلب — تم إرسال الإشعارات} two{صنفان دون حد إعادة الطلب — تم إرسال الإشعارات} few{# أصناف دون حد إعادة الطلب — تم إرسال الإشعارات} many{# صنفًا دون حد إعادة الطلب — تم إرسال الإشعارات} other{# صنف دون حد إعادة الطلب — تم إرسال الإشعارات}}",
+  "inventoryOperationFailed": "فشلت العملية: {error}",
+  "inventoryExportedRows": "تم تصدير {count} صفًا",
+  "inventoryExportedMovements": "تم تصدير {count} حركة",
+  "inventoryExportFailed": "فشل التصدير: {error}",
+  "inventoryVariant": "المتغير {id}",
+  "inventoryOnHand": "المتاح فعليًا",
+  "inventoryReserved": "محجوز",
+  "inventoryAvailable": "المتاح",
+  "inventoryReorder": "حد إعادة الطلب",
+  "adjustStock": "تعديل المخزون",
+  "transferStock": "تحويل المخزون",
+  "inventoryQuantityAdjustment": "الكمية (+/-)",
+  "inventoryQuantityAdjustmentHint": "قيمة موجبة للإضافة وسالبة للخصم",
+  "inventoryReasonOptional": "السبب (اختياري)",
+  "adjust": "تعديل",
+  "stockAdjusted": "تم تعديل المخزون",
+  "inventoryDestination": "الوجهة",
+  "inventoryQuantity": "الكمية",
+  "transfer": "تحويل",
+  "stockTransferred": "تم تحويل المخزون",
+  "@storeRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehousesRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehousesLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryPage": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@lowStockAlertSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryOperationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryExportedRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryExportedMovements": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryVariant": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  }
 }
