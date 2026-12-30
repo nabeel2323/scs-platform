@@ -315,7 +315,6 @@
   "catalogNoMatches": "No matches",
   "catalogTryDifferentSearch": "Try a different search term or filter.",
   "catalogMoq": "MOQ: {quantity}",
-  "catalogVariantsLabel": "variants",
   "typedProduct": "Typed",
   "deleteProduct": "Delete product",
   "catalogDeleteConfirmation": "Delete \"{product}\"? This cannot be undone.",
@@ -360,6 +359,14 @@
     "placeholders": {
       "error": {
         "type": "String"
+      }
+    }
+  },
+  "catalogVariantsCount": "{count, plural, one{# variant} other{# variants}}",
+  "@catalogVariantsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }
