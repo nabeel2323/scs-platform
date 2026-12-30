@@ -7,7 +7,6 @@ import { DEFAULT_LOCALE, getAdminReturnsMessage, getAdminReturnStatusMessage, no
 import { adminRequest } from '../../lib/api';
 import { AccessDenied, useRequirePerms } from '../../hooks/useRequirePerms';
 import { PageHeader, colors, radii } from '@scs/ui-kit';
-import { AdminErrorState } from '../../components/detail';
 
 interface ReturnRow {
   id: string;
@@ -168,7 +167,7 @@ export default function AdminReturnsPage() {
               cursor: 'pointer',
             }}
           >
-            Refresh
+            {t('refresh')}
           </button>
         </div>
       </div>
@@ -195,11 +194,37 @@ export default function AdminReturnsPage() {
               onClick={load}
               style={{ padding: '4px 12px', border: 0, borderRadius: 6, cursor: 'pointer' }}
             >
-              Retry returns
+              {t('retryReturns')}
             </button>
           </div>
         ) : (
-          <AdminErrorState title={t('unableToLoad')} message={error} onRetry={load} />
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              padding: 12,
+              marginBottom: 12,
+              borderRadius: 8,
+              background: '#7f1d1d',
+              color: '#fff',
+              fontSize: 13,
+            }}
+          >
+            <div>
+              <strong style={{ display: 'block', marginBottom: 4 }}>{t('unableToLoad')}</strong>
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={load}
+              style={{ padding: '4px 12px', border: 0, borderRadius: 6, cursor: 'pointer' }}
+            >
+              {t('retryReturns')}
+            </button>
+          </div>
         ))}
       {loading && hasCurrentResults && (
         <div
@@ -211,7 +236,7 @@ export default function AdminReturnsPage() {
       )}
       {loading && !hasCurrentResults ? (
         <div style={{ color: 'rgba(255,255,255,0.5)', padding: 40, textAlign: 'center' }}>
-          Loading…
+          {t('loading')}
         </div>
       ) : !hasCurrentResults ? null : returns.length === 0 ? (
         <div style={{ color: 'rgba(255,255,255,0.5)', padding: 40, textAlign: 'center' }}>
