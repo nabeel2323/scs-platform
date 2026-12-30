@@ -71,8 +71,13 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(isArabic ? 'الأحدث' : 'Recent'), findsOneWidget);
-      expect(find.text('Visible Buyer'), findsOneWidget);
       expect(find.text(isArabic ? 'متوسط الطلب' : 'AVG ORDER'), findsOneWidget);
+
+      // The metrics grid is taller than the viewport; scroll to build the
+      // customer card before asserting its localized summary.
+      await tester.drag(find.byType(ListView), const Offset(0, -420));
+      await tester.pumpAndSettle();
+      expect(find.text('Visible Buyer'), findsOneWidget);
       expect(
         find.textContaining(isArabic ? 'آخر طلب' : 'last 2026-11-22'),
         findsOneWidget,
