@@ -91,13 +91,13 @@ function ShipmentDetailConsole({ id }: { id: string }) {
 
   if (!ready)
     return (
-      <div style={{ padding: 32 }}>
+      <div dir={direction} style={{ padding: 32 }}>
         <AdminLoadingSkeleton kvRows={6} />
       </div>
     );
   if (!canRead)
     return (
-      <div style={{ padding: 32 }}>
+      <div dir={direction} style={{ padding: 32 }}>
         <AccessDenied
           requiredPerms={['fulfillment:shipments:read']}
           missingPerms={['fulfillment:shipments:read']}
@@ -106,13 +106,13 @@ function ShipmentDetailConsole({ id }: { id: string }) {
     );
   if (detail.loading)
     return (
-      <div style={{ padding: 32 }}>
+      <div dir={direction} style={{ padding: 32 }}>
         <AdminLoadingSkeleton kvRows={8} />
       </div>
     );
   if (detail.error)
     return (
-      <div style={{ padding: 32 }}>
+      <div dir={direction} style={{ padding: 32 }}>
         <AdminErrorState
           title={t('detailLoadError')}
           message={detail.error}
@@ -317,7 +317,7 @@ function ShipmentDetailConsole({ id }: { id: string }) {
             {isRts && (
               <AdminDetailSection title={t('returnToSender')}>
                 <p style={{ margin: 0, fontSize: 13, color: '#5b6b74' }}>
-                  This shipment is in an RTS cycle (<strong>{exceptionStatus}</strong>). {t('manageFromExceptions')}
+                  {t('rtsCycleStatus').replace('{status}', exceptionStatus)} {t('manageFromExceptions')}
                 </p>
               </AdminDetailSection>
             )}
