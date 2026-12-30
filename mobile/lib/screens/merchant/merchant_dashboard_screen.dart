@@ -61,6 +61,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
               ),
             if (profile.hasError)
               _readNotice(
+                context,
                 l10n.merchantIdentityRefreshFailed(ApiService.errorMessage(profile.error!)),
                 () => ref.invalidate(profileProvider),
               ),
@@ -95,6 +96,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
               if (storeAsync.isRefreshing) {
                 allNotices.add(
                   _readNotice(
+                    context,
                     l10n.refreshingStorefront,
                     () => ref.invalidate(activeStoreProvider),
                   ),
@@ -103,6 +105,7 @@ class MerchantDashboardScreen extends ConsumerWidget {
               if (storeAsync.hasError) {
                 allNotices.add(
                   _readNotice(
+                    context,
                     l10n.storefrontRefreshFailed(ApiService.errorMessage(storeAsync.error!)),
                     () => ref.invalidate(activeStoreProvider),
                   ),
