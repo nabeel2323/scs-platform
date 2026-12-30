@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -47,14 +48,14 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
 
   Future<void> _accept(SubOrder o) async {
     final ok = await _confirm(
-      title: 'Accept order',
+      title: AppLocalizations.of(context).acceptOrder,
       message:
-          'Accept order #${o.id.substring(0, 8)} for ${formatMinor(o.totalMinor, o.currency)}? Stock will be reserved.',
-      confirmLabel: 'Accept',
+          AppLocalizations.of(context).acceptOrderConfirmation(o.id.substring(0, 8), formatMinor(o.totalMinor, o.currency)),
+      confirmLabel: AppLocalizations.of(context).accept,
       confirmColor: TaifTokens.ok,
     );
     if (ok != true) return;
-    await _run(o.id, () => _api.acceptOrder(o.id), success: 'Order accepted');
+    await _run(o.id, () => _api.acceptOrder(o.id), success: AppLocalizations.of(context).orderAccepted);
   }
 
   Future<void> _reject(SubOrder o) async {
@@ -62,23 +63,23 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Reject order #${o.id.substring(0, 8)}'),
+        title: Text(AppLocalizations.of(ctx).rejectOrderTitle(o.id.substring(0, 8))),
         content: TextField(
           controller: reasonCtrl,
           maxLines: 2,
           decoration: const InputDecoration(
-              labelText: 'Reason *',
+              labelText: AppLocalizations.of(ctx).rejectionReasonRequired,
               alignLabelWithHint: true,
               border: OutlineInputBorder()),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(AppLocalizations.of(ctx).cancel)),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.err),
-              child: const Text('Reject')),
+              child: Text(AppLocalizations.of(ctx).reject)),
         ],
       ),
     );
@@ -86,11 +87,11 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     reasonCtrl.dispose();
     if (ok != true) return;
     if (reason.isEmpty) {
-      _snack('A rejection reason is required.', TaifTokens.err);
+      _snack(AppLocalizations.of(context).rejectionReasonRequiredMessage, TaifTokens.err);
       return;
     }
     await _run(o.id, () => _api.rejectOrder(o.id, reason),
-        success: 'Order rejected');
+        success: AppLocalizations.of(context).orderRejected);
   }
 
   /// Partial acceptance (§27). The list endpoint ships no lines, so fetch the
@@ -110,7 +111,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     if (!mounted) return;
     setState(() => _busyOrderId = null);
     if (items.isEmpty) {
-      _snack('This order has no line items to confirm.', TaifTokens.err);
+      _snack(AppLocalizations.of(context).orderHasNoItems, TaifTokens.err);
       return;
     }
 
@@ -121,13 +122,13 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Partial accept #${o.id.substring(0, 8)}'),
+        title: Text(AppLocalizations.of(ctx).partialAcceptTitle(o.id.substring(0, 8))),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView(
             shrinkWrap: true,
             children: [
-              const Text('Confirm the quantity you can fulfil per line.',
+              Text(AppLocalizations.of(ctx).confirmFulfillableQuantity,
                   style: TextStyle(color: TaifTokens.muted, fontSize: 12)),
               const SizedBox(height: 12),
               ...items.map((it) => Padding(
@@ -143,7 +144,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 13)),
-                              Text('Ordered ${it.quantity} · SKU ${it.sku}',
+                              Text(AppLocalizations.of(ctx).orderedQuantitySku('${it.quantity}', it.sku),
                                   style: const TextStyle(
                                       color: TaifTokens.muted, fontSize: 11)),
                             ]),
@@ -167,11 +168,11 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(AppLocalizations.of(ctx).cancel)),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.ok),
-              child: const Text('Confirm')),
+              child: Text(AppLocalizations.of(ctx).confirm)),
         ],
       ),
     );
@@ -187,11 +188,11 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     }
     if (confirmed != true) return;
     if (confirmations.isEmpty) {
-      _snack('Enter a valid quantity for at least one line.', TaifTokens.err);
+      _snack(AppLocalizations.of(context).enterValidQuantity, TaifTokens.err);
       return;
     }
     await _run(o.id, () => _api.partialAccept(o.id, confirmations),
-        success: 'Order partially accepted');
+        success: AppLocalizations.of(context).orderPartiallyAccepted);
   }
 
   Future<bool?> _confirm({
@@ -208,7 +209,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
+                child: Text(AppLocalizations.of(ctx).cancel)),
             ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, true),
                 style: ElevatedButton.styleFrom(backgroundColor: confirmColor),
@@ -219,18 +220,18 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
 
   Future<void> _transition(SubOrder o, String next) async {
     await _run(o.id, () => _api.transitionStatus(o.id, next),
-        success: 'Moved to ${next.replaceAll('_', ' ')}');
+        success: AppLocalizations.of(context).orderMovedTo(_statusLabel(context, next)));
   }
 
   /// M7.1: Dedicated fulfillment actions for merchant.
   Future<void> _prepare(SubOrder o) async {
     await _run(o.id, () => _api.prepareOrder(o.id),
-        success: 'Order marked as preparing');
+        success: AppLocalizations.of(context).orderMarkedPreparing);
   }
 
   Future<void> _ready(SubOrder o) async {
     await _run(o.id, () => _api.readyOrder(o.id),
-        success: 'Order marked as ready');
+        success: AppLocalizations.of(context).orderMarkedReady);
   }
 
   Future<void> _assignDriver(SubOrder o) async {
@@ -239,11 +240,11 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Assign driver to #${o.id.substring(0, 8)}'),
+        title: Text(AppLocalizations.of(ctx).assignDriverTitle(o.id.substring(0, 8))),
         content: TextField(
           controller: driverCtrl,
           decoration: const InputDecoration(
-            labelText: 'Driver User ID *',
+            labelText: AppLocalizations.of(ctx).driverUserIdRequired,
             hintText: 'Enter the driver\'s user ID',
             border: OutlineInputBorder(),
           ),
@@ -251,11 +252,11 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(AppLocalizations.of(ctx).cancel)),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.ok),
-              child: const Text('Assign')),
+              child: Text(AppLocalizations.of(ctx).assign)),
         ],
       ),
     );
@@ -263,7 +264,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     driverCtrl.dispose();
     if (ok != true || driverId.isEmpty) return;
     await _run(o.id, () => _api.assignDriver(o.id, driverId),
-        success: 'Driver assigned', requiredPermission: 'fulfillment:shipments:assign');
+        success: AppLocalizations.of(context).driverAssigned, requiredPermission: 'fulfillment:shipments:assign');
   }
 
   Future<void> _refreshOrders() async {
@@ -291,10 +292,10 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     final canAssignDriver = profile?.hasPermission('fulfillment:shipments:assign') ?? false;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Merchant Orders'),
+        title: Text(AppLocalizations.of(context).merchantOrdersTitle),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: AppLocalizations.of(context).refreshOrders,
             icon: const Icon(Icons.refresh),
             onPressed: _refreshOrders,
           ),
@@ -330,27 +331,27 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: list.isEmpty
-                  ? const [
+                  ? [
                       SizedBox(
                         height: 280,
                         child: EmptyState(
-                          title: 'No orders',
-                          description: 'Orders from buyers will appear here',
+                          title: AppLocalizations.of(context).noOrders,
+                          description: AppLocalizations.of(context).buyerOrdersAppearHere,
                           icon: Icons.receipt_long_outlined,
                         ),
                       ),
                     ]
                   : [
                       if (pending.isNotEmpty) ...[
-                        _section('Pending (${pending.length})', TaifTokens.warn),
+                        _section(AppLocalizations.of(context).pendingOrders(pending.length), TaifTokens.warn),
                         ...pending.map((order) => _pendingCard(order, canWrite)),
                       ],
                       if (active.isNotEmpty) ...[
-                        _section('Active (${active.length})', TaifTokens.info),
+                        _section(AppLocalizations.of(context).activeOrders(active.length), TaifTokens.info),
                         ...active.map((order) => _activeCard(order, canWrite, canAssignDriver)),
                       ],
                       if (done.isNotEmpty) ...[
-                        _section('Completed (${done.length})', TaifTokens.muted),
+                        _section(AppLocalizations.of(context).completedOrders(done.length), TaifTokens.muted),
                         ...done.map(_doneCard),
                       ],
                     ],
@@ -372,7 +373,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
                       ),
                       SizedBox(width: 8),
                       Text(
-                        'Refreshing orders… showing the last successful results.',
+                        AppLocalizations.of(context).refreshingOrders,
                         style: TextStyle(
                           fontSize: 12,
                           color: TaifTokens.muted,
@@ -397,7 +398,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Could not refresh orders: ${ApiService.errorMessage(orders.error!)}. Showing the last successfully loaded results.',
+                            AppLocalizations.of(context).ordersRefreshFailed(ApiService.errorMessage(orders.error!)),
                             style: const TextStyle(
                               fontSize: 12,
                               color: TaifTokens.err,
@@ -406,7 +407,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
                         ),
                         TextButton(
                           onPressed: _refreshOrders,
-                          child: const Text('Retry'),
+                          child: Text(AppLocalizations.of(context).retry),
                         ),
                       ],
                     ),
@@ -418,13 +419,34 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
         },
         loading: () => const LoadingSpinner(),
         error: (e, _) => EmptyState(
-          title: 'Could not load orders',
+          title: AppLocalizations.of(context).couldNotLoadOrders,
           description: ApiService.errorMessage(e),
-          actionLabel: 'Retry orders',
+          actionLabel: AppLocalizations.of(context).retryOrders,
           onAction: _refreshOrders,
         ),
       ),
     );
+  }
+
+  String _statusLabel(BuildContext context, String status) {
+    final l10n = AppLocalizations.of(context);
+    return switch (status) {
+      'SUBMITTED' => l10n.orderStatusSubmitted,
+      'PENDING_CONFIRMATION' => l10n.orderStatusPendingConfirmation,
+      'ACCEPTED' => l10n.orderStatusAccepted,
+      'PARTIALLY_ACCEPTED' => l10n.orderStatusPartiallyAccepted,
+      'PREPARING' => l10n.orderStatusPreparing,
+      'READY' => l10n.orderStatusReady,
+      'ASSIGNED' => l10n.orderStatusAssigned,
+      'PICKED_UP' => l10n.orderStatusPickedUp,
+      'OUT_FOR_DELIVERY' => l10n.orderStatusOutForDelivery,
+      'DELIVERED' => l10n.orderStatusDelivered,
+      'COMPLETED' => l10n.orderStatusCompleted,
+      'CANCELLED' => l10n.orderStatusCancelled,
+      'REJECTED' => l10n.orderStatusRejected,
+      'DISPUTED' => l10n.orderStatusDisputed,
+      _ => status.replaceAll('_', ' '),
+    };
   }
 
   Widget _section(String title, Color color) => Padding(
@@ -447,7 +469,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
           // A5-16: the list endpoint returns orders without their lines, so the
           // count comes from the server; `items.length` was always 0 here.
           Text(
-              '${formatMinor(o.totalMinor, o.currency)} · ${o.itemCount} ${o.itemCount == 1 ? 'item' : 'items'}',
+              AppLocalizations.of(context).orderTotalAndItemCount(formatMinor(o.totalMinor, o.currency), o.itemCount),
               style: const TextStyle(color: TaifTokens.muted, fontSize: 13)),
           const SizedBox(height: 12),
           if (canWrite) Row(children: [
@@ -456,7 +478,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
                 onPressed: busy ? null : () => _accept(o),
                 style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.ok),
                 icon: _busyIcon(busy, Icons.check, Colors.white),
-                label: const Text('Accept', style: TextStyle(fontSize: 12)),
+                label: Text(AppLocalizations.of(context).accept, style: const TextStyle(fontSize: 12)), 
               ),
             ),
             const SizedBox(width: 8),
@@ -466,7 +488,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
                 style: OutlinedButton.styleFrom(
                     foregroundColor: TaifTokens.brandPrimary),
                 icon: const Icon(Icons.playlist_add_check, size: 16),
-                label: const Text('Partial', style: TextStyle(fontSize: 12)),
+                label: Text(AppLocalizations.of(context).partialAccept, style: const TextStyle(fontSize: 12)), 
               ),
             ),
             const SizedBox(width: 8),
@@ -476,11 +498,11 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
                 style:
                     OutlinedButton.styleFrom(foregroundColor: TaifTokens.err),
                 icon: const Icon(Icons.close, size: 16),
-                label: const Text('Reject', style: TextStyle(fontSize: 12)),
+                label: Text(AppLocalizations.of(context).reject, style: const TextStyle(fontSize: 12)), 
               ),
             ),
           ]),
-          if (!canWrite) const Text('Read-only: order changes require merchant:orders:write', style: TextStyle(color: TaifTokens.muted, fontSize: 12)),
+          if (!canWrite) Text(AppLocalizations.of(context).readOnlyOrderPermission, style: TextStyle(color: TaifTokens.muted, fontSize: 12)),
         ]),
       ),
     );
@@ -504,11 +526,11 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
             Text('Order #${o.id.substring(0, 8)}',
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             const Spacer(),
-            StatusBadge(o.status),
+            StatusBadge(o.status, label: _statusLabel(context, o.status)), 
           ]),
           const SizedBox(height: 4),
           Text(
-              '${formatMinor(o.totalMinor, o.currency)} · ${o.itemCount} ${o.itemCount == 1 ? 'item' : 'items'}',
+              AppLocalizations.of(context).orderTotalAndItemCount(formatMinor(o.totalMinor, o.currency), o.itemCount),
               style: const TextStyle(color: TaifTokens.muted, fontSize: 13)),
           const SizedBox(height: 12),
           // M7.1: fulfillment-specific actions per status.
@@ -525,29 +547,29 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
     switch (o.status) {
       case 'ACCEPTED':
       case 'PARTIALLY_ACCEPTED':
-        if (!canWrite) return const Text('Read-only: order changes require merchant:orders:write', style: TextStyle(color: TaifTokens.muted, fontSize: 12));
+        if (!canWrite) return Text(AppLocalizations.of(context).readOnlyOrderPermission, style: TextStyle(color: TaifTokens.muted, fontSize: 12));
         return SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
             onPressed: busy ? null : () => _prepare(o),
             style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.ok),
             icon: _busyIcon(busy, Icons.restaurant, Colors.white),
-            label: const Text('Prepare'),
+            label: Text(AppLocalizations.of(context).prepare),
           ),
         );
       case 'PREPARING':
-        if (!canWrite) return const Text('Read-only: order changes require merchant:orders:write', style: TextStyle(color: TaifTokens.muted, fontSize: 12));
+        if (!canWrite) return Text(AppLocalizations.of(context).readOnlyOrderPermission, style: TextStyle(color: TaifTokens.muted, fontSize: 12));
         return SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
             onPressed: busy ? null : () => _ready(o),
             style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.ok),
             icon: _busyIcon(busy, Icons.check_circle_outline, Colors.white),
-            label: const Text('Ready'),
+            label: Text(AppLocalizations.of(context).ready),
           ),
         );
       case 'READY':
-        if (!canAssignDriver) return const Text('Driver assignment requires fulfillment:shipments:assign', style: TextStyle(color: TaifTokens.muted, fontSize: 12));
+        if (!canAssignDriver) return Text(AppLocalizations.of(context).driverAssignmentPermissionRequired, style: TextStyle(color: TaifTokens.muted, fontSize: 12));
         return SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
@@ -584,7 +606,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
                       minimumSize: const Size(44, 36),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6)),
-                  child: Text(ns.replaceAll('_', ' '),
+                  child: Text(_statusLabel(context, ns),
                       style: const TextStyle(fontSize: 11))))),
         ]);
     }
@@ -595,7 +617,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
       child: ListTile(
           title: Text('Order #${o.id.substring(0, 8)}',
               style: const TextStyle(color: TaifTokens.muted)),
-          trailing: StatusBadge(o.status)));
+          trailing: StatusBadge(o.status, label: _statusLabel(context, o.status))));
 
   List<String> _nextStatuses(String s) => switch (s) {
         'ACCEPTED' || 'PARTIALLY_ACCEPTED' => ['PREPARING'],
