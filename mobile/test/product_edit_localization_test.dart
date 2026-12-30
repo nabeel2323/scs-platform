@@ -60,9 +60,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text(
-            isArabic ? 'اسم المنتج (بالعربية)' : 'Title (Arabic)',
-          ),
+          find.text(isArabic ? 'اسم المنتج (بالعربية)' : 'Title (Arabic)'),
           findsOneWidget,
         );
         expect(
@@ -79,34 +77,46 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.text(
+            isArabic ? 'الحد الأدنى للطلب (MOQ)' : 'Minimum order quantity (MOQ)',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(isArabic ? 'متاح' : 'Available'), findsOneWidget);
+        expect(
+          find.text(
+            isArabic
+                ? 'روابط الصور (رابط واحد في كل سطر)'
+                : 'Image URLs (one per line)',
+          ),
+          findsOneWidget,
+        );
+        expect(
           find.text(isArabic ? 'حفظ المنتج' : 'Save Product'),
           findsOneWidget,
         );
       },
     );
-
-    testWidgets(
-      'keeps Arabic product content in model parsing',
-      (tester) async {
-        final product = Product.fromJson({
-          'id': 'product-1',
-          'storeId': 'store-1',
-          'slug': 'bilingual-product',
-          'title': 'English title',
-          'titleAr': 'عنوان عربي',
-          'description': 'English description',
-          'descriptionAr': 'وصف عربي',
-          'status': 'ACTIVE',
-          'isAvailable': true,
-          'moq': 1,
-          'createdAt': '2026-12-31T00:00:00.000Z',
-        });
-
-        expect(product.title, 'English title');
-        expect(product.titleAr, 'عنوان عربي');
-        expect(product.description, 'English description');
-        expect(product.descriptionAr, 'وصف عربي');
-      },
-    );
   }
+
+  test('parses both canonical product languages', () {
+    final product = Product.fromJson({
+      'id': 'product-1',
+      'storeId': 'store-1',
+      'slug': 'bilingual-product',
+      'title': 'English title',
+      'titleAr': 'عنوان عربي',
+      'description': 'English description',
+      'descriptionAr': 'وصف عربي',
+      'status': 'ACTIVE',
+      'isAvailable': true,
+      'moq': 1,
+      'createdAt': '2026-12-31T00:00:00.000Z',
+    });
+
+    expect(product.title, 'English title');
+    expect(product.titleAr, 'عنوان عربي');
+    expect(product.description, 'English description');
+    expect(product.descriptionAr, 'وصف عربي');
+  });
 }
