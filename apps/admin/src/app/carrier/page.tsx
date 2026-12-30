@@ -54,7 +54,6 @@ function carrierTone(s: string | null | undefined): Tone {
 
 function CarrierConsole() {
   const { locale, direction, t } = useCarrierMessages();
-  const routePrefix = `/${locale}`;
   const { hasAccess: canReadCarrier } = useRequirePerms(['admin:carrier:read']);
   const { hasAccess: canRecover } = useRequirePerms(['admin:shipping:recovery']);
   const [ready, setReady] = useState(false);
@@ -250,8 +249,8 @@ function CredentialTable({ rows }: { rows: CarrierCredential[] }) {
   if (rows.length === 0)
     return (
       <AdminEmptyState
-        title="No credentials"
-        description="This organization has no carrier credentials configured."
+        title={t('noCredentials')}
+        description={t('noCredentialsDescription')}
       />
     );
   const cols: RelatedColumn[] = [
@@ -274,8 +273,8 @@ function ConfigTable({ rows }: { rows: CarrierConfiguration[] }) {
   if (rows.length === 0)
     return (
       <AdminEmptyState
-        title="No configurations"
-        description="This organization has no carrier routing configurations."
+        title={t('noConfigurations')}
+        description={t('noConfigurationsDescription')}
       />
     );
   const cols: RelatedColumn[] = [
@@ -340,7 +339,7 @@ function LabelRecoveryRow({
   return (
     <div style={{ border: '1px solid #ead7bd', borderRadius: 8, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
-        <strong>{t('shipment')} <Link href={`${locale}/shipments/${row.shipmentId}`} style={{ color: '#1e6178' }}>{row.shipmentId.slice(0, 10)}…</Link></strong>
+        <strong>{t('shipment')} <Link href={`/${locale}/shipments/${row.shipmentId}`} style={{ color: '#1e6178' }}>{row.shipmentId.slice(0, 10)}…</Link></strong>
         <span>{t('provider')}: {row.providerKey || '—'}</span>
         <span>{t('attempts')}: {row.attempts}</span>
         <span>{t('event')}: <code>{row.eventId.slice(0, 10)}…</code></span>
@@ -388,6 +387,7 @@ function RecoveryTable({
   onRecovered: () => void;
   canRecover: boolean;
 }) {
+  const { locale, t } = useCarrierMessages();
   const action = useAdminMutation(onRecovered, () => canRecover);
   const cols: RelatedColumn[] = [
     {
@@ -395,7 +395,7 @@ function RecoveryTable({
       label: t('shipment'),
       render: (v) => (
         <Link
-          href={`${locale}/shipments/${v}`}
+          href={`/${locale}/shipments/${v}`}
           style={{ fontFamily: 'monospace', fontSize: 12, color: '#1e6178' }}
         >
           {String(v).slice(0, 10)}…
@@ -437,12 +437,11 @@ function RecoveryTable({
               );
           }}
         >
-          Reconcile
+          {t('reconcile')}
         </button>
       ),
     },
   ];
-  const { locale, t } = useCarrierMessages();
   return (
     <div>
       {action.error && (
