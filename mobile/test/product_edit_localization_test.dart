@@ -89,7 +89,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text(isArabic ? 'متاح' : 'Available'), findsOneWidget);
+        expect(find.text(isArabic ? 'المتاح' : 'Available'), findsOneWidget);
         await tester.scrollUntilVisible(
           find.text(
             isArabic
