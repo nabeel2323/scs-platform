@@ -189,9 +189,9 @@ describe('ShipmentDetailConsole — carrier operations', () => {
     render(<ShipmentDetailPage />);
     fireEvent.click(await screen.findByRole('tab', { name: /Carrier/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Queue carrier create' }));
-    expect(ctl.run).toHaveBeenCalledWith('shipments/ship-1/create', 'POST');
+    expect(ctl.run).toHaveBeenCalledWith('shipments/ship-1/create', 'POST', undefined, expect.any(Function));
     fireEvent.click(screen.getByRole('button', { name: 'Reconcile / recover' }));
-    expect(ctl.run).toHaveBeenCalledWith('carrier/shipments/ship-1/recover', 'POST');
+    expect(ctl.run).toHaveBeenCalledWith('carrier/shipments/ship-1/recover', 'POST', undefined, expect.any(Function));
   });
 
   it('withholds recovery from operators without the recovery permission', async () => {
