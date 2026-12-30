@@ -122,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Order #order-12'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Refresh'));
+    await tester.tap(find.byTooltip('Refresh orders'));
     await tester.pumpAndSettle();
 
     expect(find.text('Order #order-12'), findsOneWidget);
@@ -158,7 +158,7 @@ void main() {
     expect(find.text('Could not load orders'), findsOneWidget);
     expect(find.text('No orders'), findsNothing);
 
-    await tester.tap(find.byTooltip('Refresh'));
+    await tester.tap(find.byTooltip('Refresh orders'));
     await tester.pumpAndSettle();
 
     expect(find.text('No orders'), findsOneWidget);
