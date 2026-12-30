@@ -43,10 +43,16 @@ import {
 
 
 type ShipMessageKey = Parameters<typeof getAdminShipmentsMessage>[1];
+
 function useShipmentsMessages() {
   const pathname = usePathname() || '';
   const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
-  return { locale, direction: locale === 'ar' ? 'rtl' : 'ltr', t: (key: ShipMessageKey) => getAdminShipmentsMessage(locale, key) };
+
+  return {
+    locale,
+    direction: locale === 'ar' ? 'rtl' : 'ltr',
+    t: (key: ShipMessageKey) => getAdminShipmentsMessage(locale, key),
+  };
 }
 type Tone = 'ok' | 'warn' | 'err' | 'info' | 'muted';
 function statusTone(s: string): Tone {
@@ -480,7 +486,7 @@ function RtsActionsPanel({
   const isLost = exceptionType === 'LOST';
 
   return (
-    <AdminDetailSection title="Return-to-Sender">
+    <AdminDetailSection title={t('returnToSender')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!rtsState && (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
