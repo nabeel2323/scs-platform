@@ -232,3 +232,6 @@ export type { AdminReturnsMessageKey, AdminReturnStatus } from './admin-returns-
 
 export { adminRolesMessages, getAdminRolesMessage } from './admin-roles-messages';
 export type { AdminRolesMessageKey } from './admin-roles-messages';
+
+export { adminShipmentsMessages, getAdminShipmentsMessage } from './admin-shipments-messages';
+export type { AdminShipmentsMessageKey } from './admin-shipments-messages';
