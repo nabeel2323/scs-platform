@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-const { fetchRoles } = vi.hoisted(() => ({ fetchRoles: vi.fn() }));
+const { fetchRoles, pathname } = vi.hoisted(() => ({ fetchRoles: vi.fn(), pathname: { value: '/en/roles' } }));
 
+vi.mock('next/navigation', () => ({ usePathname: () => pathname.value }));
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -37,6 +38,7 @@ import RolesPage from '../app/roles/page';
 describe('admin roles list recovery', () => {
   beforeEach(() => {
     fetchRoles.mockReset();
+    pathname.value = '/en/roles';
     fetchRoles.mockResolvedValue([
       {
         id: 'role-1',
@@ -47,6 +49,15 @@ describe('admin roles list recovery', () => {
     ]);
   });
   afterEach(() => cleanup());
+
+  it('renders Arabic copy and RTL direction for the Arabic route', async () => {
+    pathname.value = '/ar/roles';
+    fetchRoles.mockResolvedValue([]);
+    render(<RolesPage />);
+    expect(await screen.findByRole('heading', { name: 'إدارة الأدوار' })).toBeTruthy();
+    expect(screen.getByText('لم يتم العثور على أدوار.')).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
+  });
 
   it('surfaces a failed role lookup and retries successfully', async () => {
     fetchRoles
