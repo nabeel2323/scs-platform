@@ -1,3 +1,43 @@
+# Verified continuation — 30 December 2026 (RTL shared-shell correction and PR #404 CI rerun)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified repository and pull request
+- PR #404 remains open against `develop`: https://github.com/nabeel2323/scs-platform/pull/404.
+- Feature branch: `feat/admin-shipment-detail-localization-20261230`.
+- Implementation head before this memory-only checkpoint: `460865ff664d9c1f18d6c0d50a124ed8d87b829d`.
+- `develop`: `ef6d8f769bee1bd11a9d4b4d514abb374977cad0`; `main`: `a05afbca1055da4781dcc129754920ea49ea2dd8`.
+- Previous PR #404 run #52743361537 failed only the Web & Admin App Tests due two brittle Arabic assertions: timeline tab accessible name included its count; recovery list text matched both section heading and empty state. Corrected selectors and reran.
+- Exact-head CI run #52748218084 on `460865ff664d9c1f18d6c0d50a124ed8d87b829d`: Mobile, Lint & Typecheck and Boundary Lint passed; Unit Tests + Coverage, Web & Admin App Tests, Integration Tests and Migration Full Apply were still running at checkpoint time. Do not merge until every required check reaches success.
+- No PR merge or deployment has occurred.
+
+## Completed since previous checkpoint
+- Corrected Admin RTL content overlap: `.admin-content` now uses `margin-inline-start` tied to `--admin-sidebar-width`, reserving space on the left in LTR and right in RTL. Mobile breakpoint resets the logical offset to zero. This matches the fixed sidebar's locale-dependent physical edge.
+- Constrained Buyer/Merchant shared `#main-content` to `width/max-width:100%` and `min-width:0`, avoiding viewport expansion from wide RTL children while preserving local table/grid scroll behavior.
+- Updated Admin global stylesheet regression assertions to enforce logical offset and responsive reset.
+- Updated Buyer global stylesheet assertions to enforce the viewport content constraints.
+- Fixed the two failing Ship Operations test selectors described above.
+- PR #404 description updated to include both shared-shell corrections and test coverage.
+- No permissions, API payloads, canonical states, carrier workflow guards or operational behavior changed.
+
+## User-reported UI issue and acceptance criteria
+- User supplied a 1917×998 Admin Arabic screenshot showing the right-hand fixed sidebar covering the main content panel.
+- Root cause was physical `margin-left` on the Admin content shell despite the sidebar moving to the right for RTL.
+- Next visual acceptance must inspect Arabic and English in Admin and Buyer/Merchant app at desktop, tablet and mobile widths. Confirm no overlap/clipping, no viewport-wide horizontal overflow, and preserve intended table-level horizontal scrolling.
+- Automated stylesheet checks do not prove actual browser geometry; authenticated browser acceptance is still required.
+
+## Exact next actions
+1. Verify run #52748218084 and all required checks for the exact PR head. Fix any failure and rerun.
+2. Merge PR #404 into `develop` only after required CI success; verify merge SHA and integrated develop CI.
+3. Perform authenticated Arabic/English browser acceptance for the shared shells, including visual geometry at desktop/tablet/mobile widths; record evidence before claiming the screenshot issue is fully accepted.
+4. Continue Buyer/Merchant/Flutter localization gaps and authenticated mobile acceptance.
+5. Promote validated `develop` to `main` only through a PR and verify main CI. Do not deploy as part of source promotion.
+
+## Restrictions remain
+No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separately reviewed authorization. Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before any staging/security task.
+
+---
+
 # Verified continuation — 30 December 2026 (PR #404 Admin Ship Operations localization in progress)
 
 **Repository:** `nabeel2323/scs-platform`
