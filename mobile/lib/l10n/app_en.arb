@@ -148,5 +148,159 @@
         "type": "String"
       }
     }
+  },
+  "merchantOrdersTitle": "Merchant Orders",
+  "refreshOrders": "Refresh orders",
+  "acceptOrder": "Accept order",
+  "acceptOrderConfirmation": "Accept order #{orderId} for {total}? Stock will be reserved.",
+  "accept": "Accept",
+  "orderAccepted": "Order accepted",
+  "rejectOrderTitle": "Reject order #{orderId}",
+  "rejectionReasonRequired": "Reason *",
+  "rejectionReasonRequiredMessage": "A rejection reason is required.",
+  "defaultRejectionReason": "Rejected by merchant",
+  "reject": "Reject",
+  "orderRejected": "Order rejected",
+  "orderHasNoItems": "This order has no line items to confirm.",
+  "partialAcceptTitle": "Partial accept #{orderId}",
+  "confirmFulfillableQuantity": "Confirm the quantity you can fulfil per line.",
+  "orderedQuantitySku": "Ordered {quantity} · SKU {sku}",
+  "confirm": "Confirm",
+  "enterValidQuantity": "Enter a valid quantity for at least one line.",
+  "orderPartiallyAccepted": "Order partially accepted",
+  "orderMovedTo": "Moved to {status}",
+  "orderMarkedPreparing": "Order marked as preparing",
+  "orderMarkedReady": "Order marked as ready",
+  "assignDriverTitle": "Assign driver to #{orderId}",
+  "driverUserIdRequired": "Driver User ID *",
+  "enterDriverUserId": "Enter the driver's user ID",
+  "assign": "Assign",
+  "assignDriver": "Assign Driver",
+  "driverAssigned": "Driver assigned",
+  "noOrders": "No orders",
+  "buyerOrdersAppearHere": "Orders from buyers will appear here",
+  "pendingOrders": "Pending ({count})",
+  "activeOrders": "Active ({count})",
+  "completedOrders": "Completed ({count})",
+  "refreshingOrders": "Refreshing orders… showing the last successful results.",
+  "ordersRefreshFailed": "Could not refresh orders: {error}. Showing the last successfully loaded results.",
+  "couldNotLoadOrders": "Could not load orders",
+  "retryOrders": "Retry orders",
+  "orderTotalAndItemCount": "{total} · {count} items",
+  "partialAccept": "Partial",
+  "readOnlyOrderPermission": "Read-only: order changes require merchant:orders:write",
+  "prepare": "Prepare",
+  "ready": "Ready",
+  "driverAssignmentPermissionRequired": "Driver assignment requires fulfillment:shipments:assign",
+  "awaitingDriverPickup": "Awaiting driver pickup…",
+  "orderInTransit": "In transit — driver has the order",
+  "readOnlyFulfillmentPermission": "Read-only: fulfillment changes require merchant:orders:write",
+  "orderStatusSubmitted": "Submitted",
+  "orderStatusPendingConfirmation": "Pending confirmation",
+  "orderStatusAccepted": "Accepted",
+  "orderStatusPartiallyAccepted": "Partially accepted",
+  "orderStatusPreparing": "Preparing",
+  "orderStatusReady": "Ready",
+  "orderStatusAssigned": "Assigned",
+  "orderStatusPickedUp": "Picked up",
+  "orderStatusOutForDelivery": "Out for delivery",
+  "orderStatusDelivered": "Delivered",
+  "orderStatusCompleted": "Completed",
+  "orderStatusCancelled": "Cancelled",
+  "orderStatusRejected": "Rejected",
+  "orderStatusDisputed": "Disputed",
+  "orderNumber": "Order #{orderId}",
+  "@acceptOrderConfirmation": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@rejectOrderTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@partialAcceptTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderedQuantitySku": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "sku": {
+        "type": "String"
+      }
+    }
+  },
+  "@assignDriverTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@pendingOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@activeOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@completedOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@ordersRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderTotalAndItemCount": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@orderMovedTo": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderNumber": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
   }
 }

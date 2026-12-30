@@ -1,3 +1,92 @@
+# Verified continuation — 30 December 2026 (PR #408 Merchant Orders localization; recovery-test correction)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- `develop`: `3197a1f202b3d1841810041ad2a0abc08bce443c`; integrated develop CI #52826494919 completed successfully.
+- `main`: `9416651fbaa99d7e18834197789c452e18f7502e`; unchanged, no promotion or deployment.
+- PR #407 merged to develop. Its required exact-head CI passed.
+- PR #408 remains open against `develop`: https://github.com/nabeel2323/scs-platform/pull/408.
+- Branch: `feat/flutter-merchant-orders-arabic-20261230`; current exact head before this memory checkpoint: `78a796e25857614263b798641d43b20cf27b1ec6`.
+- Earlier PR CI #52827059405 failed in Mobile only: 268 tests passed and five existing `merchant_orders_read_recovery_test.dart` tests failed because their MaterialApp fixtures did not register AppLocalizations delegates after the screen was localized. Lint/typecheck and all other required jobs passed.
+- Added AppLocalizations delegates and supported locales to those existing recovery-test fixtures. Corrected the remaining driver-assignment hint to use the generated localized string.
+- Run #52830820899 on intermediate head `a98d215b8dd547353a3b90925c413fc709d9a302` was cancelled when the final driver-hint commit advanced the branch.
+- Latest exact-head run #52830897431 is on `78a796e25857614263b798641d43b20cf27b1ec6`; at checkpoint, Flutter analyze passed, TypeScript lint passed and typecheck passed; full Flutter tests and format check were still running. Verify terminal outcome. Do not merge until every required exact-head check passes.
+- Vercel preview deployments remain constrained by the free daily deployment limit. This is not GitHub CI failure and not authenticated visual acceptance.
+- No staging/provider calls, OTP tests, business-data writes, worker activation, security-policy change, staging release or production deployment occurred.
+
+## Completed in PR #407
+- Flutter Merchant Offers is localized in Arabic and English across visible headings, actions, empty/recovery states, filters, offer status labels, summary/analytics copy and accessibility semantics.
+- Matching English/Arabic ARB catalogs and bilingual empty-state widget tests are included.
+- Existing offer permissions, routes, refresh behavior, pricing and API semantics are preserved.
+
+## PR #408 implementation
+- Localizes Merchant Orders queue, sections, order identifiers, totals/item counts, lifecycle statuses, refresh/empty/error states, permission guidance and fulfillment actions.
+- Localizes accept/reject/partial-accept dialogs, rejection reason prompt, quantity confirmation and driver assignment dialog.
+- English and Arabic catalogs contain 144 matching non-metadata keys; the Merchant Orders slice adds 61 matching localized messages with typed placeholders.
+- Adds bilingual Merchant Orders empty-state widget coverage and updates pre-existing recovery tests to load localization delegates.
+- Preserves canonical statuses, API payloads, merchant write and driver assignment permission checks, per-order busy state, confirmations and quantity clamping. No backend/API contract changes.
+
+## Exact next actions
+1. Verify run #52830897431 reaches terminal success on the exact latest PR #408 head `78a796e25857614263b798641d43b20cf27b1ec6`. Inspect logs and fix any failure, then rerun on the updated head.
+2. Merge PR #408 into `develop` only after all required exact-head checks pass. Verify merge SHA, PR state and integrated develop CI.
+3. Continue Flutter Merchant Catalog localization next, followed by Inventory; add bilingual widget regressions and keep ARB catalogs synchronized.
+4. Complete authenticated Arabic/English browser and mobile acceptance. RTL fixed-sidebar correction is implemented but not authenticated-visual-accepted; Vercel rate limits do not count as acceptance.
+5. Keep `main` unchanged until the wider localization and acceptance gates are complete. No staging or production deployment.
+
+## Binding decisions and restrictions
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved locale preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+---
+
+# Verified continuation — 30 December 2026 (PR #407 merged; Merchant Orders localization in PR #408)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- `develop` now points to `3197a1f202b3d1841810041ad2a0abc08bce443c`, the squash merge of PR #407.
+- `main` remains at `9416651fbaa99d7e18834197789c452e18f7502e`. No promotion or deployment was performed.
+- PR #407 (Flutter Merchant Offers Arabic/English localization) merged successfully. Exact-head CI run #52823004306 passed all required jobs: Mobile, Lint & Typecheck, Boundary Lint, Unit Tests + Coverage, Migration Full Apply, Integration Tests, Web & Admin App Tests, Container Build & Smoke Test, Contract Spec & Codegen and Build. k6 and staging-release jobs were skipped.
+- Integrated develop CI run #52826494919 on merge SHA `3197a1f202b3d1841810041ad2a0abc08bce443c` was in progress at this checkpoint; Mobile and Lint & Typecheck were active. Verify terminal success.
+- PR #408 is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/408.
+- Branch: `feat/flutter-merchant-orders-arabic-20261230`; implementation head before this memory checkpoint: `c08ac5247079870a127a3dc40711bf39e7bdc9db`.
+- CI run #52826857275 on implementation head `c08ac5247079870a127a3dc40711bf39e7bdc9db` was in progress (Mobile and Lint & Typecheck). Earlier run #52826749853 was cancelled after the project-memory commit advanced the branch. Verify the newest exact-head run after this memory checkpoint; do not merge until all required checks pass.
+- Vercel Admin and Web status contexts report deployment rate limits; these are preview-capacity failures, not GitHub Actions test results and not authenticated visual acceptance.
+- No staging release, production deployment, provider call, worker activation, business-data write or security-policy change occurred.
+
+## Completed in PR #407
+- Localized Flutter Merchant Offers title, refresh tooltip, store/offer errors, no-store/no-offers states, filter guidance and create-offer actions.
+- Localized offer filters, lifecycle labels, summary metrics, MOQ/lead-time/previous-price copy, analytics labels, fallback product references and accessibility semantics.
+- Added display-only status labels while preserving canonical status values and status-based badge colors.
+- Added Arabic and English empty-store widget regressions. English and Arabic ARB catalogs have matching 83 non-metadata keys.
+- Preserved offer permissions, routes, refresh behavior, pricing, analytics and API contracts.
+
+## Implementation in PR #408 (pending exact-head CI and merge)
+- Localizes Merchant Orders queue title, refresh, pending/active/completed sections, empty/loading/recovery states, order labels, item counts, lifecycle labels, read-only permission guidance and fulfillment actions.
+- Localizes accept/reject/partial-accept confirmation copy, rejection reason dialog, line quantity confirmation and driver assignment dialog.
+- Adds bilingual Arabic/English empty-queue widget coverage and 62 bilingual ARB messages with typed placeholders.
+- Preserves canonical order statuses, API payloads, merchant write and driver-assignment permission checks, confirmation steps, quantity clamping, per-order busy state and existing fulfillment action boundaries.
+- No business-data writes or provider/staging operations were performed.
+
+## Exact next actions
+1. Verify PR #408 exact-head GitHub Actions checks; fix all failures and rerun on the updated head before merge.
+2. Verify integrated develop CI #52826494919 reaches terminal success on `3197a1f202b3d1841810041ad2a0abc08bce443c`.
+3. Merge PR #408 into `develop` only after every required exact-head check succeeds; verify merge SHA and integrated develop CI.
+4. Continue Flutter Merchant Catalog and Inventory localization, then remaining mobile screens. Audit Buyer/Merchant and Admin localization coverage afterward.
+5. Complete authenticated Arabic/English browser and mobile acceptance. RTL fixed-sidebar correction remains implemented but not authenticated-visual-accepted; rate-limited previews do not count as acceptance.
+6. Keep `main` unchanged until broader localization and acceptance gates are complete. No production deployment as part of source promotion.
+
+## Binding localization decisions and restrictions
+- Arabic is the default; supported locales are exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved locale preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+---
+
 # Verified continuation — 30 December 2026 (PR #406 merged; Merchant Offers localization in PR #407)
 
 **Repository:** `nabeel2323/scs-platform`
