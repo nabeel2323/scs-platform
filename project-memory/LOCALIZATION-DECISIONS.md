@@ -1,3 +1,40 @@
+# Latest verified continuation — 30 December 2026 (PR #402 promoted develop to main; PR #403 Ship Operations queue localization open)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI state
+- PR #401 (Admin Roles list and role-permission editor Arabic/English localization) merged successfully. Exact-head PR CI run #52719689889 passed. Its squash merge commit and current `develop` head: `165b0ea242e3c63d1fdd7d993b0ed0b287616490`.
+- Post-merge develop CI run #52724381802 completed successfully on that exact head. Lint/typecheck/format, mobile, API unit and coverage gates, integration, migration full apply, Web/Admin tests, boundary lint, container build/smoke, contract/codegen and build all passed. k6 and staging-release jobs were skipped.
+- PR #402 (history-preserving `develop` → `main` promotion) merged successfully at `a05afbca1055da4781dcc129754920ea49ea2dd8`. `main` now points to that commit; `develop` remains `165b0ea242e3c63d1fdd7d993b0ed0b287616490`.
+- Main push CI run #52728106736 on exact main head `a05afbca1055da4781dcc129754920ea49ea2dd8` was still in progress at the last check (lint/typecheck and mobile jobs running). Verify its terminal result; no staging or production deployment has occurred.
+- PR #403 is open: https://github.com/nabeel2323/scs-platform/pull/403. Branch `feat/admin-shipments-list-localization-20261230`; current implementation head before this memory checkpoint `1d81e00a37a1b93d43242f496e4651e3f5246483`; base `develop` at `165b0ea242e3c63d1fdd7d993b0ed0b287616490`. Exact-head CI run #52728351691 was queued at last check; verify it after the docs commit changes the head.
+- `main` and `develop` are both pushed/verified at the SHAs above. No open PR other than #403 was present at the last open-PR query.
+
+## Completed PR #401 scope
+- Admin Roles list and role-permission editor have Arabic/English UI messages, route-derived RTL/LTR, translated labels/counts/protected-role guidance/instructions/recovery states/member impact and Arabic route regression tests.
+- Role names, permission keys and API data remain canonical. Permission checks, SUPER_ADMIN protection, actor-permission grant restrictions, platform-role restrictions and audited save flow remain unchanged.
+- No backend/database/role assignment/permission data was changed.
+
+## Completed PR #402 promotion
+- The verified `develop` branch was merged into `main` through a history-preserving merge PR. No manual ref rewrite or deployment was performed.
+- Main CI is a separate required verification step; promotion does not itself establish release readiness or deploy the app.
+
+## Current PR #403 scope
+- Localizes the Admin Ship Operations shipments queue in Arabic and English.
+- Resolves locale from the explicit route prefix, applies RTL/LTR direction and preserves the locale prefix for filters and shipment-detail navigation.
+- Localizes queue scopes, search/filter labels, count, empty/error states, pagination and table headings.
+- Adds an Arabic route/RTL regression test to the existing `shipops.test.tsx` suite and explicitly adds that suite to the Admin CI regression step (it was not previously part of the focused CI command).
+- Shipment status values, API query semantics, pagination, permission checks and read-only behavior are unchanged. No carrier action or shipment data write is invoked.
+
+## Next exact actions
+1. Verify main push CI run #52728106736 on exact main head `a05afbca1055da4781dcc129754920ea49ea2dd8` to terminal success. If it fails, investigate/fix on a follow-up branch without claiming release readiness.
+2. Verify PR #403 exact-head CI after the docs checkpoint commit; fix any failures on the feature branch and merge only when all required checks pass.
+3. After PR #403 merges, verify develop post-merge CI, then continue the Admin localization audit. The next Ship Operations work is the shipment detail console and carrier configuration/recovery page; preserve all write-permission/evidence/confirmation guards and never trigger carrier actions during localization tests.
+4. Continue remaining Buyer/Merchant/Flutter localization, bilingual product-content parity and authenticated Arabic/RTL acceptance. CI tests alone do not prove the Arabic UI is visibly rendering for an authenticated user.
+5. Preserve restrictions: no RLS/grant/role/policy changes, SQL remediation, Render restart/redeploy, worker activation, OTP/provider calls, business-data writes, QA cleanup or staging release without separate reviewed authorization. Do not run OTP tests against staging.
+
+---
+
 # Latest verified continuation — 30 December 2026 (PR #400 merged; PR #401 role localization open)
 
 **Repository:** `nabeel2323/scs-platform`
