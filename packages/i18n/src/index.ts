@@ -229,3 +229,6 @@ export type { AdminFinancialMessageKey } from './admin-financial-messages';
 
 export { adminReturnsMessages, getAdminReturnsMessage, getAdminReturnStatusMessage } from './admin-returns-messages';
 export type { AdminReturnsMessageKey, AdminReturnStatus } from './admin-returns-messages';
+
+export { adminRolesMessages, getAdminRolesMessage } from './admin-roles-messages';
+export type { AdminRolesMessageKey } from './admin-roles-messages';

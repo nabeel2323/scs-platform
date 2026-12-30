@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const { fetchRoleDetail, fetchPermissions, updateRolePermissions } = vi.hoisted(() => ({
+const { fetchRoleDetail, fetchPermissions, updateRolePermissions, pathname } = vi.hoisted(() => ({
   fetchRoleDetail: vi.fn(),
   fetchPermissions: vi.fn(),
   updateRolePermissions: vi.fn(),
+  pathname: { value: '/en/roles/role-1' },
 }));
 
-vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'role-1' }) }));
+vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'role-1' }), usePathname: () => pathname.value }));
 vi.mock('../lib/api', () => ({
   fetchRoleDetail: (...args: unknown[]) => fetchRoleDetail(...args),
   fetchPermissions: (...args: unknown[]) => fetchPermissions(...args),
@@ -30,6 +31,7 @@ describe('admin role permission editor', () => {
     fetchRoleDetail.mockReset();
     fetchPermissions.mockReset();
     updateRolePermissions.mockReset();
+    pathname.value = '/en/roles/role-1';
     fetchRoleDetail.mockResolvedValue({
       id: 'role-1',
       key: 'MERCHANT_STAFF',
@@ -55,6 +57,14 @@ describe('admin role permission editor', () => {
     updateRolePermissions.mockResolvedValue({ id: 'role-1', key: 'MERCHANT_STAFF', name: 'Merchant Staff', permissions: [], permissionIds: [] });
   });
   afterEach(() => cleanup());
+
+  it('renders Arabic role controls and RTL direction on the Arabic route', async () => {
+    pathname.value = '/ar/roles/role-1';
+    render(<RoleDetailPage />);
+    expect(await screen.findByRole('button', { name: 'حفظ الصلاحيات' })).toBeTruthy();
+    expect(screen.getByText('تعيينات الصلاحيات')).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
+  });
 
   it('loads the full catalogue and submits database permission IDs, not permission keys', async () => {
     render(<RoleDetailPage />);

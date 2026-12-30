@@ -7,7 +7,8 @@
  */
 
 import { Suspense, useEffect, useState, useCallback, useRef } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, getAdminRolesMessage, normalizeLocale } from '@scs/i18n';
 import {
   fetchPermissions,
   fetchRoleDetail,
@@ -16,9 +17,13 @@ import {
   type RoleDetail,
 } from '@/lib/api';
 import { useRequirePerms } from '@/hooks/useRequirePerms';
-import { AdminLoadingSkeleton, AdminErrorState } from '@/components/detail';
+import { AdminLoadingSkeleton } from '@/components/detail';
 
 function RoleDetailContent({ id }: { id: string }) {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const t = useCallback((key: Parameters<typeof getAdminRolesMessage>[1]) => getAdminRolesMessage(locale, key), [locale]);
   const { hasAccess: canRead } = useRequirePerms(['admin:users:read']);
   const { hasAccess: canWrite } = useRequirePerms(['admin:roles:write']);
   const [ready, setReady] = useState(false);
@@ -52,12 +57,12 @@ function RoleDetailContent({ id }: { id: string }) {
       }
     } catch (err) {
       if (requestId === requestVersion.current) {
-        setError(err instanceof Error ? err.message : 'Failed to load role');
+        setError(err instanceof Error ? err.message : t('loadRoleFailed'));
       }
     } finally {
       if (requestId === requestVersion.current) setLoading(false);
     }
-  }, [id, ready, canRead]);
+  }, [id, ready, canRead, t]);
 
   useEffect(() => {
     void load();
@@ -78,7 +83,7 @@ function RoleDetailContent({ id }: { id: string }) {
       setRole(refreshed);
       setSelectedPerms(refreshed.permissionIds);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to update role permissions');
+      setActionError(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -86,17 +91,15 @@ function RoleDetailContent({ id }: { id: string }) {
 
   if (!ready) return <AdminLoadingSkeleton kvRows={6} />;
   if (!canRead)
-    return (
-      <div style={{ padding: 32, color: '#991b1b' }}>Access denied. Required: admin:users:read</div>
-    );
+    return <div dir={direction} style={{ padding: 32, color: '#991b1b' }}>{t('accessDenied')}</div>;
   if (loading) return <AdminLoadingSkeleton kvRows={6} />;
-  if (error) return <AdminErrorState title="Unable to load role" message={error} onRetry={load} />;
+  if (error) return <div dir={direction} role="alert" style={{ padding: 32, color: '#991b1b' }}><strong>{t('unableToLoadRole')}</strong><p>{error}</p><button type="button" onClick={load}>{t('retry')}</button></div>;
   if (!role) return null;
 
   const allPermissions = permissionCatalog?.domains ?? [];
 
   return (
-    <div style={{ padding: '32px 32px 48px' }}>
+    <div dir={direction} style={{ padding: '32px 32px 48px' }}>
       <div
         style={{
           display: 'flex',
@@ -108,7 +111,7 @@ function RoleDetailContent({ id }: { id: string }) {
         <div>
           <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>{role.key}</h1>
           <p style={{ margin: 4, color: '#64748b' }}>
-            {role.name} • {role.permissions.length} assigned permission{role.permissions.length !== 1 ? 's' : ''}
+            {role.name} • {t('assignedPermissions').replace('{count}', role.permissions.length.toLocaleString(locale))}
           </p>
         </div>
         {canWrite && (
@@ -126,7 +129,7 @@ function RoleDetailContent({ id }: { id: string }) {
               cursor: saving ? 'not-allowed' : 'pointer',
             }}
           >
-            {saving ? 'Saving…' : 'Save Permissions'}
+            {saving ? t('saving') : t('savePermissions')}
           </button>
         )}
       </div>
@@ -142,8 +145,7 @@ function RoleDetailContent({ id }: { id: string }) {
           }}
         >
           <p style={{ margin: 0, fontSize: 13, color: '#991b1b' }}>
-            <strong>Protected role:</strong> SUPER_ADMIN permissions cannot be modified. Changes
-            require platform-level authorization.
+            <strong>{t('protectedRole')}</strong> {t('protectedRoleDescription')}
           </p>
         </div>
       )}
@@ -181,18 +183,18 @@ function RoleDetailContent({ id }: { id: string }) {
             color: '#475569',
           }}
         >
-          Permission Assignments
+          {t('permissionAssignments')}
         </div>
         <div style={{ padding: 16 }}>
           {!canWrite ? (
             <p style={{ fontSize: 13, color: '#64748b' }}>
-              You do not have permission to edit role permissions. Required:{' '}
+              {t('editDenied')}{' '}
               <code>admin:roles:write</code>.
             </p>
           ) : (
             <>
               <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 16 }}>
-                Select the permissions this role should grant, then save. Changes are audited. You can only grant permissions you currently hold; platform-only permissions can be assigned only to platform roles. Existing permissions can still be removed.
+                {t('selectPermissionsHelp')}
               </p>
               <div
                 style={{
@@ -240,17 +242,16 @@ function RoleDetailContent({ id }: { id: string }) {
               </div>
             </>
           )}
-          {saving && <p style={{ fontSize: 12, color: '#0f766e', marginTop: 12 }}>Saving…</p>}
+          {saving && <p style={{ fontSize: 12, color: '#0f766e', marginTop: 12 }}>{t('saving')}</p>}
           {error && <p style={{ fontSize: 12, color: '#dc2626', marginTop: 12 }}>{error}</p>}
         </div>
       </div>
 
       <div style={{ marginTop: 24, fontSize: 12, color: '#94a3b8' }}>
         <p>
-          <strong>Members:</strong> {role.memberCount} organization member(s) currently hold this
-          role.
+          <strong>{t('members')}</strong> {t('memberCount').replace('{count}', role.memberCount.toLocaleString(locale))}
         </p>
-        <p>Permission changes apply to all members of this role across all organizations.</p>
+        <p>{t('roleMembersImpact')}</p>
       </div>
     </div>
   );

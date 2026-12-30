@@ -1,3 +1,38 @@
+# Latest verified continuation — 30 December 2026 (PR #400 merged; PR #401 role localization open)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI state
+- PR #400 (Admin Returns Oversight Arabic/English localization) merged successfully: https://github.com/nabeel2323/scs-platform/pull/400.
+- PR #400 final exact head: `577c520b7374ee40edeb1bcb9851ba8461ed76e8`. Exact-head CI run #52716396151 completed successfully. Lint/typecheck, mobile, migration full apply, API unit/coverage, Web/Admin tests, integration, boundary lint, container build/smoke, contract/codegen and build passed. k6 and staging-release jobs were skipped.
+- PR #400 squash merge commit and current `develop` head: `6c3672b77a2f14c41e98594696c030b904877ee1`.
+- Post-merge develop CI run #52719236596 is still in progress on that exact head. Lint/typecheck, mobile and boundary lint passed; API unit/coverage, integration, migration full apply and Web/Admin tests were still running at last check. Do not promote to `main` until this run reaches terminal success.
+- PR #401 is open: https://github.com/nabeel2323/scs-platform/pull/401. Branch `feat/admin-role-management-localization-20261230`, latest implementation head before this memory checkpoint `46093dcaa54447b9ec46360a0f75d3e64707b9b5`, base `develop` at `6c3672b77a2f14c41e98594696c030b904877ee1`. Exact-head CI must be verified after this docs commit. PR is mergeable at the last read.
+- `main` remains `4b448383e90f26c068d30d26ff12e62dd4b6bf0c`. No develop-to-main PR is open. No deployment occurred or is authorized.
+
+## Completed PR #400 scope
+- Admin Returns Oversight has Arabic/English messages, route-derived locale, RTL/LTR direction, localized status labels, headings, filters, dates, amounts, loading, empty, error, retry and refresh copy.
+- Arabic route/RTL regression test is included in CI.
+- Existing permissions, API behavior, status filtering, stale-result recovery and retry behavior remain intact.
+- Authenticated browser/mobile acceptance is still required; CI does not prove that Arabic is visibly rendering in the authenticated UI.
+
+## Current PR #401 scope
+- Admin Roles list and role-permission editor now have Arabic/English UI messages and route-derived RTL/LTR.
+- Localizes headings, table labels, counts, protected-role guidance, permission editor instructions, save/recovery states and member-impact copy.
+- Keeps role names, permission keys and API data canonical; preserves permission checks, SUPER_ADMIN protection, actor-permission grant restrictions, platform-role restrictions, and audited save flow.
+- Added Arabic route/RTL tests to the existing roles recovery and permission editor suites, both already included in CI.
+- No backend, database, role assignment or permission data was changed.
+
+## Next exact actions
+1. Verify the exact-head CI for PR #401 after this documentation commit. Fix failures on its branch; merge only when all required checks pass.
+2. Verify develop run #52719236596 on exact merge head `6c3672b77a2f14c41e98594696c030b904877ee1` to terminal success.
+3. After PR #401 merges, verify its post-merge develop CI. Then open a history-preserving `develop` → `main` PR, validate and merge only after required checks pass, and verify main CI. Do not deploy.
+4. Continue the Admin route-by-route localization audit (remaining unlocalized operational routes include Ship Operations and other shared ManagementPage routes); do not redo already localized routes or sidebar.
+5. Continue Buyer/Merchant/Flutter localization, bilingual product-content parity and authenticated Arabic/RTL acceptance across all app surfaces.
+6. Preserve restrictions: no RLS/grant/role/policy changes, SQL remediation, Render restart/redeploy, worker activation, OTP/provider calls, business-data writes, QA cleanup or staging release without separate reviewed authorization. Do not run OTP tests against staging.
+
+---
+
 # Continuation checkpoint — 30 December 2026 (Admin Returns localization in PR #400)
 
 **Repository:** `nabeel2323/scs-platform`
