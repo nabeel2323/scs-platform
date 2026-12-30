@@ -538,5 +538,36 @@
         "type": "String"
       }
     }
+  },
+  "refreshCategories": "Refresh categories",
+  "newCategory": "New Category",
+  "editCategory": "Edit Category",
+  "noCategoriesYet": "No categories",
+  "tapNewCategoryToCreate": "Tap \"New Category\" to create one.",
+  "categoriesManagedByAdmins": "Categories are managed by platform catalog administrators.",
+  "categoryNameRequired": "Name *",
+  "categoryNameArabic": "Name (Arabic)",
+  "categoryDescription": "Description",
+  "createCategory": "Create",
+  "categoryCreated": "Category created",
+  "categoryUpdated": "Category updated",
+  "deleteCategory": "Delete category",
+  "deleteCategoryConfirmation": "Delete \"{name}\"? This cannot be undone.",
+  "categoryDeleted": "Category deleted",
+  "categoryActionFailed": "Failed: {error}",
+  "delete": "Delete",
+  "@deleteCategoryConfirmation": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@categoryActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }
