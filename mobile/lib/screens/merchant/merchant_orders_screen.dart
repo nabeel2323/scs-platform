@@ -59,7 +59,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
   }
 
   Future<void> _reject(SubOrder o) async {
-    final reasonCtrl = TextEditingController(text: 'Rejected by merchant');
+    final reasonCtrl = TextEditingController(text: AppLocalizations.of(context).defaultRejectionReason);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -67,7 +67,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
         content: TextField(
           controller: reasonCtrl,
           maxLines: 2,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
               labelText: AppLocalizations.of(ctx).rejectionReasonRequired,
               alignLabelWithHint: true,
               border: OutlineInputBorder()),
@@ -576,25 +576,25 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
             onPressed: busy ? null : () => _assignDriver(o),
             style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.info),
             icon: _busyIcon(busy, Icons.local_shipping_outlined, Colors.white),
-            label: const Text('Assign Driver'),
+            label: Text(AppLocalizations.of(context).assignDriver),
           ),
         );
       case 'ASSIGNED':
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 4),
-          child: Text('Awaiting driver pickup…',
+          child: Text(AppLocalizations.of(context).awaitingDriverPickup,
               style: TextStyle(color: TaifTokens.muted, fontSize: 13)),
         );
       case 'PICKED_UP':
       case 'OUT_FOR_DELIVERY':
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 4),
-          child: Text('In transit — driver has the order',
+          child: Text(AppLocalizations.of(context).orderInTransit,
               style: TextStyle(color: TaifTokens.muted, fontSize: 13)),
         );
       default:
         // Fallback for any other active status — show generic transitions.
-        if (!canWrite) return const Text('Read-only: fulfillment changes require merchant:orders:write', style: TextStyle(color: TaifTokens.muted, fontSize: 12));
+        if (!canWrite) return Text(AppLocalizations.of(context).readOnlyFulfillmentPermission, style: TextStyle(color: TaifTokens.muted, fontSize: 12));
         final next = _nextStatuses(o.status);
         if (next.isEmpty) return const SizedBox.shrink();
         return Row(children: [
@@ -615,7 +615,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
   Widget _doneCard(SubOrder o) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: ListTile(
-          title: Text('Order #${o.id.substring(0, 8)}',
+          title: Text(AppLocalizations.of(context).orderNumber(o.id.substring(0, 8)),
               style: const TextStyle(color: TaifTokens.muted)),
           trailing: StatusBadge(o.status, label: _statusLabel(context, o.status))));
 
