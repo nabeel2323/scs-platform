@@ -130,20 +130,25 @@ class CategoryManageScreen extends ConsumerWidget {
             TextField(
                 controller: nameCtrl,
                 decoration: InputDecoration(
-                    labelText: l10n.categoryNameRequired, border: OutlineInputBorder())),
+                  labelText: l10n.categoryNameRequired,
+                  border: const OutlineInputBorder(),
+                )),
             const SizedBox(height: 12),
             TextField(
                 controller: nameArCtrl,
                 decoration: InputDecoration(
-                    labelText: l10n.categoryNameArabic, border: OutlineInputBorder())),
+                  labelText: l10n.categoryNameArabic,
+                  border: const OutlineInputBorder(),
+                )),
             const SizedBox(height: 12),
             TextField(
                 controller: descCtrl,
                 maxLines: 2,
                 decoration: InputDecoration(
-                    labelText: l10n.categoryDescription,
-                    alignLabelWithHint: true,
-                    border: OutlineInputBorder())),
+                  labelText: l10n.categoryDescription,
+                  alignLabelWithHint: true,
+                  border: const OutlineInputBorder(),
+                )),
           ]),
         ),
         actions: [
@@ -180,15 +185,20 @@ class CategoryManageScreen extends ConsumerWidget {
         }
         ref.invalidate(storeCategoriesProvider(storeId));
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
               content: Text(
-                  existing == null ? l10n.categoryCreated : l10n.categoryUpdated),
-              backgroundColor: TaifTokens.ok));
+                existing == null ? l10n.categoryCreated : l10n.categoryUpdated,
+              ),
+              backgroundColor: TaifTokens.ok,
+            ),
+          );
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(l10n.categoryActionFailed(e.toString()))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.categoryActionFailed(e.toString()))),
+          );
         }
       }
     }
@@ -221,8 +231,12 @@ class CategoryManageScreen extends ConsumerWidget {
       await ref.read(apiServiceProvider).deleteCategory(c.id);
       ref.invalidate(storeCategoriesProvider(storeId));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(l10n.categoryDeleted), backgroundColor: TaifTokens.ok));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.categoryDeleted),
+            backgroundColor: TaifTokens.ok,
+          ),
+        );
       }
     } catch (e) {
       if (context.mounted) {
