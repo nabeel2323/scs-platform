@@ -12,7 +12,7 @@
 
 ## PR #413 — Merchant Pricing and Quantity Tiers
 - Localized Merchant Pricing and Price List Detail screens, price-list create/edit forms, active/inactive labels, B2B/B2C display labels, audience/priority metadata, quantity-tier empty and populated states, quantity ranges/counts, delete confirmation, refresh/recovery states and user feedback.
-- Added 62 matching non-metadata English/Arabic localization keys (60 in the initial implementation plus the final `inactive`, `create` and `singleTierCount` keys; verify current catalog count directly if further ARB work is planned) with typed placeholders and Arabic plural handling.
+- Added 63 matching non-metadata English/Arabic localization keys (60 in the initial implementation plus `inactive`, `create` and `singleTierCount`); verify current catalog counts directly if further ARB work is planned with typed placeholders and Arabic plural handling.
 - Added bilingual tests for pricing empty states, create dialog labels, price-list detail empty states and populated quantity tiers. Updated existing pricing read-recovery tests to load localization delegates and assert singular tier count correctly.
 - Preserved `merchant:pricing:write` permission checks and route permissions, canonical API enum values (`B2B`, `B2C`, `PUBLIC`), price-list/tier mutation payloads, quantity validation and independent stale-data recovery behavior.
 - Files: `mobile/lib/screens/merchant/merchant_pricing_screen.dart`, `mobile/lib/screens/merchant/price_list_detail_screen.dart`, `mobile/lib/l10n/app_en.arb`, `mobile/lib/l10n/app_ar.arb`, `mobile/test/merchant_pricing_read_recovery_test.dart`, `mobile/test/merchant_pricing_localization_test.dart`.
