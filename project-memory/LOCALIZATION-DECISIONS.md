@@ -1,3 +1,37 @@
+# Verified continuation — 30 December 2026 (PR #404 Admin Ship Operations localization in progress)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI state
+- `develop` is at `ef6d8f769bee1bd11a9d4b4d514abb374977cad0`; post-merge develop CI run #52735511596 passed all required jobs on that exact head. k6 and staging-release jobs were skipped.
+- `main` is at `a05afbca1055da4781dcc129754920ea49ea2dd8`; main CI run #52728106736 passed all required jobs on that exact head. k6 and staging-release jobs were skipped.
+- PR #404: https://github.com/nabeel2323/scs-platform/pull/404, base `develop`, branch `feat/admin-shipment-detail-localization-20261230`. It groups the Admin shipment detail console and Carrier Configuration & Recovery localization.
+- Exact-head CI run #52742631864 was running on the implementation head before this project-memory checkpoint. Mobile analysis/tests, lint/typecheck/format, boundary lint and migration full-apply have passed; API unit/coverage, integration and Web/Admin tests were still running at the last observation. Because this checkpoint advances the PR head, verify the newest exact-head run rather than treating the earlier run as sufficient.
+- PR #403 (Ship Operations queue localization) is merged to develop; its merge commit is `20730d5a605000ec72653a2ebf42bd42d33a04ee`. Project-memory updates advanced develop to the head above.
+- No deployment or staging operation occurred.
+
+## Completed in PR #404 (pending exact-head CI and merge)
+- Shipment detail console: Arabic/English route-derived copy and RTL/LTR for overview, timeline, delivery exceptions, RTS lifecycle, inventory return, carrier operations, labels, confirmations and recovery states.
+- Carrier Configuration & Recovery: localized organization selector, masked-credential visibility, routing configuration, uncertain-label recovery and shipment recovery queues, including evidence/confirmation copy and locale-prefixed shipment links.
+- Added Arabic route/RTL regression tests for shipment detail tabs and carrier configuration/recovery visibility in the existing Ship Operations suite, which is already included in CI.
+- Canonical status/event values, API payloads and behavior remain unchanged. Existing shipment read/write/return/recovery permissions, LOST justification, RTS confirmation, carrier verification evidence and retry confirmation guards are preserved.
+- No carrier action, provider call, business-data write, database/security change, staging action or deployment was performed.
+
+## Binding localization decisions
+- Arabic is the default locale; supported locales are exactly `ar|en`.
+- Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content is bilingual Arabic/English.
+- Arabic is RTL; English is LTR. Resolve explicit URL locale and saved preferences according to the existing shared localization architecture; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- Authenticated browser/mobile acceptance remains outstanding. Automated CI does not prove that Arabic is visibly rendering across authenticated app surfaces.
+
+## Exact next actions
+1. Verify the latest PR #404 exact-head CI after this memory checkpoint. Fix any required-check failure on the feature branch; merge PR #404 into `develop` only when all required checks pass.
+2. Verify post-merge develop CI on the exact merge SHA to terminal success.
+3. Continue the remaining Buyer/Merchant/Flutter localization gaps and arrange authenticated Arabic/RTL browser/mobile acceptance. Do not claim acceptance without recorded evidence.
+4. After the validated develop state is green, promote `develop` to `main` through a history-preserving PR, verify its merge SHA and main CI. Do not deploy merely because source is promoted.
+5. Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before any security/staging work. Keep all previously recorded no-write/no-provider/no-worker/no-RLS/no-deploy restrictions in force.
+
+---
+
 # Latest verified continuation — 30 December 2026 (PR #402 promoted develop to main; PR #403 Ship Operations queue localization open)
 
 **Repository:** `nabeel2323/scs-platform`
