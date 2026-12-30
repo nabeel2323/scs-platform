@@ -366,8 +366,8 @@ class _ActionBar extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(alerted.isEmpty
-              ? 'All stock levels are healthy'
-              : '${alerted.length} item(s) below reorder point — notifications sent'),
+              ? AppLocalizations.of(context).allStockHealthy
+               : AppLocalizations.of(context).lowStockAlertSent(alerted.length)),
           backgroundColor: alerted.isEmpty ? TaifTokens.ok : TaifTokens.warn,
         ));
       }
@@ -385,7 +385,7 @@ class _ActionBar extends ConsumerWidget {
           await ref.read(apiServiceProvider).exportInventoryCsv(storeId);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Exported ${csv.split('\n').length - 1} rows'),
+          content: Text(AppLocalizations.of(context).inventoryExportedRows(csv.split('\\n').length - 1)),
           backgroundColor: TaifTokens.ok,
         ));
       }
@@ -403,7 +403,7 @@ class _ActionBar extends ConsumerWidget {
           await ref.read(apiServiceProvider).exportMovementsCsv(storeId);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Exported ${csv.split('\n').length - 1} movements'),
+          content: Text(AppLocalizations.of(context).inventoryExportedMovements(csv.split('\\n').length - 1)),
           backgroundColor: TaifTokens.ok,
         ));
       }

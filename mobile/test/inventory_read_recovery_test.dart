@@ -82,11 +82,7 @@ void main() {
           storeWarehousesProvider('store-1').overrideWith((ref) async => <Map<String, dynamic>>[]),
           profileProvider.overrideWith((ref) async => throw Exception('Profile unavailable')),
         ],
-        child: const MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: InventoryScreen(),
-        ),
+        child: const MaterialApp(home: InventoryScreen()),
       ),
     );
 
