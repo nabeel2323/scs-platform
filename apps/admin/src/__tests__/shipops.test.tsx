@@ -92,6 +92,18 @@ describe('ShipmentDetailConsole — read + permissions', () => {
     expect(await screen.findByText('Access Denied')).toBeTruthy();
   });
 
+  it('renders Arabic shipment detail copy and RTL direction on the Arabic route', async () => {
+    ctl.perms = [READ];
+    ctl.pathname = '/ar/shipments/ship-1';
+    ctl.resource.data = detailFixture();
+    render(<ShipmentDetailPage />);
+    expect(await screen.findByRole('heading', { name: 'الشحنة ship-1' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'نظرة عامة' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'الجدول الزمني' })).toBeTruthy();
+    expect(document.querySelector('[dir="rtl"]')).toBeTruthy();
+    expect(screen.getByText('Acme Store')).toBeTruthy();
+  });
+
   it('renders the overview from the read model', async () => {
     ctl.perms = [READ];
     ctl.resource.data = detailFixture();
