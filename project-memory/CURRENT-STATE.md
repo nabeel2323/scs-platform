@@ -1,3 +1,37 @@
+# Latest verified continuation — 30 December 2026 (PR #398 merged; develop CI running)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified Git and CI checkpoint
+- PR #398 (Admin Payments/refunds, Reconciliation and Settlement Adjustments Arabic/English localization) is merged to `develop`: https://github.com/nabeel2323/scs-platform/pull/398.
+- Exact PR head: `3139e42d755ac58f2f4fe7d44d18f90a4dce929d`. Exact-head CI run #52642462660 completed successfully. Lint/typecheck, mobile, migration full apply, integration, boundary lint, Web/Admin tests, unit tests/coverage, contract/codegen, build and container smoke test passed. k6 smoke and staging release jobs were skipped.
+- Squash merge commit and current `develop` head: `3e4bfd891c0a74c304c9e5318b3f2596a3120270`.
+- Post-merge develop push CI run #52706892514 is still in progress. At this checkpoint, `pnpm lint`, `pnpm typecheck`, Flutter analyze and Flutter pub get passed; `pnpm format:check` and `flutter test` are running. Do not call develop CI green or promote until this run completes successfully.
+- `main` remains at `4b448383e90f26c068d30d26ff12e62dd4b6bf0c`. No develop-to-main PR is open. After develop CI is green, create a history-preserving develop-to-main PR, validate and merge it, then verify main CI. Do not deploy.
+- Vercel statuses on the develop commit were pending at the last check; do not treat them as completed deployments.
+
+## Localization status and next work
+- Admin localization slices merged: PRs #391, #393, #394, #395, #396, #397 and now #398.
+- PR #398 localizes Admin payments/refunds, reconciliation and settlement-adjustment workflows, including locale-aware dates/amounts, translated statuses/controls, Arabic route regressions and RTL-aware table alignment. Existing permission, evidence, reconciliation, dual-approval and FX posting guards remain intact.
+- Admin sidebar already derives locale from the route, uses translated navigation/group messages, sets RTL/LTR direction, and keeps permission-filtered navigation. Do not redo this completed shared-navigation work.
+- Repository tree currently contains 56 Admin `page.tsx` routes. Next implementation task after CI/promotion is a route-by-route Admin localization audit to identify remaining untranslated pages and shared UI; then complete Buyer/Merchant/Flutter screen coverage.
+- Arabic remains default; supported locales exactly `ar|en`; scope Buyer Web, Merchant Portal, Admin Web and Flutter Mobile; product content bilingual; Arabic RTL and English LTR. Preserve explicit URL/saved preferences, do not infer browser locale, mass-change preferences or overwrite canonical merchant-entered content.
+- User-reported Arabic invisibility remains unresolved until authenticated browser/mobile acceptance verifies actual rendered Arabic across all app surfaces. Green CI alone is not visual acceptance.
+
+## Security and release restrictions
+- No RLS/grant/role/policy changes, SQL remediation, Render restarts/redeploys, worker activation, OTP/provider calls, business-data writes, QA cleanup or staging release without separate reviewed authorization.
+- Do not run OTP tests against staging. Source contains OTP redaction protections, but historical plaintext log observations remain unexplained.
+- Source promotion to `main` is not deployment authorization.
+
+## Exact next actions
+1. Re-check develop CI run #52706892514 on exact head `3e4bfd891c0a74c304c9e5318b3f2596a3120270`; resolve failures on a feature branch if any. Promote only after all required jobs pass.
+2. Open and validate a history-preserving `develop` → `main` PR; merge only after required checks pass; verify main CI. Do not deploy.
+3. Audit the 56 Admin page routes and shared components for remaining untranslated user-facing copy, route locale handling, RTL/logical CSS and regression coverage. Do not redo localized routes or the already-localized sidebar.
+4. Continue Buyer/Merchant/Flutter coverage, bilingual catalog parity and authenticated Arabic/RTL browser/mobile acceptance.
+5. Preserve read-only security boundaries and update this memory checkpoint after each material merge.
+
+---
+
 # Latest verified continuation — 30 December 2026 (PR #397 merged; PR #398 validation in progress)
 
 **Repository:** `nabeel2323/scs-platform`
