@@ -200,7 +200,7 @@ class PriceListDetailScreen extends ConsumerWidget {
                                         _deleteTier(context, ref, tier);
                                       }
                                     },
-                                    itemBuilder: (_) => const [
+                                    itemBuilder: (_) => [
                                       PopupMenuItem(
                                         value: 'edit',
                                         child: Text(l10n.editTier),
@@ -229,8 +229,8 @@ class PriceListDetailScreen extends ConsumerWidget {
               return Column(
                 children: [
                   if (tiersAsync.isRefreshing)
-                    const Padding(
-                      padding: EdgeInsets.all(8),
+                    Padding(
+                      padding: const EdgeInsets.all(8),
                       child: Text(
                         l10n.refreshingQuantityTiers,
                         style: TextStyle(fontSize: 12, color: TaifTokens.muted),
@@ -256,7 +256,7 @@ class PriceListDetailScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         l10n.quantityTiersHeading,
                         style: TextStyle(
@@ -287,8 +287,8 @@ class PriceListDetailScreen extends ConsumerWidget {
           return Column(
             children: [
               if (listAsync.isRefreshing)
-                const Padding(
-                  padding: EdgeInsets.all(8),
+                Padding(
+                  padding: const EdgeInsets.all(8),
                   child: Text(
                     l10n.refreshingPriceListDetails,
                     style: TextStyle(fontSize: 12, color: TaifTokens.muted),
@@ -546,7 +546,7 @@ class _CreatePriceTierDialogState extends ConsumerState<_CreatePriceTierDialog> 
               },
             )
           else
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: Text(AppLocalizations.of(context).selectProductForVariants,
                   style: TextStyle(fontSize: 12, color: TaifTokens.muted)),

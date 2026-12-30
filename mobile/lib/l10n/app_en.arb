@@ -718,5 +718,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "inactive": "Inactive",
+  "create": "Create"
 }

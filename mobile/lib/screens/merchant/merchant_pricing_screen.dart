@@ -164,8 +164,8 @@ class MerchantPricingScreen extends ConsumerWidget {
               return Column(
                 children: [
                   if (listsAsync.isRefreshing)
-                    const Padding(
-                      padding: EdgeInsets.all(8),
+                    Padding(
+                      padding: const EdgeInsets.all(8),
                       child: Text(
                         l10n.refreshingPriceLists,
                         style: TextStyle(fontSize: 12, color: TaifTokens.muted),
@@ -190,8 +190,8 @@ class MerchantPricingScreen extends ConsumerWidget {
           return Column(
             children: [
               if (storeAsync.isRefreshing)
-                const Padding(
-                  padding: EdgeInsets.all(8),
+                Padding(
+                  padding: const EdgeInsets.all(8),
                   child: Text(
                     l10n.refreshingStore,
                     style: TextStyle(fontSize: 12, color: TaifTokens.muted),
@@ -295,14 +295,14 @@ class _PriceListCreateDialogState extends State<_PriceListCreateDialog> {
             DropdownButtonFormField<String>(
               value: _channel,
               decoration: InputDecoration(labelText: AppLocalizations.of(context).channelLabel),
-              items: const [
+              items: [
                 DropdownMenuItem(value: 'B2B', child: Text(AppLocalizations.of(context).b2bChannel)),
                 DropdownMenuItem(value: 'B2C', child: Text(AppLocalizations.of(context).b2cChannel)),
               ],
               onChanged: (value) { if (value != null) setState(() => _channel = value); },
             ),
             const SizedBox(height: 12),
-            const ListTile(
+            ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(AppLocalizations.of(context).audienceLabel),
               subtitle: Text(AppLocalizations.of(context).publicAudience),
