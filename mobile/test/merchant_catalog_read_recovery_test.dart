@@ -93,7 +93,11 @@ void main() {
             return <Product>[];
           }),
         ],
-        child: const MaterialApp(home: MerchantCatalogScreen()),
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MerchantCatalogScreen(),
+        ),
       ),
     );
 
