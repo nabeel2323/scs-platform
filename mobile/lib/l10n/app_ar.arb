@@ -315,7 +315,6 @@
   "catalogNoMatches": "لا توجد نتائج مطابقة",
   "catalogTryDifferentSearch": "جرّب كلمة بحث أو مرشحًا مختلفًا.",
   "catalogMoq": "الحد الأدنى للطلب: {quantity}",
-  "catalogVariantsLabel": "متغيرات",
   "typedProduct": "محدد النوع",
   "deleteProduct": "حذف المنتج",
   "catalogDeleteConfirmation": "هل تريد حذف «{product}»؟ لا يمكن التراجع عن هذا الإجراء.",
@@ -360,6 +359,14 @@
     "placeholders": {
       "error": {
         "type": "String"
+      }
+    }
+  },
+  "catalogVariantsCount": "{count, plural, zero{لا توجد متغيرات} one{متغير واحد} two{متغيران} few{# متغيرات} many{# متغيرًا} other{# متغير}}",
+  "@catalogVariantsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }
