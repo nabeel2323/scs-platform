@@ -523,7 +523,7 @@ class _MerchantOrdersScreenState extends ConsumerState<MerchantOrdersScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text('Order #${o.id.substring(0, 8)}',
+            Text(AppLocalizations.of(context).orderNumber(o.id.substring(0, 8)),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             const Spacer(),
             StatusBadge(o.status, label: _statusLabel(context, o.status)), 
