@@ -1,3 +1,44 @@
+# Verified continuation — 31 December 2026 (Merchant Pricing and Quantity Tiers merged)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- PR #412 — Flutter Merchant Category Management localization — merged to `develop` at `b209e4b1a9d1dfd5100d06949070f5fa5b0a3b45`. Exact-head PR CI #52855491351 passed all required checks. Integrated develop CI #52859217443 also completed successfully.
+- PR #413 — Flutter Merchant Pricing and Quantity Tiers localization — merged to `develop` at `6245843d2d4a77882085f95f33fcadbcf5825b9d`. Exact-head PR CI #52860500577 passed all required checks: Flutter analysis/full mobile tests, lint/typecheck, API integration, unit/coverage, web/admin tests, migration full apply, boundary lint, build, contract/codegen and container build/smoke. k6 and staging-release jobs were skipped.
+- Current `develop` head: `6245843d2d4a77882085f95f33fcadbcf5825b9d`.
+- Current `main` head: `9416651fbaa99d7e18834197789c452e18f7502e`; unchanged. No promotion to main, staging release or production deployment.
+- Integrated develop push CI for PR #413 merge, run #52862625582, was queued at last check. Verify its terminal result.
+- No provider/OTP calls, business-data writes, worker activation, database/security-policy changes or operational environment changes occurred.
+
+## PR #413 — Merchant Pricing and Quantity Tiers
+- Localized Merchant Pricing and Price List Detail screens, price-list create/edit forms, active/inactive labels, B2B/B2C display labels, audience/priority metadata, quantity-tier empty and populated states, quantity ranges/counts, delete confirmation, refresh/recovery states and user feedback.
+- Added 62 matching non-metadata English/Arabic localization keys (60 in the initial implementation plus the final `inactive`, `create` and `singleTierCount` keys; verify current catalog count directly if further ARB work is planned) with typed placeholders and Arabic plural handling.
+- Added bilingual tests for pricing empty states, create dialog labels, price-list detail empty states and populated quantity tiers. Updated existing pricing read-recovery tests to load localization delegates and assert singular tier count correctly.
+- Preserved `merchant:pricing:write` permission checks and route permissions, canonical API enum values (`B2B`, `B2C`, `PUBLIC`), price-list/tier mutation payloads, quantity validation and independent stale-data recovery behavior.
+- Files: `mobile/lib/screens/merchant/merchant_pricing_screen.dart`, `mobile/lib/screens/merchant/price_list_detail_screen.dart`, `mobile/lib/l10n/app_en.arb`, `mobile/lib/l10n/app_ar.arb`, `mobile/test/merchant_pricing_read_recovery_test.dart`, `mobile/test/merchant_pricing_localization_test.dart`.
+
+## Recent completed localization slices
+- PR #410 — Merchant Inventory, merged at `e4c08338081cbdd7c2a765985dee13c113af092f`; exact-head CI passed.
+- PR #411 — Merchant Customers, merged at `8546510d7f4fd7b518890ee2b6bda70109327324`; exact-head CI passed.
+- PR #412 — Merchant Category Management, merged at `b209e4b1a9d1dfd5100d06949070f5fa5b0a3b45`; exact-head and integrated develop CI passed.
+- PR #413 — Merchant Pricing and Quantity Tiers, merged at `6245843d2d4a77882085f95f33fcadbcf5825b9d`; exact-head CI passed.
+
+## Exact next actions
+1. Verify integrated develop CI run #52862625582 for merge SHA `6245843d2d4a77882085f95f33fcadbcf5825b9d` reaches terminal success.
+2. Inspect `mobile/lib/screens/merchant/product_edit_screen.dart` and `mobile/lib/screens/merchant/store_profile_screen.dart`, their providers, existing tests and current localization coverage. Start with Product Edit as the next Flutter localization slice; preserve product canonical bilingual content and mutation permissions/payloads.
+3. Add matching English/Arabic ARB entries and bilingual widget/recovery tests. Keep canonical product content and API enum values unchanged.
+4. Open a PR against `develop`; merge only after all required exact-head checks pass, then verify merge SHA, develop ref and integrated develop CI.
+5. Complete authenticated Arabic/English browser and mobile acceptance. The shared RTL fixed-sidebar correction is implemented but not authenticated-visual-accepted.
+6. Keep `main` unchanged until broader localization and acceptance gates complete. No staging or production deployment.
+
+## Binding decisions and restrictions
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved locale preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+---
+
 # Verified continuation — 31 December 2026 (PR #412 open; Merchant Category Management localization)
 
 **Repository:** `nabeel2323/scs-platform`
