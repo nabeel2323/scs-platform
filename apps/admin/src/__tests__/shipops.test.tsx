@@ -108,7 +108,7 @@ describe('ShipmentDetailConsole — read + permissions', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'الاستثناءات والإرجاع' }));
     expect(await screen.findByText('استثناء التوصيل')).toBeTruthy();
     expect(screen.getByText('إجراءات الاستثناء')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'شركة النقل والملصقات' }));
+    fireEvent.click(screen.getByRole('tab', { name: /شركة النقل والملصقات/ }));
     expect(await screen.findByText('حالة شركة النقل')).toBeTruthy();
     expect(screen.getByText('لا توجد ملصقات')).toBeTruthy();
   });
