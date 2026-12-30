@@ -1,0 +1,106 @@
+import type { Locale } from './index';
+
+export const adminReturnsMessages = {
+  ar: {
+    title: 'متابعة المرتجعات',
+    subtitle: 'إدارة طلبات الإرجاع عبر المؤسسات',
+    allStatuses: 'جميع الحالات',
+    requested: 'مطلوب',
+    approved: 'تمت الموافقة',
+    refundPending: 'استرداد قيد الانتظار',
+    refunded: 'تم الاسترداد',
+    cancelled: 'ملغي',
+    expired: 'منتهي الصلاحية',
+    escalated: 'مصعّد',
+    refresh: 'تحديث',
+    retryReturns: 'إعادة محاولة تحميل المرتجعات',
+    unableToLoad: 'تعذر تحميل المرتجعات',
+    loadFailed: 'فشل تحميل المرتجعات',
+    loading: 'جارٍ التحميل…',
+    refreshing: 'جارٍ تحديث المرتجعات… يتم عرض آخر النتائج التي تم تحميلها بنجاح.',
+    lastResults: 'يتم عرض آخر النتائج التي تم تحميلها بنجاح.',
+    noReturns: 'لم يتم العثور على طلبات إرجاع.',
+    status: 'الحالة',
+    reason: 'السبب',
+    order: 'الطلب',
+    refund: 'المبلغ المسترد',
+    escalatedAt: 'تاريخ التصعيد',
+    deadline: 'الموعد النهائي',
+    created: 'تاريخ الإنشاء',
+    action: 'الإجراء',
+    resolve: 'معالجة',
+    accessDenied: 'تم رفض الوصول. الصلاحية المطلوبة: admin:returns:read',
+    statuses: {
+      REQUESTED: 'مطلوب',
+      MERCHANT_APPROVED: 'موافقة التاجر',
+      BUYER_SHIPPED: 'تم الشحن',
+      RECEIVED: 'تم الاستلام',
+      INSPECTED: 'تم الفحص',
+      REFUND_PENDING: 'استرداد قيد الانتظار',
+      REFUNDED: 'تم الاسترداد',
+      MERCHANT_REJECTED: 'رفض التاجر',
+      CANCELLED: 'ملغي',
+      EXPIRED: 'منتهي الصلاحية',
+      REJECTED_AFTER_INSPECTION: 'مرفوض بعد الفحص',
+      REFUND_FAILED: 'فشل الاسترداد',
+      ESCALATED: 'مصعّد',
+    },
+  },
+  en: {
+    title: 'Returns Oversight',
+    subtitle: 'Cross-organization return request management',
+    allStatuses: 'All Statuses',
+    requested: 'Requested',
+    approved: 'Approved',
+    refundPending: 'Refund Pending',
+    refunded: 'Refunded',
+    cancelled: 'Cancelled',
+    expired: 'Expired',
+    escalated: 'Escalated',
+    refresh: 'Refresh',
+    retryReturns: 'Retry returns',
+    unableToLoad: 'Unable to load returns',
+    loadFailed: 'Failed to load returns',
+    loading: 'Loading…',
+    refreshing: 'Refreshing returns… showing the last successful results.',
+    lastResults: 'Showing the last successfully loaded results.',
+    noReturns: 'No return requests found.',
+    status: 'Status',
+    reason: 'Reason',
+    order: 'Order',
+    refund: 'Refund',
+    escalatedAt: 'Escalated',
+    deadline: 'Deadline',
+    created: 'Created',
+    action: 'Action',
+    resolve: 'Resolve',
+    accessDenied: 'Access denied. Required: admin:returns:read',
+    statuses: {
+      REQUESTED: 'Requested',
+      MERCHANT_APPROVED: 'Merchant approved',
+      BUYER_SHIPPED: 'Buyer shipped',
+      RECEIVED: 'Received',
+      INSPECTED: 'Inspected',
+      REFUND_PENDING: 'Refund pending',
+      REFUNDED: 'Refunded',
+      MERCHANT_REJECTED: 'Merchant rejected',
+      CANCELLED: 'Cancelled',
+      EXPIRED: 'Expired',
+      REJECTED_AFTER_INSPECTION: 'Rejected after inspection',
+      REFUND_FAILED: 'Refund failed',
+      ESCALATED: 'Escalated',
+    },
+  },
+} as const;
+
+export type AdminReturnsMessageKey = Exclude<keyof (typeof adminReturnsMessages)['ar'], 'statuses'>;
+export type AdminReturnStatus = keyof (typeof adminReturnsMessages)['ar']['statuses'];
+
+export function getAdminReturnsMessage(locale: Locale, key: AdminReturnsMessageKey): string {
+  return adminReturnsMessages[locale][key];
+}
+
+export function getAdminReturnStatusMessage(locale: Locale, status: string): string {
+  const messages = adminReturnsMessages[locale].statuses as Record<string, string>;
+  return messages[status] ?? status;
+}

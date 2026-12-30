@@ -226,3 +226,6 @@ export type { AdminAnalyticsMessageKey } from './admin-analytics-messages';
 
 export { adminFinancialMessages, getAdminFinancialMessage } from './admin-financial-messages';
 export type { AdminFinancialMessageKey } from './admin-financial-messages';
+
+export { adminReturnsMessages, getAdminReturnsMessage, getAdminReturnStatusMessage } from './admin-returns-messages';
+export type { AdminReturnsMessageKey, AdminReturnStatus } from './admin-returns-messages';
