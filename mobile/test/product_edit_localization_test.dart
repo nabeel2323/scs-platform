@@ -81,7 +81,7 @@ void main() {
             isArabic ? 'الحد الأدنى للطلب (MOQ)' : 'Minimum order quantity (MOQ)',
           ),
           240,
-          scrollable: find.byType(Scrollable),
+          scrollable: find.byType(ListView).first,
         );
         expect(
           find.text(
@@ -90,6 +90,15 @@ void main() {
           findsOneWidget,
         );
         expect(find.text(isArabic ? 'متاح' : 'Available'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text(
+            isArabic
+                ? 'روابط الصور (رابط واحد في كل سطر)'
+                : 'Image URLs (one per line)',
+          ),
+          240,
+          scrollable: find.byType(ListView).first,
+        );
         expect(
           find.text(
             isArabic
