@@ -12,6 +12,8 @@
  */
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_LOCALE, getAdminShipmentsMessage, normalizeLocale } from '@scs/i18n';
 import { useRequirePerms, AccessDenied } from '../../hooks/useRequirePerms';
 import { useAdminResource } from '../../hooks/useAdminTable';
 import { useAdminMutation } from '../../components/EntityActions';
@@ -28,6 +30,19 @@ import {
 } from '../../components/detail';
 import { SkeletonTable } from '@scs/ui-kit';
 
+type ShipMessageKey = Parameters<typeof getAdminShipmentsMessage>[1];
+
+function useCarrierMessages() {
+  const pathname = usePathname() || '';
+  const locale = normalizeLocale(pathname.split('/')[1]) ?? DEFAULT_LOCALE;
+
+  return {
+    locale,
+    direction: locale === 'ar' ? 'rtl' : 'ltr',
+    t: (key: ShipMessageKey) => getAdminShipmentsMessage(locale, key),
+  };
+}
+
 type Tone = 'ok' | 'warn' | 'err' | 'info' | 'muted';
 function carrierTone(s: string | null | undefined): Tone {
   if (!s) return 'muted';
@@ -38,6 +53,8 @@ function carrierTone(s: string | null | undefined): Tone {
 }
 
 function CarrierConsole() {
+  const { locale, direction, t } = useCarrierMessages();
+  const routePrefix = `/${locale}`;
   const { hasAccess: canReadCarrier } = useRequirePerms(['admin:carrier:read']);
   const { hasAccess: canRecover } = useRequirePerms(['admin:shipping:recovery']);
   const [ready, setReady] = useState(false);
@@ -67,13 +84,13 @@ function CarrierConsole() {
 
   if (!ready)
     return (
-      <div style={{ padding: 32 }}>
+      <div dir={direction} style={{ padding: 32 }}>
         <SkeletonTable rows={5} cols={4} />
       </div>
     );
   if (!canReadCarrier && !canRecover) {
     return (
-      <div style={{ padding: 32 }}>
+      <div dir={direction} style={{ padding: 32 }}>
         <AccessDenied
           requiredPerms={['admin:carrier:read']}
           missingPerms={['admin:carrier:read', 'admin:shipping:recovery']}
@@ -83,20 +100,19 @@ function CarrierConsole() {
   }
 
   return (
-    <div style={{ padding: '0 0 48px' }}>
+    <div dir={direction} style={{ padding: '0 0 48px' }}>
       <header style={{ padding: '24px 32px', borderBottom: '1px solid #e5eef1' }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#0f3340' }}>
-          Carrier Configuration &amp; Recovery
+          {t('carrierConfigurationRecovery')}
         </h1>
         <p style={{ margin: '6px 0 0', fontSize: 13, color: '#5b6b74' }}>
-          Carrier credentials, per-organization routing configuration and the shipment recovery
-          queue.
+          {t('carrierPageSubtitle')}
         </p>
       </header>
 
       <div style={{ padding: '20px 32px', display: 'flex', flexDirection: 'column', gap: 20 }}>
         {canReadCarrier && (
-          <AdminDetailSection title="Organization">
+          <AdminDetailSection title={t('organization')}>
             <label
               style={{
                 display: 'flex',
@@ -107,9 +123,9 @@ function CarrierConsole() {
                 maxWidth: 420,
               }}
             >
-              Select organization to view carrier setup
+              {t('selectOrganization')}
               <select value={orgId} onChange={(e) => setOrgId(e.target.value)} style={field}>
-                <option value="">Choose an organization…</option>
+                <option value="">{t('chooseOrganization')}</option>
                 {(orgs.data ?? []).map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.name} ({o.type})
@@ -119,7 +135,7 @@ function CarrierConsole() {
             </label>
             {orgs.error && (
               <AdminErrorState
-                title="Unable to load organizations"
+                title={t('unableToLoadOrganizations')}
                 message={orgs.error}
                 onRetry={orgs.reload}
               />
@@ -130,8 +146,8 @@ function CarrierConsole() {
         {canReadCarrier && orgId && (
           <>
             <AdminDetailSection
-              title="Carrier credentials"
-              description="Secrets are masked and never returned in plaintext."
+              title={t('carrierCredentials')}
+              description={t('credentialsMasked')}
               bare
             >
               {credentials.loading ? (
@@ -147,7 +163,7 @@ function CarrierConsole() {
               )}
             </AdminDetailSection>
 
-            <AdminDetailSection title="Carrier configurations" bare>
+            <AdminDetailSection title={t('carrierConfigurations')} bare>
               {configs.loading ? (
                 <div style={{ padding: 16 }}>
                   <SkeletonTable rows={3} cols={5} />
@@ -165,8 +181,8 @@ function CarrierConsole() {
 
         {canRecover && (
           <AdminDetailSection
-            title={`Uncertain label recovery (${labelQueue.data?.count ?? 0})`}
-            description="Authorize another carrier label request only after verifying in the carrier portal that no label was generated."
+            title={t('uncertainLabelRecovery').replace('{count}', new Intl.NumberFormat(locale).format(labelQueue.data?.count ?? 0))}
+            description={t('uncertainLabelRecoveryDescription')}
             bare
           >
             {labelQueue.loading ? (
@@ -180,8 +196,8 @@ function CarrierConsole() {
             ) : (labelQueue.data?.queue.length ?? 0) === 0 ? (
               <div style={{ padding: 16 }}>
                 <AdminEmptyState
-                  title="No uncertain labels"
-                  description="No carrier label requests are awaiting manual verification."
+                  title={t('noUncertainLabels')}
+                  description={t('noUncertainLabelsDescription')}
                 />
               </div>
             ) : (
@@ -196,8 +212,8 @@ function CarrierConsole() {
 
         {canRecover && (
           <AdminDetailSection
-            title={`Recovery queue (${queue.data?.count ?? 0})`}
-            description="Shipments with a stuck or uncertain carrier create/cancel lifecycle."
+            title={t('recoveryQueue').replace('{count}', new Intl.NumberFormat(locale).format(queue.data?.count ?? 0))}
+            description={t('recoveryQueueDescription')}
             bare
           >
             {queue.loading ? (
@@ -211,8 +227,8 @@ function CarrierConsole() {
             ) : (queue.data?.queue.length ?? 0) === 0 ? (
               <div style={{ padding: 16 }}>
                 <AdminEmptyState
-                  title="Recovery queue is clear"
-                  description="No shipments currently require carrier reconciliation."
+                  title={t('recoveryQueueClear')}
+                  description={t('recoveryQueueClearDescription')}
                 />
               </div>
             ) : (
@@ -230,6 +246,7 @@ function CarrierConsole() {
 }
 
 function CredentialTable({ rows }: { rows: CarrierCredential[] }) {
+  const { t } = useCarrierMessages();
   if (rows.length === 0)
     return (
       <AdminEmptyState
@@ -238,21 +255,22 @@ function CredentialTable({ rows }: { rows: CarrierCredential[] }) {
       />
     );
   const cols: RelatedColumn[] = [
-    { key: 'providerKey', label: 'Provider' },
-    { key: 'label', label: 'Label', render: (v) => (v ? String(v) : '—') },
+    { key: 'providerKey', label: t('provider') },
+    { key: 'label', label: t('credentialLabel'), render: (v) => (v ? String(v) : '—') },
     {
       key: 'isActive',
-      label: 'Active',
+      label: t('active'),
       render: (v) => (
         <AdminStatusDot status={v ? 'ACTIVE' : 'INACTIVE'} color={v ? 'ok' : 'muted'} />
       ),
     },
-    { key: 'createdAt', label: 'Created', render: (v) => formatDate(v as string) },
+    { key: 'createdAt', label: t('created'), render: (v) => formatDate(v as string) },
   ];
   return <AdminRelatedTable columns={cols} data={rows as unknown as Record<string, unknown>[]} />;
 }
 
 function ConfigTable({ rows }: { rows: CarrierConfiguration[] }) {
+  const { t } = useCarrierMessages();
   if (rows.length === 0)
     return (
       <AdminEmptyState
@@ -261,28 +279,28 @@ function ConfigTable({ rows }: { rows: CarrierConfiguration[] }) {
       />
     );
   const cols: RelatedColumn[] = [
-    { key: 'providerKey', label: 'Provider' },
+    { key: 'providerKey', label: t('provider') },
     {
       key: 'storeId',
-      label: 'Store',
+      label: t('store'),
       render: (v) =>
         v ? (
           <code style={{ fontSize: 11 }}>{String(v).slice(0, 10)}…</code>
         ) : (
-          <span style={{ color: '#5b6b74' }}>All stores</span>
+          <span style={{ color: '#5b6b74' }}>{t('allStores')}</span>
         ),
     },
-    { key: 'isDefault', label: 'Default', render: (v) => (v ? 'Yes' : 'No') },
+    { key: 'isDefault', label: t('default'), render: (v) => (v ? t('yes') : t('no')) },
     {
       key: 'isActive',
-      label: 'Active',
+      label: t('active'),
       render: (v) => (
         <AdminStatusDot status={v ? 'ACTIVE' : 'INACTIVE'} color={v ? 'ok' : 'muted'} />
       ),
     },
     {
       key: 'credentialId',
-      label: 'Credential',
+      label: t('credential'),
       render: (v) => (v ? <code style={{ fontSize: 11 }}>{String(v).slice(0, 10)}…</code> : '—'),
     },
   ];
@@ -318,21 +336,22 @@ function LabelRecoveryRow({
 }) {
   const [evidence, setEvidence] = useState('');
   const action = useAdminMutation(onResolved, () => canRecover);
+  const { locale, t } = useCarrierMessages();
   return (
     <div style={{ border: '1px solid #ead7bd', borderRadius: 8, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
-        <strong>Shipment <Link href={`/shipments/${row.shipmentId}`} style={{ color: '#1e6178' }}>{row.shipmentId.slice(0, 10)}…</Link></strong>
-        <span>Provider: {row.providerKey || '—'}</span>
-        <span>Attempts: {row.attempts}</span>
-        <span>Event: <code>{row.eventId.slice(0, 10)}…</code></span>
+        <strong>{t('shipment')} <Link href={`${locale}/shipments/${row.shipmentId}`} style={{ color: '#1e6178' }}>{row.shipmentId.slice(0, 10)}…</Link></strong>
+        <span>{t('provider')}: {row.providerKey || '—'}</span>
+        <span>{t('attempts')}: {row.attempts}</span>
+        <span>{t('event')}: <code>{row.eventId.slice(0, 10)}…</code></span>
       </div>
       {row.lastError && <p style={{ margin: 0, fontSize: 12, color: '#8b3b2f' }}>{row.lastError}</p>}
       <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, color: '#5b6b74' }}>
-        Verification evidence (10–1000 characters)
+        {t('verificationEvidence')}
         <input
           value={evidence}
           onChange={(event) => setEvidence(event.target.value)}
-          placeholder="Carrier portal checked; no label exists for this waybill."
+          placeholder={t('verificationPlaceholder')}
           maxLength={1000}
           style={{ ...field, cursor: 'text' }}
         />
@@ -344,7 +363,7 @@ function LabelRecoveryRow({
           disabled={action.busy || evidence.trim().length < 10}
           style={{ ...btn, opacity: action.busy ? 0.6 : 1 }}
           onClick={() => {
-            if (window.confirm('Confirm that the carrier did not generate this label and authorize one new request?')) {
+            if (window.confirm(t('confirmLabelRetry'))) {
               action.run(
                 `carrier/labels/recovery/${encodeURIComponent(row.eventId)}/authorize-retry`,
                 'POST',
@@ -353,7 +372,7 @@ function LabelRecoveryRow({
             }
           }}
         >
-          Confirm not generated &amp; authorize retry
+          {t('confirmNotGeneratedRetry')}
         </button>
       </div>
     </div>
@@ -373,37 +392,37 @@ function RecoveryTable({
   const cols: RelatedColumn[] = [
     {
       key: 'id',
-      label: 'Shipment',
+      label: t('shipment'),
       render: (v) => (
         <Link
-          href={`/shipments/${v}`}
+          href={`${locale}/shipments/${v}`}
           style={{ fontFamily: 'monospace', fontSize: 12, color: '#1e6178' }}
         >
           {String(v).slice(0, 10)}…
         </Link>
       ),
     },
-    { key: 'shippingProviderKey', label: 'Provider', render: (v) => (v ? String(v) : '—') },
+    { key: 'shippingProviderKey', label: t('provider'), render: (v) => (v ? String(v) : '—') },
     {
       key: 'carrierCreateStatus',
-      label: 'Create',
+      label: t('create'),
       render: (v) => (
         <AdminStatusDot status={String(v || 'NONE')} color={carrierTone(v as string)} />
       ),
     },
     {
       key: 'carrierCancelStatus',
-      label: 'Cancel',
+      label: t('cancel'),
       render: (v) => (
         <AdminStatusDot status={String(v || 'NONE')} color={carrierTone(v as string)} />
       ),
     },
-    { key: 'carrierCreateRetries', label: 'Retries' },
-    { key: 'recoveryStatus', label: 'Recovery', render: (v) => (v ? String(v) : '—') },
-    { key: 'nextReconciliationAt', label: 'Next recon.', render: (v) => formatDate(v as string) },
+    { key: 'carrierCreateRetries', label: t('retries') },
+    { key: 'recoveryStatus', label: t('recovery'), render: (v) => (v ? String(v) : '—') },
+    { key: 'nextReconciliationAt', label: t('nextReconciliation'), render: (v) => formatDate(v as string) },
     {
       key: '_action',
-      label: 'Action',
+      label: t('action'),
       sortable: false,
       render: (_v, row) => (
         <button
@@ -411,7 +430,7 @@ function RecoveryTable({
           disabled={action.busy}
           style={btn}
           onClick={() => {
-            if (window.confirm('Run carrier reconciliation for this shipment?'))
+            if (window.confirm(t('confirmCarrierRecovery')))
               action.run(
                 `carrier/shipments/${encodeURIComponent(String(row['id']))}/recover`,
                 'POST',
@@ -423,6 +442,7 @@ function RecoveryTable({
       ),
     },
   ];
+  const { locale, t } = useCarrierMessages();
   return (
     <div>
       {action.error && (
