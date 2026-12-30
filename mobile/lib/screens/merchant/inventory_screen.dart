@@ -191,7 +191,7 @@ class _InventoryBody extends ConsumerWidget {
             message: warehouses.hasValue
                 ? AppLocalizations.of(context).warehousesRefreshFailed(ApiService.errorMessage(warehouses.error!))
                 : AppLocalizations.of(context).warehousesLoadFailed(ApiService.errorMessage(warehouses.error!)),
-            retryLabel: 'Retry warehouses',
+            retryLabel: AppLocalizations.of(context).retryWarehouses,
             onRetry: () => ref.invalidate(storeWarehousesProvider(storeId)),
           ),
         Expanded(
@@ -300,7 +300,7 @@ class _InventoryBody extends ConsumerWidget {
                     _readNotice(
                       message:
                           AppLocalizations.of(context).refreshingInventoryPage,
-                      retryLabel: 'Retry inventory',
+                      retryLabel: AppLocalizations.of(context).retryInventory,
                       onRetry: () => ref.invalidate(
                         storeInventoryProvider(
                           (storeId: storeId, page: page),
@@ -312,7 +312,7 @@ class _InventoryBody extends ConsumerWidget {
                     _readNotice(
                       message:
                           AppLocalizations.of(context).inventoryRefreshFailed(ApiService.errorMessage(inventory.error!)),
-                      retryLabel: 'Retry inventory',
+                      retryLabel: AppLocalizations.of(context).retryInventory,
                       onRetry: () => ref.invalidate(
                         storeInventoryProvider(
                           (storeId: storeId, page: page),
