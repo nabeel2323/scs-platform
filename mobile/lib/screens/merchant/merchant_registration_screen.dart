@@ -349,7 +349,7 @@ class _MerchantRegistrationScreenState
       await ref.read(apiServiceProvider).submitVerification(_createdStoreId!);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content:
                 Text(l10n.registrationSubmittedSuccess),
             backgroundColor: TaifTokens.ok,
