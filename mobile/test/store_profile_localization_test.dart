@@ -29,12 +29,20 @@ UserProfile _profile({bool canWrite = false}) => UserProfile(
       createdAt: '2026-11-22T10:00:00.000Z',
     );
 
+void _useTallViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1200, 2200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   for (final locale in const [Locale('ar'), Locale('en')]) {
     final isArabic = locale.languageCode == 'ar';
 
     testWidgets('localizes store profile and warehouse empty state in ${locale.languageCode}',
         (tester) async {
+      _useTallViewport(tester);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -75,6 +83,7 @@ void main() {
 
     testWidgets('localizes the add-warehouse dialog in ${locale.languageCode}',
         (tester) async {
+      _useTallViewport(tester);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -93,22 +102,19 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text(isArabic ? 'إضافة' : 'Add'),
-        260,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text(isArabic ? 'إضافة' : 'Add').last);
+      await tester.tap(find.text(isArabic ? 'إضافة' : 'Add'));
       await tester.pumpAndSettle();
 
-      expect(find.text(isArabic ? 'إضافة مستودع' : 'Add Warehouse'), findsOneWidget);
-      expect(find.text(isArabic ? 'الاسم *' : 'Name *'), findsOneWidget);
-      expect(find.text(isArabic ? 'المدينة' : 'City'), findsOneWidget);
-      expect(find.text(isArabic ? 'إلغاء' : 'Cancel'), findsOneWidget);
+      final dialog = find.byType(AlertDialog);
+      expect(find.descendant(of: dialog, matching: find.text(isArabic ? 'إضافة مستودع' : 'Add Warehouse')), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text(isArabic ? 'الاسم *' : 'Name *')), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text(isArabic ? 'المدينة' : 'City')), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text(isArabic ? 'إلغاء' : 'Cancel')), findsOneWidget);
     });
 
     testWidgets('localizes the no-store state in ${locale.languageCode}',
         (tester) async {
+      _useTallViewport(tester);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -128,7 +134,7 @@ void main() {
       expect(find.text(isArabic ? 'لا يوجد متجر' : 'No store'), findsOneWidget);
       expect(
         find.text(isArabic
-            ? 'لا توجد واجهة متجر لمؤسستك حتى الآن. أكمل تسجيل التاجر أولاً.'
+            ? 'لا يوجد واجهة متجر لمؤسستك حتى الآن. أكمل تسجيل التاجر أولاً.'
             : 'Your organization has no storefront yet. Complete merchant registration first.'),
         findsOneWidget,
       );
