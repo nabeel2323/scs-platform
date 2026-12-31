@@ -91,7 +91,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final storeAsync = ref.watch(activeStoreProvider);
 
     return Scaffold(
@@ -147,7 +147,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Step Indicator ──────────────────────────────────────────────
 
   Widget _stepIndicator() {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final stepLabels = [l10n.offerStepProduct, l10n.offerStepVariant, l10n.offerStepPricing, l10n.offerStepTerms, l10n.offerStepReview];
     return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -171,7 +171,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   }
 
   Widget _stepDot(int i) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final stepLabels = [l10n.offerStepProduct, l10n.offerStepVariant, l10n.offerStepPricing, l10n.offerStepTerms, l10n.offerStepReview];
     final active = i == _step;
     final done = i < _step;
@@ -224,7 +224,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   }
 
   Widget _stepProduct(Store store) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final productsAsync = ref.watch(storeProductsProvider(store.id));
     return productsAsync.when(
       loading: () => const LoadingSpinner(),
@@ -362,7 +362,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   }
 
   Widget _canonicalProductList(Store store) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     if (_canonicalLoading) return const Expanded(child: LoadingSpinner());
     if (_canonicalResults.isEmpty) {
       return Expanded(
@@ -438,7 +438,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Step 2: Variant ─────────────────────────────────────────────
 
   Widget _stepVariant(Store store) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     if (_selectedProduct == null) {
       return EmptyState(
           title: l10n.offerNoProductSelected,
@@ -543,7 +543,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Step 3: Pricing ─────────────────────────────────────────────
 
   Widget _stepPricing(Store store) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final priceListsAsync = ref.watch(merchantPriceListsProvider);
     final currencyMismatch =
         store.currency.isNotEmpty && store.currency != _currency;
@@ -654,7 +654,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Step 4: Terms ───────────────────────────────────────────────
 
   Widget _stepTerms() {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     return ListView(padding: const EdgeInsets.all(16), children: [
         Text(l10n.offerSetCommercialTerms,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -688,7 +688,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Step 5: Review ──────────────────────────────────────────────
 
   Widget _stepReview(Store store) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final selectedPriceLists = ref.watch(merchantPriceListsProvider).valueOrNull ?? <PriceList>[];
     final selectedPriceList = selectedPriceLists.where((list) => list.id == _selectedPriceListId).toList();
     final price = double.tryParse(_priceCtrl.text);
@@ -790,7 +790,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Navigation Bar ──────────────────────────────────────────────
 
   Widget _navBar() {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final isLast = _step == 4;
     final canNext = _canNext();
     return Container(
@@ -831,7 +831,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   }
 
   Future<void> _submit() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('catalog:offers:write') != true) return;
     final store = ref.read(activeStoreProvider).valueOrNull;
     if (store == null || _selectedProduct == null) return;
