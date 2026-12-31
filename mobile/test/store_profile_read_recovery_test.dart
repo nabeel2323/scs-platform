@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:scs_platform/l10n/app_localizations.dart';
+
 import 'package:scs_platform/models/models.dart';
 import 'package:scs_platform/providers/providers.dart';
 import 'package:scs_platform/screens/merchant/store_profile_screen.dart';
@@ -40,7 +42,12 @@ void main() {
             (ref) async => <Map<String, dynamic>>[],
           ),
         ],
-        child: const MaterialApp(home: StoreProfileScreen()),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const StoreProfileScreen(),
+        ),
       ),
     );
 
@@ -75,7 +82,12 @@ void main() {
             ];
           }),
         ],
-        child: const MaterialApp(home: StoreProfileScreen()),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const StoreProfileScreen(),
+        ),
       ),
     );
 
@@ -115,7 +127,12 @@ void main() {
             (ref) async => <Map<String, dynamic>>[],
           ),
         ],
-        child: const MaterialApp(home: StoreProfileScreen()),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const StoreProfileScreen(),
+        ),
       ),
     );
 

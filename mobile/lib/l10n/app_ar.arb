@@ -779,5 +779,60 @@
         "type": "String"
       }
     }
-  }
+  },
+  "storeNoStoreDescription": "لا توجد واجهة متجر لمؤسستك حتى الآن. أكمل تسجيل التاجر أولاً.",
+  "refreshStoreProfile": "تحديث ملف المتجر",
+  "couldNotLoadStoreProfile": "تعذّر تحميل ملف المتجر",
+  "retryStoreProfile": "إعادة محاولة تحميل ملف المتجر",
+  "unableToLoadActiveStore": "تعذّر تحميل المتجر النشط",
+  "refreshingStoreProfile": "جارٍ تحديث ملف المتجر… يتم عرض آخر بيانات تم تحميلها بنجاح.",
+  "storeProfileRefreshFailed": "تعذّر تحديث ملف المتجر: {error}. يتم عرض آخر بيانات تم تحميلها بنجاح.",
+  "storeSlugReadOnly": "المعرّف: /{slug} (للقراءة فقط)",
+  "storeDisplayNameRequired": "اسم العرض *",
+  "storeDescription": "الوصف",
+  "storeCurrency": "العملة",
+  "storeLocale": "اللغة",
+  "storeTimezone": "المنطقة الزمنية",
+  "storeTimezoneHint": "مثال: Asia/Riyadh",
+  "storeCity": "المدينة",
+  "storeCityHint": "مثال: الرياض",
+  "saveChanges": "حفظ التغييرات",
+  "storeReadOnlyPermission": "للقراءة فقط: تتطلب تعديلات المتجر صلاحية merchant:stores:write",
+  "storeUpdated": "تم تحديث المتجر",
+  "storeSaveFailed": "تعذّر الحفظ: {error}",
+  "addWarehouse": "إضافة مستودع",
+  "warehouseNameRequired": "الاسم *",
+  "warehouseAdded": "تمت إضافة المستودع",
+  "warehouseActionFailed": "فشلت العملية: {error}",
+  "warehouseFallback": "مستودع",
+  "noWarehousesYet": "لا توجد مستودعات بعد.",
+  "@storeProfileRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeSlugReadOnly": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehouseActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "warehousesTitle": "المستودعات"
 }
