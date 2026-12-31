@@ -1345,8 +1345,8 @@ Current Git state: develop `a635a50e55c1ae90e0c3e0189a9c149ba9b18291`; main `5b2
 - PR #414 exact-head GitHub Actions CI run #52864933011 completed successfully. Mobile (Flutter analyze/full test), Lint & Typecheck, Unit Tests + Coverage Gates, Integration Tests, Migration Full Apply, Boundary Lint, Web & Admin App Tests, Container Build & Smoke Test, Contract Spec & Codegen and Build all passed. k6 Smoke Test and Trigger Staging Release were skipped.
 - PR #414 Vercel preview status included a free-plan daily deployment quota failure for the web preview; the Admin preview had a READY deployment. This is a preview-hosting limit, not a failed required GitHub Actions CI job.
 - PR #415 — Flutter Merchant Store Profile localization — is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/415.
-- PR #415 branch: `feat/flutter-merchant-store-profile-arabic-20261231`; exact head at this checkpoint: `7f241fc12092039dd3539704a4f30d4c8e5166f0`; base SHA: `c02b116f80072fd1ede44a622af7e74dfb722bfe`.
-- PR #415 exact-head CI had not yet appeared in the GitHub Actions workflow-run lookup at checkpoint time. Do not merge until a run on the exact head completes with every required job successful.
+- PR #415 branch: `feat/flutter-merchant-store-profile-arabic-20261231`; exact head at this checkpoint: `1445e07c517021b14a857c3d852cc00ca8cd435e`; base SHA: `c02b116f80072fd1ede44a622af7e74dfb722bfe`.
+- PR #415 exact-head CI had not yet appeared in the GitHub Actions workflow-run lookup after implementation and regression-test corrections. The branch reports no GitHub Actions run or commit status for head `1445e07c517021b14a857c3d852cc00ca8cd435e`; Vercel preview checks are blocked by the provider's daily free-plan deployment quota. Do not merge until exact-head CI runs and every required job succeeds.
 - Vercel preview checks for PR #415 reported the same daily deployment quota failure; do not treat that as authenticated browser acceptance.
 - No staging/production release, business-data write, provider/OTP call, worker activation, database migration, RLS/grant/role/policy change or operational environment change was performed.
 
@@ -1363,7 +1363,7 @@ Current Git state: develop `a635a50e55c1ae90e0c3e0189a9c149ba9b18291`; main `5b2
 - Preserves `merchant:stores:write`, organization scoping, canonical store/currency/locale values, and existing store/warehouse API payloads. No backend/API/database/business-data changes.
 
 ## Exact next actions
-1. Obtain and inspect exact-head CI for PR #415 at `7f241fc12092039dd3539704a4f30d4c8e5166f0`. If CI reports failures, fix source/tests/ARB together and verify a new run on the updated exact head.
+1. Obtain and inspect exact-head CI for PR #415 at `1445e07c517021b14a857c3d852cc00ca8cd435e`. If CI reports failures, fix source/tests/ARB together and verify a new run on the updated exact head.
 2. Merge PR #415 into `develop` only after every required exact-head GitHub Actions job passes; then verify PR merged state, merge SHA, updated develop head and integrated develop CI.
 3. Continue the next unfinished Flutter localization surface after inspecting its existing source, providers, permissions, recovery behavior and tests. Preserve Arabic-default/English-supported locale behavior and canonical business values.
 4. Complete authenticated Arabic/English browser and mobile acceptance, including RTL shell geometry; preview deployment failures due quota do not satisfy this gate.
