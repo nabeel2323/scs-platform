@@ -1568,3 +1568,35 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Authenticated Arabic/English visual acceptance remains outstanding. Prioritize the RTL main-content/sidebar overlap in Merchant Portal and Admin Web, plus buyer/admin/merchant cross-app workflows and Flutter.
 - No staging/production deployment, business-data writes, provider/OTP calls, worker activation, RLS/grant/role/policy changes or database/security remediation has been performed by this source-only work.
 - Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work and honor its restrictions.
+
+
+---
+
+# Verified continuation checkpoint — 31 December 2026 (PR #422 promoted to main)
+
+## Verified GitHub state
+- Repository: `nabeel2323/scs-platform`.
+- PR #422 — [promote latest develop to main](https://github.com/nabeel2323/scs-platform/pull/422) — is closed and verified merged.
+- PR #422 final head: `c8a6d36bbb3537b8df3e2d9a6a14dac7990e707b`; GitHub merge commit: `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- Verified `main` branch ref equals merge commit `ca62eef7d32ffef24ac80b209818350032ab82e0`. The merge used GitHub's normal merge method and preserved branch ancestry; no force update.
+- `develop` was verified at `88dfd5622753e5bf048ab595323d96336d6eb951` immediately before this documentation checkpoint.
+- Exact-head PR CI run `52969589674` completed successfully: Mobile (Flutter analyze/tests), Lint & Typecheck, Integration Tests, Migration Full Apply, Web & Admin App Tests, Unit Tests + Coverage Gates, Boundary Lint, Contract Spec & Codegen, Container Build & Smoke Test, and Build all passed. k6 Smoke Test and Trigger Staging Release were skipped.
+- Integrated develop push CI run `52969357356` also completed successfully across all ten required jobs; k6 and staging release were skipped.
+- The combined status on the promotion head showed Vercel admin/web preview build-rate-limit failures, separate from GitHub Actions CI. After merge, combined Vercel statuses were pending. No successful preview deployment is claimed.
+- No integrated main push workflow run was returned by GitHub immediately after merge; re-check for a run on merge SHA `ca62eef7d32ffef24ac80b209818350032ab82e0` before claiming integrated-main CI success.
+- No staging/production deployment, provider/OTP call, real payment/notification, worker activation, database/security-policy change, or production/business-data write was performed.
+
+## Where work stopped and what is next
+- The latest develop source, including PR #421 Flutter Merchant Offer Create Arabic/English localization, is now promoted to main.
+- The next project action is the previously scoped authenticated full-workflow acceptance using the local browser agent, with the user manually handling login. The agent may create test accounts and business records only inside the dedicated isolated staging/test tenant and only within the explicit test plan; it must not touch production or perform deployment, provider/OTP, real payment/notification, worker, database-policy or security remediation actions.
+- Run the full Buyer Web, Merchant Portal and Admin Web workflow; verify product creation/publication, offer creation/publication, admin review/approval and buyer discovery/consistency. Test Arabic and English. Highest-priority visual check: Arabic RTL sidebar must not obscure or crop the main content panel in either Merchant Portal or Admin Web.
+- Collect the five acceptance reports and evidence bundle specified in the local-agent prompt: full workflow acceptance, test-data inventory, missing functionality/business logic, advanced UX/localization audit, and production-readiness gaps. Include screenshots, reproducible steps, app/environment/build identity, execution logs and README. Do not invent pass results before evidence is returned.
+- After the local-agent report, convert verified defects into prioritized implementation slices with tests and documentation; do not duplicate already completed localization work.
+- In parallel, re-check integrated main push CI for the merge SHA above. If no run appears, record that as unavailable rather than treating PR CI as integrated CI.
+
+## Continuing architecture and safety constraints
+- Arabic is the default; supported locales are exactly `ar|en`. Arabic uses RTL and English LTR. Scope includes Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual.
+- Respect explicit URL locale and saved preference; do not infer locale from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- Preserve API payloads, canonical IDs/enums/currency codes, tenant scope, route/operation permissions and recovery behavior in UI localization work.
+- Before any staging/security work, read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md`. The latest audit records 119 public tables with RLS disabled and broad CRUD for the API runtime role on 117; worker activation/configuration remains unverified; historical plaintext OTP logs remain unresolved at runtime despite source redaction protections. These are read-only findings, not authorization to change grants, roles, RLS, policies, workers, providers or services.
+- No staging/production deployment, database/security remediation, worker activation, provider/OTP calls, real payments/notifications or destructive cleanup without separate reviewed authorization.
