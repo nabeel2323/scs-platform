@@ -988,5 +988,97 @@
     }
   },
   "registrationSubmittedSuccess": "Registration submitted! Awaiting admin verification.",
-  "registrationCityHint": "e.g. Riyadh"
+  "registrationCityHint": "e.g. Riyadh",
+  "offerCouldNotLoadStore": "Could not load store",
+  "offerRegisterStoreFirst": "Register your store first.",
+  "offerStepProduct": "Product",
+  "offerStepVariant": "Variant",
+  "offerStepPricing": "Pricing",
+  "offerStepTerms": "Terms",
+  "offerStepReview": "Review",
+  "offerCouldNotLoadProducts": "Could not load products",
+  "myProducts": "My Products",
+  "searchCanonical": "Search Canonical",
+  "searchCanonicalCatalog": "Search canonical catalog...",
+  "searchProducts": "Search products...",
+  "offerAddProductsBeforeCreating": "Add products to your catalog before creating offers.",
+  "noMatches": "No matches",
+  "tryDifferentSearchTerm": "Try a different search term.",
+  "offerNoCanonicalProducts": "No canonical products found",
+  "brand": "Brand",
+  "offerVariantCount": "{count, plural, one{# variant} other{# variants}}",
+  "offerActiveCount": "{count, plural, one{# offer} other{# offers}}",
+  "offerNoProductSelected": "No product selected",
+  "offerSelectProductFirst": "Go back and select a product first.",
+  "offerCouldNotLoadVariants": "Could not load variants",
+  "noVariants": "No variants",
+  "offerNoVariantsDescription": "This product has no variants. The offer will apply to the base product.",
+  "continueLabel": "Continue",
+  "offerSelectVariantOptional": "Select a variant (optional)",
+  "skip": "Skip",
+  "sku": "SKU",
+  "offerSetPricing": "Set your offer pricing",
+  "offerCurrencyMismatch": "Store currency is {storeCurrency}, but you are pricing in {offerCurrency}.",
+  "basePrice": "Base Price",
+  "offerCompareAtOptional": "Compare-at Price (optional)",
+  "offerOriginalPriceHint": "Original price before discount",
+  "offerPriceListOptional": "Price List (optional)",
+  "offerPriceListsUnavailable": "Price lists unavailable",
+  "offerUseBasePriceOnly": "Use base price only",
+  "offerPriceListVariantGuidance": "Select a variant in the previous step before attaching a price list. Matching quantity tiers for that variant provide the offer pricing.",
+  "offerSetCommercialTerms": "Set commercial terms",
+  "offerOrderIncrementOptional": "Order Increment (optional)",
+  "offerOrderIncrementHint": "e.g. 10 — MOQ + multiples of this value",
+  "offerLeadTimeOptional": "Lead Time (days, optional)",
+  "offerLeadTimeHint": "e.g. 7",
+  "offerReview": "Review your offer",
+  "offerVariantSku": "Variant SKU",
+  "offerPriceListTiers": "Price list tiers",
+  "offerPriceList": "Price List",
+  "offerCompareAt": "Compare-at",
+  "offerTerms": "Terms",
+  "offerOrderIncrement": "Order increment",
+  "offerLeadTime": "Lead Time",
+  "offerDays": "{days} days",
+  "back": "Back",
+  "next": "Next",
+  "offerCreated": "Offer created — {status}",
+  "@offerVariantCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerCurrencyMismatch": {
+    "placeholders": {
+      "storeCurrency": {
+        "type": "String"
+      },
+      "offerCurrency": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerCreated": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  }
 }
