@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -45,25 +46,26 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
         profile?.hasPermission('merchant:stores:read') ?? false;
     final canReadCategories =
         profile?.hasPermission('catalog:categories:read') ?? false;
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Catalog'),
+        title: Text(l10n.catalog),
         actions: [
           if (canReadOffers)
             IconButton(
               icon: const Icon(Icons.local_offer_outlined),
-              tooltip: 'Offers',
+              tooltip: l10n.offers,
               onPressed: () => context.push('/merchant/offers'),
             ),
           if (canReadCategories)
             IconButton(
               icon: const Icon(Icons.category),
-              tooltip: 'Categories',
+              tooltip: l10n.categories,
               onPressed: () => context.push('/merchant/categories'),
             ),
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh catalog',
+            tooltip: l10n.refreshCatalog,
             onPressed: () => _refreshCatalog(storeAsync.valueOrNull?.id),
           ),
         ],
@@ -74,7 +76,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
             : FloatingActionButton.extended(
                 onPressed: () => context.push('/merchant/catalog/new'),
                 icon: const Icon(Icons.add),
-                label: const Text('New Product'),
+                label: Text(l10n.newProduct),
                 backgroundColor: TaifTokens.brandPrimary,
               ),
         orElse: () => null,
@@ -85,10 +87,9 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
         skipError: true,
         data: (store) {
           if (store == null) {
-            return const EmptyState(
-              title: 'No store',
-              description:
-                  'Your organization has no storefront yet. Complete merchant registration first.',
+            return EmptyState(
+              title: l10n.noStore,
+              description: l10n.catalogNoStoreDescription,
               icon: Icons.storefront_outlined,
             );
           }
@@ -104,9 +105,12 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
           return Column(
             children: [
               _catalogReadNotice(
+                context,
                 storeAsync.isRefreshing
-                    ? 'Refreshing storefront… showing the last successfully loaded store.'
-                    : 'Could not refresh storefront: ${ApiService.errorMessage(storeAsync.error!)}. Showing the last successfully loaded store.',
+                    ? l10n.refreshingStorefront
+                    : l10n.storefrontRefreshFailed(
+                        ApiService.errorMessage(storeAsync.error!),
+                      ),
                 () => ref.invalidate(activeStoreProvider),
               ),
               Expanded(child: content),
@@ -115,7 +119,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
         },
         loading: () => const LoadingSpinner(),
         error: (e, _) => EmptyState(
-          title: 'Error',
+          title: AppLocalizations.of(context).error,
           description: ApiService.errorMessage(e),
           onAction: () => ref.invalidate(activeStoreProvider),
         ),
@@ -146,7 +150,12 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
     await _refreshRead(ref.refresh(storeProductsProvider(storeId).future));
   }
 
-  Widget _catalogReadNotice(String message, VoidCallback onRetry) => Container(
+  Widget _catalogReadNotice(
+    BuildContext context,
+    String message,
+    VoidCallback onRetry,
+  ) =>
+      Container(
         width: double.infinity,
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         padding: const EdgeInsets.all(12),
@@ -163,7 +172,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                 style: const TextStyle(fontSize: 12, color: TaifTokens.err),
               ),
             ),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+            TextButton(onPressed: onRetry, child: Text(AppLocalizations.of(context).retry)),
           ],
         ),
       );
@@ -176,7 +185,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
       skipError: true,
       loading: () => const LoadingSpinner(),
       error: (e, _) => EmptyState(
-        title: 'Error',
+        title: AppLocalizations.of(context).error,
         description: ApiService.errorMessage(e),
         onAction: () => ref.invalidate(storeProductsProvider(storeId)),
       ),
@@ -204,17 +213,20 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
         final children = <Widget>[
           if (showNotice)
             _catalogReadNotice(
+              context,
               products.isRefreshing
-                  ? 'Refreshing products… showing the last successfully loaded catalogue.'
-                  : 'Could not refresh products: ${ApiService.errorMessage(products.error!)}. Showing the last successfully loaded catalogue.',
+                  ? AppLocalizations.of(context).refreshingCatalogProducts
+                  : AppLocalizations.of(context).catalogProductsRefreshFailed(
+                      ApiService.errorMessage(products.error!),
+                    ),
               () => ref.invalidate(storeProductsProvider(storeId)),
             ),
           if (list.isEmpty)
-            const SizedBox(
+            SizedBox(
               height: 320,
               child: EmptyState(
-                title: 'No products',
-                description: 'Tap "New Product" to add your first product.',
+                title: AppLocalizations.of(context).noProducts,
+                description: AppLocalizations.of(context).catalogNoProductsDescription,
                 icon: Icons.inventory_2_outlined,
               ),
             )
@@ -223,7 +235,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
             TextField(
               controller: _searchCtrl,
               decoration: InputDecoration(
-                hintText: 'Search your products...',
+                hintText: AppLocalizations.of(context).searchYourProducts,
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: query.isNotEmpty
                     ? IconButton(
@@ -247,25 +259,32 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  _statusChip('All', list.length, ''),
+                  _statusChip(AppLocalizations.of(context).all, list.length, ''),
                   ...statusCounts.entries.map(
-                    (e) => _statusChip(e.key, e.value, e.key),
+                    (e) => _statusChip(
+                      _statusLabel(context, e.key),
+                      e.value,
+                      e.key,
+                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              '${filtered.length} of ${list.length} products',
+              AppLocalizations.of(context).catalogProductCount(
+                filtered.length,
+                list.length,
+              ),
               style: const TextStyle(fontSize: 12, color: TaifTokens.muted),
             ),
             const SizedBox(height: 8),
             if (filtered.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 40),
+              Padding(
+                padding: const EdgeInsets.only(top: 40),
                 child: EmptyState(
-                  title: 'No matches',
-                  description: 'Try a different search term or filter',
+                  title: AppLocalizations.of(context).catalogNoMatches,
+                  description: AppLocalizations.of(context).catalogTryDifferentSearch,
                   icon: Icons.search_off,
                 ),
               )
@@ -288,6 +307,17 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
 
   String get query => _searchCtrl.text.toLowerCase();
 
+  String _statusLabel(BuildContext context, String status) {
+    final l10n = AppLocalizations.of(context);
+    return switch (status) {
+      'DRAFT' => l10n.catalogStatusDraft,
+      'ACTIVE' => l10n.catalogStatusActive,
+      'REJECTED' => l10n.catalogStatusRejected,
+      'PENDING' => l10n.catalogStatusPending,
+      _ => status.replaceAll('_', ' '),
+    };
+  }
+
   Widget _statusChip(String label, int count, String status) {
     final isSelected = _statusFilter == status;
     return Padding(
@@ -307,6 +337,11 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
 
   Widget _buildProductCard(
       BuildContext context, Product p, String storeId, bool canEdit, bool canDelete) {
+    final l10n = AppLocalizations.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final hasArabicTitle = p.titleAr?.trim().isNotEmpty == true;
+    final primaryTitle = isArabic && hasArabicTitle ? p.titleAr! : p.title;
+    final secondaryTitle = isArabic ? p.title : (hasArabicTitle ? p.titleAr : null);
     final activeVariants = p.variants.where((v) => v.isActive).length;
     final statusColor = _statusColors[p.status] ?? TaifTokens.muted;
     final hasImage = p.imageUrl != null;
@@ -343,7 +378,7 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                     // Title + status
                     Row(children: [
                       Expanded(
-                        child: Text(p.title,
+                        child: Text(primaryTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -356,22 +391,22 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                           color: statusColor.withAlpha(20),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(p.status,
+                        child: Text(_statusLabel(context, p.status),
                             style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: statusColor)),
                       ),
                     ]),
-                    if (p.titleAr != null)
+                    if (secondaryTitle != null && secondaryTitle.trim().isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(p.titleAr!,
+                        child: Text(secondaryTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 12, color: TaifTokens.muted),
-                            textDirection: TextDirection.rtl),
+                            textDirection: isArabic ? TextDirection.ltr : TextDirection.rtl),
                       ),
                     const SizedBox(height: 6),
                     // Price + MOQ + variants row
@@ -388,13 +423,12 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Text('MOQ: ${p.moq}',
+                      Text(l10n.catalogMoq('${p.moq}'),
                           style: const TextStyle(
                               fontSize: 12, color: TaifTokens.muted)),
                       if (activeVariants > 0) ...[
                         const SizedBox(width: 12),
-                        Text(
-                            '$activeVariants variant${activeVariants == 1 ? '' : 's'}',
+                        Text(l10n.catalogVariantsCount(activeVariants),
                             style: const TextStyle(
                                 fontSize: 12, color: TaifTokens.muted)),
                       ],
@@ -410,13 +444,13 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
                             color: TaifTokens.brandAccent.withAlpha(20),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Row(
+                          child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(Icons.category,
                                     size: 10, color: TaifTokens.brandAccent),
                                 SizedBox(width: 3),
-                                Text('Typed',
+                                Text(l10n.typedProduct,
                                     style: TextStyle(
                                         fontSize: 10,
                                         color: TaifTokens.brandAccent,
@@ -452,19 +486,23 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
   Future<void> _confirmDelete(
       BuildContext context, WidgetRef ref, String storeId, Product p) async {
     if (ref.read(profileProvider).valueOrNull?.hasPermission('catalog:products:delete') != true) return;
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final displayTitle = isArabic && p.titleAr?.trim().isNotEmpty == true
+        ? p.titleAr!
+        : p.title;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete product'),
-        content: Text('Delete "${p.title}"? This cannot be undone.'),
+        title: Text(AppLocalizations.of(ctx).deleteProduct),
+        content: Text(AppLocalizations.of(ctx).catalogDeleteConfirmation(displayTitle)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(AppLocalizations.of(ctx).cancel)),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.err),
-              child: const Text('Delete')),
+              child: Text(AppLocalizations.of(ctx).catalogDeleteAction)),
         ],
       ),
     );
@@ -473,13 +511,21 @@ class _MerchantCatalogScreenState extends ConsumerState<MerchantCatalogScreen> {
       await ref.read(apiServiceProvider).deleteProduct(p.id);
       ref.invalidate(storeProductsProvider(storeId));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Product deleted'), backgroundColor: TaifTokens.ok));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.of(context).catalogProductDeleted),
+            backgroundColor: TaifTokens.ok));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context).catalogDeleteFailed(
+                ApiService.errorMessage(e),
+              ),
+            ),
+          ),
+        );
       }
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -45,9 +46,10 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Offers'),
+        title: Text(AppLocalizations.of(context).merchantOffersTitle),
         actions: [
           IconButton(
+            tooltip: AppLocalizations.of(context).refreshOffers,
             icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(merchantOffersProvider);
@@ -59,15 +61,15 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
       body: storeAsync.when(
         loading: () => const LoadingSpinner(),
         error: (e, _) => AppErrorState(
-          title: 'Could not load store',
+          title: AppLocalizations.of(context).couldNotLoadStore,
           message: ApiService.errorMessage(e),
           onRetry: () => ref.invalidate(myStoresProvider),
         ),
         data: (store) {
           if (store == null) {
-            return const EmptyState(
-              title: 'No store',
-              description: 'Register your store to manage offers and pricing.',
+            return EmptyState(
+              title: AppLocalizations.of(context).noStore,
+              description: AppLocalizations.of(context).registerStoreForOffers,
               icon: Icons.storefront_outlined,
             );
           }
@@ -75,13 +77,13 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
             // Store context header
             _storeHeader(store),
             // Status filter chips
-            _filterChips(),
+            _filterChips(context),
             // Offers list
             Expanded(
               child: offersAsync.when(
                 loading: () => const _OffersLoadingState(),
                 error: (e, _) => AppErrorState(
-                  title: 'Could not load offers',
+                  title: AppLocalizations.of(context).couldNotLoadOffers,
                   message: ApiService.errorMessage(e),
                   onRetry: () => ref.invalidate(merchantOffersProvider),
                 ),
@@ -100,26 +102,26 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
 
                   if (offers.isEmpty) {
                     return EmptyState(
-                      title: 'No offers yet',
+                      title: AppLocalizations.of(context).noOffersYet,
                       description: canWriteOffers
-                          ? 'Create your first offer to set pricing and start selling products.'
-                          : 'No offers are available for this store yet.',
+                          ? AppLocalizations.of(context).createFirstOffer
+                          : AppLocalizations.of(context).noOffersAvailable,
                       icon: Icons.local_offer_outlined,
                       onAction: canWriteOffers
                           ? () => context.push('/merchant/offers/new')
                           : null,
-                      actionLabel: canWriteOffers ? 'Create Offer' : null,
+                      actionLabel: canWriteOffers ? AppLocalizations.of(context).createOffer : null,
                     );
                   }
 
                   if (filtered.isEmpty) {
                     return EmptyState(
-                      title: 'No ${_statusFilter!.toLowerCase()} offers',
+                      title: AppLocalizations.of(context).noOffersForStatus(_statusLabel(context, _statusFilter!)),
                       description:
-                          'Try a different status filter or create a new offer.',
+                          AppLocalizations.of(context).tryDifferentOfferFilter,
                       icon: Icons.filter_list_off,
                       onAction: () => setState(() => _statusFilter = null),
-                      actionLabel: 'Show All',
+                      actionLabel: AppLocalizations.of(context).showAll,
                     );
                   }
 
@@ -133,11 +135,11 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
                       children: [
                         // Summary strip
-                        _summaryStrip(offers, analyticsMap),
+                        _summaryStrip(context, offers, analyticsMap),
                         const SizedBox(height: 12),
                         // Offer cards
                         ...filtered.map((o) =>
-                            _offerCard(o, analyticsMap[o.id], store.currency)),
+                            _offerCard(context, o, analyticsMap[o.id], store.currency)),
                       ],
                     ),
                   );
@@ -153,7 +155,7 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
               backgroundColor: TaifTokens.brandPrimary,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
-              label: const Text('New Offer'),
+              label: Text(AppLocalizations.of(context).newOffer),
             )
           : null,
     );
@@ -179,17 +181,30 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
         ]),
       );
 
-  Widget _filterChips() => SizedBox(
+  Widget _filterChips(BuildContext context) => SizedBox(
         height: 48,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           children: [
-            _chip('All', null),
-            ..._allStatuses.map((s) => _chip(s.replaceAll('_', ' '), s)),
+            _chip(AppLocalizations.of(context).all, null),
+            ..._allStatuses.map((s) => _chip(_statusLabel(context, s), s)),
           ],
         ),
       );
+
+  String _statusLabel(BuildContext context, String status) {
+    final l10n = AppLocalizations.of(context);
+    return switch (status) {
+      'DRAFT' => l10n.offerStatusDraft,
+      'PROPOSED' => l10n.offerStatusProposed,
+      'ACTIVE' => l10n.offerStatusActive,
+      'SUSPENDED' => l10n.offerStatusSuspended,
+      'REJECTED' => l10n.offerStatusRejected,
+      'WITHDRAWN' => l10n.offerStatusWithdrawn,
+      _ => status.replaceAll('_', ' '),
+    };
+  }
 
   Widget _chip(String label, String? status) {
     final selected = _statusFilter == status;
@@ -210,8 +225,9 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
     );
   }
 
-  Widget _summaryStrip(
+  Widget _summaryStrip(BuildContext context,
       List<MerchantOffer> offers, Map<String, OfferAnalyticsRow> analytics) {
+    final l10n = AppLocalizations.of(context);
     final activeCount = offers.where((o) => o.status == 'ACTIVE').length;
     final draftCount = offers.where((o) => o.status == 'DRAFT').length;
     int totalRevenueMinor = 0;
@@ -227,15 +243,15 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
         border: Border.all(color: TaifTokens.line),
       ),
       child: Row(children: [
-        _summaryItem('${offers.length}', 'Total', TaifTokens.ink),
+        _summaryItem('${offers.length}', l10n.total, TaifTokens.ink),
         _divider(),
-        _summaryItem('$activeCount', 'Active', TaifTokens.ok),
+        _summaryItem('$activeCount', l10n.active, TaifTokens.ok),
         _divider(),
-        _summaryItem('$draftCount', 'Draft', TaifTokens.muted),
+        _summaryItem('$draftCount', l10n.draft, TaifTokens.muted),
         _divider(),
         _summaryItem(
           totalRevenueMinor > 0 ? formatMinor(totalRevenueMinor) : '—',
-          'Revenue',
+          l10n.revenue,
           TaifTokens.brandPrimary,
         ),
       ]),
@@ -263,16 +279,17 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
       color: TaifTokens.line,
       margin: const EdgeInsets.symmetric(horizontal: 4));
 
-  Widget _offerCard(
+  Widget _offerCard(BuildContext context,
       MerchantOffer offer, OfferAnalyticsRow? analytics, String currency) {
+    final l10n = AppLocalizations.of(context);
     final productName = analytics?.productTitle ??
-        'Product ${offer.productId.substring(0, 8)}…';
+        l10n.productReference(offer.productId.substring(0, 8));
     final price = offer.basePriceMinor != null
         ? formatMinor(offer.basePriceMinor!, offer.currency)
         : '—';
     return Semantics(
       button: true,
-      label: 'Offer ${offer.status}, $price',
+      label: l10n.offerSemantics(_statusLabel(context, offer.status), price),
       child: Card(
         margin: const EdgeInsets.only(bottom: 8),
         child: InkWell(
@@ -285,7 +302,7 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
               children: [
                 // Row 1: status + price
                 Row(children: [
-                  StatusBadge(offer.status),
+                  StatusBadge(offer.status, label: _statusLabel(context, offer.status)),
                   const Spacer(),
                   Text(price,
                       style: const TextStyle(
@@ -303,17 +320,17 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
                 const SizedBox(height: 4),
                 // Row 3: commercial terms
                 Row(children: [
-                  _term('MOQ', '${offer.moq}'),
+                  _term(l10n.minimumOrderQuantity, '${offer.moq}'),
                   const SizedBox(width: 12),
                   if (offer.leadTimeDays != null) ...[
-                    _term('Lead', '${offer.leadTimeDays}d'),
+                    _term(l10n.leadTimeDays('${offer.leadTimeDays}')),
                     const SizedBox(width: 12),
                   ],
                   if (offer.compareAtPriceMinor != null &&
                       offer.basePriceMinor != null &&
                       offer.compareAtPriceMinor! > offer.basePriceMinor!)
                     Text(
-                      'was ${formatMinor(offer.compareAtPriceMinor!, offer.currency)}',
+                      l10n.wasPrice(formatMinor(offer.compareAtPriceMinor!, offer.currency)),
                       style: const TextStyle(
                           fontSize: 11,
                           color: TaifTokens.muted,
@@ -330,16 +347,16 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
                   const SizedBox(height: 8),
                   Row(children: [
                     _kpi(Icons.shopping_cart, '${analytics.ordersCount}',
-                        'orders'),
+                        l10n.ordersLabel),
                     const SizedBox(width: 16),
-                    _kpi(Icons.inventory_2, '${analytics.unitsSold}', 'units'),
+                    _kpi(Icons.inventory_2, '${analytics.unitsSold}', l10n.unitsLabel),
                     const SizedBox(width: 16),
                     _kpi(
                         Icons.trending_up,
                         analytics.revenueMinor > 0
                             ? formatMinor(analytics.revenueMinor, currency)
                             : '—',
-                        'revenue'),
+                        l10n.revenue),
                   ]),
                 ],
               ],
@@ -350,11 +367,12 @@ class _MerchantOffersScreenState extends ConsumerState<MerchantOffersScreen> {
     );
   }
 
-  Widget _term(String label, String value) =>
+  Widget _term(String label, [String? value]) =>
       Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('$label: ',
-            style: const TextStyle(fontSize: 12, color: TaifTokens.muted)),
-        Text(value,
+        if (value != null)
+          Text('$label: ',
+              style: const TextStyle(fontSize: 12, color: TaifTokens.muted)),
+        Text(value ?? label,
             style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,

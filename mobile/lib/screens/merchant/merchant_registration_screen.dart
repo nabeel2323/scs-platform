@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../core/theme.dart';
 import '../../core/reference_data.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/providers.dart';
 
 /// 5-step merchant registration wizard mirroring the web /merchant/register page.
@@ -17,26 +18,30 @@ class MerchantRegistrationScreen extends ConsumerStatefulWidget {
 
 class _MerchantRegistrationScreenState
     extends ConsumerState<MerchantRegistrationScreen> {
-  static const _steps = [
-    'Your Profile',
-    'Business Details',
-    'Store Info',
-    'Documents',
-    'Review & Submit',
+  List<String> _steps(AppLocalizations l10n) => [
+    l10n.registrationStepProfile,
+    l10n.registrationStepBusiness,
+    l10n.registrationStepStore,
+    l10n.registrationStepDocuments,
+    l10n.registrationStepReview,
   ];
 
-  static const _orgTypes = [
-    ('WHOLESALER', 'Wholesaler'),
-    ('RETAILER', 'Retailer'),
-    ('LOGISTICS', 'Logistics Provider'),
-  ];
+  static const _orgTypes = ['WHOLESALER', 'RETAILER', 'LOGISTICS'];
 
-  static const _docTypes = [
-    ('COMMERCIAL_REG', 'Commercial Registration'),
-    ('TAX_CERT', 'Tax Certificate'),
-    ('BANK_LETTER', 'Bank Letter'),
-    ('NATIONAL_ID', 'National ID'),
-  ];
+  String _orgTypeLabel(String value, AppLocalizations l10n) => switch (value) {
+    'WHOLESALER' => l10n.registrationWholesaler,
+    'RETAILER' => l10n.registrationRetailer,
+    _ => l10n.registrationLogisticsProvider,
+  };
+
+  static const _docTypes = ['COMMERCIAL_REG', 'TAX_CERT', 'BANK_LETTER', 'NATIONAL_ID'];
+
+  String _docTypeLabel(String value, AppLocalizations l10n) => switch (value) {
+    'COMMERCIAL_REG' => l10n.registrationCommercialRegistration,
+    'TAX_CERT' => l10n.registrationTaxCertificate,
+    'BANK_LETTER' => l10n.registrationBankLetter,
+    _ => l10n.registrationNationalId,
+  };
 
   final _pageCtrl = PageController();
   int _currentStep = 0;
@@ -156,6 +161,7 @@ class _MerchantRegistrationScreenState
   }
 
   Future<void> _handleNext() async {
+    final l10n = AppLocalizations.of(context);
     setState(() => _error = null);
     final api = ref.read(apiServiceProvider);
     final permissions = ref.read(profileProvider).valueOrNull?.perms ?? const <String>[];
@@ -165,25 +171,25 @@ class _MerchantRegistrationScreenState
         await _activateOrganization(_createdOrgId!);
         _goToStep(2);
       } catch (e) {
-        setState(() => _error = 'Organization exists, but its active permissions could not be loaded: $e');
+        setState(() => _error = l10n.registrationOrganizationActivateFailed(e.toString()));
       }
       return;
     }
 
     if (_currentStep == 1 && _orgMode == 'create' &&
         !permissions.contains('identity:organizations:create')) {
-      setState(() => _error = 'This account cannot create organizations. Join with an invitation code or ask an administrator.');
+      setState(() => _error = l10n.registrationCreatePermissionRequired);
       return;
     }
     if (_currentStep == 2 && !permissions.contains('merchant:stores:write')) {
-      setState(() => _error = 'Your active organization does not grant merchant:stores:write.');
+      setState(() => _error = l10n.registrationStorePermissionRequired);
       return;
     }
 
     if (_currentStep == 0) {
       // Validate & update profile
       if (_fullNameCtrl.text.trim().isEmpty) {
-        setState(() => _error = 'Full name is required');
+        setState(() => _error = l10n.registrationFullNameRequired);
         return;
       }
       setState(() => _submitting = true);
@@ -195,7 +201,7 @@ class _MerchantRegistrationScreenState
         ref.invalidate(profileProvider);
         _goToStep(1);
       } catch (e) {
-        setState(() => _error = 'Failed to update profile: $e');
+        setState(() => _error = l10n.registrationProfileUpdateFailed(e.toString()));
       } finally {
         if (mounted) setState(() => _submitting = false);
       }
@@ -203,7 +209,7 @@ class _MerchantRegistrationScreenState
       // Join an existing organization via invite code (short-circuits wizard)
       if (_orgMode == 'join') {
         if (_inviteCodeCtrl.text.trim().isEmpty) {
-          setState(() => _error = 'Invite code is required');
+          setState(() => _error = l10n.registrationInviteCodeRequired);
           return;
         }
         setState(() => _submitting = true);
@@ -213,7 +219,7 @@ class _MerchantRegistrationScreenState
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Joined ${org.name}!'),
+                content: Text(l10n.registrationJoinedOrganization(org.name)),
                 backgroundColor: TaifTokens.ok,
               ),
             );
@@ -222,7 +228,7 @@ class _MerchantRegistrationScreenState
         context.go('/home');
           }
         } catch (e) {
-          setState(() => _error = 'Failed to join organization: $e');
+          setState(() => _error = l10n.registrationJoinFailed(e.toString()));
         } finally {
           if (mounted) setState(() => _submitting = false);
         }
@@ -230,7 +236,7 @@ class _MerchantRegistrationScreenState
       }
       // Validate & create organization
       if (_orgNameCtrl.text.trim().isEmpty) {
-        setState(() => _error = 'Business name is required');
+        setState(() => _error = l10n.registrationBusinessNameRequired);
         return;
       }
       setState(() => _submitting = true);
@@ -248,18 +254,18 @@ class _MerchantRegistrationScreenState
         await _activateOrganization(org.id);
         _goToStep(2);
       } catch (e) {
-        setState(() => _error = 'Failed to create organization: $e');
+        setState(() => _error = l10n.registrationCreateOrganizationFailed(e.toString()));
       } finally {
         if (mounted) setState(() => _submitting = false);
       }
     } else if (_currentStep == 2) {
       // Validate & create store + optional warehouse
       if (_displayNameCtrl.text.trim().isEmpty) {
-        setState(() => _error = 'Store name is required');
+        setState(() => _error = l10n.registrationStoreNameRequired);
         return;
       }
       if (_createdOrgId == null) {
-        setState(() => _error = 'Organization not created. Go back.');
+        setState(() => _error = l10n.registrationOrganizationNotCreated);
         return;
       }
       setState(() => _submitting = true);
@@ -296,7 +302,7 @@ class _MerchantRegistrationScreenState
         }
         _goToStep(3);
       } catch (e) {
-        setState(() => _error = 'Failed to create store: $e');
+        setState(() => _error = l10n.registrationCreateStoreFailed(e.toString()));
       } finally {
         if (mounted) setState(() => _submitting = false);
       }
@@ -319,7 +325,7 @@ class _MerchantRegistrationScreenState
             );
           }
         } catch (e) {
-          setState(() => _error = 'Failed to register documents: $e');
+          setState(() => _error = l10n.registrationDocumentsFailed(e.toString()));
           if (mounted) setState(() => _submitting = false);
           return;
         } finally {
@@ -331,8 +337,9 @@ class _MerchantRegistrationScreenState
   }
 
   Future<void> _handleSubmit() async {
+    final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('merchant:stores:write') != true) {
-      setState(() => _error = 'Your active organization does not grant merchant:stores:write.');
+      setState(() => _error = l10n.registrationStorePermissionRequired);
       return;
     }
     if (_createdStoreId == null) return;
@@ -342,16 +349,16 @@ class _MerchantRegistrationScreenState
       await ref.read(apiServiceProvider).submitVerification(_createdStoreId!);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content:
-                Text('Registration submitted! Awaiting admin verification.'),
+                Text(l10n.registrationSubmittedSuccess),
             backgroundColor: TaifTokens.ok,
           ),
         );
         context.go('/home');
       }
     } catch (e) {
-      setState(() => _error = 'Failed to submit: $e');
+      setState(() => _error = l10n.registrationSubmitFailed(e.toString()));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -359,9 +366,10 @@ class _MerchantRegistrationScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Merchant Registration'),
+        title: Text(l10n.merchantRegistrationTitle),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -370,36 +378,37 @@ class _MerchantRegistrationScreenState
       body: Column(
         children: [
           // Step indicator
-          _stepIndicator(),
+          _stepIndicator(l10n),
           // Content
           Expanded(
             child: PageView(
               controller: _pageCtrl,
               physics: const NeverScrollableScrollPhysics(),
               children: [
-                _profileStep(),
-                _businessStep(),
-                _storeStep(),
-                _documentsStep(),
-                _reviewStep(),
+                _profileStep(l10n),
+                _businessStep(l10n),
+                _storeStep(l10n),
+                _documentsStep(l10n),
+                _reviewStep(l10n),
               ],
             ),
           ),
           // Navigation
-          _navBar(),
+          _navBar(l10n),
         ],
       ),
     );
   }
 
-  Widget _stepIndicator() {
+  Widget _stepIndicator(AppLocalizations l10n) {
+    final steps = _steps(l10n);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
-        children: List.generate(_steps.length, (idx) {
+        children: List.generate(steps.length, (idx) {
           return Expanded(
             child: Container(
-              margin: EdgeInsets.only(right: idx < _steps.length - 1 ? 4 : 0),
+              margin: EdgeInsets.only(right: idx < steps.length - 1 ? 4 : 0),
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(
                 border: Border(
@@ -412,7 +421,7 @@ class _MerchantRegistrationScreenState
                 ),
               ),
               child: Text(
-                '${idx + 1}. ${_steps[idx]}',
+                '${idx + 1}. ${steps[idx]}',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 10,
@@ -430,28 +439,28 @@ class _MerchantRegistrationScreenState
     );
   }
 
-  Widget _profileStep() => ListView(
+  Widget _profileStep(AppLocalizations l10n) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Tell us about yourself.',
+          Text(
+            l10n.registrationProfileIntro,
             style: TextStyle(color: TaifTokens.muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _fullNameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Full Name *',
-              hintText: 'e.g. Ahmed Al-Rashid',
+            decoration: InputDecoration(
+              labelText: l10n.registrationFullName,
+              hintText: l10n.registrationFullNameHint,
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _emailCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Email Address',
-              hintText: 'e.g. ahmed@company.com',
+            decoration: InputDecoration(
+              labelText: l10n.registrationEmail,
+              hintText: l10n.registrationEmailHint,
               border: OutlineInputBorder(),
             ),
             keyboardType: TextInputType.emailAddress,
@@ -468,7 +477,7 @@ class _MerchantRegistrationScreenState
                 borderRadius: BorderRadius.circular(TaifTokens.radiusSm),
               ),
               child: Text(
-                'Phone: ${profile.phone} (verified via OTP)',
+                l10n.registrationPhoneVerified(profile.phone!),
                 style: const TextStyle(color: TaifTokens.ok, fontSize: 13),
               ),
             );
@@ -476,19 +485,19 @@ class _MerchantRegistrationScreenState
         ],
       );
 
-  Widget _businessStep() => ListView(
+  Widget _businessStep(AppLocalizations l10n) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
           // Create a new organization or join an existing one via invite code
           SegmentedButton<String>(
-            segments: const [
+            segments: [
               ButtonSegment(
                   value: 'create',
-                  label: Text('Create New'),
+                  label: Text(l10n.registrationCreateNew),
                   icon: Icon(Icons.add_business)),
               ButtonSegment(
                   value: 'join',
-                  label: Text('Join with Code'),
+                  label: Text(l10n.registrationJoinWithCode),
                   icon: Icon(Icons.login)),
             ],
             selected: {_orgMode},
@@ -496,8 +505,8 @@ class _MerchantRegistrationScreenState
           ),
           const SizedBox(height: 16),
           if (_orgMode == 'join') ...[
-            const Text(
-              'Enter the invite code shared by an organization owner to join as a member.',
+            Text(
+              l10n.registrationInviteInstructions,
               style: TextStyle(color: TaifTokens.muted, fontSize: 13),
             ),
             const SizedBox(height: 16),
@@ -505,44 +514,44 @@ class _MerchantRegistrationScreenState
               controller: _inviteCodeCtrl,
               textCapitalization: TextCapitalization.characters,
               maxLength: 12,
-              decoration: const InputDecoration(
-                labelText: 'Invite Code *',
-                hintText: 'e.g. A1B2C3D4E5',
+              decoration: InputDecoration(
+                labelText: l10n.registrationInviteCode,
+                hintText: 'A1B2C3D4E5',
                 border: OutlineInputBorder(),
               ),
             ),
           ] else ...[
-            const Text(
-              'Enter your business information for verification.',
+            Text(
+              l10n.registrationBusinessInstructions,
               style: TextStyle(color: TaifTokens.muted, fontSize: 13),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _orgNameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Business Name *',
-                hintText: 'e.g. Al-Baraka Trading Co.',
+              decoration: InputDecoration(
+                labelText: l10n.registrationBusinessName,
+                hintText: l10n.registrationBusinessNameHint,
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _legalNameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Legal Name',
-                hintText: 'Official registered name (if different)',
+              decoration: InputDecoration(
+                labelText: l10n.registrationLegalName,
+                hintText: l10n.registrationLegalNameHint,
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _orgType,
-              decoration: const InputDecoration(
-                labelText: 'Business Type *',
+              decoration: InputDecoration(
+                labelText: l10n.registrationBusinessType,
                 border: OutlineInputBorder(),
               ),
               items: _orgTypes
-                  .map((t) => DropdownMenuItem(value: t.$1, child: Text(t.$2)))
+                  .map((t) => DropdownMenuItem(value: t, child: Text(_orgTypeLabel(t, l10n))))
                   .toList(),
               onChanged: (v) {
                 if (v != null) setState(() => _orgType = v);
@@ -551,8 +560,8 @@ class _MerchantRegistrationScreenState
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _country,
-              decoration: const InputDecoration(
-                labelText: 'Country *',
+              decoration: InputDecoration(
+                labelText: l10n.registrationCountry,
                 border: OutlineInputBorder(),
               ),
               items: countryOptions
@@ -565,9 +574,9 @@ class _MerchantRegistrationScreenState
             const SizedBox(height: 16),
             TextField(
               controller: _taxIdCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tax ID / VAT',
-                hintText: 'Optional',
+              decoration: InputDecoration(
+                labelText: l10n.registrationTaxId,
+                hintText: l10n.registrationOptional,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -575,28 +584,28 @@ class _MerchantRegistrationScreenState
         ],
       );
 
-  Widget _storeStep() => ListView(
+  Widget _storeStep(AppLocalizations l10n) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Set up your storefront on the platform.',
+          Text(
+            l10n.registrationStoreInstructions,
             style: TextStyle(color: TaifTokens.muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _displayNameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Store Name *',
-              hintText: 'e.g. Al-Baraka Wholesale',
+            decoration: InputDecoration(
+              labelText: l10n.registrationStoreName,
+              hintText: l10n.registrationStoreNameHint,
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _descriptionCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Description',
-              hintText: 'Brief description of your store...',
+            decoration: InputDecoration(
+              labelText: l10n.registrationDescription,
+              hintText: l10n.registrationDescriptionHint,
               border: OutlineInputBorder(),
             ),
             maxLines: 3,
@@ -606,8 +615,8 @@ class _MerchantRegistrationScreenState
             Expanded(
               child: DropdownButtonFormField<String>(
                 initialValue: _currency,
-                decoration: const InputDecoration(
-                  labelText: 'Currency',
+                decoration: InputDecoration(
+                  labelText: l10n.registrationCurrency,
                   border: OutlineInputBorder(),
                 ),
                 items: currencyOptions
@@ -622,13 +631,13 @@ class _MerchantRegistrationScreenState
             Expanded(
               child: DropdownButtonFormField<String>(
                 initialValue: _locale,
-                decoration: const InputDecoration(
-                  labelText: 'Locale',
+                decoration: InputDecoration(
+                  labelText: l10n.registrationLocale,
                   border: OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'ar', child: Text('Arabic')),
-                  DropdownMenuItem(value: 'en', child: Text('English')),
+                items: [
+                  DropdownMenuItem(value: 'ar', child: Text(l10n.arabic)),
+                  DropdownMenuItem(value: 'en', child: Text(l10n.english)),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _locale = v);
@@ -639,9 +648,9 @@ class _MerchantRegistrationScreenState
             Expanded(
               child: TextField(
                 controller: _cityCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'City',
-                  hintText: 'e.g. Riyadh',
+                decoration: InputDecoration(
+                  labelText: l10n.registrationCity,
+                  hintText: l10n.registrationCityHint,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -650,45 +659,45 @@ class _MerchantRegistrationScreenState
           const SizedBox(height: 24),
           const Divider(),
           const SizedBox(height: 8),
-          const Text(
-            'Optional: Add a warehouse now.',
+          Text(
+            l10n.registrationAddWarehouseOptional,
             style: TextStyle(color: TaifTokens.muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _warehouseNameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Warehouse Name',
-              hintText: 'e.g. Main Warehouse',
+            decoration: InputDecoration(
+              labelText: l10n.registrationWarehouseName,
+              hintText: l10n.registrationWarehouseNameHint,
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _warehouseCityCtrl,
-            decoration: const InputDecoration(
-              labelText: 'City',
-              hintText: 'e.g. Jeddah',
+            decoration: InputDecoration(
+              labelText: l10n.registrationCity,
+              hintText: l10n.registrationWarehouseCityHint,
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _managerNameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Manager Name',
-              hintText: 'Optional',
+            decoration: InputDecoration(
+              labelText: l10n.registrationManagerName,
+              hintText: l10n.registrationOptional,
               border: OutlineInputBorder(),
             ),
           ),
         ],
       );
 
-  Widget _documentsStep() => ListView(
+  Widget _documentsStep(AppLocalizations l10n) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Upload verification documents. You can skip and add later.',
+          Text(
+            l10n.registrationUploadDocuments,
             style: TextStyle(color: TaifTokens.muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
@@ -699,9 +708,7 @@ class _MerchantRegistrationScreenState
                     leading: const Icon(Icons.description,
                         color: TaifTokens.brandPrimary),
                     title: Text(
-                      _docTypes
-                          .firstWhere((d) => d.$1 == entry.value.docType)
-                          .$2,
+                      _docTypeLabel(entry.value.docType, l10n),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
@@ -716,12 +723,12 @@ class _MerchantRegistrationScreenState
           ],
           DropdownButtonFormField<String>(
             initialValue: _newDocType,
-            decoration: const InputDecoration(
-              labelText: 'Document Type',
+            decoration: InputDecoration(
+              labelText: l10n.registrationDocumentType,
               border: OutlineInputBorder(),
             ),
             items: _docTypes
-                .map((d) => DropdownMenuItem(value: d.$1, child: Text(d.$2)))
+                .map((d) => DropdownMenuItem(value: d, child: Text(_docTypeLabel(d, l10n))))
                 .toList(),
             onChanged: (v) {
               if (v != null) setState(() => _newDocType = v);
@@ -731,7 +738,7 @@ class _MerchantRegistrationScreenState
           OutlinedButton.icon(
             onPressed: _pickAndAddDocument,
             icon: const Icon(Icons.attach_file),
-            label: const Text('Choose File'),
+            label: Text(l10n.registrationChooseFile),
             style: OutlinedButton.styleFrom(
               foregroundColor: TaifTokens.brandPrimary,
               side: const BorderSide(color: TaifTokens.brandPrimary),
@@ -741,44 +748,44 @@ class _MerchantRegistrationScreenState
         ],
       );
 
-  Widget _reviewStep() {
-    String orgTypeLabel = _orgTypes.firstWhere((t) => t.$1 == _orgType).$2;
-    String countryLabel = countryOptions.firstWhere((c) => c.code == _country).name;
+  Widget _reviewStep(AppLocalizations l10n) {
+    final orgTypeLabel = _orgTypeLabel(_orgType, l10n);
+    final countryLabel = countryOptions.firstWhere((c) => c.code == _country).name;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Registration Summary',
+        Text(l10n.registrationSummary,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(children: [
-              _summaryRow('Your Name', _fullNameCtrl.text.trim()),
+              _summaryRow(l10n.registrationYourName, _fullNameCtrl.text.trim()),
               if (_emailCtrl.text.trim().isNotEmpty)
-                _summaryRow('Email', _emailCtrl.text.trim()),
+                _summaryRow(l10n.registrationEmailSummary, _emailCtrl.text.trim()),
               const Divider(height: 16),
-              _summaryRow('Business', _orgNameCtrl.text.trim()),
+              _summaryRow(l10n.registrationBusiness, _orgNameCtrl.text.trim()),
               if (_legalNameCtrl.text.trim().isNotEmpty)
-                _summaryRow('Legal Name', _legalNameCtrl.text.trim()),
-              _summaryRow('Type', orgTypeLabel),
-              _summaryRow('Country', countryLabel),
+                _summaryRow(l10n.registrationLegalName, _legalNameCtrl.text.trim()),
+              _summaryRow(l10n.registrationType, orgTypeLabel),
+              _summaryRow(l10n.registrationCountry, countryLabel),
               if (_taxIdCtrl.text.trim().isNotEmpty)
-                _summaryRow('Tax ID', _taxIdCtrl.text.trim()),
+                _summaryRow(l10n.registrationTaxId, _taxIdCtrl.text.trim()),
               const Divider(height: 16),
-              _summaryRow('Store', _displayNameCtrl.text.trim()),
-              _summaryRow('Currency', _currency),
-              _summaryRow('Locale', _locale == 'ar' ? 'Arabic' : 'English'),
+              _summaryRow(l10n.registrationStore, _displayNameCtrl.text.trim()),
+              _summaryRow(l10n.registrationCurrency, _currency),
+              _summaryRow(l10n.registrationLocale, _locale == 'ar' ? l10n.arabic : l10n.english),
               if (_cityCtrl.text.trim().isNotEmpty)
-                _summaryRow('City', _cityCtrl.text.trim()),
+                _summaryRow(l10n.registrationCity, _cityCtrl.text.trim()),
               if (_warehouseNameCtrl.text.trim().isNotEmpty)
-                _summaryRow('Warehouse', _warehouseNameCtrl.text.trim()),
+                _summaryRow(l10n.registrationWarehouseName, _warehouseNameCtrl.text.trim()),
               _summaryRow(
-                  'Documents',
+                  l10n.registrationDocuments,
                   _documents.isNotEmpty
-                      ? '${_documents.length} file(s), ${(_documents.fold<int>(0, (s, d) => s + d.fileSize) / 1024).toStringAsFixed(1)} KB total'
-                      : 'None'),
+                      ? l10n.registrationDocumentsFileSummary(_documents.length.toString(), (_documents.fold<int>(0, (s, d) => s + d.fileSize) / 1024).toStringAsFixed(1))
+                      : l10n.registrationDocumentsNone),
             ]),
           ),
         ),
@@ -789,9 +796,8 @@ class _MerchantRegistrationScreenState
             color: TaifTokens.info.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(TaifTokens.radiusSm),
           ),
-          child: const Text(
-            'By submitting, your store will be queued for platform verification. '
-            'An admin will review your application and approve or request changes.',
+          child: Text(
+            l10n.registrationSubmissionNotice,
             style: TextStyle(fontSize: 13, color: TaifTokens.info),
           ),
         ),
@@ -813,7 +819,7 @@ class _MerchantRegistrationScreenState
         ),
       );
 
-  Widget _navBar() {
+  Widget _navBar(AppLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: const BoxDecoration(
@@ -828,7 +834,7 @@ class _MerchantRegistrationScreenState
               OutlinedButton(
                 onPressed:
                     _submitting ? null : () => _goToStep(_currentStep - 1),
-                child: const Text('← Previous'),
+                child: Text(l10n.registrationPrevious),
               )
             else
               const SizedBox.shrink(),
@@ -852,17 +858,17 @@ class _MerchantRegistrationScreenState
                 style: ElevatedButton.styleFrom(
                     backgroundColor: TaifTokens.brandPrimary),
                 child: Text(_submitting
-                    ? 'Processing...'
+                    ? l10n.registrationProcessing
                     : (_currentStep == 1 && _orgMode == 'join'
-                        ? 'Join →'
-                        : 'Next →')),
+                        ? l10n.registrationJoin
+                        : l10n.registrationNext)),
               )
             else
               ElevatedButton(
                 onPressed: _submitting ? null : _handleSubmit,
                 style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.ok),
                 child: Text(
-                    _submitting ? 'Submitting...' : 'Submit for Verification'),
+                    _submitting ? l10n.registrationSubmitting : l10n.registrationSubmitVerification),
               ),
           ],
         ),
