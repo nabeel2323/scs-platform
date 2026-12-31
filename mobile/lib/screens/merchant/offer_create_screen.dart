@@ -365,7 +365,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
     final l10n = AppLocalizations.of(context)!;
     if (_canonicalLoading) return const Expanded(child: LoadingSpinner());
     if (_canonicalResults.isEmpty) {
-      return const Expanded(
+      return Expanded(
         child: EmptyState(
           title: l10n.offerNoCanonicalProducts,
           description: l10n.tryDifferentSearchTerm,
@@ -483,7 +483,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(children: [
-              const Expanded(
+              Expanded(
                 child: Text(l10n.offerSelectVariantOptional,
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
