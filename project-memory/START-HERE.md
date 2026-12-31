@@ -1,3 +1,44 @@
+# Verified continuation — 31 December 2026 (PR #416 Merchant Registration localization in review)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- PR #415 — Merchant Store Profile localization — merged into `develop` at `7fef93d994c312d805d20321f8b2ae5533c78606`. Exact-head CI #52934859597 passed all required jobs; k6 and staging-release were skipped.
+- PR #416 — Merchant Registration wizard localization — open against `develop`: https://github.com/nabeel2323/scs-platform/pull/416.
+- PR #416 branch: `feat/flutter-merchant-registration-arabic-20261231`; implementation head before this memory update: `e7fa901d5f43d43b3cb856e325b9b0be20ee7f7d`.
+- PR #416 exact-head CI run #52939912572 was pending/queued at this checkpoint. Earlier run #52939896882 was interrupted during runner setup and is not validation. Re-check the latest run against the final branch head after this memory update.
+- `main` remains unchanged at `9416651fbaa99d7e18834197789c452e18f7502e`. No main promotion, staging release or production deployment.
+- A post-merge integrated develop CI run for PR #415 was not returned by GitHub at the last check; do not claim it passed.
+- No provider/OTP calls, business-data writes, worker activation, database/security-policy changes or operational environment changes occurred.
+
+## PR #416 — Merchant Registration wizard
+- Localizes the five-step onboarding flow: profile, organization create/join, business details, store and optional warehouse setup, verification documents, review summary, navigation, validation and success/failure feedback.
+- Adds matching English and Arabic ARB entries with typed placeholders for dynamic phone, organization, document-count/size and error messages.
+- Adds bilingual widget coverage for the profile step.
+- Preserves canonical organization/document type values, currency/locale codes, existing API payloads, organization creation permission and `merchant:stores:write` checks.
+- No backend/API/database changes or business-data operations.
+- Files: `mobile/lib/screens/merchant/merchant_registration_screen.dart`, `mobile/lib/l10n/app_en.arb`, `mobile/lib/l10n/app_ar.arb`, `mobile/test/merchant_registration_localization_test.dart`.
+
+## Recent completed Flutter localization slices
+- PR #414 — Merchant Product Editor localization — merged at `c02b116f80072fd1ede44a622af7e74dfb722bfe`; exact-head CI #52864933011 passed.
+- PR #415 — Merchant Store Profile localization — merged at `7fef93d994c312d805d20321f8b2ae5533c78606`; exact-head CI #52934859597 passed.
+
+## Exact next actions
+1. Verify the latest PR #416 CI run against its final head; inspect actual analyzer, formatter and test logs and fix any failures.
+2. Merge PR #416 into `develop` only after all required exact-head CI checks pass; verify the merged PR and merge commit.
+3. Verify current `develop` ref and integrated develop CI for PR #415/#416 merge commits; never infer integration success from PR checks.
+4. Continue auditing untranslated Flutter merchant workflows, with Offer Create/Offer Detail and remaining shell/onboarding surfaces as known gaps. Preserve permissions, canonical enums and API payloads.
+5. Complete authenticated Arabic/English browser and mobile acceptance. Specifically verify the RTL main content panel is not obscured by the sidebar in both apps.
+6. Keep `main` unchanged until broader localization and acceptance gates complete. No staging/production deployment.
+
+## Binding decisions and restrictions
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved locale preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+---
+
 # Verified continuation — 31 December 2026 (PR #415 Store Profile localization merged)
 
 **Repository:** `nabeel2323/scs-platform`
@@ -4309,3 +4350,25 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - Arabic RTL and English LTR. Respect explicit URL locale and saved preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
 - No staging/production deployment, provider/OTP call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
 - Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+
+## Continuation checkpoint — 2026-12-31 (PR #416 CI correction)
+- Repository: `nabeel2323/scs-platform`; branch: `feat/flutter-merchant-registration-arabic-20261231`; PR #416 targets `develop`.
+- Latest implementation commit: `8181048b42983089587010bcdc490155df3a5918` (`fix(mobile): resolve localized registration success snackbar`).
+- The first exact-head CI run exposed one Dart compile error: a `const SnackBar` contained a localized, non-constant `Text`. Removed the invalid `const`; this is a compile-only UI correction and does not change registration behavior or payloads.
+- Previous CI run `52939994114` is failed and applies to the prior head; it does not validate the correction. Trigger and inspect a new run for the exact current head `8181048b42983089587010bcdc490155df3a5918`. Merge only after every required job passes.
+- PR #416 still contains the five-step Arabic/English merchant registration localization and bilingual widget test. No backend, API, database, permission, or business-data operations were introduced.
+- After PR #416 is merged and verified, the next implementation slice is Flutter Merchant Offer Create and Offer Detail localization, following an inspection of existing widgets/tests. Then complete remaining merchant shell localization.
+- Acceptance blocker remains: authenticated visual verification of Arabic RTL sidebar/content-panel geometry in both apps; the reported hidden content area is not yet proven fixed. Keep `main` unchanged. No staging/production deployment or security/database remediation.
+
+
+## CI head correction — 2026-12-31
+The four project-memory updates themselves advanced the PR branch after the code fix. Therefore the required CI target is the final branch head after these documentation commits, not the implementation-only commit listed above. Current PR head observed immediately before this note: `eb06d8ab0416963e74b5104a3d336965aea61bf4`. Re-fetch PR #416 and use its returned `head_sha` as the authoritative exact-head target before accepting CI. Do not merge on results for an earlier SHA.
+
+
+## Latest continuation — 2026-12-31 (PR #416 test correction)
+- Verified PR #416 remains open against `develop`; current feature branch is `feat/flutter-merchant-registration-arabic-20261231`.
+- CI run `52944802223` completed with all non-mobile required jobs successful, but Mobile tests failed: 304 passed and one failed. The failure was a contradictory assertion in `mobile/test/merchant_registration_localization_test.dart`: the English locale correctly rendered `Merchant Registration`, then the test unconditionally expected that same text to be absent. Arabic and English locale title assertions were already present. Removed only the contradictory final assertion; no production registration behavior changed.
+- Fix commit: `ae108901f8a828497bcd6c1efe97cc34ad28d76a`. The previous run is not a passing validation. Update these documents and then trigger a fresh CI run for the final exact branch head. Merge PR #416 only after all required jobs pass.
+- Next implementation after PR #416: inspect and localize Flutter Merchant Offer Create and Offer Detail, with bilingual widget tests; next remaining merchant shell strings. The Arabic RTL sidebar/content-panel overlap in both apps remains an authenticated visual-acceptance blocker.
+- Keep `main` unchanged; no staging/production deployment, database/security changes, provider calls, worker activation, or business-data writes.

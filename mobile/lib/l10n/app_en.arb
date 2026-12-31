@@ -834,5 +834,159 @@
       }
     }
   },
-  "warehousesTitle": "Warehouses"
+  "warehousesTitle": "Warehouses",
+  "merchantRegistrationTitle": "Merchant Registration",
+  "registrationStepProfile": "Your Profile",
+  "registrationStepBusiness": "Business Details",
+  "registrationStepStore": "Store Info",
+  "registrationStepDocuments": "Documents",
+  "registrationStepReview": "Review & Submit",
+  "registrationProfileIntro": "Tell us about yourself.",
+  "registrationFullName": "Full Name *",
+  "registrationFullNameHint": "e.g. Ahmed Al-Rashid",
+  "registrationEmail": "Email Address",
+  "registrationEmailHint": "e.g. ahmed@company.com",
+  "registrationPhoneVerified": "Phone: {phone} (verified via OTP)",
+  "@registrationPhoneVerified": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationCreateNew": "Create New",
+  "registrationJoinWithCode": "Join with Code",
+  "registrationInviteInstructions": "Enter the invite code shared by an organization owner to join as a member.",
+  "registrationInviteCode": "Invite Code *",
+  "registrationBusinessInstructions": "Enter your business information for verification.",
+  "registrationBusinessName": "Business Name *",
+  "registrationBusinessNameHint": "e.g. Al-Baraka Trading Co.",
+  "registrationLegalName": "Legal Name",
+  "registrationLegalNameHint": "Official registered name (if different)",
+  "registrationBusinessType": "Business Type *",
+  "registrationWholesaler": "Wholesaler",
+  "registrationRetailer": "Retailer",
+  "registrationLogisticsProvider": "Logistics Provider",
+  "registrationCountry": "Country *",
+  "registrationTaxId": "Tax ID / VAT",
+  "registrationOptional": "Optional",
+  "registrationStoreInstructions": "Set up your storefront on the platform.",
+  "registrationStoreName": "Store Name *",
+  "registrationStoreNameHint": "e.g. Al-Baraka Wholesale",
+  "registrationDescription": "Description",
+  "registrationDescriptionHint": "Brief description of your store...",
+  "registrationCurrency": "Currency",
+  "registrationLocale": "Locale",
+  "registrationCity": "City",
+  "registrationAddWarehouseOptional": "Optional: Add a warehouse now.",
+  "registrationWarehouseName": "Warehouse Name",
+  "registrationWarehouseNameHint": "e.g. Main Warehouse",
+  "registrationWarehouseCityHint": "e.g. Jeddah",
+  "registrationManagerName": "Manager Name",
+  "registrationUploadDocuments": "Upload verification documents. You can skip and add later.",
+  "registrationDocumentType": "Document Type",
+  "registrationCommercialRegistration": "Commercial Registration",
+  "registrationTaxCertificate": "Tax Certificate",
+  "registrationBankLetter": "Bank Letter",
+  "registrationNationalId": "National ID",
+  "registrationChooseFile": "Choose File",
+  "registrationSummary": "Registration Summary",
+  "registrationYourName": "Your Name",
+  "registrationEmailSummary": "Email",
+  "registrationBusiness": "Business",
+  "registrationType": "Type",
+  "registrationStore": "Store",
+  "registrationDocuments": "Documents",
+  "registrationDocumentsNone": "None",
+  "registrationDocumentsFileSummary": "{count} file(s), {size} KB total",
+  "@registrationDocumentsFileSummary": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmissionNotice": "By submitting, your store will be queued for platform verification. An admin will review your application and approve or request changes.",
+  "registrationPrevious": "← Previous",
+  "registrationProcessing": "Processing...",
+  "registrationJoin": "Join →",
+  "registrationNext": "Next →",
+  "registrationSubmitting": "Submitting...",
+  "registrationSubmitVerification": "Submit for Verification",
+  "registrationFullNameRequired": "Full name is required",
+  "registrationProfileUpdateFailed": "Failed to update profile: {error}",
+  "@registrationProfileUpdateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationOrganizationActivateFailed": "Organization exists, but its active permissions could not be loaded: {error}",
+  "@registrationOrganizationActivateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationCreatePermissionRequired": "This account cannot create organizations. Join with an invitation code or ask an administrator.",
+  "registrationStorePermissionRequired": "Your active organization does not grant merchant:stores:write.",
+  "registrationInviteCodeRequired": "Invite code is required",
+  "registrationJoinFailed": "Failed to join organization: {error}",
+  "@registrationJoinFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationBusinessNameRequired": "Business name is required",
+  "registrationCreateOrganizationFailed": "Failed to create organization: {error}",
+  "@registrationCreateOrganizationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationStoreNameRequired": "Store name is required",
+  "registrationOrganizationNotCreated": "Organization not created. Go back.",
+  "registrationCreateStoreFailed": "Failed to create store: {error}",
+  "@registrationCreateStoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationDocumentsFailed": "Failed to register documents: {error}",
+  "@registrationDocumentsFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmitFailed": "Failed to submit: {error}",
+  "@registrationSubmitFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationJoinedOrganization": "Joined {name}!",
+  "@registrationJoinedOrganization": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmittedSuccess": "Registration submitted! Awaiting admin verification.",
+  "registrationCityHint": "e.g. Riyadh"
 }

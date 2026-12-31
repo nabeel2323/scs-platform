@@ -834,5 +834,159 @@
       }
     }
   },
-  "warehousesTitle": "المستودعات"
+  "warehousesTitle": "المستودعات",
+  "merchantRegistrationTitle": "تسجيل التاجر",
+  "registrationStepProfile": "ملفك الشخصي",
+  "registrationStepBusiness": "تفاصيل النشاط التجاري",
+  "registrationStepStore": "معلومات المتجر",
+  "registrationStepDocuments": "المستندات",
+  "registrationStepReview": "المراجعة والإرسال",
+  "registrationProfileIntro": "أخبرنا عن نفسك.",
+  "registrationFullName": "الاسم الكامل *",
+  "registrationFullNameHint": "مثال: أحمد الراشد",
+  "registrationEmail": "البريد الإلكتروني",
+  "registrationEmailHint": "مثال: ahmed@company.com",
+  "registrationPhoneVerified": "الهاتف: {phone} (تم التحقق عبر رمز لمرة واحدة)",
+  "@registrationPhoneVerified": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationCreateNew": "إنشاء جديد",
+  "registrationJoinWithCode": "الانضمام باستخدام رمز",
+  "registrationInviteInstructions": "أدخل رمز الدعوة الذي شاركه مالك المؤسسة للانضمام كعضو.",
+  "registrationInviteCode": "رمز الدعوة *",
+  "registrationBusinessInstructions": "أدخل معلومات نشاطك التجاري للتحقق منها.",
+  "registrationBusinessName": "اسم النشاط التجاري *",
+  "registrationBusinessNameHint": "مثال: شركة البركة التجارية",
+  "registrationLegalName": "الاسم القانوني",
+  "registrationLegalNameHint": "الاسم الرسمي المسجل إذا كان مختلفاً",
+  "registrationBusinessType": "نوع النشاط التجاري *",
+  "registrationWholesaler": "تاجر جملة",
+  "registrationRetailer": "تاجر تجزئة",
+  "registrationLogisticsProvider": "مقدم خدمات لوجستية",
+  "registrationCountry": "الدولة *",
+  "registrationTaxId": "الرقم الضريبي / ضريبة القيمة المضافة",
+  "registrationOptional": "اختياري",
+  "registrationStoreInstructions": "أنشئ واجهة متجرك على المنصة.",
+  "registrationStoreName": "اسم المتجر *",
+  "registrationStoreNameHint": "مثال: البركة للجملة",
+  "registrationDescription": "الوصف",
+  "registrationDescriptionHint": "وصف موجز لمتجرك...",
+  "registrationCurrency": "العملة",
+  "registrationLocale": "اللغة",
+  "registrationCity": "المدينة",
+  "registrationAddWarehouseOptional": "اختياري: أضف مستودعاً الآن.",
+  "registrationWarehouseName": "اسم المستودع",
+  "registrationWarehouseNameHint": "مثال: المستودع الرئيسي",
+  "registrationWarehouseCityHint": "مثال: جدة",
+  "registrationManagerName": "اسم المدير",
+  "registrationUploadDocuments": "ارفع مستندات التحقق. يمكنك تخطي هذه الخطوة وإضافتها لاحقاً.",
+  "registrationDocumentType": "نوع المستند",
+  "registrationCommercialRegistration": "السجل التجاري",
+  "registrationTaxCertificate": "الشهادة الضريبية",
+  "registrationBankLetter": "خطاب بنكي",
+  "registrationNationalId": "الهوية الوطنية",
+  "registrationChooseFile": "اختيار ملف",
+  "registrationSummary": "ملخص التسجيل",
+  "registrationYourName": "اسمك",
+  "registrationEmailSummary": "البريد الإلكتروني",
+  "registrationBusiness": "النشاط التجاري",
+  "registrationType": "النوع",
+  "registrationStore": "المتجر",
+  "registrationDocuments": "المستندات",
+  "registrationDocumentsNone": "لا يوجد",
+  "registrationDocumentsFileSummary": "{count} ملف، بإجمالي {size} كيلوبايت",
+  "@registrationDocumentsFileSummary": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmissionNotice": "عند الإرسال، ستُضاف بيانات متجرك إلى قائمة التحقق على المنصة. سيراجع المسؤول طلبك ويوافق عليه أو يطلب تعديلات.",
+  "registrationPrevious": "← السابق",
+  "registrationProcessing": "جارٍ المعالجة...",
+  "registrationJoin": "انضمام ←",
+  "registrationNext": "التالي ←",
+  "registrationSubmitting": "جارٍ الإرسال...",
+  "registrationSubmitVerification": "إرسال للتحقق",
+  "registrationFullNameRequired": "الاسم الكامل مطلوب",
+  "registrationProfileUpdateFailed": "تعذر تحديث الملف الشخصي: {error}",
+  "@registrationProfileUpdateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationOrganizationActivateFailed": "المؤسسة موجودة، لكن تعذر تحميل صلاحياتها النشطة: {error}",
+  "@registrationOrganizationActivateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationCreatePermissionRequired": "لا يملك هذا الحساب صلاحية إنشاء المؤسسات. انضم باستخدام رمز دعوة أو اطلب المساعدة من المسؤول.",
+  "registrationStorePermissionRequired": "لا تمنح مؤسستك النشطة صلاحية merchant:stores:write.",
+  "registrationInviteCodeRequired": "رمز الدعوة مطلوب",
+  "registrationJoinFailed": "تعذر الانضمام إلى المؤسسة: {error}",
+  "@registrationJoinFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationBusinessNameRequired": "اسم النشاط التجاري مطلوب",
+  "registrationCreateOrganizationFailed": "تعذر إنشاء المؤسسة: {error}",
+  "@registrationCreateOrganizationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationStoreNameRequired": "اسم المتجر مطلوب",
+  "registrationOrganizationNotCreated": "لم يتم إنشاء المؤسسة. ارجع إلى الخطوة السابقة.",
+  "registrationCreateStoreFailed": "تعذر إنشاء المتجر: {error}",
+  "@registrationCreateStoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationDocumentsFailed": "تعذر تسجيل المستندات: {error}",
+  "@registrationDocumentsFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmitFailed": "تعذر الإرسال: {error}",
+  "@registrationSubmitFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationJoinedOrganization": "تم الانضمام إلى {name}!",
+  "@registrationJoinedOrganization": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmittedSuccess": "تم إرسال التسجيل! بانتظار تحقق المسؤول.",
+  "registrationCityHint": "مثال: الرياض"
 }
