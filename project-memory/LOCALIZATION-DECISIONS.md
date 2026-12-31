@@ -994,3 +994,29 @@ At main release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 3. Merge the promotion PR only after successful required checks; then verify merged state, merge commit, updated main ref and integrated main CI.
 4. Fix PR #417's Flutter analyzer errors separately, rerun exact-head CI, and merge to develop only after all required checks pass.
 5. Keep authenticated Arabic/English acceptance outstanding, especially RTL sidebar/content geometry in Admin and Merchant. No staging/production deployment, business-data writes, provider/OTP calls, worker activation or database/security-policy changes are authorized by source promotion.
+
+
+---
+
+# Verified promotion PR checkpoint — 31 December 2026
+
+## Repository and Git state
+- Repository: `nabeel2323/scs-platform`.
+- `develop` source: `de3fd82a4e82ec51fee9223a50f5233dc553e916`.
+- `main` target before promotion: `9416651fbaa99d7e18834197789c452e18f7502e`.
+- History-preserving merge commit: `9b9cdc28f70a6a8d0507c06956e5e47f0fdda3f6`, with first parent main and second parent develop.
+- Promotion PR #419 is open: https://github.com/nabeel2323/scs-platform/pull/419 (head branch `merge/develop-to-main-20261231`, base `main`). GitHub now reports it mergeable. Original conflicting PR #418 was closed as superseded by #419; no merge to main has occurred.
+- Tree reconciliation confirmed the 11 main-only non-memory paths have identical blobs on develop; the five memory documents now carry the newer develop content plus the main-branch checkpoint and this promotion checkpoint. Both histories are retained; no force update or history rewrite was used.
+
+## CI and known separate work
+- Develop push CI #52959172391 on exact develop SHA completed successfully. All required jobs passed; k6 and staging release were skipped.
+- Vercel Admin/Web checks separately reported build-rate-limit quota failures; these are not GitHub Actions test failures and do not establish a deployment.
+- PR #419 initial CI run #52965319205 was queued on merge commit `9b9cdc28f70a6a8d0507c06956e5e47f0fdda3f6`; re-check after this documentation update because the final PR head will change.
+- PR #417 remains open and separate. Its earlier exact-head Flutter analyzer run reported two invalid constant expressions in `mobile/lib/screens/merchant/offer_create_screen.dart`; fix and validate it separately. It is not part of the promotion.
+
+## Exact next actions
+1. Verify the latest PR #419 head and all required exact-head CI jobs; do not merge until they pass.
+2. Merge PR #419 only after required checks are green, then verify merged state, merge commit, `main` ref and integrated main push CI.
+3. Fix PR #417 analyzer errors on its feature branch, run exact-head CI and merge only after all required checks pass.
+4. Complete authenticated Arabic/English browser and mobile acceptance, especially Admin and Merchant RTL sidebar/content geometry. The local agent may use the mainline only after promotion is merged and verified.
+5. No staging/production deployment, business-data writes, provider/OTP calls, worker activation, RLS/grant/role/policy changes or database remediation are authorized by source promotion.
