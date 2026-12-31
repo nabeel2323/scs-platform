@@ -442,14 +442,14 @@ class _MerchantRegistrationScreenState
   Widget _profileStep(AppLocalizations l10n) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          Text(
             l10n.registrationProfileIntro,
             style: TextStyle(color: TaifTokens.muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _fullNameCtrl,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: l10n.registrationFullName,
               hintText: l10n.registrationFullNameHint,
               border: OutlineInputBorder(),
@@ -458,7 +458,7 @@ class _MerchantRegistrationScreenState
           const SizedBox(height: 16),
           TextField(
             controller: _emailCtrl,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: l10n.registrationEmail,
               hintText: l10n.registrationEmailHint,
               border: OutlineInputBorder(),
@@ -490,7 +490,7 @@ class _MerchantRegistrationScreenState
         children: [
           // Create a new organization or join an existing one via invite code
           SegmentedButton<String>(
-            segments: const [
+            segments: [
               ButtonSegment(
                   value: 'create',
                   label: Text(l10n.registrationCreateNew),
@@ -505,7 +505,7 @@ class _MerchantRegistrationScreenState
           ),
           const SizedBox(height: 16),
           if (_orgMode == 'join') ...[
-            const Text(
+            Text(
               l10n.registrationInviteInstructions,
               style: TextStyle(color: TaifTokens.muted, fontSize: 13),
             ),
@@ -514,21 +514,21 @@ class _MerchantRegistrationScreenState
               controller: _inviteCodeCtrl,
               textCapitalization: TextCapitalization.characters,
               maxLength: 12,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: l10n.registrationInviteCode,
                 hintText: 'A1B2C3D4E5',
                 border: OutlineInputBorder(),
               ),
             ),
           ] else ...[
-            const Text(
+            Text(
               l10n.registrationBusinessInstructions,
               style: TextStyle(color: TaifTokens.muted, fontSize: 13),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _orgNameCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: l10n.registrationBusinessName,
                 hintText: l10n.registrationBusinessNameHint,
                 border: OutlineInputBorder(),
@@ -537,7 +537,7 @@ class _MerchantRegistrationScreenState
             const SizedBox(height: 16),
             TextField(
               controller: _legalNameCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: l10n.registrationLegalName,
                 hintText: l10n.registrationLegalNameHint,
                 border: OutlineInputBorder(),
@@ -546,7 +546,7 @@ class _MerchantRegistrationScreenState
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _orgType,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: l10n.registrationBusinessType,
                 border: OutlineInputBorder(),
               ),
@@ -560,7 +560,7 @@ class _MerchantRegistrationScreenState
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _country,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: l10n.registrationCountry,
                 border: OutlineInputBorder(),
               ),
@@ -574,7 +574,7 @@ class _MerchantRegistrationScreenState
             const SizedBox(height: 16),
             TextField(
               controller: _taxIdCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: l10n.registrationTaxId,
                 hintText: l10n.registrationOptional,
                 border: OutlineInputBorder(),
@@ -587,14 +587,14 @@ class _MerchantRegistrationScreenState
   Widget _storeStep(AppLocalizations l10n) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          Text(
             l10n.registrationStoreInstructions,
             style: TextStyle(color: TaifTokens.muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _displayNameCtrl,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: l10n.registrationStoreName,
               hintText: l10n.registrationStoreNameHint,
               border: OutlineInputBorder(),
@@ -603,7 +603,7 @@ class _MerchantRegistrationScreenState
           const SizedBox(height: 16),
           TextField(
             controller: _descriptionCtrl,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: l10n.registrationDescription,
               hintText: l10n.registrationDescriptionHint,
               border: OutlineInputBorder(),
@@ -615,7 +615,7 @@ class _MerchantRegistrationScreenState
             Expanded(
               child: DropdownButtonFormField<String>(
                 initialValue: _currency,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: l10n.registrationCurrency,
                   border: OutlineInputBorder(),
                 ),
@@ -631,11 +631,11 @@ class _MerchantRegistrationScreenState
             Expanded(
               child: DropdownButtonFormField<String>(
                 initialValue: _locale,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: l10n.registrationLocale,
                   border: OutlineInputBorder(),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(value: 'ar', child: Text(l10n.arabic)),
                   DropdownMenuItem(value: 'en', child: Text(l10n.english)),
                 ],
@@ -648,7 +648,7 @@ class _MerchantRegistrationScreenState
             Expanded(
               child: TextField(
                 controller: _cityCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: l10n.registrationCity,
                   hintText: 'e.g. Riyadh',
                   border: OutlineInputBorder(),
@@ -659,14 +659,14 @@ class _MerchantRegistrationScreenState
           const SizedBox(height: 24),
           const Divider(),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             l10n.registrationAddWarehouseOptional,
             style: TextStyle(color: TaifTokens.muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _warehouseNameCtrl,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: l10n.registrationWarehouseName,
               hintText: l10n.registrationWarehouseNameHint,
               border: OutlineInputBorder(),
@@ -675,8 +675,8 @@ class _MerchantRegistrationScreenState
           const SizedBox(height: 16),
           TextField(
             controller: _warehouseCityCtrl,
-            decoration: const InputDecoration(
-              labelText: 'City',
+            decoration: InputDecoration(
+              labelText: l10n.registrationCity,
               hintText: l10n.registrationWarehouseCityHint,
               border: OutlineInputBorder(),
             ),
@@ -684,9 +684,9 @@ class _MerchantRegistrationScreenState
           const SizedBox(height: 16),
           TextField(
             controller: _managerNameCtrl,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: l10n.registrationManagerName,
-              hintText: 'Optional',
+              hintText: l10n.registrationOptional,
               border: OutlineInputBorder(),
             ),
           ),
@@ -696,7 +696,7 @@ class _MerchantRegistrationScreenState
   Widget _documentsStep(AppLocalizations l10n) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          Text(
             l10n.registrationUploadDocuments,
             style: TextStyle(color: TaifTokens.muted, fontSize: 13),
           ),
@@ -723,7 +723,7 @@ class _MerchantRegistrationScreenState
           ],
           DropdownButtonFormField<String>(
             initialValue: _newDocType,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: l10n.registrationDocumentType,
               border: OutlineInputBorder(),
             ),
@@ -776,7 +776,7 @@ class _MerchantRegistrationScreenState
               const Divider(height: 16),
               _summaryRow(l10n.registrationStore, _displayNameCtrl.text.trim()),
               _summaryRow(l10n.registrationCurrency, _currency),
-              _summaryRow('Locale', _locale == 'ar' ? l10n.arabic : l10n.english),
+              _summaryRow(l10n.registrationLocale, _locale == 'ar' ? l10n.arabic : l10n.english),
               if (_cityCtrl.text.trim().isNotEmpty)
                 _summaryRow(l10n.registrationCity, _cityCtrl.text.trim()),
               if (_warehouseNameCtrl.text.trim().isNotEmpty)
@@ -796,7 +796,7 @@ class _MerchantRegistrationScreenState
             color: TaifTokens.info.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(TaifTokens.radiusSm),
           ),
-          child: const Text(
+          child: Text(
             l10n.registrationSubmissionNotice,
             style: TextStyle(fontSize: 13, color: TaifTokens.info),
           ),
