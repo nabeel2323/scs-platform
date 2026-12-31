@@ -293,7 +293,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
           if (_searchCanonical)
             _canonicalProductList(store)
           else if (products.isEmpty)
-            const Expanded(
+            Expanded(
               child: EmptyState(
                 title: l10n.noProducts,
                 description:
@@ -304,7 +304,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
           else
             Expanded(
               child: filtered.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       title: l10n.noMatches,
                       description: l10n.tryDifferentSearchTerm,
                       icon: Icons.search_off)
@@ -440,7 +440,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   Widget _stepVariant(Store store) {
     final l10n = AppLocalizations.of(context)!;
     if (_selectedProduct == null) {
-      return const EmptyState(
+      return EmptyState(
           title: l10n.offerNoProductSelected,
           description: l10n.offerSelectProductFirst);
     }
