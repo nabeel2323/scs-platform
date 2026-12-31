@@ -113,7 +113,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
         ),
         data: (store) {
           if (store == null) {
-            return const EmptyState(
+            return EmptyState(
               title: l10n.noStore,
               description: l10n.offerRegisterStoreFirst,
               icon: Icons.storefront_outlined,
@@ -644,7 +644,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
         ),
       ),
       const SizedBox(height: 8),
-      const Text(
+      Text(
         l10n.offerPriceListVariantGuidance,
         style: TextStyle(fontSize: 12, color: TaifTokens.muted),
       ),
