@@ -1,3 +1,43 @@
+# Verified continuation — 31 December 2026 (PR #415 Store Profile localization merged)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- PR #415 — Flutter Merchant Store Profile localization — merged into `develop`; merge commit `7fef93d994c312d805d20321f8b2ae5533c78606`.
+- PR #415 exact-head CI run #52934859597 passed: Mobile Flutter analysis and full tests, Lint & Typecheck, Web & Admin App Tests, Boundary Lint, Unit Tests + Coverage Gates, Integration Tests, Migration Full Apply, Build, Contract Spec & Codegen, and Container Build & Smoke Test.
+- k6 Smoke Test and Trigger Staging Release were skipped; no staging deployment was triggered.
+- PR #415 head before merge: `5252c17b506d164ba0be1a2d814116fc0cf71c3c`. PR is verified closed and merged.
+- `main` remains at `9416651fbaa99d7e18834197789c452e18f7502e`; no main promotion, staging release or production deployment.
+- Merge commit verified. A separate integrated-develop push workflow run/status was not returned at the time of this checkpoint; verify the current `develop` ref and any post-merge CI before treating integration CI as green.
+- No provider/OTP calls, business-data writes, worker activation, database/security-policy changes or operational environment changes occurred.
+
+## PR #415 — Merchant Store Profile localization
+- Localized Flutter Merchant Store Profile identity/profile fields, currency/locale selectors, timezone and city hints, read-only permission guidance, save feedback, warehouse list/empty state, add-warehouse dialog, refresh/loading/recovery/no-store states.
+- Added matching English and Arabic ARB entries, including the warehouse section heading, and typed placeholders.
+- Added bilingual widget coverage for read-only profile, no-store state, warehouse empty state and warehouse dialog.
+- Corrected three existing store-profile recovery tests to mount Flutter localization delegates. The earlier exact-head CI exposed three failures because those test harnesses lacked delegates; the corrected exact-head run passed.
+- Preserved `merchant:stores:write`, organization scoping, canonical currency/locale values, existing API payloads and last-successful-data recovery behavior. No backend/API/database changes.
+- Files: `mobile/lib/screens/merchant/store_profile_screen.dart`, `mobile/lib/l10n/app_en.arb`, `mobile/lib/l10n/app_ar.arb`, `mobile/test/store_profile_localization_test.dart`, `mobile/test/store_profile_read_recovery_test.dart`.
+
+## Recent completed Flutter localization slices
+- PR #414 — Merchant Product Editor localization — merged at `c02b116f80072fd1ede44a622af7e74dfb722bfe`; exact-head CI #52864933011 passed.
+- PR #415 — Merchant Store Profile localization — merged at `7fef93d994c312d805d20321f8b2ae5533c78606`; exact-head CI #52934859597 passed.
+
+## Exact next actions
+1. Verify the live `develop` branch head after PR #415 and check for integrated develop CI associated with merge commit `7fef93d994c312d805d20321f8b2ae5533c78606`; do not infer integrated CI success from PR CI.
+2. Audit remaining Flutter Merchant screens against `AppLocalizations`, Arabic/English widget tests and recovery tests; identify the highest-priority untranslated workflow rather than assuming the next screen.
+3. Continue the next scoped localization slice with matching ARB, bilingual tests and permission/API-payload preservation; open a PR to `develop`, require exact-head CI, then verify merge and integrated CI.
+4. Complete authenticated Arabic/English browser and mobile acceptance. The Arabic RTL fixed-sidebar/content-panel correction remains unverified in authenticated visual acceptance; specifically verify that the main content panel is not obscured by the sidebar in both apps.
+5. Keep `main` unchanged until broader localization and acceptance gates complete. No staging/production deployment.
+
+## Binding decisions and restrictions
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved locale preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+---
+
 # Verified continuation — 31 December 2026 (Merchant Pricing and Quantity Tiers merged)
 
 **Repository:** `nabeel2323/scs-platform`
