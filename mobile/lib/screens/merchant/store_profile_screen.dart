@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -17,15 +18,7 @@ class StoreProfileScreen extends ConsumerStatefulWidget {
 
 class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
   static const _currencies = [
-    'SAR',
-    'AED',
-    'KWD',
-    'BHD',
-    'OMR',
-    'QAR',
-    'USD',
-    'EUR',
-    'GBP',
+    'SAR', 'AED', 'KWD', 'BHD', 'OMR', 'QAR', 'USD', 'EUR', 'GBP',
   ];
 
   final _displayNameCtrl = TextEditingController();
@@ -60,6 +53,7 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
   }
 
   Future<void> _save(Store store) async {
+    final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('merchant:stores:write') != true) return;
     setState(() {
       _saving = true;
@@ -86,42 +80,53 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
           );
       ref.invalidate(myStoresProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Store updated'), backgroundColor: TaifTokens.ok));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(l10n.storeUpdated),
+          backgroundColor: TaifTokens.ok,
+        ));
       }
     } catch (e) {
-      setState(() => _error = 'Failed to save: $e');
+      if (mounted) setState(() => _error = l10n.storeSaveFailed(e.toString()));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _addWarehouse(String storeId) async {
+    final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('merchant:stores:write') != true) return;
     final nameCtrl = TextEditingController();
     final cityCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add Warehouse'),
+        title: Text(l10n.addWarehouse),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(
-                  labelText: 'Name *', border: OutlineInputBorder())),
+            controller: nameCtrl,
+            decoration: InputDecoration(
+              labelText: l10n.warehouseNameRequired,
+              border: const OutlineInputBorder(),
+            ),
+          ),
           const SizedBox(height: 12),
           TextField(
-              controller: cityCtrl,
-              decoration: const InputDecoration(
-                  labelText: 'City', border: OutlineInputBorder())),
+            controller: cityCtrl,
+            decoration: InputDecoration(
+              labelText: l10n.storeCity,
+              border: const OutlineInputBorder(),
+            ),
+          ),
         ]),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
           ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Add')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.addAction),
+          ),
         ],
       ),
     );
@@ -136,14 +141,16 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
             );
         ref.invalidate(storeWarehousesProvider(storeId));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Warehouse added'),
-              backgroundColor: TaifTokens.ok));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(l10n.warehouseAdded),
+            backgroundColor: TaifTokens.ok,
+          ));
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Failed: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.warehouseActionFailed(e.toString()))),
+          );
         }
       }
     }
@@ -178,14 +185,15 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final storeAsync = ref.watch(activeStoreProvider);
     final canWrite = ref.watch(profileProvider).valueOrNull?.hasPermission('merchant:stores:write') ?? false;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Store Profile'),
+        title: Text(l10n.storeProfile),
         actions: [
           IconButton(
-            tooltip: 'Refresh store profile',
+            tooltip: l10n.refreshStoreProfile,
             icon: const Icon(Icons.refresh),
             onPressed: _refreshStoreProfile,
           ),
@@ -197,17 +205,18 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
         skipError: true,
         loading: () => const LoadingSpinner(),
         error: (e, _) => EmptyState(
-            title: 'Could not load store profile',
-            description: ApiService.errorMessage(e),
-            actionLabel: 'Retry store profile',
-            onAction: _refreshStoreProfile),
+          title: l10n.couldNotLoadStoreProfile,
+          description: ApiService.errorMessage(e),
+          actionLabel: l10n.retryStoreProfile,
+          onAction: _refreshStoreProfile,
+        ),
         data: (store) {
           final expectedOrgId = ref.watch(activeOrgIdProvider) ??
               ref.watch(profileProvider).valueOrNull?.activeOrgId;
           if (store != null && expectedOrgId != null && store.orgId != expectedOrgId) {
             if (storeAsync.hasError) {
               return EmptyState(
-                title: 'Unable to load active store',
+                title: l10n.unableToLoadActiveStore,
                 description: ApiService.errorMessage(storeAsync.error!),
                 onAction: () {
                   ref.invalidate(activeStoreProvider);
@@ -218,15 +227,14 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
             return const LoadingSpinner();
           }
           if (store == null) {
-            final empty = const EmptyState(
-              title: 'No store',
-              description: 'Your organization has no storefront yet. Complete merchant registration first.',
+            final empty = EmptyState(
+              title: l10n.noStore,
+              description: l10n.storeNoStoreDescription,
               icon: Icons.storefront_outlined,
             );
             if (!storeAsync.hasError && !storeAsync.isRefreshing) return empty;
             return Column(children: [
-              if (storeAsync.hasError)
-                _storeReadWarning(storeAsync.error!, ref),
+              if (storeAsync.hasError) _storeReadWarning(storeAsync.error!),
               Expanded(child: empty),
             ]);
           }
@@ -235,12 +243,14 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
           if (!storeAsync.isRefreshing && !storeAsync.hasError) return content;
           return Column(children: [
             if (storeAsync.isRefreshing)
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: Text('Refreshing store profile… showing the last successful details.',
-                    style: TextStyle(fontSize: 12, color: TaifTokens.muted)),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  l10n.refreshingStoreProfile,
+                  style: const TextStyle(fontSize: 12, color: TaifTokens.muted),
+                ),
               ),
-            if (storeAsync.hasError) _storeReadWarning(storeAsync.error!, ref),
+            if (storeAsync.hasError) _storeReadWarning(storeAsync.error!),
             Expanded(child: content),
           ]);
         },
@@ -248,167 +258,255 @@ class _StoreProfileScreenState extends ConsumerState<StoreProfileScreen> {
     );
   }
 
-  Widget _storeReadWarning(Object error, WidgetRef ref) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: TaifTokens.err.withValues(alpha: 0.06),
-          border: Border.all(color: TaifTokens.err.withValues(alpha: 0.3)),
-          borderRadius: BorderRadius.circular(TaifTokens.radiusMd),
+  Widget _storeReadWarning(Object error) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: TaifTokens.err.withValues(alpha: 0.06),
+        border: Border.all(color: TaifTokens.err.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(TaifTokens.radiusMd),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Text(
+            l10n.storeProfileRefreshFailed(ApiService.errorMessage(error)),
+            style: const TextStyle(fontSize: 12, color: TaifTokens.err),
+          ),
         ),
-        child: Row(children: [
-          Expanded(
-            child: Text(
-              'Could not refresh store profile: ${ApiService.errorMessage(error)}. Showing the last successfully loaded details.',
-              style: const TextStyle(fontSize: 12, color: TaifTokens.err),
-            ),
-          ),
-          TextButton(
-            onPressed: _refreshStoreProfile,
-            child: const Text('Retry'),
-          ),
-        ]),
-      );
+        TextButton(
+          onPressed: _refreshStoreProfile,
+          child: Text(l10n.retry),
+        ),
+      ]),
+    );
+  }
 
-  Widget _form(Store store, bool canWrite) => RefreshIndicator(
+  Widget _form(Store store, bool canWrite) {
+    final l10n = AppLocalizations.of(context);
+    return RefreshIndicator(
       onRefresh: _refreshStoreProfile,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-        if (_error != null) ...[
-          ErrorBanner(message: _error!),
-          const SizedBox(height: 12),
-        ],
-        Row(children: [
-          Expanded(child: Text(store.displayName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-          StatusBadge(store.verificationStatus),
-        ]),
-        const SizedBox(height: 4),
-        Text('Slug: /${store.slug} (read-only)', style: const TextStyle(fontSize: 12, color: TaifTokens.muted)),
-        const SizedBox(height: 20),
-        TextField(controller: _displayNameCtrl, enabled: canWrite, decoration: const InputDecoration(labelText: 'Display Name *', border: OutlineInputBorder())),
-        const SizedBox(height: 16),
-        TextField(controller: _descriptionCtrl, enabled: canWrite, maxLines: 3, decoration: const InputDecoration(labelText: 'Description', alignLabelWithHint: true, border: OutlineInputBorder())),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: DropdownButtonFormField<String>(
-            initialValue: _currency,
-            decoration: const InputDecoration(labelText: 'Currency', border: OutlineInputBorder()),
-            items: _currencies.map((currency) => DropdownMenuItem(value: currency, child: Text(currency))).toList(),
-            onChanged: canWrite ? (value) { if (value != null) setState(() => _currency = value); } : null,
-          )),
-          const SizedBox(width: 12),
-          Expanded(child: DropdownButtonFormField<String>(
-            initialValue: _locale,
-            decoration: const InputDecoration(labelText: 'Locale', border: OutlineInputBorder()),
-            items: const [DropdownMenuItem(value: 'ar', child: Text('Arabic')), DropdownMenuItem(value: 'en', child: Text('English'))],
-            onChanged: canWrite ? (value) { if (value != null) setState(() => _locale = value); } : null,
-          )),
-        ]),
-        const SizedBox(height: 16),
-        TextField(controller: _timezoneCtrl, enabled: canWrite, decoration: const InputDecoration(labelText: 'Timezone', hintText: 'e.g. Asia/Riyadh', border: OutlineInputBorder())),
-        const SizedBox(height: 16),
-        TextField(controller: _cityCtrl, enabled: canWrite, decoration: const InputDecoration(labelText: 'City', hintText: 'e.g. Riyadh', border: OutlineInputBorder())),
-        const SizedBox(height: 24),
-        if (canWrite) SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: _saving ? null : () => _save(store),
-            icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save),
-            label: Text(_saving ? 'Saving...' : 'Save Changes'),
-            style: ElevatedButton.styleFrom(backgroundColor: TaifTokens.brandPrimary, padding: const EdgeInsets.symmetric(vertical: 14)),
+          if (_error != null) ...[
+            ErrorBanner(message: _error!),
+            const SizedBox(height: 12),
+          ],
+          Row(children: [
+            Expanded(
+              child: Text(
+                store.displayName,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ),
+            StatusBadge(store.verificationStatus),
+          ]),
+          const SizedBox(height: 4),
+          Text(
+            l10n.storeSlugReadOnly(store.slug),
+            style: const TextStyle(fontSize: 12, color: TaifTokens.muted),
           ),
-        ),
-        if (!canWrite) const Text('Read-only: store changes require merchant:stores:write', style: TextStyle(color: TaifTokens.muted, fontSize: 12)),
-        const SizedBox(height: 32),
-        _warehousesSection(store, canWrite),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _displayNameCtrl,
+            enabled: canWrite,
+            decoration: InputDecoration(
+              labelText: l10n.storeDisplayNameRequired,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _descriptionCtrl,
+            enabled: canWrite,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: l10n.storeDescription,
+              alignLabelWithHint: true,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                initialValue: _currency,
+                decoration: InputDecoration(
+                  labelText: l10n.storeCurrency,
+                  border: const OutlineInputBorder(),
+                ),
+                items: _currencies
+                    .map((currency) => DropdownMenuItem(value: currency, child: Text(currency)))
+                    .toList(),
+                onChanged: canWrite ? (value) {
+                  if (value != null) setState(() => _currency = value);
+                } : null,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                initialValue: _locale,
+                decoration: InputDecoration(
+                  labelText: l10n.storeLocale,
+                  border: const OutlineInputBorder(),
+                ),
+                items: [
+                  DropdownMenuItem(value: 'ar', child: Text(l10n.arabic)),
+                  DropdownMenuItem(value: 'en', child: Text(l10n.english)),
+                ],
+                onChanged: canWrite ? (value) {
+                  if (value != null) setState(() => _locale = value);
+                } : null,
+              ),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _timezoneCtrl,
+            enabled: canWrite,
+            decoration: InputDecoration(
+              labelText: l10n.storeTimezone,
+              hintText: l10n.storeTimezoneHint,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _cityCtrl,
+            enabled: canWrite,
+            decoration: InputDecoration(
+              labelText: l10n.storeCity,
+              hintText: l10n.storeCityHint,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 24),
+          if (canWrite)
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _saving ? null : () => _save(store),
+                icon: _saving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.save),
+                label: Text(_saving ? l10n.saving : l10n.saveChanges),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: TaifTokens.brandPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+            ),
+          if (!canWrite)
+            Text(
+              l10n.storeReadOnlyPermission,
+              style: const TextStyle(color: TaifTokens.muted, fontSize: 12),
+            ),
+          const SizedBox(height: 32),
+          _warehousesSection(store, canWrite),
         ],
       ),
     );
+  }
 
   Widget _warehousesSection(Store store, bool canWrite) {
+    final l10n = AppLocalizations.of(context);
     final whs = ref.watch(storeWarehousesProvider(store.id));
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Text('Warehouses',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        const Spacer(),
-        if (canWrite) TextButton.icon(
-            onPressed: () => _addWarehouse(store.id),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add')),
-      ]),
-      const SizedBox(height: 4),
-      whs.when(
-        skipLoadingOnRefresh: true,
-        skipLoadingOnReload: true,
-        skipError: true,
-        loading: () => const Padding(
-          padding: EdgeInsets.symmetric(vertical: 16),
-          child: LoadingSpinner(),
-        ),
-        error: (e, _) => ErrorBanner(
-          message: 'Could not load warehouses: ${ApiService.errorMessage(e)}',
-          onRetry: () => ref.invalidate(storeWarehousesProvider(store.id)),
-        ),
-        data: (list) {
-          final content = list.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'No warehouses yet.',
-                    style: TextStyle(color: TaifTokens.muted, fontSize: 13),
-                  ),
-                )
-              : Column(
-                  children: list
-                      .map((w) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: const Icon(
-                                Icons.warehouse,
-                                color: TaifTokens.brandPrimary,
-                              ),
-                              title: Text(
-                                (w['name'] ?? 'Warehouse').toString(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Text(
+            l10n.warehousesTitle,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          const Spacer(),
+          if (canWrite)
+            TextButton.icon(
+              onPressed: () => _addWarehouse(store.id),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(l10n.addAction),
+            ),
+        ]),
+        const SizedBox(height: 4),
+        whs.when(
+          skipLoadingOnRefresh: true,
+          skipLoadingOnReload: true,
+          skipError: true,
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: LoadingSpinner(),
+          ),
+          error: (e, _) => ErrorBanner(
+            message: l10n.warehousesLoadFailed(ApiService.errorMessage(e)),
+            onRetry: () => ref.invalidate(storeWarehousesProvider(store.id)),
+          ),
+          data: (list) {
+            final content = list.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      l10n.noWarehousesYet,
+                      style: const TextStyle(color: TaifTokens.muted, fontSize: 13),
+                    ),
+                  )
+                : Column(
+                    children: list
+                        .map((w) => Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                leading: const Icon(
+                                  Icons.warehouse,
+                                  color: TaifTokens.brandPrimary,
                                 ),
+                                title: Text(
+                                  (w['name'] ?? l10n.warehouseFallback).toString(),
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                                subtitle: Text(_warehouseSubtitle(w)),
                               ),
-                              subtitle: Text(_warehouseSubtitle(w)),
-                            ),
-                          ))
-                      .toList(),
-                );
+                            ))
+                        .toList(),
+                  );
 
-          if (!whs.isRefreshing && !whs.hasError) return content;
+            if (!whs.isRefreshing && !whs.hasError) return content;
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (whs.isRefreshing)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Refreshing warehouses… showing the last successful list.',
-                    style: TextStyle(fontSize: 12, color: TaifTokens.muted),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (whs.isRefreshing)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      l10n.refreshingWarehouses,
+                      style: const TextStyle(fontSize: 12, color: TaifTokens.muted),
+                    ),
                   ),
-                ),
-              if (whs.hasError)
-                ErrorBanner(
-                  message:
-                      'Could not refresh warehouses: ${ApiService.errorMessage(whs.error!)}. Showing the last successful list.',
-                  onRetry: () =>
-                      ref.invalidate(storeWarehousesProvider(store.id)),
-                ),
-              content,
-            ],
-          );
-        },
-      ),
-    ]);
+                if (whs.hasError)
+                  ErrorBanner(
+                    message: l10n.warehousesRefreshFailed(
+                      ApiService.errorMessage(whs.error!),
+                    ),
+                    onRetry: () => ref.invalidate(storeWarehousesProvider(store.id)),
+                  ),
+                content,
+              ],
+            );
+          },
+        ),
+      ],
+    );
   }
 
   String _warehouseSubtitle(Map<String, dynamic> w) {
