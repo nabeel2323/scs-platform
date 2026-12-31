@@ -4372,3 +4372,14 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Fix commit: `ae108901f8a828497bcd6c1efe97cc34ad28d76a`. The previous run is not a passing validation. Update these documents and then trigger a fresh CI run for the final exact branch head. Merge PR #416 only after all required jobs pass.
 - Next implementation after PR #416: inspect and localize Flutter Merchant Offer Create and Offer Detail, with bilingual widget tests; next remaining merchant shell strings. The Arabic RTL sidebar/content-panel overlap in both apps remains an authenticated visual-acceptance blocker.
 - Keep `main` unchanged; no staging/production deployment, database/security changes, provider calls, worker activation, or business-data writes.
+
+
+# Promotion checkpoint — 31 December 2026 (develop → main blocked)
+
+- Verified develop head before documentation checkpoint: `995fa91aeaafb6b99c849bba1ecd25cff6fc65f6`; integrated push CI run `52956282189` completed successfully with all required jobs passing; k6 and staging release were skipped.
+- Verified main head: `9416651fbaa99d7e18834197789c452e18f7502e`.
+- Branches diverged from merge base `165b0ea242e3c63d1fdd7d993b0ed0b287616490`: develop is 73 commits ahead and main is 9 commits ahead.
+- Promotion PR #418 is open: https://github.com/nabeel2323/scs-platform/pull/418. GitHub reports merge conflicts; attempted merge was rejected with HTTP 405 (“Pull Request has merge conflicts”). No merge occurred and neither branch was force-updated.
+- Preserve main-only shipment/carrier localization and RTL shell changes while resolving conflicts; do not overwrite either branch. Exact next action: resolve PR #418 conflicts in a dedicated merge branch/PR, run exact-head CI, merge only after required checks pass, then verify main head and integrated main CI.
+- PR #417 remains open against develop at `26de5f8d800f813c12812cbabc2e3602feb17291`. Exact-head CI `52956596372` failed Flutter analysis with two invalid-constant errors in `mobile/lib/screens/merchant/offer_create_screen.dart` (lines 469 and 630); other required jobs passed. PR #417 is not included in the current promotion.
+- Until PR #418 is resolved and merged, the local agent should test the verified develop version rather than assume main contains it. No deployment, staging writes, provider/OTP calls, worker activation, database/security changes, or production operations were performed.
