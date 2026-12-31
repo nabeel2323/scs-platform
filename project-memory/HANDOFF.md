@@ -1552,3 +1552,33 @@ The four project-memory updates themselves advanced the PR branch after the code
 - The original PR #417 base was the earlier develop code head `995fa91aeaafb6b99c849bba1ecd25cff6fc65f6`, while current develop includes four later documentation-only commits at `de3fd82a4e82ec51fee9223a50f5233dc553e916`. To avoid a stale/conflicting memory-file diff, the integration branch is based on current develop and merges the feature commit as its second parent, preserving current project-memory state and the offer-create implementation.
 - New PR #420 will carry the integrated feature to develop. Require fresh exact-head CI for PR #420 before merge. The earlier failed run #52956596372 is not validation for the corrected code.
 - Preserve existing `catalog:offers:write` permission, canonical IDs/currency values, API payloads and price-list matching. No backend/database changes or business-data writes.
+
+
+---
+
+# Verified continuation checkpoint — 31 December 2026, 16:00 UTC+3
+
+## GitHub state verified
+- Repository: `nabeel2323/scs-platform`.
+- `main` remains at `9416651fbaa99d7e18834197789c452e18f7502e`; promotion is not yet merged.
+- `develop` includes PR #421 at merge commit `9fc898f68f9c80ca04dd950a00a00dbd10fad491`.
+- PR #421 (Flutter Merchant Offer Create Arabic/English localization and analyzer fixes) merged successfully. Exact-head CI run #52966163542 completed successfully: Flutter analyze/tests, lint/typecheck/format, integration, migration full apply, boundary lint, unit/coverage, Web/Admin tests, container build/smoke, contract/codegen and build all passed. k6 and staging release were skipped.
+- PR #419 passed all required exact-head checks on head `9f41662a00f4c99cdb9b545b17683f4ee4ce102d` (run #52965444242), but is stale because it does not include PR #421. Do not merge PR #419; replace it with a promotion based on current develop.
+- PR #417 and PR #420 are superseded/closed. PR #421 is merged; verify actual PR and develop ref before relying on this note.
+- Post-merge integrated push CI for `9fc898f68f9c80ca04dd950a00a00dbd10fad491` was not returned at checkpoint time; verify separately.
+
+## Offer Create implementation
+- Localized the Flutter Merchant Offer Create five-step wizard in Arabic and English, including product/variant selection, pricing, price-list guidance, commercial terms, review, navigation and status/error/empty/success feedback.
+- Added bilingual ARB entries and widget coverage. Fixed two invalid `const` expressions and 11 redundant `AppLocalizations.of(context)!` assertions identified by successive analyzer runs.
+- Preserved `catalog:offers:write`, API mutation payloads, canonical product/variant IDs, currency codes and price-list matching. No backend/database changes or business-data writes.
+
+## Promotion reconciliation and next action
+- Previous promotion PR #419 is mergeable and its CI passed, but represents an older develop snapshot and must not be merged after PR #421 changed develop.
+- Create a fresh history-preserving merge commit with first parent current `main` (`9416651fbaa99d7e18834197789c452e18f7502e`) and second parent current `develop` (`9fc898f68f9c80ca04dd950a00a00dbd10fad491`), preserving main-only shipment/carrier localization and RTL shell changes. Verify merged tree and PR head/base.
+- Open a replacement promotion PR to `main`; require fresh exact-head CI to pass before merge. After merge, verify PR merged state, exact `main` ref, merge commit and integrated main push CI.
+- Once latest code is on main, the local agent can run the authorized isolated test-data full-workflow acceptance plan. Keep production data, real provider/OTP, payments, external notifications, workers, database/RLS/security changes and deployments outside that authorization.
+
+## Acceptance and safety gates
+- Authenticated Arabic/English visual acceptance remains outstanding. Prioritize the RTL main-content/sidebar overlap in Merchant Portal and Admin Web, plus buyer/admin/merchant cross-app workflows and Flutter.
+- No staging/production deployment, business-data writes, provider/OTP calls, worker activation, RLS/grant/role/policy changes or database/security remediation has been performed by this source-only work.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work and honor its restrictions.
