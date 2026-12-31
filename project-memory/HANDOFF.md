@@ -1,3 +1,44 @@
+# Verified continuation — 31 December 2026 (PR #416 Merchant Registration localization in review)
+
+**Repository:** `nabeel2323/scs-platform`
+
+## Verified GitHub state
+- PR #415 — Merchant Store Profile localization — merged into `develop` at `7fef93d994c312d805d20321f8b2ae5533c78606`. Exact-head CI #52934859597 passed all required jobs; k6 and staging-release were skipped.
+- PR #416 — Merchant Registration wizard localization — open against `develop`: https://github.com/nabeel2323/scs-platform/pull/416.
+- PR #416 branch: `feat/flutter-merchant-registration-arabic-20261231`; implementation head before this memory update: `e7fa901d5f43d43b3cb856e325b9b0be20ee7f7d`.
+- PR #416 exact-head CI run #52939912572 was pending/queued at this checkpoint. Earlier run #52939896882 was interrupted during runner setup and is not validation. Re-check the latest run against the final branch head after this memory update.
+- `main` remains unchanged at `9416651fbaa99d7e18834197789c452e18f7502e`. No main promotion, staging release or production deployment.
+- A post-merge integrated develop CI run for PR #415 was not returned by GitHub at the last check; do not claim it passed.
+- No provider/OTP calls, business-data writes, worker activation, database/security-policy changes or operational environment changes occurred.
+
+## PR #416 — Merchant Registration wizard
+- Localizes the five-step onboarding flow: profile, organization create/join, business details, store and optional warehouse setup, verification documents, review summary, navigation, validation and success/failure feedback.
+- Adds matching English and Arabic ARB entries with typed placeholders for dynamic phone, organization, document-count/size and error messages.
+- Adds bilingual widget coverage for the profile step.
+- Preserves canonical organization/document type values, currency/locale codes, existing API payloads, organization creation permission and `merchant:stores:write` checks.
+- No backend/API/database changes or business-data operations.
+- Files: `mobile/lib/screens/merchant/merchant_registration_screen.dart`, `mobile/lib/l10n/app_en.arb`, `mobile/lib/l10n/app_ar.arb`, `mobile/test/merchant_registration_localization_test.dart`.
+
+## Recent completed Flutter localization slices
+- PR #414 — Merchant Product Editor localization — merged at `c02b116f80072fd1ede44a622af7e74dfb722bfe`; exact-head CI #52864933011 passed.
+- PR #415 — Merchant Store Profile localization — merged at `7fef93d994c312d805d20321f8b2ae5533c78606`; exact-head CI #52934859597 passed.
+
+## Exact next actions
+1. Verify the latest PR #416 CI run against its final head; inspect actual analyzer, formatter and test logs and fix any failures.
+2. Merge PR #416 into `develop` only after all required exact-head CI checks pass; verify the merged PR and merge commit.
+3. Verify current `develop` ref and integrated develop CI for PR #415/#416 merge commits; never infer integration success from PR checks.
+4. Continue auditing untranslated Flutter merchant workflows, with Offer Create/Offer Detail and remaining shell/onboarding surfaces as known gaps. Preserve permissions, canonical enums and API payloads.
+5. Complete authenticated Arabic/English browser and mobile acceptance. Specifically verify the RTL main content panel is not obscured by the sidebar in both apps.
+6. Keep `main` unchanged until broader localization and acceptance gates complete. No staging/production deployment.
+
+## Binding decisions and restrictions
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved locale preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+---
+
 # Verified continuation — 31 December 2026 (PR #415 Store Profile localization merged)
 
 **Repository:** `nabeel2323/scs-platform`
