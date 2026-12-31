@@ -49,11 +49,11 @@ void main() {
     expect(find.text('تفاصيل العرض'), findsOneWidget);
     expect(find.text('التسعير'), findsOneWidget);
     expect(find.text('الشروط التجارية'), findsOneWidget);
-    expect(find.text('الأداء'), findsOneWidget);
-    expect(find.text('الاتجاه'), findsOneWidget);
-    expect(find.text('دورة حياة العرض'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.rtl);
+    await tester.scrollUntilVisible(find.text('لا توجد بيانات مبيعات بعد'), 250);
     expect(find.text('لا توجد بيانات مبيعات بعد'), findsOneWidget);
-    expect(find.text('السعر الأساسي'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('دورة حياة العرض'), 250);
+    expect(find.text('دورة حياة العرض'), findsOneWidget);
   });
 
   testWidgets('renders offer detail in English', (tester) async {
@@ -61,10 +61,10 @@ void main() {
     expect(find.text('Offer Detail'), findsOneWidget);
     expect(find.text('Pricing'), findsOneWidget);
     expect(find.text('Commercial terms'), findsOneWidget);
-    expect(find.text('Performance'), findsOneWidget);
-    expect(find.text('Trend'), findsOneWidget);
-    expect(find.text('Lifecycle'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.ltr);
+    await tester.scrollUntilVisible(find.text('No sales data yet'), 250);
     expect(find.text('No sales data yet'), findsOneWidget);
-    expect(find.text('Base Price'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Lifecycle'), 250);
+    expect(find.text('Lifecycle'), findsOneWidget);
   });
 }

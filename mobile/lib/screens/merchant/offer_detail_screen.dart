@@ -630,8 +630,8 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
 
   Widget _actionBar(MerchantOffer offer, bool canWriteOffers) {
     if (!canWriteOffers) {
-      return const Padding(
-        padding: EdgeInsets.all(12),
+      return Padding(
+        padding: const EdgeInsets.all(12),
         child: Text(
           l10n.offerReadOnlyPermission,
           style: TextStyle(fontSize: 12, color: TaifTokens.muted),
@@ -683,7 +683,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
           color: TaifTokens.muted.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(TaifTokens.radiusMd),
         ),
-        child: const Center(
+        child: Center(
           child: Text(l10n.offerNoActions,
               style: TextStyle(fontSize: 13, color: TaifTokens.muted)),
         ),
@@ -779,7 +779,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
               controller: priceCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: l10n.basePrice,
                 hintText: '0.00',
                 prefixText: '',
