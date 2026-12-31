@@ -4372,3 +4372,38 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Fix commit: `ae108901f8a828497bcd6c1efe97cc34ad28d76a`. The previous run is not a passing validation. Update these documents and then trigger a fresh CI run for the final exact branch head. Merge PR #416 only after all required jobs pass.
 - Next implementation after PR #416: inspect and localize Flutter Merchant Offer Create and Offer Detail, with bilingual widget tests; next remaining merchant shell strings. The Arabic RTL sidebar/content-panel overlap in both apps remains an authenticated visual-acceptance blocker.
 - Keep `main` unchanged; no staging/production deployment, database/security changes, provider calls, worker activation, or business-data writes.
+
+
+---
+
+# Verified continuation — 31 December 2026 (PR #416 merged; Merchant Offer Create localization underway)
+
+## Verified GitHub state
+- Repository: `nabeel2323/scs-platform`.
+- PR #416 — Flutter Merchant Registration wizard localization — merged into `develop` at `995fa91aeaafb6b99c849bba1ecd25cff6fc65f6`.
+- PR #416 exact-head GitHub Actions run #52948460141 completed successfully. All required jobs passed: Mobile Flutter analyze/test, Lint & Typecheck, Unit Tests + Coverage Gates, Integration Tests, Web & Admin App Tests, Migration Full Apply, Boundary Lint, Build, Contract Spec & Codegen, and Container Build & Smoke Test. k6 Smoke Test and Trigger Staging Release were skipped.
+- Vercel preview status for the pre-merge PR head was blocked by the platform build-rate limit. It is not visual acceptance. Post-merge preview statuses were pending when checked.
+- Live `develop` ref was verified at `995fa91aeaafb6b99c849bba1ecd25cff6fc65f6`. No integrated push workflow run was returned for this merge SHA at the last check; integrated CI remains unverified.
+- Live `main` ref remains `9416651fbaa99d7e18834197789c452e18f7502e`; unchanged. No main promotion, staging release or production deployment.
+
+## PR #417 work in progress — Merchant Offer Create
+- Working branch: `feat/flutter-merchant-offer-create-arabic-20261231`, based on the verified `develop` merge above.
+- Localized the Flutter five-step Merchant Offer Create wizard UI: step labels, store/product/variant empty and error states, product search, product and variant metadata labels, pricing, currency mismatch, price-list guidance, commercial terms, review summary, navigation and success/status feedback.
+- Added matching Arabic and English ARB entries with ICU plural handling for product variant/offer counts and typed placeholders for currency mismatch, lead time and offer status.
+- Added bilingual widget coverage for the no-store entry state. Existing permission guard `catalog:offers:write`, API call and mutation payload fields remain unchanged; no backend/API/database changes or business-data writes.
+- The implementation and test are not yet validated by CI. Inspect and correct any analyzer/test failures before opening PR #417.
+- Offer Detail localization remains outstanding and is the next mobile slice after Offer Create is validated. Preserve lifecycle actions, read-only behavior, analytics recovery and existing offer API payloads.
+
+## Exact next actions
+1. Finish checking Offer Create source for const/localization errors and ARB parity; run exact-head CI after opening PR #417 and fix actual failures.
+2. Verify PR #417 required CI checks, then merge only after all required checks pass; verify merge SHA, live `develop` ref and integrated push CI.
+3. Localize Merchant Offer Detail in Arabic and English with bilingual tests. Preserve `catalog:offers:write`, lifecycle transitions, analytics/trend independent recovery and existing mutation payloads.
+4. Continue remaining Flutter merchant shell/localization audit.
+5. Complete authenticated Arabic/English browser and mobile acceptance. The RTL main content panel/sidebar overlap in Merchant Portal and Admin Web remains unverified in authenticated visual acceptance; Vercel rate-limit failures are not acceptance.
+6. Keep `main` unchanged. No staging/production deployment, provider/OTP calls, business-data writes, worker activation or database/security-policy changes.
+
+## Binding decisions and restrictions (unchanged)
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved preference; do not infer browser language, mass-change saved preferences or overwrite canonical merchant-entered product content.
+- No staging/production deployment, provider/OTP action, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work.
