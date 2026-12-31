@@ -1080,5 +1080,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "offerSelectVariantBeforePriceList": "Select a product variant before using a price list.",
+  "offerPriceListNoMatchingTier": "The selected price list has no quantity tier covering this variant and the offer MOQ. Add a matching tier or choose base pricing."
 }
