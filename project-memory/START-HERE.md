@@ -4360,3 +4360,7 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 - PR #416 still contains the five-step Arabic/English merchant registration localization and bilingual widget test. No backend, API, database, permission, or business-data operations were introduced.
 - After PR #416 is merged and verified, the next implementation slice is Flutter Merchant Offer Create and Offer Detail localization, following an inspection of existing widgets/tests. Then complete remaining merchant shell localization.
 - Acceptance blocker remains: authenticated visual verification of Arabic RTL sidebar/content-panel geometry in both apps; the reported hidden content area is not yet proven fixed. Keep `main` unchanged. No staging/production deployment or security/database remediation.
+
+
+## CI head correction — 2026-12-31
+The four project-memory updates themselves advanced the PR branch after the code fix. Therefore the required CI target is the final branch head after these documentation commits, not the implementation-only commit listed above. Current PR head observed immediately before this note: `eb06d8ab0416963e74b5104a3d336965aea61bf4`. Re-fetch PR #416 and use its returned `head_sha` as the authoritative exact-head target before accepting CI. Do not merge on results for an earlier SHA.
