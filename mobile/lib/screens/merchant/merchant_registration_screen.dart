@@ -339,7 +339,7 @@ class _MerchantRegistrationScreenState
   Future<void> _handleSubmit() async {
     final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('merchant:stores:write') != true) {
-      setState(() => _error = 'Your active organization does not grant merchant:stores:write.');
+      setState(() => _error = l10n.registrationStorePermissionRequired);
       return;
     }
     if (_createdStoreId == null) return;
@@ -650,7 +650,7 @@ class _MerchantRegistrationScreenState
                 controller: _cityCtrl,
                 decoration: InputDecoration(
                   labelText: l10n.registrationCity,
-                  hintText: 'e.g. Riyadh',
+                  hintText: l10n.registrationCityHint,
                   border: OutlineInputBorder(),
                 ),
               ),
