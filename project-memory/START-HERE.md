@@ -4364,3 +4364,11 @@ Latest develop project-memory content is incorporated below, followed by the PR-
 
 ## CI head correction — 2026-12-31
 The four project-memory updates themselves advanced the PR branch after the code fix. Therefore the required CI target is the final branch head after these documentation commits, not the implementation-only commit listed above. Current PR head observed immediately before this note: `eb06d8ab0416963e74b5104a3d336965aea61bf4`. Re-fetch PR #416 and use its returned `head_sha` as the authoritative exact-head target before accepting CI. Do not merge on results for an earlier SHA.
+
+
+## Latest continuation — 2026-12-31 (PR #416 test correction)
+- Verified PR #416 remains open against `develop`; current feature branch is `feat/flutter-merchant-registration-arabic-20261231`.
+- CI run `52944802223` completed with all non-mobile required jobs successful, but Mobile tests failed: 304 passed and one failed. The failure was a contradictory assertion in `mobile/test/merchant_registration_localization_test.dart`: the English locale correctly rendered `Merchant Registration`, then the test unconditionally expected that same text to be absent. Arabic and English locale title assertions were already present. Removed only the contradictory final assertion; no production registration behavior changed.
+- Fix commit: `ae108901f8a828497bcd6c1efe97cc34ad28d76a`. The previous run is not a passing validation. Update these documents and then trigger a fresh CI run for the final exact branch head. Merge PR #416 only after all required jobs pass.
+- Next implementation after PR #416: inspect and localize Flutter Merchant Offer Create and Offer Detail, with bilingual widget tests; next remaining merchant shell strings. The Arabic RTL sidebar/content-panel overlap in both apps remains an authenticated visual-acceptance blocker.
+- Keep `main` unchanged; no staging/production deployment, database/security changes, provider calls, worker activation, or business-data writes.
