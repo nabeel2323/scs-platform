@@ -833,5 +833,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "warehousesTitle": "المستودعات"
 }
