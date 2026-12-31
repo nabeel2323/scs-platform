@@ -780,7 +780,7 @@
       }
     }
   },
-  "storeNoStoreDescription": "لا يوجد واجهة متجر لمؤسستك حتى الآن. أكمل تسجيل التاجر أولاً.",
+  "storeNoStoreDescription": "لا توجد واجهة متجر لمؤسستك حتى الآن. أكمل تسجيل التاجر أولاً.",
   "refreshStoreProfile": "تحديث ملف المتجر",
   "couldNotLoadStoreProfile": "تعذّر تحميل ملف المتجر",
   "retryStoreProfile": "إعادة محاولة تحميل ملف المتجر",
