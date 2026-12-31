@@ -1568,3 +1568,16 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Authenticated Arabic/English visual acceptance remains outstanding. Prioritize the RTL main-content/sidebar overlap in Merchant Portal and Admin Web, plus buyer/admin/merchant cross-app workflows and Flutter.
 - No staging/production deployment, business-data writes, provider/OTP calls, worker activation, RLS/grant/role/policy changes or database/security remediation has been performed by this source-only work.
 - Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work and honor its restrictions.
+
+
+---
+
+# Verified promotion PR #422 checkpoint — 31 December 2026, 16:00 UTC+3
+
+- Current source branch: `develop` at `88dfd5622753e5bf048ab595323d96336d6eb951`; current target `main` before promotion: `9416651fbaa99d7e18834197789c452e18f7502e`.
+- Replacement promotion PR #422 is open and mergeable: https://github.com/nabeel2323/scs-platform/pull/422. Its head merge commit `c5e1043aadca407da6a69b8dd82bbb4824c570cf` has first parent the exact pre-promotion main SHA and second parent the current develop SHA. Compare confirms 94 commits ahead, 0 behind. PR #419 is closed as superseded because its head predated Offer Create PR #421.
+- PR #422 exact-head GitHub Actions run #52969471362 was queued at this checkpoint; do not merge until it completes and all required checks pass. Develop push run #52969357356 for docs checkpoint `88dfd56...` was pending; verify its terminal result separately.
+- PR #421 Offer Create localization is merged to develop at `9fc898f68f9c80ca04dd950a00a00dbd10fad491`; exact-head CI #52966163542 passed all required jobs. The source is included in the promotion tree.
+- After PR #422 CI passes, merge with a merge commit and verify merged PR state, actual main ref, merge SHA and integrated main push CI. No merge or deployment is claimed before verification.
+- Local-agent workflow acceptance remains pending. Use only the separately authorized isolated test-data environment; no production business writes, real OTP/provider/payment/notification calls, worker activation, database/security-policy changes or staging/production deployment.
+- Highest-priority acceptance defect remains Arabic RTL main content being obscured by the sidebar in Merchant Portal and Admin Web; require screenshots and viewport/direction evidence.
