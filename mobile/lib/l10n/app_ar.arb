@@ -988,5 +988,99 @@
     }
   },
   "registrationSubmittedSuccess": "تم إرسال التسجيل! بانتظار تحقق المسؤول.",
-  "registrationCityHint": "مثال: الرياض"
+  "registrationCityHint": "مثال: الرياض",
+  "offerCouldNotLoadStore": "تعذّر تحميل المتجر",
+  "offerRegisterStoreFirst": "سجّل متجرك أولاً.",
+  "offerStepProduct": "المنتج",
+  "offerStepVariant": "المتغير",
+  "offerStepPricing": "التسعير",
+  "offerStepTerms": "الشروط",
+  "offerStepReview": "المراجعة",
+  "offerCouldNotLoadProducts": "تعذّر تحميل المنتجات",
+  "myProducts": "منتجاتي",
+  "searchCanonical": "البحث في المنتجات المعتمدة",
+  "searchCanonicalCatalog": "ابحث في كتالوج المنتجات المعتمدة...",
+  "searchProducts": "ابحث عن المنتجات...",
+  "offerAddProductsBeforeCreating": "أضف منتجات إلى كتالوجك قبل إنشاء العروض.",
+  "noMatches": "لا توجد نتائج مطابقة",
+  "tryDifferentSearchTerm": "جرّب عبارة بحث مختلفة.",
+  "offerNoCanonicalProducts": "لم يتم العثور على منتجات معتمدة",
+  "brand": "العلامة التجارية",
+  "offerVariantCount": "{count, plural, one{متغير واحد} two{متغيران} few{# متغيرات} many{# متغيراً} other{# متغير}}",
+  "offerActiveCount": "{count, plural, one{عرض واحد} two{عرضان} few{# عروض} many{# عرضاً} other{# عرض}}",
+  "offerNoProductSelected": "لم يتم اختيار منتج",
+  "offerSelectProductFirst": "ارجع واختر منتجاً أولاً.",
+  "offerCouldNotLoadVariants": "تعذّر تحميل المتغيرات",
+  "noVariants": "لا توجد متغيرات",
+  "offerNoVariantsDescription": "هذا المنتج لا يحتوي على متغيرات. سينطبق العرض على المنتج الأساسي.",
+  "continueLabel": "متابعة",
+  "offerSelectVariantOptional": "اختر متغيراً (اختياري)",
+  "skip": "تخطي",
+  "sku": "رمز المنتج",
+  "offerSetPricing": "تحديد سعر العرض",
+  "offerCurrencyMismatch": "عملة المتجر هي {storeCurrency}، لكنك تحدد السعر بعملة {offerCurrency}.",
+  "basePrice": "السعر الأساسي",
+  "offerCompareAtOptional": "السعر قبل الخصم (اختياري)",
+  "offerOriginalPriceHint": "السعر الأصلي قبل الخصم",
+  "offerPriceListOptional": "قائمة الأسعار (اختياري)",
+  "offerPriceListsUnavailable": "قوائم الأسعار غير متاحة",
+  "offerUseBasePriceOnly": "استخدم السعر الأساسي فقط",
+  "offerPriceListVariantGuidance": "اختر متغيراً في الخطوة السابقة قبل ربط قائمة أسعار. ستحدد شرائح الكميات المطابقة لهذا المتغير سعر العرض.",
+  "offerSetCommercialTerms": "تحديد الشروط التجارية",
+  "offerOrderIncrementOptional": "زيادة الطلب (اختياري)",
+  "offerOrderIncrementHint": "مثال: 10 — الحد الأدنى للطلب ومضاعفات هذه القيمة",
+  "offerLeadTimeOptional": "مدة التوريد بالأيام (اختياري)",
+  "offerLeadTimeHint": "مثال: 7",
+  "offerReview": "مراجعة العرض",
+  "offerVariantSku": "رمز المتغير",
+  "offerPriceListTiers": "شرائح قائمة الأسعار",
+  "offerPriceList": "قائمة الأسعار",
+  "offerCompareAt": "السعر قبل الخصم",
+  "offerTerms": "الشروط",
+  "offerOrderIncrement": "زيادة الطلب",
+  "offerLeadTime": "مدة التوريد",
+  "offerDays": "{days} يوماً",
+  "back": "رجوع",
+  "next": "التالي",
+  "offerCreated": "تم إنشاء العرض — {status}",
+  "@offerVariantCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerCurrencyMismatch": {
+    "placeholders": {
+      "storeCurrency": {
+        "type": "String"
+      },
+      "offerCurrency": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerCreated": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "offerSelectVariantBeforePriceList": "اختر متغيراً للمنتج قبل استخدام قائمة الأسعار.",
+  "offerPriceListNoMatchingTier": "لا تحتوي قائمة الأسعار المحددة على شريحة كمية تغطي هذا المتغير والحد الأدنى لكمية العرض. أضف شريحة مطابقة أو اختر التسعير الأساسي."
 }

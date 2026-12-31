@@ -1542,3 +1542,13 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Preserve main-only shipment/carrier localization and RTL shell changes while resolving conflicts; do not overwrite either branch. Exact next action: resolve PR #418 conflicts in a dedicated merge branch/PR, run exact-head CI, merge only after required checks pass, then verify main head and integrated main CI.
 - PR #417 remains open against develop at `26de5f8d800f813c12812cbabc2e3602feb17291`. Exact-head CI `52956596372` failed Flutter analysis with two invalid-constant errors in `mobile/lib/screens/merchant/offer_create_screen.dart` (lines 469 and 630); other required jobs passed. PR #417 is not included in the current promotion.
 - Until PR #418 is resolved and merged, the local agent should test the verified develop version rather than assume main contains it. No deployment, staging writes, provider/OTP calls, worker activation, database/security changes, or production operations were performed.
+
+
+---
+
+# Verified Offer Create analyzer correction checkpoint — 31 December 2026
+
+- PR #417's exact-head Mobile job had failed because two widgets were incorrectly marked `const` while reading runtime `AppLocalizations` values. Both invalid const usages were removed in commit `e033f4b653ca6edc62cc0786ca4e7a4a3d9eb205`; the corrected source and matching ARB/test changes are preserved in this integration branch.
+- The original PR #417 base was the earlier develop code head `995fa91aeaafb6b99c849bba1ecd25cff6fc65f6`, while current develop includes four later documentation-only commits at `de3fd82a4e82ec51fee9223a50f5233dc553e916`. To avoid a stale/conflicting memory-file diff, the integration branch is based on current develop and merges the feature commit as its second parent, preserving current project-memory state and the offer-create implementation.
+- New PR #420 will carry the integrated feature to develop. Require fresh exact-head CI for PR #420 before merge. The earlier failed run #52956596372 is not validation for the corrected code.
+- Preserve existing `catalog:offers:write` permission, canonical IDs/currency values, API payloads and price-list matching. No backend/database changes or business-data writes.
