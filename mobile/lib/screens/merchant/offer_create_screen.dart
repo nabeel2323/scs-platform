@@ -465,7 +465,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
                     style:
                         TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                     l10n.offerNoVariantsDescription,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: TaifTokens.muted)),
@@ -625,7 +625,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
             prefixIcon: Icon(Icons.price_change_outlined),
           ),
           items: [
-            const DropdownMenuItem<String?>(
+            DropdownMenuItem<String?>(
               value: null,
               child: Text(l10n.offerUseBasePriceOnly),
             ),
