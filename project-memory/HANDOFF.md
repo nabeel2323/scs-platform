@@ -1349,3 +1349,42 @@ Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before security/stagi
 
 ## Canonical decisions
 See `LOCALIZATION-DECISIONS.md` and `docs/architecture/LOCALIZATION-ARABIC-FIRST-RTL.md`.
+
+
+# Verified continuation — 31 December 2026 (PR #414 merged; Merchant Store Profile localization in PR #415)
+
+## Verified GitHub state
+- Repository: `nabeel2323/scs-platform`.
+- PR #414 — Flutter Merchant Product Editor Arabic/English localization — merged into `develop` at `c02b116f80072fd1ede44a622af7e74dfb722bfe`.
+- PR #414 exact-head GitHub Actions CI run #52864933011 completed successfully. Mobile (Flutter analyze/full test), Lint & Typecheck, Unit Tests + Coverage Gates, Integration Tests, Migration Full Apply, Boundary Lint, Web & Admin App Tests, Container Build & Smoke Test, Contract Spec & Codegen and Build all passed. k6 Smoke Test and Trigger Staging Release were skipped.
+- PR #414 Vercel preview status included a free-plan daily deployment quota failure for the web preview; the Admin preview had a READY deployment. This is a preview-hosting limit, not a failed required GitHub Actions CI job.
+- PR #415 — Flutter Merchant Store Profile localization — is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/415.
+- PR #415 branch: `feat/flutter-merchant-store-profile-arabic-20261231`; exact head at this checkpoint: `7f241fc12092039dd3539704a4f30d4c8e5166f0`; base SHA: `c02b116f80072fd1ede44a622af7e74dfb722bfe`.
+- PR #415 exact-head CI had not yet appeared in the GitHub Actions workflow-run lookup at checkpoint time. Do not merge until a run on the exact head completes with every required job successful.
+- Vercel preview checks for PR #415 reported the same daily deployment quota failure; do not treat that as authenticated browser acceptance.
+- No staging/production release, business-data write, provider/OTP call, worker activation, database migration, RLS/grant/role/policy change or operational environment change was performed.
+
+## PR #414 — completed Product Editor localization
+- Localized Flutter Merchant Product Editor in Arabic and English, including product create/edit fields, category/brand selectors, variants, media actions, feedback and validation/recovery messages.
+- Added editable Arabic product title and description alongside English content; Product model now parses `descriptionAr`; existing API methods carry `titleAr` and `descriptionAr` without changing the API contract.
+- Added Arabic variant title input through the existing `createVariant` API field and bilingual widget/model tests.
+- Preserved `merchant:products:write`, existing payloads, and canonical English/Arabic content fields. No database or backend changes.
+
+## PR #415 — current Store Profile implementation
+- Localizes Flutter Store Profile and warehouse-management UI in Arabic and English: refresh/loading/recovery/no-store states, profile fields, currency/locale labels, timezone/city hints, read-only permission guidance, save feedback, warehouse list and add-warehouse dialog.
+- Adds matching ARB entries and typed placeholders; reuses existing generic warehouse loading/recovery keys where semantics match.
+- Adds bilingual widget coverage for populated/read-only store profile, no-store state and warehouse dialog.
+- Preserves `merchant:stores:write`, organization scoping, canonical store/currency/locale values, and existing store/warehouse API payloads. No backend/API/database/business-data changes.
+
+## Exact next actions
+1. Obtain and inspect exact-head CI for PR #415 at `7f241fc12092039dd3539704a4f30d4c8e5166f0`. If CI reports failures, fix source/tests/ARB together and verify a new run on the updated exact head.
+2. Merge PR #415 into `develop` only after every required exact-head GitHub Actions job passes; then verify PR merged state, merge SHA, updated develop head and integrated develop CI.
+3. Continue the next unfinished Flutter localization surface after inspecting its existing source, providers, permissions, recovery behavior and tests. Preserve Arabic-default/English-supported locale behavior and canonical business values.
+4. Complete authenticated Arabic/English browser and mobile acceptance, including RTL shell geometry; preview deployment failures due quota do not satisfy this gate.
+5. Keep `main` unchanged until broader localization and acceptance gates are complete. No staging or production deployment.
+
+## Binding decisions and restrictions
+- Arabic default; supported locales exactly `ar|en`. Scope: Buyer Web, Merchant Portal, Admin Web and Flutter Mobile. Product content remains bilingual Arabic/English.
+- Arabic RTL and English LTR. Respect explicit URL locale and saved locale preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- No staging/production deployment, carrier/provider action, OTP/provider call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
+- Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
