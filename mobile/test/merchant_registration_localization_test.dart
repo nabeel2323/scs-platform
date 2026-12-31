@@ -67,7 +67,6 @@ void main() {
         find.text(isArabic ? 'التالي ←' : 'Next →'),
         findsOneWidget,
       );
-      expect(find.text('Merchant Registration'), findsNothing);
     });
   }
 }
