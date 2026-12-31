@@ -4455,3 +4455,39 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Preserve API payloads, canonical IDs/enums/currency codes, tenant scope, route/operation permissions and recovery behavior in UI localization work.
 - Before any staging/security work, read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md`. The latest audit records 119 public tables with RLS disabled and broad CRUD for the API runtime role on 117; worker activation/configuration remains unverified; historical plaintext OTP logs remain unresolved at runtime despite source redaction protections. These are read-only findings, not authorization to change grants, roles, RLS, policies, workers, providers or services.
 - No staging/production deployment, database/security remediation, worker activation, provider/OTP calls, real payments/notifications or destructive cleanup without separate reviewed authorization.
+
+---
+
+# Verified continuation checkpoint — 31 December 2026 (Merchant Offer Detail localization in PR #424)
+
+## Repository and CI state
+- Repository: nabeel2323/scs-platform.
+- Verified main head: ca62eef7d32ffef24ac80b209818350032ab82e0 (PR #422 merge).
+- Verified develop head before this feature branch: 052ef7de82b80d787e3e6e9aa97e8b6d9a56321b (project-memory checkpoint after promotion).
+- Integrated main push CI run 52974078835 completed successfully with all 10 required jobs passing; k6 and staging-release jobs were skipped.
+- Integrated develop push CI run 52974242451 completed successfully with all 10 required jobs passing; k6 and staging-release jobs were skipped.
+- PR #423 was closed as superseded because its branch was based on main and included unrelated ancestry/docs differences. Replacement PR #424 is open against develop, branch feat/flutter-merchant-offer-detail-arabic-20261231-clean, implementation head before this documentation checkpoint 4d9ab8ace0adc7ada5ea6f15dc61002d8d48d0fb. PR #424 is mergeable and changes only the intended implementation, ARB and test files before the docs checkpoint.
+- Initial exact-head PR workflow run 53002569736 was still in progress at the checkpoint (Mobile Flutter and Lint & Typecheck jobs running). It targets the implementation-only head above. After this documentation commit advances the PR head, do not treat that run as final validation; verify a fresh workflow run for the new exact PR head.
+
+## Completed in this slice — Flutter Merchant Offer Detail
+- Localized the offer detail UI in Arabic and English: screen title/refresh, price and commercial-term labels, linked price list, availability, performance metrics and empty/error/retry states, trend controls, lifecycle metadata, permission notice, propose/withdraw/update-pricing actions, confirmation dialogs and success feedback.
+- Added typed ARB placeholders for offer/product identifiers, discounted price, lead-time days, trend day range and refresh errors.
+- Added bilingual widget tests for key translated sections and verified Arabic RTL / English LTR Directionality.
+- Preserved existing API calls, mutation payloads, permission checks (catalog:offers:write), canonical status values, provider behavior and analytics semantics. No backend/API/database/migration/provider or business-data changes.
+- Source file: mobile/lib/screens/merchant/offer_detail_screen.dart.
+- Localization catalogs: mobile/lib/l10n/app_en.arb, mobile/lib/l10n/app_ar.arb.
+- Test: mobile/test/offer_detail_localization_test.dart.
+- Generated localization Dart is produced by the repository's Flutter localization generation workflow; it is not separately tracked in this repository.
+
+## Exact next actions
+1. Re-fetch PR #424 and its current final head after this docs commit; verify the new exact-head CI run and inspect Flutter analyzer, formatter and widget-test results.
+2. Fix any failures, update this checkpoint with the new head, and require all mandatory exact-head jobs to pass before merging PR #424 into develop.
+3. Verify merged PR, develop ref and integrated develop push CI.
+4. Continue with the next unfinished Flutter merchant localization surface after inspecting it; do not duplicate Product Editor, Store Profile, Registration, Offer Create or this Offer Detail work.
+5. Keep authenticated local-agent acceptance outstanding: full buyer/merchant/admin workflow, bilingual content, and especially Arabic RTL sidebar/content-panel visibility in Merchant and Admin. Collect the five acceptance reports and evidence bundle already specified in the local-agent prompt.
+
+## Safety and architecture
+- Arabic remains default; supported locales exactly ar|en; Arabic RTL and English LTR; product content bilingual.
+- Preserve explicit URL locale and saved preference, canonical merchant content, API payloads, IDs/enums/currency values, permission and tenant-scope checks.
+- No staging/production deployment, provider/OTP call, real payment/notification, worker activation, RLS/grant/role/policy change, database/security remediation or destructive cleanup was performed or authorized by this localization slice.
+- Read project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md before any staging/security work and retain its separate authorization gates.
