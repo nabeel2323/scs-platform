@@ -1493,3 +1493,13 @@ No unreviewed DB migrations/seeds/backfills or staging business-data writes; no 
 - Arabic RTL and English LTR. Respect explicit URL locale and saved preference; do not infer from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
 - No staging/production deployment, provider/OTP call, business-data write, worker activation, RLS/grant/role/policy change, database remediation or staging cleanup without separate reviewed authorization.
 - Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before staging/security work. Preserve operational permission, evidence, confirmation and recovery guards.
+
+
+## Continuation checkpoint — 2026-12-31 (PR #416 CI correction)
+- Repository: `nabeel2323/scs-platform`; branch: `feat/flutter-merchant-registration-arabic-20261231`; PR #416 targets `develop`.
+- Latest implementation commit: `8181048b42983089587010bcdc490155df3a5918` (`fix(mobile): resolve localized registration success snackbar`).
+- The first exact-head CI run exposed one Dart compile error: a `const SnackBar` contained a localized, non-constant `Text`. Removed the invalid `const`; this is a compile-only UI correction and does not change registration behavior or payloads.
+- Previous CI run `52939994114` is failed and applies to the prior head; it does not validate the correction. Trigger and inspect a new run for the exact current head `8181048b42983089587010bcdc490155df3a5918`. Merge only after every required job passes.
+- PR #416 still contains the five-step Arabic/English merchant registration localization and bilingual widget test. No backend, API, database, permission, or business-data operations were introduced.
+- After PR #416 is merged and verified, the next implementation slice is Flutter Merchant Offer Create and Offer Detail localization, following an inspection of existing widgets/tests. Then complete remaining merchant shell localization.
+- Acceptance blocker remains: authenticated visual verification of Arabic RTL sidebar/content-panel geometry in both apps; the reported hidden content area is not yet proven fixed. Keep `main` unchanged. No staging/production deployment or security/database remediation.
