@@ -987,5 +987,6 @@
       }
     }
   },
-  "registrationSubmittedSuccess": "تم إرسال التسجيل! بانتظار تحقق المسؤول."
+  "registrationSubmittedSuccess": "تم إرسال التسجيل! بانتظار تحقق المسؤول.",
+  "registrationCityHint": "مثال: الرياض"
 }
