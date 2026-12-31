@@ -721,5 +721,63 @@
   },
   "inactive": "Inactive",
   "create": "Create",
-  "singleTierCount": "1 tier"
+  "singleTierCount": "1 tier",
+  "productTitleRequired": "Title *",
+  "productTitleArabic": "Title (Arabic)",
+  "productDescriptionArabic": "Description (Arabic)",
+  "categoryLabel": "Category",
+  "brandLabel": "Brand",
+  "noneOption": "— None —",
+  "moqLabel": "Minimum order quantity (MOQ)",
+  "imageUrlsLabel": "Image URLs (one per line)",
+  "saving": "Saving…",
+  "saveProduct": "Save Product",
+  "editProduct": "Edit Product",
+  "productLoadFailed": "Failed to load product: {error}",
+  "productTitleRequiredError": "Title is required",
+  "noStoreResolved": "No store resolved for your account",
+  "productSaveFailed": "Failed to save: {error}",
+  "productSaved": "Product saved",
+  "productCreated": "Product created",
+  "variantsTitle": "Variants",
+  "addAction": "Add",
+  "noVariantsYet": "No variants yet.",
+  "addVariantTitle": "Add Variant",
+  "skuRequired": "SKU *",
+  "titleLabel": "Title",
+  "variantTitleArabic": "Title (Arabic)",
+  "unitLabel": "Unit",
+  "barcodeLabel": "Barcode",
+  "weightGramsLabel": "Weight (grams)",
+  "variantAdded": "Variant added",
+  "mediaTitle": "Media",
+  "urlLabel": "URL",
+  "uploadLabel": "Upload",
+  "noMediaYet": "No media yet.",
+  "addMediaByUrlTitle": "Add Media by URL",
+  "imageUrlRequired": "Image URL *",
+  "mediaAdded": "Media added",
+  "mediaUploaded": "Media uploaded",
+  "productActionFailed": "Failed: {error}",
+  "@productLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@productSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@productActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }
