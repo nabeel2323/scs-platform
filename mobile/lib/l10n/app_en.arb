@@ -779,5 +779,59 @@
         "type": "String"
       }
     }
+  },
+  "storeNoStoreDescription": "Your organization has no storefront yet. Complete merchant registration first.",
+  "refreshStoreProfile": "Refresh store profile",
+  "couldNotLoadStoreProfile": "Could not load store profile",
+  "retryStoreProfile": "Retry store profile",
+  "unableToLoadActiveStore": "Unable to load active store",
+  "refreshingStoreProfile": "Refreshing store profile… showing the last successfully loaded details.",
+  "storeProfileRefreshFailed": "Could not refresh store profile: {error}. Showing the last successfully loaded details.",
+  "storeSlugReadOnly": "Slug: /{slug} (read-only)",
+  "storeDisplayNameRequired": "Display Name *",
+  "storeDescription": "Description",
+  "storeCurrency": "Currency",
+  "storeLocale": "Locale",
+  "storeTimezone": "Timezone",
+  "storeTimezoneHint": "e.g. Asia/Riyadh",
+  "storeCity": "City",
+  "storeCityHint": "e.g. Riyadh",
+  "saveChanges": "Save Changes",
+  "storeReadOnlyPermission": "Read-only: store changes require merchant:stores:write",
+  "storeUpdated": "Store updated",
+  "storeSaveFailed": "Failed to save: {error}",
+  "addWarehouse": "Add Warehouse",
+  "warehouseNameRequired": "Name *",
+  "warehouseAdded": "Warehouse added",
+  "warehouseActionFailed": "Failed: {error}",
+  "warehouseFallback": "Warehouse",
+  "noWarehousesYet": "No warehouses yet.",
+  "@storeProfileRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeSlugReadOnly": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehouseActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }
