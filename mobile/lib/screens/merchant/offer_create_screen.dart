@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/reference_data.dart';
+import '../../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
@@ -50,14 +51,6 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
 
   bool _submitting = false;
 
-  static const _stepLabels = [
-    'Product',
-    'Variant',
-    'Pricing',
-    'Terms',
-    'Review',
-  ];
-
   @override
   void dispose() {
     _pageCtrl.dispose();
@@ -98,30 +91,31 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final storeAsync = ref.watch(activeStoreProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create Offer'),
+        title: Text(l10n.createOffer),
         actions: [
           TextButton(
             onPressed: _submitting ? null : () => context.pop(),
             child:
-                const Text('Cancel', style: TextStyle(color: TaifTokens.muted)),
+                Text(l10n.cancel, style: const TextStyle(color: TaifTokens.muted)),
           ),
         ],
       ),
       body: storeAsync.when(
         loading: () => const LoadingSpinner(),
         error: (e, _) => AppErrorState(
-          title: 'Could not load store',
+          title: l10n.offerCouldNotLoadStore,
           message: ApiService.errorMessage(e),
         ),
         data: (store) {
           if (store == null) {
-            return const EmptyState(
-              title: 'No store',
-              description: 'Register your store first.',
+            return EmptyState(
+              title: l10n.noStore,
+              description: l10n.offerRegisterStoreFirst,
               icon: Icons.storefront_outlined,
             );
           }
@@ -152,14 +146,17 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
 
   // ── Step Indicator ──────────────────────────────────────────────
 
-  Widget _stepIndicator() => Container(
+  Widget _stepIndicator() {
+    final l10n = AppLocalizations.of(context);
+    final stepLabels = [l10n.offerStepProduct, l10n.offerStepVariant, l10n.offerStepPricing, l10n.offerStepTerms, l10n.offerStepReview];
+    return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: const BoxDecoration(
           color: TaifTokens.surface,
           border: Border(bottom: BorderSide(color: TaifTokens.line)),
         ),
         child: Row(children: [
-          for (int i = 0; i < _stepLabels.length; i++) ...[
+          for (int i = 0; i < stepLabels.length; i++) ...[
             if (i > 0)
               Expanded(
                 child: Container(
@@ -171,8 +168,11 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
           ],
         ]),
       );
+  }
 
   Widget _stepDot(int i) {
+    final l10n = AppLocalizations.of(context);
+    final stepLabels = [l10n.offerStepProduct, l10n.offerStepVariant, l10n.offerStepPricing, l10n.offerStepTerms, l10n.offerStepReview];
     final active = i == _step;
     final done = i < _step;
     return Column(mainAxisSize: MainAxisSize.min, children: [
@@ -198,7 +198,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
         ),
       ),
       const SizedBox(height: 4),
-      Text(_stepLabels[i],
+      Text(stepLabels[i],
           style: TextStyle(
               fontSize: 10,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
@@ -224,11 +224,12 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   }
 
   Widget _stepProduct(Store store) {
+    final l10n = AppLocalizations.of(context);
     final productsAsync = ref.watch(storeProductsProvider(store.id));
     return productsAsync.when(
       loading: () => const LoadingSpinner(),
       error: (e, _) => AppErrorState(
-        title: 'Could not load products',
+        title: l10n.offerCouldNotLoadProducts,
         message: ApiService.errorMessage(e),
         onRetry: () => ref.invalidate(storeProductsProvider(store.id)),
       ),
@@ -250,7 +251,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
               Expanded(
                 child: ChoiceChip(
                   label:
-                      const Text('My Products', style: TextStyle(fontSize: 12)),
+                      Text(l10n.myProducts, style: const TextStyle(fontSize: 12)),
                   selected: !_searchCanonical,
                   onSelected: (v) {
                     if (v) setState(() => _searchCanonical = false);
@@ -260,8 +261,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: ChoiceChip(
-                  label: const Text('Search Canonical',
-                      style: TextStyle(fontSize: 12)),
+                  label: Text(l10n.searchCanonical, style: const TextStyle(fontSize: 12)),
                   selected: _searchCanonical,
                   onSelected: (v) {
                     if (v) {
@@ -282,8 +282,8 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
               },
               decoration: InputDecoration(
                 hintText: _searchCanonical
-                    ? 'Search canonical catalog...'
-                    : 'Search products...',
+                    ? l10n.searchCanonicalCatalog
+                    : l10n.searchProducts,
                 prefixIcon: const Icon(Icons.search),
                 isDense: true,
                 border: const OutlineInputBorder(),
@@ -293,20 +293,20 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
           if (_searchCanonical)
             _canonicalProductList(store)
           else if (products.isEmpty)
-            const Expanded(
+            Expanded(
               child: EmptyState(
-                title: 'No products',
+                title: l10n.noProducts,
                 description:
-                    'Add products to your catalog before creating offers.',
+                    l10n.offerAddProductsBeforeCreating,
                 icon: Icons.inventory_2_outlined,
               ),
             )
           else
             Expanded(
               child: filtered.isEmpty
-                  ? const EmptyState(
-                      title: 'No matches',
-                      description: 'Try a different search term.',
+                  ? EmptyState(
+                      title: l10n.noMatches,
+                      description: l10n.tryDifferentSearchTerm,
                       icon: Icons.search_off)
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -339,7 +339,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w600, fontSize: 14)),
                             subtitle: Text(
-                                'MOQ: ${p.moq}${p.priceLabel.isNotEmpty ? ' · ${p.priceLabel}' : ''}',
+                                '${l10n.moqLabel}: ${p.moq}${p.priceLabel.isNotEmpty ? ' · ${p.priceLabel}' : ''}',
                                 style: const TextStyle(
                                     fontSize: 12, color: TaifTokens.muted)),
                             trailing: selected
@@ -362,12 +362,13 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   }
 
   Widget _canonicalProductList(Store store) {
+    final l10n = AppLocalizations.of(context);
     if (_canonicalLoading) return const Expanded(child: LoadingSpinner());
     if (_canonicalResults.isEmpty) {
-      return const Expanded(
+      return Expanded(
         child: EmptyState(
-          title: 'No canonical products found',
-          description: 'Try a different search term.',
+          title: l10n.offerNoCanonicalProducts,
+          description: l10n.tryDifferentSearchTerm,
           icon: Icons.search_off,
         ),
       );
@@ -396,9 +397,9 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
                       fontWeight: FontWeight.w600, fontSize: 14)),
               subtitle: Text(
                 [
-                  if (p.brandName != null) 'Brand: ${p.brandName}',
-                  '${p.variantCount} variant(s)',
-                  '${p.activeOfferCount} offer(s)',
+                  if (p.brandName != null) '${l10n.brand}: ${p.brandName}',
+                  l10n.offerVariantCount(p.variantCount),
+                  l10n.offerActiveCount(p.activeOfferCount),
                 ].join(' · '),
                 style: const TextStyle(fontSize: 12, color: TaifTokens.muted),
               ),
@@ -437,17 +438,18 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Step 2: Variant ─────────────────────────────────────────────
 
   Widget _stepVariant(Store store) {
+    final l10n = AppLocalizations.of(context);
     if (_selectedProduct == null) {
-      return const EmptyState(
-          title: 'No product selected',
-          description: 'Go back and select a product first.');
+      return EmptyState(
+          title: l10n.offerNoProductSelected,
+          description: l10n.offerSelectProductFirst);
     }
     final variantsAsync =
         ref.watch(productVariantsProvider(_selectedProduct!.id));
     return variantsAsync.when(
       loading: () => const LoadingSpinner(),
       error: (e, _) => AppErrorState(
-        title: 'Could not load variants',
+        title: l10n.offerCouldNotLoadVariants,
         message: ApiService.errorMessage(e),
       ),
       data: (variants) {
@@ -459,17 +461,17 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
                 const Icon(Icons.inventory_2_outlined,
                     size: 48, color: TaifTokens.muted),
                 const SizedBox(height: 12),
-                const Text('No variants',
+                Text(l10n.noVariants,
                     style:
                         TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
-                const Text(
-                    'This product has no variants. The offer will apply to the base product.',
+                Text(
+                    l10n.offerNoVariantsDescription,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: TaifTokens.muted)),
                 const SizedBox(height: 16),
                 AppButton(
-                  label: 'Continue',
+                  label: l10n.continueLabel,
                   variant: AppButtonVariant.primary,
                   onPressed: () => _goTo(2),
                 ),
@@ -481,8 +483,8 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(children: [
-              const Expanded(
-                child: Text('Select a variant (optional)',
+              Expanded(
+                child: Text(l10n.offerSelectVariantOptional,
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               ),
@@ -491,7 +493,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
                   _selectedVariantId = null;
                   _selectedPriceListId = null;
                 }),
-                child: const Text('Skip'),
+                child: Text(l10n.skip),
               ),
             ]),
           ),
@@ -517,7 +519,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
                         style: const TextStyle(
                             fontWeight: FontWeight.w600, fontSize: 14)),
                     subtitle: Text(
-                        'SKU: ${v.sku}${v.title != null ? ' · ${v.title}' : ''}',
+                        '${l10n.sku}: ${v.sku}${v.title != null ? ' · ${v.title}' : ''}',
                         style: const TextStyle(
                             fontSize: 12, color: TaifTokens.muted)),
                     trailing: selected
@@ -541,11 +543,12 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Step 3: Pricing ─────────────────────────────────────────────
 
   Widget _stepPricing(Store store) {
+    final l10n = AppLocalizations.of(context);
     final priceListsAsync = ref.watch(merchantPriceListsProvider);
     final currencyMismatch =
         store.currency.isNotEmpty && store.currency != _currency;
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Set your offer pricing',
+      Text(l10n.offerSetPricing,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       const SizedBox(height: 16),
       if (currencyMismatch)
@@ -563,14 +566,14 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Store currency is ${store.currency}, but you are pricing in $_currency.',
+                l10n.offerCurrencyMismatch(store.currency, _currency),
                 style: const TextStyle(fontSize: 12, color: TaifTokens.err),
               ),
             ),
           ]),
         ),
       AppTextField(
-        label: 'Base Price',
+        label: l10n.basePrice,
         hint: '0.00',
         prefixIcon: Icons.attach_money,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -578,14 +581,14 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
       ),
       const SizedBox(height: 12),
       AppTextField(
-        label: 'Compare-at Price (optional)',
-        hint: 'Original price before discount',
+        label: l10n.offerCompareAtOptional,
+        hint: l10n.offerOriginalPriceHint,
         prefixIcon: Icons.price_change,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         controller: _compareAtCtrl,
       ),
       const SizedBox(height: 16),
-      const Text('Currency',
+      Text(l10n.currencyLabel,
           style: TextStyle(fontSize: 13, color: TaifTokens.muted)),
       const SizedBox(height: 6),
       DropdownButtonFormField<String>(
@@ -606,13 +609,13 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
               },
       ),
       const SizedBox(height: 20),
-      const Text('Price List (optional)',
+      Text(l10n.offerPriceListOptional,
           style: TextStyle(fontSize: 13, color: TaifTokens.muted)),
       const SizedBox(height: 6),
       priceListsAsync.when(
         loading: () => const LinearProgressIndicator(),
         error: (e, _) => Text(
-          'Price lists unavailable: ${ApiService.errorMessage(e)}',
+          '${l10n.offerPriceListsUnavailable}: ${ApiService.errorMessage(e)}',
           style: const TextStyle(fontSize: 12, color: TaifTokens.err),
         ),
         data: (lists) => DropdownButtonFormField<String?>(
@@ -622,9 +625,9 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
             prefixIcon: Icon(Icons.price_change_outlined),
           ),
           items: [
-            const DropdownMenuItem<String?>(
+            DropdownMenuItem<String?>(
               value: null,
-              child: Text('Use base price only'),
+              child: Text(l10n.offerUseBasePriceOnly),
             ),
             ...lists.where((list) => list.isActive).map((list) => DropdownMenuItem<String?>(
               value: list.id,
@@ -641,8 +644,8 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
         ),
       ),
       const SizedBox(height: 8),
-      const Text(
-        'Select a variant in the previous step before attaching a price list. Matching quantity tiers for that variant provide the offer pricing.',
+      Text(
+        l10n.offerPriceListVariantGuidance,
         style: TextStyle(fontSize: 12, color: TaifTokens.muted),
       ),
     ]);
@@ -650,12 +653,14 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
 
   // ── Step 4: Terms ───────────────────────────────────────────────
 
-  Widget _stepTerms() => ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Set commercial terms',
+  Widget _stepTerms() {
+    final l10n = AppLocalizations.of(context);
+    return ListView(padding: const EdgeInsets.all(16), children: [
+        Text(l10n.offerSetCommercialTerms,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         AppTextField(
-          label: 'Minimum Order Quantity (MOQ)',
+          label: l10n.moqLabel,
           hint: '1',
           prefixIcon: Icons.confirmation_number_outlined,
           keyboardType: TextInputType.number,
@@ -663,25 +668,27 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
         ),
         const SizedBox(height: 12),
         AppTextField(
-          label: 'Order Increment (optional)',
-          hint: 'e.g. 10 — MOQ + multiples of this value',
+          label: l10n.offerOrderIncrementOptional,
+          hint: l10n.offerOrderIncrementHint,
           prefixIcon: Icons.format_list_numbered,
           keyboardType: TextInputType.number,
           controller: _orderIncrementCtrl,
         ),
         const SizedBox(height: 12),
         AppTextField(
-          label: 'Lead Time (days, optional)',
-          hint: 'e.g. 7',
+          label: l10n.offerLeadTimeOptional,
+          hint: l10n.offerLeadTimeHint,
           prefixIcon: Icons.schedule,
           keyboardType: TextInputType.number,
           controller: _leadTimeCtrl,
         ),
       ]);
+  }
 
   // ── Step 5: Review ──────────────────────────────────────────────
 
   Widget _stepReview(Store store) {
+    final l10n = AppLocalizations.of(context);
     final selectedPriceLists = ref.watch(merchantPriceListsProvider).valueOrNull ?? <PriceList>[];
     final selectedPriceList = selectedPriceLists.where((list) => list.id == _selectedPriceListId).toList();
     final price = double.tryParse(_priceCtrl.text);
@@ -693,31 +700,31 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
     final compareMinor = compareAt != null ? (compareAt * 100).round() : null;
 
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Review your offer',
+      Text(l10n.offerReview,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       const SizedBox(height: 16),
-      _reviewSection('PRODUCT', [
-        _reviewRow('Product', _selectedProduct?.title ?? '—'),
+      _reviewSection(l10n.product.toUpperCase(), [
+        _reviewRow(l10n.product, _selectedProduct?.title ?? '—'),
         if (_selectedVariantId != null) ...[
-          _reviewRow('Variant SKU',
+          _reviewRow(l10n.offerVariantSku,
               _resolveVariantSku() ?? _selectedVariantId!.substring(0, 8)),
         ],
       ]),
       const SizedBox(height: 12),
-      _reviewSection('PRICING', [
-        _reviewRow('Base Price',
-            priceMinor != null ? formatMinor(priceMinor, _currency) : (_selectedPriceListId != null ? 'Price list tiers' : '—')),
+      _reviewSection(l10n.pricing.toUpperCase(), [
+        _reviewRow(l10n.basePrice,
+            priceMinor != null ? formatMinor(priceMinor, _currency) : (_selectedPriceListId != null ? l10n.offerPriceListTiers : '—')),
         if (selectedPriceList.isNotEmpty)
-          _reviewRow('Price List', selectedPriceList.first.name),
+          _reviewRow(l10n.offerPriceList, selectedPriceList.first.name),
         if (compareMinor != null && compareMinor > 0)
-          _reviewRow('Compare-at', formatMinor(compareMinor, _currency)),
-        _reviewRow('Currency', _currency),
+          _reviewRow(l10n.offerCompareAt, formatMinor(compareMinor, _currency)),
+        _reviewRow(l10n.currencyLabel, _currency),
       ]),
       const SizedBox(height: 12),
-      _reviewSection('TERMS', [
-        _reviewRow('MOQ', '$moq'),
-        if (orderIncrement != null) _reviewRow('Order increment', '$orderIncrement'),
-        if (lead != null) _reviewRow('Lead Time', '$lead days'),
+      _reviewSection(l10n.offerTerms.toUpperCase(), [
+        _reviewRow(l10n.moqLabel, '$moq'),
+        if (orderIncrement != null) _reviewRow(l10n.offerOrderIncrement, '$orderIncrement'),
+        if (lead != null) _reviewRow(l10n.offerLeadTime, l10n.offerDays(lead)),
       ]),
       if (_submitting)
         const Padding(
@@ -783,7 +790,8 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   // ── Navigation Bar ──────────────────────────────────────────────
 
   Widget _navBar() {
-    final isLast = _step == _stepLabels.length - 1;
+    final l10n = AppLocalizations.of(context);
+    final isLast = _step == 4;
     final canNext = _canNext();
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -794,7 +802,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
       child: Row(children: [
         if (_step > 0)
           AppButton(
-            label: 'Back',
+            label: l10n.back,
             variant: AppButtonVariant.ghost,
             icon: Icons.arrow_back,
             onPressed: _submitting ? null : () => _goTo(_step - 1),
@@ -803,7 +811,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
           const Spacer(),
         const Spacer(),
         AppButton(
-          label: isLast ? 'Create Offer' : 'Next',
+          label: isLast ? l10n.createOffer : l10n.next,
           variant: AppButtonVariant.primary,
           icon: isLast ? Icons.check : Icons.arrow_forward,
           loading: _submitting,
@@ -814,7 +822,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   }
 
   Future<void> _handleNext() async {
-    if (_step < _stepLabels.length - 1) {
+    if (_step < 4) {
       _goTo(_step + 1);
       return;
     }
@@ -823,6 +831,7 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
   }
 
   Future<void> _submit() async {
+    final l10n = AppLocalizations.of(context);
     if (ref.read(profileProvider).valueOrNull?.hasPermission('catalog:offers:write') != true) return;
     final store = ref.read(activeStoreProvider).valueOrNull;
     if (store == null || _selectedProduct == null) return;
@@ -838,14 +847,14 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
       final api = ref.read(apiServiceProvider);
       if (_selectedPriceListId != null) {
         if (_selectedVariantId == null) {
-          throw StateError('Select a product variant before using a price list.');
+          throw StateError(l10n.offerSelectVariantBeforePriceList);
         }
         final tiers = await api.fetchPriceListTiers(_selectedPriceListId!);
         if (!tiers.any((tier) =>
             tier.variantId == _selectedVariantId &&
             tier.minQty <= moq &&
             (tier.maxQty == null || moq < tier.maxQty!))) {
-          throw StateError('The selected price list has no quantity tier covering this variant and the offer MOQ. Add a matching tier or choose base pricing.');
+          throw StateError(l10n.offerPriceListNoMatchingTier);
         }
       }
       final offer = await api.createMerchantOffer(
@@ -863,9 +872,18 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
       ref.invalidate(merchantOffersProvider);
       ref.invalidate(merchantOfferAnalyticsProvider);
       if (mounted) {
+        final statusLabel = switch (offer.status.toUpperCase()) {
+          'DRAFT' => l10n.offerStatusDraft,
+          'PROPOSED' => l10n.offerStatusProposed,
+          'ACTIVE' => l10n.offerStatusActive,
+          'SUSPENDED' => l10n.offerStatusSuspended,
+          'REJECTED' => l10n.offerStatusRejected,
+          'WITHDRAWN' => l10n.offerStatusWithdrawn,
+          _ => offer.status,
+        };
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Offer created — ${offer.status}'),
+              content: Text(l10n.offerCreated(statusLabel)),
               backgroundColor: TaifTokens.ok),
         );
         context.pop();

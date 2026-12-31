@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:scs_platform/l10n/app_localizations.dart';
+
 import 'package:scs_platform/models/models.dart';
 import 'package:scs_platform/providers/providers.dart';
 import 'package:scs_platform/screens/merchant/merchant_pricing_screen.dart';
@@ -59,7 +61,12 @@ void main() {
             throw Exception('Price list service unavailable');
           }),
         ],
-        child: const MaterialApp(home: MerchantPricingScreen()),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantPricingScreen(),
+        ),
       ),
     );
 
@@ -90,7 +97,12 @@ void main() {
             return <PriceList>[];
           }),
         ],
-        child: const MaterialApp(home: MerchantPricingScreen()),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const MerchantPricingScreen(),
+        ),
       ),
     );
 
@@ -120,22 +132,25 @@ void main() {
             throw Exception('Tier service unavailable');
           }),
         ],
-        child: const MaterialApp(
-          home: PriceListDetailScreen(priceListId: 'price-list-1'),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PriceListDetailScreen(priceListId: 'price-list-1'),
         ),
       ),
     );
 
     await tester.pumpAndSettle();
     expect(find.textContaining('Main Variant'), findsOneWidget);
-    expect(find.text('1 tiers'), findsOneWidget);
+    expect(find.text('1 tier'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Refresh price list'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Main Variant'), findsOneWidget);
     expect(find.textContaining('Tier service unavailable'), findsOneWidget);
-    expect(find.text('1 tiers'), findsOneWidget);
+    expect(find.text('1 tier'), findsOneWidget);
     expect(find.text('No quantity tiers'), findsNothing);
   });
 
@@ -155,8 +170,11 @@ void main() {
             return <PriceTier>[];
           }),
         ],
-        child: const MaterialApp(
-          home: PriceListDetailScreen(priceListId: 'price-list-1'),
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PriceListDetailScreen(priceListId: 'price-list-1'),
         ),
       ),
     );

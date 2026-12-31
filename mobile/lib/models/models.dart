@@ -113,7 +113,7 @@ class ListingStore {
 
 class Product {
   final String id, storeId, slug, title, status, createdAt;
-  final String? categoryId, brandId, titleAr, description;
+  final String? categoryId, brandId, titleAr, description, descriptionAr;
   final bool isAvailable;
   final int moq;
   final List<dynamic> images;
@@ -155,6 +155,7 @@ class Product {
       required this.title,
       this.titleAr,
       this.description,
+      this.descriptionAr,
       required this.status,
       required this.isAvailable,
       required this.moq,
@@ -180,6 +181,7 @@ class Product {
       title: j['title'] ?? '',
       titleAr: j['titleAr'],
       description: j['description'],
+      descriptionAr: j['descriptionAr'],
       status: j['status'] ?? 'ACTIVE',
       isAvailable: j['isAvailable'] ?? true,
       moq: j['moq'] as int? ?? 1,
