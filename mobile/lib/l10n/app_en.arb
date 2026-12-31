@@ -987,5 +987,6 @@
       }
     }
   },
-  "registrationSubmittedSuccess": "Registration submitted! Awaiting admin verification."
+  "registrationSubmittedSuccess": "Registration submitted! Awaiting admin verification.",
+  "registrationCityHint": "e.g. Riyadh"
 }
