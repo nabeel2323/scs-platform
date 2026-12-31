@@ -385,8 +385,8 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
       icon: Icons.analytics_outlined,
       children: [
         if (!hasData)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(l10n.offerNoSalesData,
                 style: TextStyle(fontSize: 13, color: TaifTokens.muted)),
           ),
