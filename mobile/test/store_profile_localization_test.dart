@@ -134,7 +134,7 @@ void main() {
       expect(find.text(isArabic ? 'لا يوجد متجر' : 'No store'), findsOneWidget);
       expect(
         find.text(isArabic
-            ? 'لا يوجد واجهة متجر لمؤسستك حتى الآن. أكمل تسجيل التاجر أولاً.'
+            ? 'لا توجد واجهة متجر لمؤسستك حتى الآن. أكمل تسجيل التاجر أولاً.'
             : 'Your organization has no storefront yet. Complete merchant registration first.'),
         findsOneWidget,
       );
