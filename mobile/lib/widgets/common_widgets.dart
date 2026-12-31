@@ -6,7 +6,8 @@ import 'app_widgets.dart';
 /// Status badge widget.
 class StatusBadge extends StatelessWidget {
   final String status;
-  const StatusBadge(this.status, {super.key});
+  final String? label;
+  const StatusBadge(this.status, {super.key, this.label});
   @override
   Widget build(BuildContext context) {
     final c = _color(status);
@@ -16,7 +17,7 @@ class StatusBadge extends StatelessWidget {
             color: c.withAlpha(25),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: c.withAlpha(80))),
-        child: Text(status.replaceAll('_', ' '),
+        child: Text(label ?? status.replaceAll('_', ' '),
             style: TextStyle(
                 fontSize: 11, fontWeight: FontWeight.w600, color: c)));
   }

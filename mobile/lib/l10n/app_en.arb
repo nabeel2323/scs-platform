@@ -16,5 +16,977 @@
   "merchantDashboard": "Merchant Dashboard",
   "signOut": "Sign out",
   "loading": "Loading…",
-  "error": "Error"
+  "error": "Error",
+  "refreshMerchantDashboard": "Refresh merchant dashboard",
+  "refreshingMerchantIdentity": "Refreshing merchant identity… showing the last successfully loaded profile.",
+  "merchantIdentityRefreshFailed": "Could not refresh merchant identity: {error}. Showing the last successfully loaded profile.",
+  "noBusinessYet": "No business yet",
+  "noActiveBusiness": "No active business",
+  "registerStoreToManage": "Register your store to start managing products and orders.",
+  "invitationToJoinBusiness": "Use an invitation code to join an existing business before managing merchant tools.",
+  "registerYourStore": "Register Your Store",
+  "joinOrganization": "Join an Organization",
+  "refreshingStorefront": "Refreshing storefront… showing the last successfully loaded store.",
+  "storefrontRefreshFailed": "Could not refresh storefront: {error}. Showing the last successfully loaded store.",
+  "noStoreYet": "No store yet",
+  "noStoreRegistrationMessage": "Your organization has no storefront. Complete registration to create one.",
+  "createYourStore": "Create Your Store",
+  "noStoreAvailable": "No store available",
+  "noStorePermissionDescription": "Your active organization can view merchant tools but does not have merchant:stores:write to create a storefront.",
+  "storeProfile": "Store Profile",
+  "catalog": "Catalog",
+  "inventory": "Inventory",
+  "categories": "Categories",
+  "customers": "Customers",
+  "offers": "Offers",
+  "pricing": "Pricing",
+  "organization": "Organization",
+  "kpisUnavailable": "KPIs unavailable",
+  "retryKpis": "Retry KPIs",
+  "refreshingDashboardMetrics": "Refreshing dashboard metrics… showing the last successful values.",
+  "dashboardMetricsRefreshFailed": "Could not refresh dashboard metrics: {error}. Showing the last successful values.",
+  "revenue": "Revenue",
+  "unitsSold": "{count} units sold",
+  "totalSubOrders": "total sub-orders",
+  "pending": "Pending",
+  "awaitingAction": "awaiting action",
+  "lowStock": "Low stock",
+  "atOrBelowReorder": "at/below reorder",
+  "@unitsSold": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@merchantIdentityRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storefrontRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@dashboardMetricsRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "merchantOffersTitle": "Offers",
+  "refreshOffers": "Refresh offers",
+  "couldNotLoadStore": "Could not load store",
+  "noStore": "No store",
+  "registerStoreForOffers": "Register your store to manage offers and pricing.",
+  "couldNotLoadOffers": "Could not load offers",
+  "noOffersYet": "No offers yet",
+  "createFirstOffer": "Create your first offer to set pricing and start selling products.",
+  "noOffersAvailable": "No offers are available for this store yet.",
+  "createOffer": "Create Offer",
+  "noOffersForStatus": "No {status} offers",
+  "tryDifferentOfferFilter": "Try a different status filter or create a new offer.",
+  "showAll": "Show All",
+  "newOffer": "New Offer",
+  "all": "All",
+  "total": "Total",
+  "active": "Active",
+  "draft": "Draft",
+  "minimumOrderQuantity": "MOQ",
+  "leadTimeDays": "Lead time: {days} days",
+  "wasPrice": "was {price}",
+  "ordersLabel": "orders",
+  "unitsLabel": "units",
+  "offerSemantics": "Offer {status}, {price}",
+  "productReference": "Product {id}",
+  "offerStatusDraft": "Draft",
+  "offerStatusProposed": "Proposed",
+  "offerStatusActive": "Active",
+  "offerStatusSuspended": "Suspended",
+  "offerStatusRejected": "Rejected",
+  "offerStatusWithdrawn": "Withdrawn",
+  "@noOffersForStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@leadTimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@wasPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerSemantics": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@productReference": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "merchantOrdersTitle": "Merchant Orders",
+  "refreshOrders": "Refresh orders",
+  "acceptOrder": "Accept order",
+  "acceptOrderConfirmation": "Accept order #{orderId} for {total}? Stock will be reserved.",
+  "accept": "Accept",
+  "orderAccepted": "Order accepted",
+  "rejectOrderTitle": "Reject order #{orderId}",
+  "rejectionReasonRequired": "Reason *",
+  "rejectionReasonRequiredMessage": "A rejection reason is required.",
+  "defaultRejectionReason": "Rejected by merchant",
+  "reject": "Reject",
+  "orderRejected": "Order rejected",
+  "orderHasNoItems": "This order has no line items to confirm.",
+  "partialAcceptTitle": "Partial accept #{orderId}",
+  "confirmFulfillableQuantity": "Confirm the quantity you can fulfil per line.",
+  "orderedQuantitySku": "Ordered {quantity} · SKU {sku}",
+  "confirm": "Confirm",
+  "enterValidQuantity": "Enter a valid quantity for at least one line.",
+  "orderPartiallyAccepted": "Order partially accepted",
+  "orderMovedTo": "Moved to {status}",
+  "orderMarkedPreparing": "Order marked as preparing",
+  "orderMarkedReady": "Order marked as ready",
+  "assignDriverTitle": "Assign driver to #{orderId}",
+  "driverUserIdRequired": "Driver User ID *",
+  "enterDriverUserId": "Enter the driver's user ID",
+  "assign": "Assign",
+  "assignDriver": "Assign Driver",
+  "driverAssigned": "Driver assigned",
+  "noOrders": "No orders",
+  "buyerOrdersAppearHere": "Orders from buyers will appear here",
+  "pendingOrders": "Pending ({count})",
+  "activeOrders": "Active ({count})",
+  "completedOrders": "Completed ({count})",
+  "refreshingOrders": "Refreshing orders… showing the last successful results.",
+  "ordersRefreshFailed": "Could not refresh orders: {error}. Showing the last successfully loaded results.",
+  "couldNotLoadOrders": "Could not load orders",
+  "retryOrders": "Retry orders",
+  "orderTotalAndItemCount": "{total} · {count} items",
+  "partialAccept": "Partial",
+  "readOnlyOrderPermission": "Read-only: order changes require merchant:orders:write",
+  "prepare": "Prepare",
+  "ready": "Ready",
+  "driverAssignmentPermissionRequired": "Driver assignment requires fulfillment:shipments:assign",
+  "awaitingDriverPickup": "Awaiting driver pickup…",
+  "orderInTransit": "In transit — driver has the order",
+  "readOnlyFulfillmentPermission": "Read-only: fulfillment changes require merchant:orders:write",
+  "orderStatusSubmitted": "Submitted",
+  "orderStatusPendingConfirmation": "Pending confirmation",
+  "orderStatusAccepted": "Accepted",
+  "orderStatusPartiallyAccepted": "Partially accepted",
+  "orderStatusPreparing": "Preparing",
+  "orderStatusReady": "Ready",
+  "orderStatusAssigned": "Assigned",
+  "orderStatusPickedUp": "Picked up",
+  "orderStatusOutForDelivery": "Out for delivery",
+  "orderStatusDelivered": "Delivered",
+  "orderStatusCompleted": "Completed",
+  "orderStatusCancelled": "Cancelled",
+  "orderStatusRejected": "Rejected",
+  "orderStatusDisputed": "Disputed",
+  "orderNumber": "Order #{orderId}",
+  "@acceptOrderConfirmation": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@rejectOrderTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@partialAcceptTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderedQuantitySku": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "sku": {
+        "type": "String"
+      }
+    }
+  },
+  "@assignDriverTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@pendingOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@activeOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@completedOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@ordersRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderTotalAndItemCount": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@orderMovedTo": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderNumber": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "catalogNoStoreDescription": "Your organization has no storefront yet. Complete merchant registration first.",
+  "refreshCatalog": "Refresh catalog",
+  "newProduct": "New Product",
+  "refreshingCatalogProducts": "Refreshing products… showing the last successfully loaded catalogue.",
+  "catalogProductsRefreshFailed": "Could not refresh products: {error}. Showing the last successfully loaded catalogue.",
+  "noProducts": "No products",
+  "catalogNoProductsDescription": "Tap \"New Product\" to add your first product.",
+  "searchYourProducts": "Search your products…",
+  "catalogProductCount": "{filtered} of {total} products",
+  "catalogNoMatches": "No matches",
+  "catalogTryDifferentSearch": "Try a different search term or filter.",
+  "catalogMoq": "MOQ: {quantity}",
+  "typedProduct": "Typed",
+  "deleteProduct": "Delete product",
+  "catalogDeleteConfirmation": "Delete \"{product}\"? This cannot be undone.",
+  "catalogProductDeleted": "Product deleted",
+  "catalogDeleteFailed": "Could not delete product: {error}",
+  "catalogStatusDraft": "Draft",
+  "catalogStatusActive": "Active",
+  "catalogStatusRejected": "Rejected",
+  "catalogStatusPending": "Pending",
+  "@catalogProductsRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogProductCount": {
+    "placeholders": {
+      "filtered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@catalogMoq": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogDeleteConfirmation": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "catalogVariantsCount": "{count, plural, one{# variant} other{# variants}}",
+  "@catalogVariantsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "catalogDeleteAction": "Delete",
+  "inventoryTitle": "Inventory",
+  "refreshInventory": "Refresh inventory",
+  "retryStore": "Retry store",
+  "inventoryNoStoreDescription": "Complete merchant registration to manage inventory.",
+  "refreshingStore": "Refreshing store… showing the last successfully loaded store.",
+  "storeRefreshFailed": "Could not refresh store: {error}. Showing the last successfully loaded store.",
+  "refreshingWarehouses": "Refreshing warehouses… showing the last successful list.",
+  "retryWarehouses": "Retry warehouses",
+  "warehousesRefreshFailed": "Could not refresh warehouses: {error}. Showing the last successful list.",
+  "warehousesLoadFailed": "Could not load warehouses: {error}. Stock transfers are unavailable until the warehouse list loads.",
+  "couldNotLoadInventory": "Could not load inventory",
+  "retryInventory": "Retry inventory",
+  "noInventory": "No inventory",
+  "inventoryNoInventoryDescription": "Assign variants to warehouses to start tracking stock.",
+  "previousPage": "Prev",
+  "nextPage": "Next",
+  "inventoryPage": "Page {current} of {total}",
+  "refreshingInventoryPage": "Refreshing inventory… showing the last successful page.",
+  "inventoryRefreshFailed": "Could not refresh inventory: {error}. Showing the last successfully loaded page.",
+  "checkLowStock": "Check Low Stock",
+  "exportCsv": "Export CSV",
+  "inventoryMovements": "Movements",
+  "allStockHealthy": "All stock levels are healthy",
+  "lowStockAlertSent": "{count, plural, one{# item below reorder point — notifications sent} other{# items below reorder point — notifications sent}}",
+  "inventoryOperationFailed": "Failed: {error}",
+  "inventoryExportedRows": "Exported {count} rows",
+  "inventoryExportedMovements": "Exported {count} movements",
+  "inventoryExportFailed": "Export failed: {error}",
+  "inventoryVariant": "Variant {id}",
+  "inventoryOnHand": "On Hand",
+  "inventoryReserved": "Reserved",
+  "inventoryAvailable": "Available",
+  "inventoryReorder": "Reorder",
+  "adjustStock": "Adjust Stock",
+  "transferStock": "Transfer Stock",
+  "inventoryQuantityAdjustment": "Quantity (+/-)",
+  "inventoryQuantityAdjustmentHint": "Positive to add, negative to remove",
+  "inventoryReasonOptional": "Reason (optional)",
+  "adjust": "Adjust",
+  "stockAdjusted": "Stock adjusted",
+  "inventoryDestination": "Destination",
+  "inventoryQuantity": "Quantity",
+  "transfer": "Transfer",
+  "stockTransferred": "Stock transferred",
+  "@storeRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehousesRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehousesLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryPage": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@lowStockAlertSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryOperationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryExportedRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryExportedMovements": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryVariant": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshCustomers": "Refresh customers",
+  "searchCustomersHint": "Search by name or phone…",
+  "customerSortRecent": "Recent",
+  "customerSortTopSpent": "Top Spent",
+  "customerSortMostOrders": "Most Orders",
+  "couldNotLoadCustomers": "Could not load customers",
+  "retryCustomers": "Retry customers",
+  "noCustomersYet": "No customers yet",
+  "noCustomersMatchSearch": "No customers match your search",
+  "customersAppearAfterOrder": "Customers appear here once buyers order from your store.",
+  "tryDifferentCustomerSearch": "Try a different search term.",
+  "refreshingCustomers": "Refreshing customers… showing the last successful results.",
+  "customersRefreshFailed": "Could not refresh customers: {error}. Showing the last successfully loaded results.",
+  "customerAverageOrder": "Avg Order",
+  "unknownCustomer": "Unknown",
+  "customerSummary": "{phone} · {count, plural, one{# order} other{# orders}} · last {date}",
+  "customerAverageAmount": "avg {amount}",
+  "@customersRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@customerSummary": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@customerAverageAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshCategories": "Refresh categories",
+  "newCategory": "New Category",
+  "editCategory": "Edit Category",
+  "noCategoriesYet": "No categories",
+  "tapNewCategoryToCreate": "Tap \"New Category\" to create one.",
+  "categoriesManagedByAdmins": "Categories are managed by platform catalog administrators.",
+  "categoryNameRequired": "Name *",
+  "categoryNameArabic": "Name (Arabic)",
+  "categoryDescription": "Description",
+  "createCategory": "Create",
+  "categoryCreated": "Category created",
+  "categoryUpdated": "Category updated",
+  "deleteCategory": "Delete category",
+  "deleteCategoryConfirmation": "Delete \"{name}\"? This cannot be undone.",
+  "categoryDeleted": "Category deleted",
+  "categoryActionFailed": "Failed: {error}",
+  "delete": "Delete",
+  "@deleteCategoryConfirmation": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@categoryActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshPriceLists": "Refresh price lists",
+  "newPriceList": "New price list",
+  "noActiveStore": "No active store",
+  "joinRegisterStorePricing": "Join or register a store before managing pricing.",
+  "couldNotLoadPriceLists": "Could not load price lists",
+  "retryPriceLists": "Retry price lists",
+  "noPriceListsYet": "No price lists yet",
+  "createPriceListAddTiers": "Create a price list, then add quantity tiers for product variants.",
+  "noConfiguredPriceLists": "Your store has no configured price lists.",
+  "createPriceList": "Create price list",
+  "priceListSummary": "{currency} · {channel} · {audience} · Priority {priority}",
+  "refreshingPriceLists": "Refreshing price lists… showing the last successful results.",
+  "priceListsRefreshError": "Could not refresh price lists: {error}. Showing the last successful results.",
+  "storeRefreshError": "Could not refresh store: {error}. Showing the last successfully loaded store.",
+  "priceListCreated": "Price list created",
+  "createPriceListDialogTitle": "Create price list",
+  "nameLabel": "Name",
+  "currencyLabel": "Currency",
+  "channelLabel": "Channel",
+  "audienceLabel": "Audience",
+  "publicAudience": "Public",
+  "b2bChannel": "Business to business (B2B)",
+  "b2cChannel": "Business to consumer (B2C)",
+  "priorityLabel": "Priority",
+  "priceList": "Price list",
+  "editPriceList": "Edit price list",
+  "refreshPriceList": "Refresh price list",
+  "addTier": "Add tier",
+  "couldNotLoadPriceList": "Could not load price list",
+  "retryPriceList": "Retry price list",
+  "couldNotLoadTiers": "Could not load tiers",
+  "retryTiers": "Retry tiers",
+  "noQuantityTiers": "No quantity tiers",
+  "addTierForVariant": "Add a tier for a product variant to enable quantity-based pricing.",
+  "noTiersConfigured": "No tiers have been configured for this list.",
+  "variantFallback": "Variant {id}",
+  "quantityAtLeast": "Qty ≥ {quantity}",
+  "quantityRange": "Qty {minimum}–{maximum}",
+  "editTier": "Edit tier",
+  "deleteTier": "Delete tier",
+  "refreshingQuantityTiers": "Refreshing quantity tiers… showing the last successful results.",
+  "tiersRefreshError": "Could not refresh tiers: {error}. Showing the last successful results.",
+  "quantityTiersHeading": "QUANTITY TIERS",
+  "tierCount": "{count, plural, =0{0 tiers} one{# tier} other{# tiers}}",
+  "refreshingPriceListDetails": "Refreshing price list… showing the last successfully loaded details.",
+  "priceListRefreshError": "Could not refresh price list: {error}. Showing the last successfully loaded details.",
+  "deletePriceTierTitle": "Delete price tier?",
+  "deletePriceTierBody": "This removes the quantity rule from this price list.",
+  "editPriceListDialogTitle": "Edit price list",
+  "product": "Product",
+  "variant": "Variant",
+  "noActiveVariants": "This product has no active variants.",
+  "selectProductForVariants": "Select a product to load its variants.",
+  "minimumQuantity": "Minimum quantity",
+  "exclusiveUpperQuantity": "Exclusive upper quantity (blank = unlimited)",
+  "unitPrice": "Unit price",
+  "unitPriceCurrency": "Unit price ({currency})",
+  "chooseVariantValidQuantityPrice": "Choose a variant and enter valid quantity and price values.",
+  "editQuantityTier": "Edit quantity tier",
+  "priorityValue": "Priority {priority}",
+  "@priceListSummary": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      },
+      "audience": {
+        "type": "String"
+      },
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "@priceListsRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@variantFallback": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@quantityAtLeast": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      }
+    }
+  },
+  "@quantityRange": {
+    "placeholders": {
+      "minimum": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "@tiersRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@tierCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@priceListRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@unitPriceCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "@priorityValue": {
+    "placeholders": {
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "inactive": "Inactive",
+  "create": "Create",
+  "singleTierCount": "1 tier",
+  "productTitleRequired": "Title *",
+  "productTitleArabic": "Title (Arabic)",
+  "productDescriptionArabic": "Description (Arabic)",
+  "categoryLabel": "Category",
+  "brandLabel": "Brand",
+  "noneOption": "— None —",
+  "moqLabel": "Minimum order quantity (MOQ)",
+  "imageUrlsLabel": "Image URLs (one per line)",
+  "saving": "Saving…",
+  "saveProduct": "Save Product",
+  "editProduct": "Edit Product",
+  "productLoadFailed": "Failed to load product: {error}",
+  "productTitleRequiredError": "Title is required",
+  "noStoreResolved": "No store resolved for your account",
+  "productSaveFailed": "Failed to save: {error}",
+  "productSaved": "Product saved",
+  "productCreated": "Product created",
+  "variantsTitle": "Variants",
+  "addAction": "Add",
+  "noVariantsYet": "No variants yet.",
+  "addVariantTitle": "Add Variant",
+  "skuRequired": "SKU *",
+  "titleLabel": "Title",
+  "variantTitleArabic": "Title (Arabic)",
+  "unitLabel": "Unit",
+  "barcodeLabel": "Barcode",
+  "weightGramsLabel": "Weight (grams)",
+  "variantAdded": "Variant added",
+  "mediaTitle": "Media",
+  "urlLabel": "URL",
+  "uploadLabel": "Upload",
+  "noMediaYet": "No media yet.",
+  "addMediaByUrlTitle": "Add Media by URL",
+  "imageUrlRequired": "Image URL *",
+  "mediaAdded": "Media added",
+  "mediaUploaded": "Media uploaded",
+  "productActionFailed": "Failed: {error}",
+  "@productLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@productSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@productActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "storeNoStoreDescription": "Your organization has no storefront yet. Complete merchant registration first.",
+  "refreshStoreProfile": "Refresh store profile",
+  "couldNotLoadStoreProfile": "Could not load store profile",
+  "retryStoreProfile": "Retry store profile",
+  "unableToLoadActiveStore": "Unable to load active store",
+  "refreshingStoreProfile": "Refreshing store profile… showing the last successfully loaded details.",
+  "storeProfileRefreshFailed": "Could not refresh store profile: {error}. Showing the last successfully loaded details.",
+  "storeSlugReadOnly": "Slug: /{slug} (read-only)",
+  "storeDisplayNameRequired": "Display Name *",
+  "storeDescription": "Description",
+  "storeCurrency": "Currency",
+  "storeLocale": "Locale",
+  "storeTimezone": "Timezone",
+  "storeTimezoneHint": "e.g. Asia/Riyadh",
+  "storeCity": "City",
+  "storeCityHint": "e.g. Riyadh",
+  "saveChanges": "Save Changes",
+  "storeReadOnlyPermission": "Read-only: store changes require merchant:stores:write",
+  "storeUpdated": "Store updated",
+  "storeSaveFailed": "Failed to save: {error}",
+  "addWarehouse": "Add Warehouse",
+  "warehouseNameRequired": "Name *",
+  "warehouseAdded": "Warehouse added",
+  "warehouseActionFailed": "Failed: {error}",
+  "warehouseFallback": "Warehouse",
+  "noWarehousesYet": "No warehouses yet.",
+  "@storeProfileRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeSlugReadOnly": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehouseActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "warehousesTitle": "Warehouses",
+  "merchantRegistrationTitle": "Merchant Registration",
+  "registrationStepProfile": "Your Profile",
+  "registrationStepBusiness": "Business Details",
+  "registrationStepStore": "Store Info",
+  "registrationStepDocuments": "Documents",
+  "registrationStepReview": "Review & Submit",
+  "registrationProfileIntro": "Tell us about yourself.",
+  "registrationFullName": "Full Name *",
+  "registrationFullNameHint": "e.g. Ahmed Al-Rashid",
+  "registrationEmail": "Email Address",
+  "registrationEmailHint": "e.g. ahmed@company.com",
+  "registrationPhoneVerified": "Phone: {phone} (verified via OTP)",
+  "@registrationPhoneVerified": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationCreateNew": "Create New",
+  "registrationJoinWithCode": "Join with Code",
+  "registrationInviteInstructions": "Enter the invite code shared by an organization owner to join as a member.",
+  "registrationInviteCode": "Invite Code *",
+  "registrationBusinessInstructions": "Enter your business information for verification.",
+  "registrationBusinessName": "Business Name *",
+  "registrationBusinessNameHint": "e.g. Al-Baraka Trading Co.",
+  "registrationLegalName": "Legal Name",
+  "registrationLegalNameHint": "Official registered name (if different)",
+  "registrationBusinessType": "Business Type *",
+  "registrationWholesaler": "Wholesaler",
+  "registrationRetailer": "Retailer",
+  "registrationLogisticsProvider": "Logistics Provider",
+  "registrationCountry": "Country *",
+  "registrationTaxId": "Tax ID / VAT",
+  "registrationOptional": "Optional",
+  "registrationStoreInstructions": "Set up your storefront on the platform.",
+  "registrationStoreName": "Store Name *",
+  "registrationStoreNameHint": "e.g. Al-Baraka Wholesale",
+  "registrationDescription": "Description",
+  "registrationDescriptionHint": "Brief description of your store...",
+  "registrationCurrency": "Currency",
+  "registrationLocale": "Locale",
+  "registrationCity": "City",
+  "registrationAddWarehouseOptional": "Optional: Add a warehouse now.",
+  "registrationWarehouseName": "Warehouse Name",
+  "registrationWarehouseNameHint": "e.g. Main Warehouse",
+  "registrationWarehouseCityHint": "e.g. Jeddah",
+  "registrationManagerName": "Manager Name",
+  "registrationUploadDocuments": "Upload verification documents. You can skip and add later.",
+  "registrationDocumentType": "Document Type",
+  "registrationCommercialRegistration": "Commercial Registration",
+  "registrationTaxCertificate": "Tax Certificate",
+  "registrationBankLetter": "Bank Letter",
+  "registrationNationalId": "National ID",
+  "registrationChooseFile": "Choose File",
+  "registrationSummary": "Registration Summary",
+  "registrationYourName": "Your Name",
+  "registrationEmailSummary": "Email",
+  "registrationBusiness": "Business",
+  "registrationType": "Type",
+  "registrationStore": "Store",
+  "registrationDocuments": "Documents",
+  "registrationDocumentsNone": "None",
+  "registrationDocumentsFileSummary": "{count} file(s), {size} KB total",
+  "@registrationDocumentsFileSummary": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmissionNotice": "By submitting, your store will be queued for platform verification. An admin will review your application and approve or request changes.",
+  "registrationPrevious": "← Previous",
+  "registrationProcessing": "Processing...",
+  "registrationJoin": "Join →",
+  "registrationNext": "Next →",
+  "registrationSubmitting": "Submitting...",
+  "registrationSubmitVerification": "Submit for Verification",
+  "registrationFullNameRequired": "Full name is required",
+  "registrationProfileUpdateFailed": "Failed to update profile: {error}",
+  "@registrationProfileUpdateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationOrganizationActivateFailed": "Organization exists, but its active permissions could not be loaded: {error}",
+  "@registrationOrganizationActivateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationCreatePermissionRequired": "This account cannot create organizations. Join with an invitation code or ask an administrator.",
+  "registrationStorePermissionRequired": "Your active organization does not grant merchant:stores:write.",
+  "registrationInviteCodeRequired": "Invite code is required",
+  "registrationJoinFailed": "Failed to join organization: {error}",
+  "@registrationJoinFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationBusinessNameRequired": "Business name is required",
+  "registrationCreateOrganizationFailed": "Failed to create organization: {error}",
+  "@registrationCreateOrganizationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationStoreNameRequired": "Store name is required",
+  "registrationOrganizationNotCreated": "Organization not created. Go back.",
+  "registrationCreateStoreFailed": "Failed to create store: {error}",
+  "@registrationCreateStoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationDocumentsFailed": "Failed to register documents: {error}",
+  "@registrationDocumentsFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmitFailed": "Failed to submit: {error}",
+  "@registrationSubmitFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationJoinedOrganization": "Joined {name}!",
+  "@registrationJoinedOrganization": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmittedSuccess": "Registration submitted! Awaiting admin verification.",
+  "registrationCityHint": "e.g. Riyadh"
 }

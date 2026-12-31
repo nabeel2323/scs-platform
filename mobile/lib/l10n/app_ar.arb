@@ -16,5 +16,977 @@
   "merchantDashboard": "لوحة التاجر",
   "signOut": "تسجيل الخروج",
   "loading": "جارٍ التحميل…",
-  "error": "خطأ"
+  "error": "خطأ",
+  "refreshMerchantDashboard": "تحديث لوحة التاجر",
+  "refreshingMerchantIdentity": "جارٍ تحديث بيانات التاجر… يتم عرض آخر ملف شخصي تم تحميله بنجاح.",
+  "merchantIdentityRefreshFailed": "تعذّر تحديث بيانات التاجر: {error}. يتم عرض آخر ملف شخصي تم تحميله بنجاح.",
+  "noBusinessYet": "لا يوجد نشاط تجاري بعد",
+  "noActiveBusiness": "لا يوجد نشاط تجاري نشط",
+  "registerStoreToManage": "سجّل متجرك لبدء إدارة المنتجات والطلبات.",
+  "invitationToJoinBusiness": "استخدم رمز دعوة للانضمام إلى نشاط تجاري قائم قبل إدارة أدوات التاجر.",
+  "registerYourStore": "سجّل متجرك",
+  "joinOrganization": "انضم إلى مؤسسة",
+  "refreshingStorefront": "جارٍ تحديث واجهة المتجر… يتم عرض آخر متجر تم تحميله بنجاح.",
+  "storefrontRefreshFailed": "تعذّر تحديث واجهة المتجر: {error}. يتم عرض آخر متجر تم تحميله بنجاح.",
+  "noStoreYet": "لا يوجد متجر بعد",
+  "noStoreRegistrationMessage": "لا تملك مؤسستك واجهة متجر. أكمل التسجيل لإنشاء متجر.",
+  "createYourStore": "أنشئ متجرك",
+  "noStoreAvailable": "لا يوجد متجر متاح",
+  "noStorePermissionDescription": "يمكن لمؤسستك النشطة عرض أدوات التاجر، ولكنها لا تملك صلاحية merchant:stores:write لإنشاء واجهة متجر.",
+  "storeProfile": "ملف المتجر",
+  "catalog": "الكتالوج",
+  "inventory": "المخزون",
+  "categories": "الفئات",
+  "customers": "العملاء",
+  "offers": "العروض",
+  "pricing": "التسعير",
+  "organization": "المؤسسة",
+  "kpisUnavailable": "مؤشرات الأداء غير متاحة",
+  "retryKpis": "إعادة محاولة مؤشرات الأداء",
+  "refreshingDashboardMetrics": "جارٍ تحديث مؤشرات لوحة التحكم… يتم عرض آخر القيم التي تم تحميلها بنجاح.",
+  "dashboardMetricsRefreshFailed": "تعذّر تحديث مؤشرات لوحة التحكم: {error}. يتم عرض آخر القيم التي تم تحميلها بنجاح.",
+  "revenue": "الإيرادات",
+  "unitsSold": "تم بيع {count} وحدة",
+  "totalSubOrders": "إجمالي الطلبات الفرعية",
+  "pending": "قيد الانتظار",
+  "awaitingAction": "بانتظار الإجراء",
+  "lowStock": "مخزون منخفض",
+  "atOrBelowReorder": "عند حد إعادة الطلب أو أقل",
+  "@unitsSold": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@merchantIdentityRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storefrontRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@dashboardMetricsRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "merchantOffersTitle": "العروض",
+  "refreshOffers": "تحديث العروض",
+  "couldNotLoadStore": "تعذّر تحميل المتجر",
+  "noStore": "لا يوجد متجر",
+  "registerStoreForOffers": "سجّل متجرك لإدارة العروض والأسعار.",
+  "couldNotLoadOffers": "تعذّر تحميل العروض",
+  "noOffersYet": "لا توجد عروض بعد",
+  "createFirstOffer": "أنشئ عرضك الأول لتحديد الأسعار والبدء في بيع المنتجات.",
+  "noOffersAvailable": "لا توجد عروض متاحة لهذا المتجر حاليًا.",
+  "createOffer": "إنشاء عرض",
+  "noOffersForStatus": "لا توجد عروض بحالة {status}",
+  "tryDifferentOfferFilter": "جرّب مرشح حالة مختلفًا أو أنشئ عرضًا جديدًا.",
+  "showAll": "عرض الكل",
+  "newOffer": "عرض جديد",
+  "all": "الكل",
+  "total": "الإجمالي",
+  "active": "نشط",
+  "draft": "مسودة",
+  "minimumOrderQuantity": "الحد الأدنى للطلب",
+  "leadTimeDays": "مدة التجهيز: {days} يومًا",
+  "wasPrice": "السعر السابق {price}",
+  "ordersLabel": "طلبات",
+  "unitsLabel": "وحدات",
+  "offerSemantics": "عرض بحالة {status}، السعر {price}",
+  "productReference": "المنتج {id}",
+  "offerStatusDraft": "مسودة",
+  "offerStatusProposed": "مقترح",
+  "offerStatusActive": "نشط",
+  "offerStatusSuspended": "موقوف",
+  "offerStatusRejected": "مرفوض",
+  "offerStatusWithdrawn": "مسحوب",
+  "@noOffersForStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@leadTimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@wasPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerSemantics": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@productReference": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "merchantOrdersTitle": "طلبات التاجر",
+  "refreshOrders": "تحديث الطلبات",
+  "acceptOrder": "قبول الطلب",
+  "acceptOrderConfirmation": "هل تريد قبول الطلب رقم {orderId} بإجمالي {total}؟ سيتم حجز المخزون.",
+  "accept": "قبول",
+  "orderAccepted": "تم قبول الطلب",
+  "rejectOrderTitle": "رفض الطلب رقم {orderId}",
+  "rejectionReasonRequired": "السبب *",
+  "rejectionReasonRequiredMessage": "سبب الرفض مطلوب.",
+  "defaultRejectionReason": "مرفوض من التاجر",
+  "reject": "رفض",
+  "orderRejected": "تم رفض الطلب",
+  "orderHasNoItems": "لا يحتوي هذا الطلب على بنود لتأكيدها.",
+  "partialAcceptTitle": "قبول جزئي للطلب رقم {orderId}",
+  "confirmFulfillableQuantity": "أكد الكمية التي يمكنك توفيرها لكل بند.",
+  "orderedQuantitySku": "الكمية المطلوبة {quantity} · رمز المنتج {sku}",
+  "confirm": "تأكيد",
+  "enterValidQuantity": "أدخل كمية صحيحة لبند واحد على الأقل.",
+  "orderPartiallyAccepted": "تم قبول الطلب جزئيًا",
+  "orderMovedTo": "تم نقل الطلب إلى {status}",
+  "orderMarkedPreparing": "تم تحديث حالة الطلب إلى قيد التجهيز",
+  "orderMarkedReady": "تم تحديث حالة الطلب إلى جاهز",
+  "assignDriverTitle": "تعيين سائق للطلب رقم {orderId}",
+  "driverUserIdRequired": "معرّف مستخدم السائق *",
+  "enterDriverUserId": "أدخل معرّف مستخدم السائق",
+  "assign": "تعيين",
+  "assignDriver": "تعيين سائق",
+  "driverAssigned": "تم تعيين السائق",
+  "noOrders": "لا توجد طلبات",
+  "buyerOrdersAppearHere": "ستظهر طلبات المشترين هنا",
+  "pendingOrders": "قيد الانتظار ({count})",
+  "activeOrders": "النشطة ({count})",
+  "completedOrders": "المكتملة ({count})",
+  "refreshingOrders": "جارٍ تحديث الطلبات… يتم عرض آخر نتائج تم تحميلها بنجاح.",
+  "ordersRefreshFailed": "تعذّر تحديث الطلبات: {error}. يتم عرض آخر نتائج تم تحميلها بنجاح.",
+  "couldNotLoadOrders": "تعذّر تحميل الطلبات",
+  "retryOrders": "إعادة محاولة تحميل الطلبات",
+  "orderTotalAndItemCount": "{total} · {count} عناصر",
+  "partialAccept": "جزئي",
+  "readOnlyOrderPermission": "للقراءة فقط: تتطلب تغييرات الطلب صلاحية merchant:orders:write",
+  "prepare": "بدء التجهيز",
+  "ready": "جاهز",
+  "driverAssignmentPermissionRequired": "يتطلب تعيين السائق صلاحية fulfillment:shipments:assign",
+  "awaitingDriverPickup": "بانتظار استلام السائق…",
+  "orderInTransit": "قيد التوصيل — الطلب مع السائق",
+  "readOnlyFulfillmentPermission": "للقراءة فقط: تتطلب تغييرات التنفيذ صلاحية merchant:orders:write",
+  "orderStatusSubmitted": "مُقدّم",
+  "orderStatusPendingConfirmation": "بانتظار التأكيد",
+  "orderStatusAccepted": "مقبول",
+  "orderStatusPartiallyAccepted": "مقبول جزئيًا",
+  "orderStatusPreparing": "قيد التجهيز",
+  "orderStatusReady": "جاهز",
+  "orderStatusAssigned": "تم التعيين",
+  "orderStatusPickedUp": "تم الاستلام",
+  "orderStatusOutForDelivery": "خرج للتوصيل",
+  "orderStatusDelivered": "تم التسليم",
+  "orderStatusCompleted": "مكتمل",
+  "orderStatusCancelled": "ملغي",
+  "orderStatusRejected": "مرفوض",
+  "orderStatusDisputed": "متنازع عليه",
+  "orderNumber": "الطلب رقم {orderId}",
+  "@acceptOrderConfirmation": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "@rejectOrderTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@partialAcceptTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderedQuantitySku": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "sku": {
+        "type": "String"
+      }
+    }
+  },
+  "@assignDriverTitle": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "@pendingOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@activeOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@completedOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@ordersRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderTotalAndItemCount": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@orderMovedTo": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderNumber": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "catalogNoStoreDescription": "لا يوجد لنشاطك التجاري متجر حتى الآن. أكمل تسجيل التاجر أولًا.",
+  "refreshCatalog": "تحديث الكتالوج",
+  "newProduct": "منتج جديد",
+  "refreshingCatalogProducts": "جارٍ تحديث المنتجات… يتم عرض آخر كتالوج تم تحميله بنجاح.",
+  "catalogProductsRefreshFailed": "تعذّر تحديث المنتجات: {error}. يتم عرض آخر كتالوج تم تحميله بنجاح.",
+  "noProducts": "لا توجد منتجات",
+  "catalogNoProductsDescription": "اضغط على «منتج جديد» لإضافة أول منتج.",
+  "searchYourProducts": "ابحث في منتجاتك…",
+  "catalogProductCount": "{filtered} من أصل {total} منتجًا",
+  "catalogNoMatches": "لا توجد نتائج مطابقة",
+  "catalogTryDifferentSearch": "جرّب كلمة بحث أو مرشحًا مختلفًا.",
+  "catalogMoq": "الحد الأدنى للطلب: {quantity}",
+  "typedProduct": "محدد النوع",
+  "deleteProduct": "حذف المنتج",
+  "catalogDeleteConfirmation": "هل تريد حذف «{product}»؟ لا يمكن التراجع عن هذا الإجراء.",
+  "catalogProductDeleted": "تم حذف المنتج",
+  "catalogDeleteFailed": "تعذّر حذف المنتج: {error}",
+  "catalogStatusDraft": "مسودة",
+  "catalogStatusActive": "نشط",
+  "catalogStatusRejected": "مرفوض",
+  "catalogStatusPending": "قيد الانتظار",
+  "@catalogProductsRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogProductCount": {
+    "placeholders": {
+      "filtered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@catalogMoq": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogDeleteConfirmation": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "catalogVariantsCount": "{count, plural, zero{لا توجد متغيرات} one{متغير واحد} two{متغيران} few{# متغيرات} many{# متغيرًا} other{# متغير}}",
+  "@catalogVariantsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "catalogDeleteAction": "حذف",
+  "inventoryTitle": "المخزون",
+  "refreshInventory": "تحديث المخزون",
+  "retryStore": "إعادة محاولة تحميل المتجر",
+  "inventoryNoStoreDescription": "أكمل تسجيل التاجر لإدارة المخزون.",
+  "refreshingStore": "جارٍ تحديث المتجر… يتم عرض آخر متجر تم تحميله بنجاح.",
+  "storeRefreshFailed": "تعذّر تحديث المتجر: {error}. يتم عرض آخر متجر تم تحميله بنجاح.",
+  "refreshingWarehouses": "جارٍ تحديث المستودعات… يتم عرض آخر قائمة تم تحميلها بنجاح.",
+  "retryWarehouses": "إعادة محاولة تحميل المستودعات",
+  "warehousesRefreshFailed": "تعذّر تحديث المستودعات: {error}. يتم عرض آخر قائمة تم تحميلها بنجاح.",
+  "warehousesLoadFailed": "تعذّر تحميل المستودعات: {error}. لن تتوفر تحويلات المخزون حتى يتم تحميل قائمة المستودعات.",
+  "couldNotLoadInventory": "تعذّر تحميل المخزون",
+  "retryInventory": "إعادة محاولة تحميل المخزون",
+  "noInventory": "لا يوجد مخزون",
+  "inventoryNoInventoryDescription": "عيّن المتغيرات إلى المستودعات لبدء تتبع المخزون.",
+  "previousPage": "السابق",
+  "nextPage": "التالي",
+  "inventoryPage": "الصفحة {current} من {total}",
+  "refreshingInventoryPage": "جارٍ تحديث المخزون… يتم عرض آخر صفحة تم تحميلها بنجاح.",
+  "inventoryRefreshFailed": "تعذّر تحديث المخزون: {error}. يتم عرض آخر صفحة تم تحميلها بنجاح.",
+  "checkLowStock": "فحص انخفاض المخزون",
+  "exportCsv": "تصدير CSV",
+  "inventoryMovements": "حركات المخزون",
+  "allStockHealthy": "مستويات المخزون كلها سليمة",
+  "lowStockAlertSent": "{count, plural, zero{لا توجد أصناف دون حد إعادة الطلب} one{صنف واحد دون حد إعادة الطلب — تم إرسال الإشعارات} two{صنفان دون حد إعادة الطلب — تم إرسال الإشعارات} few{# أصناف دون حد إعادة الطلب — تم إرسال الإشعارات} many{# صنفًا دون حد إعادة الطلب — تم إرسال الإشعارات} other{# صنف دون حد إعادة الطلب — تم إرسال الإشعارات}}",
+  "inventoryOperationFailed": "فشلت العملية: {error}",
+  "inventoryExportedRows": "تم تصدير {count} صفًا",
+  "inventoryExportedMovements": "تم تصدير {count} حركة",
+  "inventoryExportFailed": "فشل التصدير: {error}",
+  "inventoryVariant": "المتغير {id}",
+  "inventoryOnHand": "المتاح فعليًا",
+  "inventoryReserved": "محجوز",
+  "inventoryAvailable": "المتاح",
+  "inventoryReorder": "حد إعادة الطلب",
+  "adjustStock": "تعديل المخزون",
+  "transferStock": "تحويل المخزون",
+  "inventoryQuantityAdjustment": "الكمية (+/-)",
+  "inventoryQuantityAdjustmentHint": "قيمة موجبة للإضافة وسالبة للخصم",
+  "inventoryReasonOptional": "السبب (اختياري)",
+  "adjust": "تعديل",
+  "stockAdjusted": "تم تعديل المخزون",
+  "inventoryDestination": "الوجهة",
+  "inventoryQuantity": "الكمية",
+  "transfer": "تحويل",
+  "stockTransferred": "تم تحويل المخزون",
+  "@storeRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehousesRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehousesLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryPage": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@lowStockAlertSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryOperationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryExportedRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryExportedMovements": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@inventoryExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@inventoryVariant": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshCustomers": "تحديث العملاء",
+  "searchCustomersHint": "ابحث بالاسم أو رقم الهاتف…",
+  "customerSortRecent": "الأحدث",
+  "customerSortTopSpent": "الأعلى إنفاقًا",
+  "customerSortMostOrders": "الأكثر طلبات",
+  "couldNotLoadCustomers": "تعذّر تحميل العملاء",
+  "retryCustomers": "إعادة محاولة تحميل العملاء",
+  "noCustomersYet": "لا يوجد عملاء بعد",
+  "noCustomersMatchSearch": "لا يوجد عملاء يطابقون بحثك",
+  "customersAppearAfterOrder": "سيظهر العملاء هنا عندما يطلب المشترون من متجرك.",
+  "tryDifferentCustomerSearch": "جرّب كلمة بحث مختلفة.",
+  "refreshingCustomers": "جارٍ تحديث العملاء… يتم عرض آخر النتائج التي تم تحميلها بنجاح.",
+  "customersRefreshFailed": "تعذّر تحديث العملاء: {error}. يتم عرض آخر النتائج التي تم تحميلها بنجاح.",
+  "customerAverageOrder": "متوسط الطلب",
+  "unknownCustomer": "غير معروف",
+  "customerSummary": "{phone} · {count, plural, zero{لا توجد طلبات} one{طلب واحد} two{طلبان} few{# طلبات} many{# طلبًا} other{# طلب}} · آخر طلب {date}",
+  "customerAverageAmount": "المتوسط {amount}",
+  "@customersRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@customerSummary": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@customerAverageAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshCategories": "تحديث الفئات",
+  "newCategory": "فئة جديدة",
+  "editCategory": "تعديل الفئة",
+  "noCategoriesYet": "لا توجد فئات",
+  "tapNewCategoryToCreate": "اضغط على «فئة جديدة» لإنشاء فئة.",
+  "categoriesManagedByAdmins": "تتم إدارة الفئات بواسطة مسؤولي كتالوج المنصة.",
+  "categoryNameRequired": "الاسم *",
+  "categoryNameArabic": "الاسم (بالعربية)",
+  "categoryDescription": "الوصف",
+  "createCategory": "إنشاء",
+  "categoryCreated": "تم إنشاء الفئة",
+  "categoryUpdated": "تم تحديث الفئة",
+  "deleteCategory": "حذف الفئة",
+  "deleteCategoryConfirmation": "هل تريد حذف «{name}»؟ لا يمكن التراجع عن هذا الإجراء.",
+  "categoryDeleted": "تم حذف الفئة",
+  "categoryActionFailed": "فشلت العملية: {error}",
+  "delete": "حذف",
+  "@deleteCategoryConfirmation": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@categoryActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshPriceLists": "تحديث قوائم الأسعار",
+  "newPriceList": "قائمة أسعار جديدة",
+  "noActiveStore": "لا يوجد متجر نشط",
+  "joinRegisterStorePricing": "انضم إلى متجر أو سجّل متجرك قبل إدارة الأسعار.",
+  "couldNotLoadPriceLists": "تعذّر تحميل قوائم الأسعار",
+  "retryPriceLists": "إعادة محاولة تحميل قوائم الأسعار",
+  "noPriceListsYet": "لا توجد قوائم أسعار بعد",
+  "createPriceListAddTiers": "أنشئ قائمة أسعار، ثم أضف شرائح كميات لمتغيرات المنتجات.",
+  "noConfiguredPriceLists": "لا توجد قوائم أسعار مُعدّة لمتجرك.",
+  "createPriceList": "إنشاء قائمة أسعار",
+  "priceListSummary": "{currency} · {channel} · {audience} · الأولوية {priority}",
+  "refreshingPriceLists": "جارٍ تحديث قوائم الأسعار… يتم عرض آخر نتائج ناجحة.",
+  "priceListsRefreshError": "تعذّر تحديث قوائم الأسعار: {error}. يتم عرض آخر نتائج ناجحة.",
+  "storeRefreshError": "تعذّر تحديث المتجر: {error}. يتم عرض آخر متجر تم تحميله بنجاح.",
+  "priceListCreated": "تم إنشاء قائمة الأسعار",
+  "createPriceListDialogTitle": "إنشاء قائمة أسعار",
+  "nameLabel": "الاسم",
+  "currencyLabel": "العملة",
+  "channelLabel": "القناة",
+  "audienceLabel": "الجمهور",
+  "publicAudience": "عام",
+  "b2bChannel": "بين الشركات (B2B)",
+  "b2cChannel": "من الشركات إلى المستهلك (B2C)",
+  "priorityLabel": "الأولوية",
+  "priceList": "قائمة الأسعار",
+  "editPriceList": "تعديل قائمة الأسعار",
+  "refreshPriceList": "تحديث قائمة الأسعار",
+  "addTier": "إضافة شريحة",
+  "couldNotLoadPriceList": "تعذّر تحميل قائمة الأسعار",
+  "retryPriceList": "إعادة محاولة تحميل قائمة الأسعار",
+  "couldNotLoadTiers": "تعذّر تحميل الشرائح",
+  "retryTiers": "إعادة محاولة تحميل الشرائح",
+  "noQuantityTiers": "لا توجد شرائح كميات",
+  "addTierForVariant": "أضف شريحة لمتغير منتج لتفعيل التسعير حسب الكمية.",
+  "noTiersConfigured": "لم يتم إعداد أي شرائح لهذه القائمة.",
+  "variantFallback": "المتغير {id}",
+  "quantityAtLeast": "الكمية ≥ {quantity}",
+  "quantityRange": "الكمية {minimum}–{maximum}",
+  "editTier": "تعديل الشريحة",
+  "deleteTier": "حذف الشريحة",
+  "refreshingQuantityTiers": "جارٍ تحديث شرائح الكميات… يتم عرض آخر نتائج ناجحة.",
+  "tiersRefreshError": "تعذّر تحديث الشرائح: {error}. يتم عرض آخر نتائج ناجحة.",
+  "quantityTiersHeading": "شرائح الكميات",
+  "tierCount": "{count, plural, =0{لا توجد شرائح} one{شريحة واحدة} two{شريحتان} few{# شرائح} many{# شريحة} other{# شريحة}}",
+  "refreshingPriceListDetails": "جارٍ تحديث قائمة الأسعار… يتم عرض آخر تفاصيل تم تحميلها بنجاح.",
+  "priceListRefreshError": "تعذّر تحديث قائمة الأسعار: {error}. يتم عرض آخر تفاصيل تم تحميلها بنجاح.",
+  "deletePriceTierTitle": "هل تريد حذف شريحة السعر؟",
+  "deletePriceTierBody": "سيؤدي ذلك إلى إزالة قاعدة الكمية من قائمة الأسعار هذه.",
+  "editPriceListDialogTitle": "تعديل قائمة الأسعار",
+  "product": "المنتج",
+  "variant": "المتغير",
+  "noActiveVariants": "لا توجد متغيرات نشطة لهذا المنتج.",
+  "selectProductForVariants": "اختر منتجًا لتحميل متغيراته.",
+  "minimumQuantity": "الحد الأدنى للكمية",
+  "exclusiveUpperQuantity": "الحد الأعلى غير الشامل (اتركه فارغًا لعدد غير محدود)",
+  "unitPrice": "سعر الوحدة",
+  "unitPriceCurrency": "سعر الوحدة ({currency})",
+  "chooseVariantValidQuantityPrice": "اختر متغيرًا وأدخل قيمًا صحيحة للكمية والسعر.",
+  "editQuantityTier": "تعديل شريحة الكمية",
+  "priorityValue": "الأولوية {priority}",
+  "@priceListSummary": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      },
+      "audience": {
+        "type": "String"
+      },
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "@priceListsRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@variantFallback": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@quantityAtLeast": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      }
+    }
+  },
+  "@quantityRange": {
+    "placeholders": {
+      "minimum": {
+        "type": "int"
+      },
+      "maximum": {
+        "type": "int"
+      }
+    }
+  },
+  "@tiersRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@tierCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@priceListRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@unitPriceCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "@priorityValue": {
+    "placeholders": {
+      "priority": {
+        "type": "int"
+      }
+    }
+  },
+  "inactive": "غير نشط",
+  "create": "إنشاء",
+  "singleTierCount": "شريحة واحدة",
+  "productTitleRequired": "اسم المنتج *",
+  "productTitleArabic": "اسم المنتج (بالعربية)",
+  "productDescriptionArabic": "الوصف (بالعربية)",
+  "categoryLabel": "الفئة",
+  "brandLabel": "العلامة التجارية",
+  "noneOption": "— لا شيء —",
+  "moqLabel": "الحد الأدنى للطلب (MOQ)",
+  "imageUrlsLabel": "روابط الصور (رابط واحد في كل سطر)",
+  "saving": "جارٍ الحفظ…",
+  "saveProduct": "حفظ المنتج",
+  "editProduct": "تعديل المنتج",
+  "productLoadFailed": "تعذّر تحميل المنتج: {error}",
+  "productTitleRequiredError": "اسم المنتج مطلوب",
+  "noStoreResolved": "لم يتم العثور على متجر مرتبط بحسابك",
+  "productSaveFailed": "تعذّر حفظ المنتج: {error}",
+  "productSaved": "تم حفظ المنتج",
+  "productCreated": "تم إنشاء المنتج",
+  "variantsTitle": "المتغيرات",
+  "addAction": "إضافة",
+  "noVariantsYet": "لا توجد متغيرات بعد.",
+  "addVariantTitle": "إضافة متغير",
+  "skuRequired": "رمز SKU *",
+  "titleLabel": "العنوان",
+  "variantTitleArabic": "العنوان (بالعربية)",
+  "unitLabel": "الوحدة",
+  "barcodeLabel": "الباركود",
+  "weightGramsLabel": "الوزن (غرام)",
+  "variantAdded": "تمت إضافة المتغير",
+  "mediaTitle": "الوسائط",
+  "urlLabel": "رابط",
+  "uploadLabel": "رفع",
+  "noMediaYet": "لا توجد وسائط بعد.",
+  "addMediaByUrlTitle": "إضافة وسائط عبر رابط",
+  "imageUrlRequired": "رابط الصورة *",
+  "mediaAdded": "تمت إضافة الوسائط",
+  "mediaUploaded": "تم رفع الوسائط",
+  "productActionFailed": "فشلت العملية: {error}",
+  "@productLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@productSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@productActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "storeNoStoreDescription": "لا توجد واجهة متجر لمؤسستك حتى الآن. أكمل تسجيل التاجر أولاً.",
+  "refreshStoreProfile": "تحديث ملف المتجر",
+  "couldNotLoadStoreProfile": "تعذّر تحميل ملف المتجر",
+  "retryStoreProfile": "إعادة محاولة تحميل ملف المتجر",
+  "unableToLoadActiveStore": "تعذّر تحميل المتجر النشط",
+  "refreshingStoreProfile": "جارٍ تحديث ملف المتجر… يتم عرض آخر بيانات تم تحميلها بنجاح.",
+  "storeProfileRefreshFailed": "تعذّر تحديث ملف المتجر: {error}. يتم عرض آخر بيانات تم تحميلها بنجاح.",
+  "storeSlugReadOnly": "المعرّف: /{slug} (للقراءة فقط)",
+  "storeDisplayNameRequired": "اسم العرض *",
+  "storeDescription": "الوصف",
+  "storeCurrency": "العملة",
+  "storeLocale": "اللغة",
+  "storeTimezone": "المنطقة الزمنية",
+  "storeTimezoneHint": "مثال: Asia/Riyadh",
+  "storeCity": "المدينة",
+  "storeCityHint": "مثال: الرياض",
+  "saveChanges": "حفظ التغييرات",
+  "storeReadOnlyPermission": "للقراءة فقط: تتطلب تعديلات المتجر صلاحية merchant:stores:write",
+  "storeUpdated": "تم تحديث المتجر",
+  "storeSaveFailed": "تعذّر الحفظ: {error}",
+  "addWarehouse": "إضافة مستودع",
+  "warehouseNameRequired": "الاسم *",
+  "warehouseAdded": "تمت إضافة المستودع",
+  "warehouseActionFailed": "فشلت العملية: {error}",
+  "warehouseFallback": "مستودع",
+  "noWarehousesYet": "لا توجد مستودعات بعد.",
+  "@storeProfileRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeSlugReadOnly": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "@storeSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@warehouseActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "warehousesTitle": "المستودعات",
+  "merchantRegistrationTitle": "تسجيل التاجر",
+  "registrationStepProfile": "ملفك الشخصي",
+  "registrationStepBusiness": "تفاصيل النشاط التجاري",
+  "registrationStepStore": "معلومات المتجر",
+  "registrationStepDocuments": "المستندات",
+  "registrationStepReview": "المراجعة والإرسال",
+  "registrationProfileIntro": "أخبرنا عن نفسك.",
+  "registrationFullName": "الاسم الكامل *",
+  "registrationFullNameHint": "مثال: أحمد الراشد",
+  "registrationEmail": "البريد الإلكتروني",
+  "registrationEmailHint": "مثال: ahmed@company.com",
+  "registrationPhoneVerified": "الهاتف: {phone} (تم التحقق عبر رمز لمرة واحدة)",
+  "@registrationPhoneVerified": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationCreateNew": "إنشاء جديد",
+  "registrationJoinWithCode": "الانضمام باستخدام رمز",
+  "registrationInviteInstructions": "أدخل رمز الدعوة الذي شاركه مالك المؤسسة للانضمام كعضو.",
+  "registrationInviteCode": "رمز الدعوة *",
+  "registrationBusinessInstructions": "أدخل معلومات نشاطك التجاري للتحقق منها.",
+  "registrationBusinessName": "اسم النشاط التجاري *",
+  "registrationBusinessNameHint": "مثال: شركة البركة التجارية",
+  "registrationLegalName": "الاسم القانوني",
+  "registrationLegalNameHint": "الاسم الرسمي المسجل إذا كان مختلفاً",
+  "registrationBusinessType": "نوع النشاط التجاري *",
+  "registrationWholesaler": "تاجر جملة",
+  "registrationRetailer": "تاجر تجزئة",
+  "registrationLogisticsProvider": "مقدم خدمات لوجستية",
+  "registrationCountry": "الدولة *",
+  "registrationTaxId": "الرقم الضريبي / ضريبة القيمة المضافة",
+  "registrationOptional": "اختياري",
+  "registrationStoreInstructions": "أنشئ واجهة متجرك على المنصة.",
+  "registrationStoreName": "اسم المتجر *",
+  "registrationStoreNameHint": "مثال: البركة للجملة",
+  "registrationDescription": "الوصف",
+  "registrationDescriptionHint": "وصف موجز لمتجرك...",
+  "registrationCurrency": "العملة",
+  "registrationLocale": "اللغة",
+  "registrationCity": "المدينة",
+  "registrationAddWarehouseOptional": "اختياري: أضف مستودعاً الآن.",
+  "registrationWarehouseName": "اسم المستودع",
+  "registrationWarehouseNameHint": "مثال: المستودع الرئيسي",
+  "registrationWarehouseCityHint": "مثال: جدة",
+  "registrationManagerName": "اسم المدير",
+  "registrationUploadDocuments": "ارفع مستندات التحقق. يمكنك تخطي هذه الخطوة وإضافتها لاحقاً.",
+  "registrationDocumentType": "نوع المستند",
+  "registrationCommercialRegistration": "السجل التجاري",
+  "registrationTaxCertificate": "الشهادة الضريبية",
+  "registrationBankLetter": "خطاب بنكي",
+  "registrationNationalId": "الهوية الوطنية",
+  "registrationChooseFile": "اختيار ملف",
+  "registrationSummary": "ملخص التسجيل",
+  "registrationYourName": "اسمك",
+  "registrationEmailSummary": "البريد الإلكتروني",
+  "registrationBusiness": "النشاط التجاري",
+  "registrationType": "النوع",
+  "registrationStore": "المتجر",
+  "registrationDocuments": "المستندات",
+  "registrationDocumentsNone": "لا يوجد",
+  "registrationDocumentsFileSummary": "{count} ملف، بإجمالي {size} كيلوبايت",
+  "@registrationDocumentsFileSummary": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmissionNotice": "عند الإرسال، ستُضاف بيانات متجرك إلى قائمة التحقق على المنصة. سيراجع المسؤول طلبك ويوافق عليه أو يطلب تعديلات.",
+  "registrationPrevious": "← السابق",
+  "registrationProcessing": "جارٍ المعالجة...",
+  "registrationJoin": "انضمام ←",
+  "registrationNext": "التالي ←",
+  "registrationSubmitting": "جارٍ الإرسال...",
+  "registrationSubmitVerification": "إرسال للتحقق",
+  "registrationFullNameRequired": "الاسم الكامل مطلوب",
+  "registrationProfileUpdateFailed": "تعذر تحديث الملف الشخصي: {error}",
+  "@registrationProfileUpdateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationOrganizationActivateFailed": "المؤسسة موجودة، لكن تعذر تحميل صلاحياتها النشطة: {error}",
+  "@registrationOrganizationActivateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationCreatePermissionRequired": "لا يملك هذا الحساب صلاحية إنشاء المؤسسات. انضم باستخدام رمز دعوة أو اطلب المساعدة من المسؤول.",
+  "registrationStorePermissionRequired": "لا تمنح مؤسستك النشطة صلاحية merchant:stores:write.",
+  "registrationInviteCodeRequired": "رمز الدعوة مطلوب",
+  "registrationJoinFailed": "تعذر الانضمام إلى المؤسسة: {error}",
+  "@registrationJoinFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationBusinessNameRequired": "اسم النشاط التجاري مطلوب",
+  "registrationCreateOrganizationFailed": "تعذر إنشاء المؤسسة: {error}",
+  "@registrationCreateOrganizationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationStoreNameRequired": "اسم المتجر مطلوب",
+  "registrationOrganizationNotCreated": "لم يتم إنشاء المؤسسة. ارجع إلى الخطوة السابقة.",
+  "registrationCreateStoreFailed": "تعذر إنشاء المتجر: {error}",
+  "@registrationCreateStoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationDocumentsFailed": "تعذر تسجيل المستندات: {error}",
+  "@registrationDocumentsFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmitFailed": "تعذر الإرسال: {error}",
+  "@registrationSubmitFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationJoinedOrganization": "تم الانضمام إلى {name}!",
+  "@registrationJoinedOrganization": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "registrationSubmittedSuccess": "تم إرسال التسجيل! بانتظار تحقق المسؤول.",
+  "registrationCityHint": "مثال: الرياض"
 }
