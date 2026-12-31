@@ -316,7 +316,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
         title: l10n.offerPerformance,
         icon: Icons.analytics_outlined,
         children: [
-          const Text(
+          Text(
             l10n.offerPerformanceUnavailable,
             style: TextStyle(fontSize: 13, color: TaifTokens.muted),
           ),
@@ -343,7 +343,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
             title: l10n.offerPerformance,
             icon: Icons.analytics_outlined,
             children: [
-              const Text(
+              Text(
                 l10n.offerPerformanceRecordMissing,
                 style: TextStyle(fontSize: 13, color: TaifTokens.muted),
               ),
