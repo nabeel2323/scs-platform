@@ -847,14 +847,14 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
       final api = ref.read(apiServiceProvider);
       if (_selectedPriceListId != null) {
         if (_selectedVariantId == null) {
-          throw StateError('Select a product variant before using a price list.');
+          throw StateError(l10n.offerSelectVariantBeforePriceList);
         }
         final tiers = await api.fetchPriceListTiers(_selectedPriceListId!);
         if (!tiers.any((tier) =>
             tier.variantId == _selectedVariantId &&
             tier.minQty <= moq &&
             (tier.maxQty == null || moq < tier.maxQty!))) {
-          throw StateError('The selected price list has no quantity tier covering this variant and the offer MOQ. Add a matching tier or choose base pricing.');
+          throw StateError(l10n.offerPriceListNoMatchingTier);
         }
       }
       final offer = await api.createMerchantOffer(
@@ -872,9 +872,18 @@ class _OfferCreateScreenState extends ConsumerState<OfferCreateScreen> {
       ref.invalidate(merchantOffersProvider);
       ref.invalidate(merchantOfferAnalyticsProvider);
       if (mounted) {
+        final statusLabel = switch (offer.status.toUpperCase()) {
+          'DRAFT' => l10n.offerStatusDraft,
+          'PROPOSED' => l10n.offerStatusProposed,
+          'ACTIVE' => l10n.offerStatusActive,
+          'SUSPENDED' => l10n.offerStatusSuspended,
+          'REJECTED' => l10n.offerStatusRejected,
+          'WITHDRAWN' => l10n.offerStatusWithdrawn,
+          _ => offer.status,
+        };
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(l10n.offerCreated(offer.status)),
+              content: Text(l10n.offerCreated(statusLabel)),
               backgroundColor: TaifTokens.ok),
         );
         context.pop();
