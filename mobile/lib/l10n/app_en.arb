@@ -1082,5 +1082,123 @@
     }
   },
   "offerSelectVariantBeforePriceList": "Select a product variant before using a price list.",
-  "offerPriceListNoMatchingTier": "The selected price list has no quantity tier covering this variant and the offer MOQ. Add a matching tier or choose base pricing."
+  "offerPriceListNoMatchingTier": "The selected price list has no quantity tier covering this variant and the offer MOQ. Add a matching tier or choose base pricing.",
+  "offerDetailTitle": "Offer Detail",
+  "refreshOffer": "Refresh offer",
+  "offerCouldNotLoad": "Could not load offer",
+  "offerProductFallback": "Product {id}",
+  "offerId": "ID: {id}",
+  "offerPricing": "Pricing",
+  "notSet": "Not set",
+  "offerDiscountedFrom": "Discounted from {price}",
+  "offerCommercialTerms": "Commercial terms",
+  "offerLeadTimeValue": "{days} days",
+  "offerWarehouse": "Warehouse",
+  "offerManageLinkedPriceList": "Manage linked price list",
+  "offerExternalReference": "External reference",
+  "offerPerformance": "Performance",
+  "offerPerformanceUnavailable": "Performance metrics are unavailable. No zero-sales result is assumed.",
+  "offerRetryPerformance": "Retry performance",
+  "offerPerformanceRecordMissing": "No performance record was returned for this offer. Sales are not assumed to be zero.",
+  "offerRefreshingPerformance": "Refreshing offer performance… showing the last successful metrics.",
+  "offerPerformanceRefreshFailed": "Could not refresh offer performance: {error}. Showing the last successful metrics.",
+  "offerNoSalesData": "No sales data yet",
+  "offerUnitsSold": "Units sold",
+  "offerTrend": "Trend",
+  "offerDay": "Day",
+  "offerWeek": "Week",
+  "offerUnits": "Units",
+  "offerTrendUnavailable": "Trend unavailable: {error}",
+  "offerRetryTrend": "Retry trend",
+  "offerRefreshingTrend": "Refreshing trend… showing the last successful chart.",
+  "offerTrendRefreshFailed": "Could not refresh trend: {error}. Showing the last successful chart.",
+  "offerTrendDays": "{days}d",
+  "offerCreatedAt": "Created",
+  "offerUpdatedAt": "Updated",
+  "offerProposedBy": "Proposed by",
+  "offerReviewedBy": "Reviewed by",
+  "offerReviewedAt": "Reviewed at",
+  "offerActivatedAt": "Activated at",
+  "offerRejectionReason": "Rejection reason",
+  "offerLifecycle": "Lifecycle",
+  "offerReadOnlyPermission": "Read-only: offer changes require catalog:offers:write",
+  "offerProposeForApproval": "Propose for approval",
+  "offerWithdraw": "Withdraw offer",
+  "offerUpdatePricing": "Update pricing",
+  "offerNoActions": "No actions available for this offer status",
+  "offerProposeTitle": "Propose offer",
+  "offerProposeConfirmation": "Submit this offer for admin approval? The status will change to PROPOSED.",
+  "offerPropose": "Propose",
+  "offerProposedSuccess": "Offer proposed for approval",
+  "offerWithdrawTitle": "Withdraw offer",
+  "offerWithdrawConfirmation": "Withdraw this offer? It will no longer be visible to buyers. This action cannot be undone.",
+  "offerWithdrawnSuccess": "Offer withdrawn",
+  "offerPricingUpdated": "Pricing updated",
+  "offerAvailable": "Available",
+  "offerUnavailable": "Unavailable",
+  "offerRefreshing": "Refreshing offer… showing the last successfully loaded offer.",
+  "offerRefreshFailed": "Could not refresh offer: {error}. Showing the last successfully loaded offer.",
+  "@offerProductFallback": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerDiscountedFrom": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerLeadTimeValue": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerPerformanceRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerTrendUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerTrendRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerTrendDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

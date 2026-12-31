@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/api_service.dart';
@@ -21,6 +22,7 @@ class OfferDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
+  AppLocalizations get l10n => AppLocalizations.of(context);
   bool _busy = false;
   String _trendGranularity = 'day';
   int _trendDays = 30;
@@ -36,10 +38,10 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Offer Detail'),
+        title: Text(l10n.offerDetailTitle),
         actions: [
           IconButton(
-            tooltip: 'Refresh offer',
+            tooltip: l10n.refreshOffer,
             icon: const Icon(Icons.refresh),
             onPressed: _refreshOffer,
           ),
@@ -51,7 +53,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
         skipError: true,
         loading: () => const LoadingSpinner(),
         error: (e, _) => AppErrorState(
-          title: 'Could not load offer',
+          title: l10n.offerCouldNotLoad,
           message: ApiService.errorMessage(e),
           onRetry: () => ref.invalidate(
             merchantOfferDetailProvider(widget.offerId),
@@ -71,8 +73,8 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                 if (offerAsync.isRefreshing || offerAsync.hasError)
                   _readNotice(
                     offerAsync.isRefreshing
-                        ? 'Refreshing offer… showing the last successfully loaded offer.'
-                        : 'Could not refresh offer: ${ApiService.errorMessage(offerAsync.error!)}. Showing the last successfully loaded offer.',
+                        ? l10n.offerRefreshing
+                        : l10n.offerRefreshFailed(ApiService.errorMessage(offerAsync.error!)),
                     () => ref.invalidate(
                       merchantOfferDetailProvider(widget.offerId),
                     ),
@@ -164,7 +166,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                 style: const TextStyle(fontSize: 12, color: TaifTokens.err),
               ),
             ),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+            TextButton(onPressed: onRetry, child: Text(l10n.retry)),
           ],
         ),
       );
@@ -194,7 +196,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
           ]),
           const SizedBox(height: 10),
           Text(
-            productName ?? 'Product ${offer.productId.substring(0, 8)}…',
+            productName ?? l10n.offerProductFallback(offer.productId.substring(0, 8)),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           if (variantInfo != null) ...[
@@ -203,7 +205,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                 style: const TextStyle(fontSize: 13, color: TaifTokens.muted)),
           ],
           const SizedBox(height: 6),
-          Text('ID: ${offer.id}',
+          Text(l10n.offerId(offer.id),
               style: const TextStyle(
                   fontSize: 11,
                   color: TaifTokens.muted,
@@ -224,22 +226,22 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
         offer.compareAtPriceMinor! > offer.basePriceMinor!;
 
     return _sectionCard(
-      title: 'PRICING',
+      title: l10n.offerPricing,
       icon: Icons.attach_money,
       children: [
         if (hasBase)
-          _row('Base Price', formatMinor(offer.basePriceMinor!, offer.currency),
+          _row(l10n.basePrice, formatMinor(offer.basePriceMinor!, offer.currency),
               valueStyle: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: TaifTokens.brandPrimary)),
         if (!hasBase)
-          _row('Base Price', 'Not set',
+          _row(l10n.basePrice, l10n.notSet,
               valueStyle:
                   const TextStyle(fontSize: 14, color: TaifTokens.muted)),
         if (hasCompare)
           _row(
-            'Compare-at',
+            l10n.offerCompareAt,
             formatMinor(offer.compareAtPriceMinor!, offer.currency),
             valueStyle: TextStyle(
               fontSize: 14,
@@ -252,14 +254,14 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Discounted from ${formatMinor(offer.compareAtPriceMinor!, offer.currency)}',
+              l10n.offerDiscountedFrom(formatMinor(offer.compareAtPriceMinor!, offer.currency)),
               style: const TextStyle(
                   fontSize: 12,
                   color: TaifTokens.ok,
                   fontStyle: FontStyle.italic),
             ),
           ),
-        _row('Currency', offer.currency),
+        _row(l10n.currencyLabel, offer.currency),
       ],
     );
   }
@@ -267,27 +269,27 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
   // ── Commercial Terms ────────────────────────────────────────────
 
   Widget _termsCard(MerchantOffer offer) => _sectionCard(
-        title: 'COMMERCIAL TERMS',
+        title: l10n.offerCommercialTerms,
         icon: Icons.handshake_outlined,
         children: [
-          _row('MOQ', '${offer.moq}'),
+          _row(l10n.moqLabel, '${offer.moq}'),
           if (offer.orderIncrement != null)
-            _row('Order Increment', '${offer.orderIncrement}'),
+            _row(l10n.offerOrderIncrement, '${offer.orderIncrement}'),
           if (offer.leadTimeDays != null)
-            _row('Lead Time', '${offer.leadTimeDays} days'),
+            _row(l10n.offerLeadTime, l10n.offerLeadTimeValue(offer.leadTimeDays!)),
           if (offer.warehouseId != null)
-            _row('Warehouse', offer.warehouseId!.substring(0, 8)),
+            _row(l10n.offerWarehouse, offer.warehouseId!.substring(0, 8)),
           if (offer.priceListId != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.price_change_outlined, color: TaifTokens.info),
-              title: const Text('Manage linked price list'),
+              title: Text(l10n.offerManageLinkedPriceList),
               subtitle: Text(offer.priceListId!.substring(0, 8)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/merchant/pricing/${offer.priceListId}'),
             ),
           if (offer.externalRef != null)
-            _row('External Ref', offer.externalRef!),
+            _row(l10n.offerExternalReference, offer.externalRef!),
         ],
       );
 
@@ -299,7 +301,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
       skipLoadingOnRefresh: true,
       skipError: true,
       loading: () => _sectionCard(
-        title: 'PERFORMANCE',
+        title: l10n.offerPerformance,
         icon: Icons.analytics_outlined,
         children: const [
           Padding(
@@ -311,11 +313,11 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
         ],
       ),
       error: (error, _) => _sectionCard(
-        title: 'PERFORMANCE',
+        title: l10n.offerPerformance,
         icon: Icons.analytics_outlined,
         children: [
           const Text(
-            'Performance metrics are unavailable. No zero-sales result is assumed.',
+            l10n.offerPerformanceUnavailable,
             style: TextStyle(fontSize: 13, color: TaifTokens.muted),
           ),
           Align(
@@ -323,7 +325,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
             child: TextButton.icon(
               onPressed: () => ref.invalidate(merchantOfferAnalyticsProvider),
               icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('Retry performance'),
+              label: Text(l10n.offerRetryPerformance),
             ),
           ),
         ],
@@ -338,17 +340,17 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
         }
         if (analytics == null) {
           return _sectionCard(
-            title: 'PERFORMANCE',
+            title: l10n.offerPerformance,
             icon: Icons.analytics_outlined,
             children: [
               const Text(
-                'No performance record was returned for this offer. Sales are not assumed to be zero.',
+                l10n.offerPerformanceRecordMissing,
                 style: TextStyle(fontSize: 13, color: TaifTokens.muted),
               ),
               TextButton.icon(
                 onPressed: () => ref.invalidate(merchantOfferAnalyticsProvider),
                 icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Retry performance'),
+                label: Text(l10n.offerRetryPerformance),
               ),
             ],
           );
@@ -361,8 +363,8 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
           children: [
             _readNotice(
               analyticsAsync.isRefreshing
-                  ? 'Refreshing offer performance… showing the last successful metrics.'
-                  : 'Could not refresh offer performance: ${ApiService.errorMessage(analyticsAsync.error!)}. Showing the last successful metrics.',
+                  ? l10n.offerRefreshingPerformance
+                  : l10n.offerPerformanceRefreshFailed(ApiService.errorMessage(analyticsAsync.error!)),
               () => ref.invalidate(merchantOfferAnalyticsProvider),
             ),
             card,
@@ -379,24 +381,24 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
     final hasData = orders > 0 || units > 0 || revenue > 0;
 
     return _sectionCard(
-      title: 'PERFORMANCE',
+      title: l10n.offerPerformance,
       icon: Icons.analytics_outlined,
       children: [
         if (!hasData)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('No sales data yet',
+            child: Text(l10n.offerNoSalesData,
                 style: TextStyle(fontSize: 13, color: TaifTokens.muted)),
           ),
         if (hasData) ...[
           _analyticsRow(
-              Icons.shopping_cart, '$orders', 'Orders', TaifTokens.info),
+              Icons.shopping_cart, '$orders', l10n.orders, TaifTokens.info),
           const SizedBox(height: 8),
           _analyticsRow(
-              Icons.inventory_2, '$units', 'Units Sold', TaifTokens.ok),
+              Icons.inventory_2, '$units', l10n.offerUnitsSold, TaifTokens.ok),
           const SizedBox(height: 8),
           _analyticsRow(Icons.trending_up, formatMinor(revenue, offer.currency),
-              'Revenue', TaifTokens.brandPrimary),
+              l10n.revenue, TaifTokens.brandPrimary),
         ],
       ],
     );
@@ -412,14 +414,14 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
     )));
 
     return _sectionCard(
-      title: 'TREND',
+      title: l10n.offerTrend,
       icon: Icons.show_chart,
       children: [
         // Granularity + range selectors
         Row(children: [
-          _segmented(_trendGranularity, 'day', 'Day'),
+          _segmented(_trendGranularity, 'day', l10n.offerDay),
           const SizedBox(width: 4),
-          _segmented(_trendGranularity, 'week', 'Week'),
+          _segmented(_trendGranularity, 'week', l10n.offerWeek),
           const SizedBox(width: 12),
           _segmentedDays(30),
           const SizedBox(width: 4),
@@ -428,11 +430,11 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
         const SizedBox(height: 12),
         // Metric selector
         Row(children: [
-          _metricChip('orders', 'Orders'),
+          _metricChip('orders', l10n.orders),
           const SizedBox(width: 4),
-          _metricChip('units', 'Units'),
+          _metricChip('units', l10n.offerUnits),
           const SizedBox(width: 4),
-          _metricChip('revenue', 'Revenue'),
+          _metricChip('revenue', l10n.revenue),
         ]),
         const SizedBox(height: 12),
         // Chart
@@ -447,7 +449,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Trend unavailable: ${ApiService.errorMessage(e)}',
+                l10n.offerTrendUnavailable(ApiService.errorMessage(e)),
                 style: const TextStyle(fontSize: 13, color: TaifTokens.muted),
               ),
               TextButton.icon(
@@ -457,7 +459,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
                   days: _trendDays,
                 ))),
                 icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Retry trend'),
+                label: Text(l10n.offerRetryTrend),
               ),
             ],
           ),
@@ -475,8 +477,8 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
               children: [
                 _readNotice(
                   trendAsync.isRefreshing
-                      ? 'Refreshing trend… showing the last successful chart.'
-                      : 'Could not refresh trend: ${ApiService.errorMessage(trendAsync.error!)}. Showing the last successful chart.',
+                      ? l10n.offerRefreshingTrend
+                      : l10n.offerTrendRefreshFailed(ApiService.errorMessage(trendAsync.error!)),
                   () => ref.invalidate(merchantOfferTrendProvider((
                     offerId: offer.id,
                     granularity: _trendGranularity,
@@ -525,7 +527,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
           border: Border.all(
               color: active ? TaifTokens.brandPrimary : TaifTokens.line),
         ),
-        child: Text('${days}d',
+        child: Text(l10n.offerTrendDays(days),
             style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -575,20 +577,20 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
 
   Widget _lifecycleCard(MerchantOffer offer) {
     final rows = <Widget>[
-      _row('Created', _fmtDate(offer.createdAt)),
-      _row('Updated', _fmtDate(offer.updatedAt)),
+      _row(l10n.offerCreatedAt, _fmtDate(offer.createdAt)),
+      _row(l10n.offerUpdatedAt, _fmtDate(offer.updatedAt)),
     ];
     if (offer.proposedBy != null) {
-      rows.add(_row('Proposed By', offer.proposedBy!.substring(0, 8)));
+      rows.add(_row(l10n.offerProposedBy, offer.proposedBy!.substring(0, 8)));
     }
     if (offer.reviewedBy != null) {
-      rows.add(_row('Reviewed By', offer.reviewedBy!.substring(0, 8)));
+      rows.add(_row(l10n.offerReviewedBy, offer.reviewedBy!.substring(0, 8)));
     }
     if (offer.reviewedAt != null) {
-      rows.add(_row('Reviewed At', _fmtDate(offer.reviewedAt)));
+      rows.add(_row(l10n.offerReviewedAt, _fmtDate(offer.reviewedAt)));
     }
     if (offer.activatedAt != null) {
-      rows.add(_row('Activated At', _fmtDate(offer.activatedAt)));
+      rows.add(_row(l10n.offerActivatedAt, _fmtDate(offer.activatedAt)));
     }
     if (offer.rejectionReason != null) {
       rows.add(Padding(
@@ -604,7 +606,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Rejection Reason',
+              Text(l10n.offerRejectionReason,
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -618,7 +620,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
       ));
     }
     return _sectionCard(
-      title: 'LIFECYCLE',
+      title: l10n.offerLifecycle,
       icon: Icons.history,
       children: rows,
     );
@@ -631,7 +633,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
       return const Padding(
         padding: EdgeInsets.all(12),
         child: Text(
-          'Read-only: offer changes require catalog:offers:write',
+          l10n.offerReadOnlyPermission,
           style: TextStyle(fontSize: 12, color: TaifTokens.muted),
         ),
       );
@@ -640,7 +642,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
 
     if (offer.canPropose) {
       actions.add(AppButton(
-        label: 'Propose for Approval',
+        label: l10n.offerProposeForApproval,
         icon: Icons.send,
         variant: AppButtonVariant.primary,
         expanded: true,
@@ -652,7 +654,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
     if (offer.canWithdraw) {
       actions.add(const SizedBox(height: 8));
       actions.add(AppButton(
-        label: 'Withdraw Offer',
+        label: l10n.offerWithdraw,
         icon: Icons.cancel_outlined,
         variant: AppButtonVariant.danger,
         expanded: true,
@@ -664,7 +666,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
     if (offer.canUpdatePricing) {
       actions.add(const SizedBox(height: 8));
       actions.add(AppButton(
-        label: 'Update Pricing',
+        label: l10n.offerUpdatePricing,
         icon: Icons.edit,
         variant: AppButtonVariant.secondary,
         expanded: true,
@@ -682,7 +684,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
           borderRadius: BorderRadius.circular(TaifTokens.radiusMd),
         ),
         child: const Center(
-          child: Text('No actions available for this offer status',
+          child: Text(l10n.offerNoActions,
               style: TextStyle(fontSize: 13, color: TaifTokens.muted)),
         ),
       );
@@ -696,10 +698,10 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
   Future<void> _propose(MerchantOffer offer) async {
     if (ref.read(profileProvider).valueOrNull?.hasPermission('catalog:offers:write') != true) return;
     final confirmed = await _confirmDialog(
-      title: 'Propose Offer',
+      title: l10n.offerProposeTitle,
       message:
-          'Submit this offer for admin approval? The status will change to PROPOSED.',
-      confirmLabel: 'Propose',
+          l10n.offerProposeConfirmation,
+      confirmLabel: l10n.offerPropose,
       confirmColor: TaifTokens.brandPrimary,
     );
     if (!confirmed) return;
@@ -710,7 +712,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
       ref.invalidate(merchantOffersProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Offer proposed for approval')),
+          SnackBar(content: Text(l10n.offerProposedSuccess)),
         );
       }
     } catch (e) {
@@ -727,10 +729,10 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
   Future<void> _withdraw(MerchantOffer offer) async {
     if (ref.read(profileProvider).valueOrNull?.hasPermission('catalog:offers:write') != true) return;
     final confirmed = await _confirmDialog(
-      title: 'Withdraw Offer',
+      title: l10n.offerWithdrawTitle,
       message:
-          'Withdraw this offer? It will no longer be visible to buyers. This action cannot be undone.',
-      confirmLabel: 'Withdraw',
+          l10n.offerWithdrawConfirmation,
+      confirmLabel: l10n.offerWithdraw,
       confirmColor: TaifTokens.err,
     );
     if (!confirmed) return;
@@ -741,7 +743,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
       ref.invalidate(merchantOffersProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Offer withdrawn')),
+          SnackBar(content: Text(l10n.offerWithdrawnSuccess)),
         );
       }
     } catch (e) {
@@ -772,13 +774,13 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Update Pricing'),
+        title: Text(l10n.offerUpdatePricing),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
               controller: priceCtrl,
               decoration: const InputDecoration(
-                labelText: 'Base Price',
+                labelText: l10n.basePrice,
                 hintText: '0.00',
                 prefixText: '',
               ),
@@ -788,20 +790,20 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: moqCtrl,
-              decoration: const InputDecoration(labelText: 'MOQ'),
+              decoration: InputDecoration(labelText: l10n.moqLabel),
               keyboardType: TextInputType.number,
             ),
             const SizedBox(height: 12),
             TextField(
               controller: leadCtrl,
-              decoration: const InputDecoration(labelText: 'Lead Time (days)'),
+              decoration: InputDecoration(labelText: l10n.offerLeadTime),
               keyboardType: TextInputType.number,
             ),
           ]),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, {
               'price': priceCtrl.text,
@@ -810,7 +812,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
             }),
             style: ElevatedButton.styleFrom(
                 backgroundColor: TaifTokens.brandPrimary),
-            child: const Text('Save'),
+            child: Text(l10n.save),
           ),
         ],
       ),
@@ -834,7 +836,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
       ref.invalidate(merchantOffersProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pricing updated')),
+          SnackBar(content: Text(l10n.offerPricingUpdated)),
         );
       }
     } catch (e) {
@@ -862,7 +864,7 @@ class _OfferDetailScreenState extends ConsumerState<OfferDetailScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(l10n.cancel)),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: confirmColor),
@@ -943,7 +945,9 @@ class _AvailabilityTag extends StatelessWidget {
   const _AvailabilityTag({required this.available});
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: available
@@ -958,11 +962,12 @@ class _AvailabilityTag extends StatelessWidget {
             color: available ? TaifTokens.ok : TaifTokens.muted,
           ),
           const SizedBox(width: 4),
-          Text(available ? 'Available' : 'Unavailable',
+          Text(available ? l10n.offerAvailable : l10n.offerUnavailable,
               style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: available ? TaifTokens.ok : TaifTokens.muted)),
         ]),
       );
+  }
 }

@@ -1082,5 +1082,123 @@
     }
   },
   "offerSelectVariantBeforePriceList": "اختر متغيراً للمنتج قبل استخدام قائمة الأسعار.",
-  "offerPriceListNoMatchingTier": "لا تحتوي قائمة الأسعار المحددة على شريحة كمية تغطي هذا المتغير والحد الأدنى لكمية العرض. أضف شريحة مطابقة أو اختر التسعير الأساسي."
+  "offerPriceListNoMatchingTier": "لا تحتوي قائمة الأسعار المحددة على شريحة كمية تغطي هذا المتغير والحد الأدنى لكمية العرض. أضف شريحة مطابقة أو اختر التسعير الأساسي.",
+  "offerDetailTitle": "تفاصيل العرض",
+  "refreshOffer": "تحديث العرض",
+  "offerCouldNotLoad": "تعذّر تحميل العرض",
+  "offerProductFallback": "المنتج {id}",
+  "offerId": "المعرّف: {id}",
+  "offerPricing": "التسعير",
+  "notSet": "غير محدد",
+  "offerDiscountedFrom": "مخفّض من {price}",
+  "offerCommercialTerms": "الشروط التجارية",
+  "offerLeadTimeValue": "{days} يوماً",
+  "offerWarehouse": "المستودع",
+  "offerManageLinkedPriceList": "إدارة قائمة الأسعار المرتبطة",
+  "offerExternalReference": "مرجع خارجي",
+  "offerPerformance": "الأداء",
+  "offerPerformanceUnavailable": "مقاييس الأداء غير متاحة. لم يتم افتراض أن المبيعات تساوي صفراً.",
+  "offerRetryPerformance": "إعادة محاولة تحميل الأداء",
+  "offerPerformanceRecordMissing": "لم يتم إرجاع سجل أداء لهذا العرض. لم يتم افتراض أن المبيعات تساوي صفراً.",
+  "offerRefreshingPerformance": "جارٍ تحديث أداء العرض… يتم عرض آخر مقاييس ناجحة.",
+  "offerPerformanceRefreshFailed": "تعذّر تحديث أداء العرض: {error}. يتم عرض آخر مقاييس ناجحة.",
+  "offerNoSalesData": "لا توجد بيانات مبيعات بعد",
+  "offerUnitsSold": "الوحدات المباعة",
+  "offerTrend": "الاتجاه",
+  "offerDay": "يوم",
+  "offerWeek": "أسبوع",
+  "offerUnits": "الوحدات",
+  "offerTrendUnavailable": "الاتجاه غير متاح: {error}",
+  "offerRetryTrend": "إعادة محاولة تحميل الاتجاه",
+  "offerRefreshingTrend": "جارٍ تحديث الاتجاه… يتم عرض آخر مخطط ناجح.",
+  "offerTrendRefreshFailed": "تعذّر تحديث الاتجاه: {error}. يتم عرض آخر مخطط ناجح.",
+  "offerTrendDays": "{days} يوم",
+  "offerCreatedAt": "تاريخ الإنشاء",
+  "offerUpdatedAt": "آخر تحديث",
+  "offerProposedBy": "مقدّم من",
+  "offerReviewedBy": "تمت المراجعة بواسطة",
+  "offerReviewedAt": "تاريخ المراجعة",
+  "offerActivatedAt": "تاريخ التفعيل",
+  "offerRejectionReason": "سبب الرفض",
+  "offerLifecycle": "دورة حياة العرض",
+  "offerReadOnlyPermission": "للقراءة فقط: يتطلب تعديل العرض صلاحية catalog:offers:write",
+  "offerProposeForApproval": "إرسال للموافقة",
+  "offerWithdraw": "سحب العرض",
+  "offerUpdatePricing": "تحديث التسعير",
+  "offerNoActions": "لا توجد إجراءات متاحة لحالة هذا العرض",
+  "offerProposeTitle": "إرسال العرض للموافقة",
+  "offerProposeConfirmation": "هل تريد إرسال هذا العرض لموافقة المسؤول؟ ستتغير الحالة إلى PROPOSED.",
+  "offerPropose": "إرسال",
+  "offerProposedSuccess": "تم إرسال العرض للموافقة",
+  "offerWithdrawTitle": "سحب العرض",
+  "offerWithdrawConfirmation": "هل تريد سحب هذا العرض؟ لن يعود مرئياً للمشترين. لا يمكن التراجع عن هذا الإجراء.",
+  "offerWithdrawnSuccess": "تم سحب العرض",
+  "offerPricingUpdated": "تم تحديث التسعير",
+  "offerAvailable": "متاح",
+  "offerUnavailable": "غير متاح",
+  "offerRefreshing": "جارٍ تحديث العرض… يتم عرض آخر عرض تم تحميله بنجاح.",
+  "offerRefreshFailed": "تعذّر تحديث العرض: {error}. يتم عرض آخر عرض تم تحميله بنجاح.",
+  "@offerProductFallback": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerDiscountedFrom": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerLeadTimeValue": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerPerformanceRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerTrendUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerTrendRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@offerTrendDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@offerRefreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }
