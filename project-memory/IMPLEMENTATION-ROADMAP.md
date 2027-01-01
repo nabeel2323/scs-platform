@@ -1812,3 +1812,12 @@ The four project-memory updates themselves advanced the PR branch after the code
 3. Inspect exact-head CI and fix any failures before merging DEF-V01.
 4. After DEF-V01, prioritize DEF-B01 public published-product read projection and correct buyer product-page HTTP status handling, then DEF-B02 product-level ACTIVE offer purchasability.
 5. Keep `main` unchanged. Keep RLS/security architecture, staging cleanup, external providers, real payments/notifications, worker activation and deployment separately gated.
+
+
+## Status correction — 1 January 2027 (PR #427 opened)
+
+- PR #427 is now open against `develop`: https://github.com/nabeel2323/scs-platform/pull/427.
+- PR head at opening: `3183f68d52933fe038bde8fdf5dc8aecd68f2334`; base/develop: `90ba6e79ab11d2f635663818a4f178e2ac51147f`. GitHub reports mergeable.
+- Exact-head CI run #53166479660 was running when checked: Mobile analyze/tests and Lint & Typecheck were in progress; no failure or success conclusion was yet available. Vercel web/admin checks were pending. Re-check the exact latest head after this documentation commit because updating the PR branch starts a fresh validation cycle.
+- Integrated develop run #53166137418 still had Unit/Coverage, Web/Admin and Integration jobs in progress; Lint & Typecheck, Mobile, Boundary Lint and Migration Full Apply had passed. Vercel web/admin statuses passed.
+- Exact next action: inspect fresh exact-head PR #427 CI (all required jobs plus both Vercel checks), fix any failures, and merge only after every required check passes. Then verify the merge SHA, develop ref and integrated develop push CI. Keep `main` unchanged.
