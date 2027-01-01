@@ -142,7 +142,7 @@ export class CartService {
     const finalQty = (existing?.quantity ?? 0) + quantity;
     const finalViolation = getOrderQuantityViolation(finalQty, offer.moq, offer.orderIncrement ?? null);
     if (finalViolation) throw new BadRequestException(finalViolation);
-    const priceMinor = offer.basePriceMinor;
+    const priceMinor = offer.basePriceMinor as number;
     const values = {
       quantity: finalQty,
       priceMinor,

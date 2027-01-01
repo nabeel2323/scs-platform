@@ -596,6 +596,61 @@ describe('CartService MOQ and order-increment enforcement', () => {
   });
 });
 
+describe('CartService product-level offer purchases', () => {
+  it('adds a no-variant product using only the selected active offer price', async () => {
+    const inserted: any[] = [];
+    const product = { id: 'product-no-variant', status: 'ACTIVE', deletedAt: null, title: 'Bulk item' };
+    const offer = {
+      id: 'offer-product-only',
+      productId: product.id,
+      variantId: null,
+      storeId: 'store-1',
+      status: 'ACTIVE',
+      isAvailable: true,
+      basePriceMinor: 1250,
+      moq: 2,
+      orderIncrement: 2,
+    };
+    const db = {
+      query: {
+        products: { findFirst: vi.fn(async () => product) },
+        merchantOffers: { findFirst: vi.fn(async () => offer) },
+        cartItems: { findFirst: vi.fn(async () => null) },
+      },
+      insert: vi.fn(() => ({ values: vi.fn(async (value: unknown) => { inserted.push(value); }) })),
+    };
+    const svc = new CartService({ db } as any, {} as any);
+    vi.spyOn(svc, 'getOrCreateCart').mockResolvedValue({ id: 'cart-1' } as any);
+    vi.spyOn(svc as any, 'recalculateTotal').mockResolvedValue(undefined);
+    vi.spyOn(svc, 'getActiveCartWithItems').mockResolvedValue({ id: 'cart-1', items: [] } as any);
+
+    await svc.addItem('buyer-1', { productId: product.id, offerId: offer.id, quantity: 2 } as any);
+
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({
+      cartId: 'cart-1',
+      storeId: 'store-1',
+      productId: product.id,
+      variantId: null,
+      offerId: offer.id,
+      quantity: 2,
+      priceMinor: 1250,
+      lineTotalMinor: 2500,
+    });
+  });
+
+  it('rejects a product-level offer without an authoritative base price', async () => {
+    const db = {
+      query: {
+        products: { findFirst: vi.fn(async () => ({ id: 'p-1', status: 'ACTIVE', deletedAt: null })) },
+        merchantOffers: { findFirst: vi.fn(async () => ({ id: 'o-1', productId: 'p-1', variantId: null, status: 'ACTIVE', isAvailable: true, basePriceMinor: null, moq: 1 })) },
+      },
+    };
+    const svc = new CartService({ db } as any, {} as any);
+    await expect(svc.addItem('buyer-1', { productId: 'p-1', offerId: 'o-1', quantity: 1 } as any)).rejects.toThrow('no valid product-level price');
+  });
+});
+
 describe('CartService.removePromoCode', () => {
   it('clears both the promo code and resolved promotion id for the active buyer cart', async () => {
     const where = vi.fn().mockResolvedValue(undefined);

@@ -2210,30 +2210,38 @@ export class OrdersService {
     const added: { title: string; quantity: number }[] = [];
     const skipped: { title: string; reason: string }[] = [];
 
-    // A4-7 residual: use the batch addItems path so reorder does one
-    // recalculateTotal instead of one per line.
-    const lines: { variantId: string; quantity: number; title: string }[] = [];
+    // Keep variant lines batched; product-only offer lines use the single-line
+    // path because they have no variant identifier.
+    const variantLines: { variantId: string; quantity: number; title: string }[] = [];
+    const productOfferLines: { productId: string; offerId: string; quantity: number; title: string }[] = [];
     for (const subOrder of master['subOrders']) {
       for (const item of subOrder['items'] || []) {
-        const title = item['title'] || item['sku'] || item['variantId'];
+        const title = item['title'] || item['sku'] || item['productId'] || item['variantId'];
         const quantity = item['qtyConfirmed'] ?? item['quantity'];
-        lines.push({ variantId: item['variantId'], quantity, title });
+        if (item['variantId']) variantLines.push({ variantId: item['variantId'], quantity, title });
+        else if (item['productId'] && item['offerId']) productOfferLines.push({ productId: item['productId'], offerId: item['offerId'], quantity, title });
+        else skipped.push({ title, reason: 'This historical order line has no purchasable product or offer reference' });
       }
     }
-
-    if (lines.length > 0) {
+    if (variantLines.length > 0) {
       const batchResult = await this.cart.addItems(
         buyerId,
-        lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+        variantLines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
       );
-      for (const line of lines) {
-        if (batchResult.added.includes(line.variantId)) {
-          added.push({ title: line.title, quantity: line.quantity });
-        }
+      for (const line of variantLines) {
+        if (batchResult.added.includes(line.variantId)) added.push({ title: line.title, quantity: line.quantity });
       }
-      for (const s of batchResult.skipped) {
-        const line = lines.find((l) => l.variantId === s.variantId);
-        skipped.push({ title: line?.title || s.variantId, reason: s.reason });
+      for (const skippedLine of batchResult.skipped) {
+        const line = variantLines.find((candidate) => candidate.variantId === skippedLine.variantId);
+        skipped.push({ title: line?.title || skippedLine.variantId, reason: skippedLine.reason });
+      }
+    }
+    for (const line of productOfferLines) {
+      try {
+        await this.cart.addItem(buyerId, { productId: line.productId, offerId: line.offerId, quantity: line.quantity } as any);
+        added.push({ title: line.title, quantity: line.quantity });
+      } catch (error) {
+        skipped.push({ title: line.title, reason: error instanceof Error ? error.message : 'Could not reorder product offer' });
       }
     }
 
@@ -2256,8 +2264,8 @@ export class OrdersService {
 
     // Use the same shared resolver that the cart uses (A5-1) so the re-price
     // guard compares apples-to-apples against the checkout snapshot.
-    const variantIds = [...new Set(items.map((i) => i['variantId']))];
-    if (variantIds.length === 0) return deltas;
+    const variantBackedItems = items.filter((item) => typeof item['variantId'] === 'string');
+    const variantIds = [...new Set(variantBackedItems.map((i) => i['variantId'] as string))];
 
     // Preserve the exact offer selected at add-to-cart. Re-resolving only by
     // store/variant can silently switch from a product-default offer to a
@@ -2272,37 +2280,40 @@ export class OrdersService {
             where: inArray(merchantOffers.id, selectedOfferIds),
           })
         : [];
+    const variantOfferBackedItems = offerBackedItems.filter((item) => typeof item['variantId'] === 'string');
     const selectedOfferPrices = await resolveSelectedOfferPrices(
       this.db.db,
       selectedOffers,
-      offerBackedItems.map((item) => ({
+      variantOfferBackedItems.map((item) => ({
         offerId: item['offerId'] as string,
-        variantId: item['variantId'],
+        variantId: item['variantId'] as string,
         quantity: item['quantity'],
       })),
     );
+    const selectedOfferById = new Map(selectedOffers.map((offer) => [offer.id, offer]));
 
-    // Resolve legacy owner-priced items by their store's normal price book.
+    // Resolve each line using its pricing model. Product-level offers without
+    // variants use their current explicit base price; variant-backed lines keep
+    // using the shared tier resolver.
     for (const item of items) {
-      const tier = item['offerId']
-        ? selectedOfferPrices.get(
-            selectedOfferPriceKey(item['offerId'] as string, item['variantId'], item['quantity']),
-          )
-        : (
-            await resolveOfferPrices(this.db.db, storeId, [item['variantId']], item['quantity'], {
-              ladder: false,
-            })
-          ).get(item['variantId']);
-      if (!tier) continue;
-
-      const currentPrice = tier.unitPriceMinor;
+      let currentPrice: number | null = null;
+      if (item['variantId'] == null) {
+        const offer = item['offerId'] ? selectedOfferById.get(item['offerId'] as string) : null;
+        currentPrice = offer?.basePriceMinor ?? null;
+      } else {
+        const tier = item['offerId']
+          ? selectedOfferPrices.get(selectedOfferPriceKey(item['offerId'] as string, item['variantId'], item['quantity']))
+          : (await resolveOfferPrices(this.db.db, storeId, [item['variantId']], item['quantity'], { ladder: false })).get(item['variantId']);
+        currentPrice = tier?.unitPriceMinor ?? null;
+      }
+      if (currentPrice == null) continue;
       const snapshotPrice = item['unitPriceMinor'];
       const delta = currentPrice - snapshotPrice;
       const deltaPercent = snapshotPrice > 0 ? (delta / snapshotPrice) * 100 : 0;
 
       deltas.push({
         itemId: item['id'],
-        variantId: item['variantId'],
+        variantId: item['variantId'] ?? null,
         sku: item['sku'],
         snapshotPrice,
         currentPrice,
