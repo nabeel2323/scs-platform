@@ -1339,7 +1339,9 @@ export class CatalogService {
       slug: product.slug, title: product.title, titleAr: product.titleAr,
       description: product.description, descriptionAr: product.descriptionAr,
       status: product.status, condition: product.condition, isAvailable: product.isAvailable,
-      moq: product.moq, images: Array.isArray(product.images) ? product.images : [],
+      moq: product.moq, images: Array.isArray(product.images)
+        ? product.images.filter((image: unknown) => typeof image === 'string' && /^https?:\/\//i.test(image.trim()))
+        : [],
       // Do not expose legacy JSONB attributes, arbitrary metadata or governance internals.
       attributes: {}, createdAt: product.createdAt, updatedAt: product.updatedAt,
       categoryName: detail.categoryName, brandName: detail.brandName,
