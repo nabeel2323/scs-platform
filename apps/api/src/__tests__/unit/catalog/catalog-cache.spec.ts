@@ -1,8 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invalidateProductDetailCache } from '../../../modules/catalog/catalog-cache';
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('invalidateProductDetailCache', () => {
-  it('invalidates both public and studio snapshots and the legacy key', async () => {
+  it('invalidates studio, public, anonymous-public and legacy snapshots', async () => {
     const redis = {
       client: { del: vi.fn().mockResolvedValue(1) },
     };
@@ -16,11 +21,18 @@ describe('invalidateProductDetailCache', () => {
     expect(redis.client.del).toHaveBeenNthCalledWith(4, 'product:detail:product-42');
   });
 
-  it('does not fail a committed mutation when Redis invalidation fails', async () => {
+  it('keeps a committed mutation non-blocking but emits a sanitized warning when Redis fails', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const redis = {
-      client: { del: vi.fn().mockRejectedValue(new Error('Redis unavailable')) },
+      client: { del: vi.fn().mockRejectedValue(new Error('Redis unavailable for product-42')) },
     };
 
     await expect(invalidateProductDetailCache(redis as any, 'product-42')).resolves.toBeUndefined();
+
+    expect(redis.client.del).toHaveBeenCalledTimes(4);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toContain('stale product data may remain until cache expiry');
+    expect(warn.mock.calls[0]?.[0]).not.toContain('product-42');
+    expect(warn.mock.calls[0]?.[0]).not.toContain('Redis unavailable');
   });
 });
