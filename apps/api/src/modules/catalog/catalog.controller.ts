@@ -534,8 +534,11 @@ export class CatalogController {
   async setProductAttributeValues(
     @CurrentUser() user: JwtPayload,
     @Param('id') id: string,
-    @Body() body: { values: AttributeValueInput[] },
+    @Body() body: { values?: AttributeValueInput[] },
   ) {
+    if (!body || !Array.isArray(body.values)) {
+      throw new BadRequestException('Attribute values must be an array');
+    }
     await assertProductEditableByMerchant(
       this.db,
       { sub: user.sub, role: user.role, activeOrg: user.activeOrg },
@@ -678,8 +681,11 @@ export class CatalogController {
     @CurrentUser() user: JwtPayload,
     @Param('productId') productId: string,
     @Param('variantId') variantId: string,
-    @Body() body: { values: AttributeValueInput[] },
+    @Body() body: { values?: AttributeValueInput[] },
   ) {
+    if (!body || !Array.isArray(body.values)) {
+      throw new BadRequestException('Attribute values must be an array');
+    }
     await assertProductEditableByMerchant(
       this.db,
       { sub: user.sub, role: user.role, activeOrg: user.activeOrg },

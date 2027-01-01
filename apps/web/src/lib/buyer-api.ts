@@ -2167,15 +2167,14 @@ export async function fetchVariantMatrix(productId: string): Promise<VariantMatr
   return res.json();
 }
 
+export interface AttributeValueWriteInput {
+  attributeDefinitionId: string;
+  value: string | number | boolean | string[];
+}
+
 export async function upsertProductAttributeValues(
   productId: string,
-  values: Array<{
-    attributeDefinitionId: string;
-    valueText?: string;
-    valueNumber?: number;
-    valueBoolean?: boolean;
-    optionValue?: string;
-  }>,
+  values: AttributeValueWriteInput[],
 ): Promise<{ success: boolean }> {
   const res = await authFetch(`${API_URL}/v1/products/${productId}/attribute-values`, {
     method: 'PUT',
@@ -2237,13 +2236,7 @@ export async function fetchVariantAttributeValues(
 export async function upsertVariantAttributeValues(
   productId: string,
   variantId: string,
-  values: Array<{
-    attributeDefinitionId: string;
-    valueText?: string;
-    valueNumber?: number;
-    valueBoolean?: boolean;
-    optionValue?: string;
-  }>,
+  values: AttributeValueWriteInput[],
 ): Promise<{ success: boolean }> {
   const res = await authFetch(
     `${API_URL}/v1/products/${productId}/variants/${variantId}/attribute-values`,

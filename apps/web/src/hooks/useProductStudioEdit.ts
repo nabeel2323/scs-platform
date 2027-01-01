@@ -427,7 +427,7 @@ export function useProductStudioEdit(productId: string) {
       if (state.productTypeSchema && Object.keys(state.attributeValues).length > 0) {
         const values = Object.entries(state.attributeValues)
           .filter(([, v]) => v !== '')
-          .map(([attrId, val]) => ({ attributeDefinitionId: attrId, valueText: val }));
+          .map(([attrId, val]) => ({ attributeDefinitionId: attrId, value: val }));
         if (values.length > 0) {
           await upsertProductAttributeValues(pid, values);
         }
@@ -532,7 +532,7 @@ export function useProductStudioEdit(productId: string) {
       try {
         const values = Object.entries(attrs)
           .filter(([, v]) => v !== '')
-          .map(([attrId, val]) => ({ attributeDefinitionId: attrId, valueText: val }));
+          .map(([attrId, val]) => ({ attributeDefinitionId: attrId, value: val }));
         await upsertVariantAttributeValues(state.productId, variantId, values);
         setVariantAttributeValues((prev) => ({ ...prev, [variantId]: attrs }));
         return true;
