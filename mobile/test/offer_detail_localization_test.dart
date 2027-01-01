@@ -76,7 +76,7 @@ void main() {
     expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.ltr);
     await tester.ensureVisible(find.text('No sales data yet'));
     expect(find.text('No sales data yet'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Lifecycle'), 250);
+    await tester.ensureVisible(find.text('LIFECYCLE'));
     expect(find.text('LIFECYCLE'), findsOneWidget);
   });
 }
