@@ -150,26 +150,35 @@ export class OrdersService {
         : [];
     const offerById = new Map(offers.map((offer) => [offer.id, offer]));
     for (const item of items) {
-      const variant = await this.db.db.query.productVariants.findFirst({
-        where: eq(productVariants.id, item['variantId']),
-      });
-      if (!variant) throw new BadRequestException('A product in your cart is no longer available');
-      const product = await this.db.db.query.products.findFirst({
-        where: eq(products.id, variant['productId']),
-      });
-      if (!product) throw new BadRequestException('A product in your cart is no longer available');
+      const variant = item['variantId']
+        ? await this.db.db.query.productVariants.findFirst({ where: eq(productVariants.id, item['variantId'] as string) })
+        : null;
+      const product = item['productId']
+        ? await this.db.db.query.products.findFirst({ where: eq(products.id, item['productId'] as string) })
+        : variant
+          ? await this.db.db.query.products.findFirst({ where: eq(products.id, variant.productId) })
+          : null;
+      if (!product || (item['variantId'] && !variant)) {
+        throw new BadRequestException('A product in your cart is no longer available');
+      }
       const offerId = item['offerId'] as string | null;
       const offer = offerId ? offerById.get(offerId) : undefined;
       if (
-        offerId &&
-        (!offer ||
-          offer.status !== 'ACTIVE' ||
-          !offer.isAvailable ||
-          offer.storeId !== item['storeId'])
+        (!item['variantId'] && !offerId) ||
+        (offerId &&
+          (!offer ||
+            offer.status !== 'ACTIVE' ||
+            !offer.isAvailable ||
+            offer.storeId !== item['storeId'] ||
+            offer.productId !== product.id ||
+            (item['variantId'] == null ? offer.variantId != null : (offer.variantId != null && offer.variantId !== item['variantId']))))
       ) {
         throw new BadRequestException(
           'A seller offer in your cart is no longer available. Please review your cart.',
         );
+      }
+      if (!item['variantId'] && (!Number.isSafeInteger(offer?.basePriceMinor) || (offer?.basePriceMinor ?? 0) <= 0)) {
+        throw new BadRequestException('The product-level offer has no valid price');
       }
       const violation = getOrderQuantityViolation(
         item['quantity'],
@@ -467,13 +476,12 @@ export class OrdersService {
     // source of truth). Fall back to product.moq for legacy items without offerId.
     for (const item of items) {
       const { variant, product } = await this.withUserActorContext(actor, async () => {
-        const variant = await this.db.db.query.productVariants.findFirst({
-          where: eq(productVariants.id, item['variantId']),
-        });
-        if (!variant) throw new BadRequestException(`Variant ${item['variantId']} not found`);
-        const product = await this.db.db.query.products.findFirst({
-          where: eq(products.id, variant['productId']),
-        });
+        const variant = item['variantId'] ? await this.db.db.query.productVariants.findFirst({ where: eq(productVariants.id, item['variantId']) }) : null;
+        const productId = item['productId'] as string | null;
+        const product = productId
+          ? await this.db.db.query.products.findFirst({ where: eq(products.id, productId) })
+          : variant ? await this.db.db.query.products.findFirst({ where: eq(products.id, variant['productId']) }) : null;
+        if (!product || (item['variantId'] && !variant)) throw new BadRequestException('A product in your cart is no longer available');
         return { variant, product };
       });
 
@@ -708,14 +716,17 @@ export class OrdersService {
         // Cart-time validation is for fast feedback; this locked read is the
         // authoritative checkout gate and prevents a concurrent seller edit
         // from changing MOQ/increment between validation and order persistence.
-        const checkoutVariantIds = [...new Set(items.map((item) => item['variantId'] as string))];
-        const checkoutVariants = await tx.query.productVariants.findMany({
-          where: inArray(productVariants.id, checkoutVariantIds),
-          columns: { id: true, productId: true, isActive: true },
-        });
-        const checkoutProductIds = [
-          ...new Set(checkoutVariants.map((variant) => variant.productId)),
-        ];
+        const checkoutVariantIds = [...new Set(items.map((item) => item['variantId']).filter((id): id is string => typeof id === 'string'))];
+        const checkoutVariants = checkoutVariantIds.length > 0
+          ? await tx.query.productVariants.findMany({
+              where: inArray(productVariants.id, checkoutVariantIds),
+              columns: { id: true, productId: true, isActive: true },
+            })
+          : [];
+        const checkoutProductIds = [...new Set([
+          ...items.map((item) => item['productId']).filter((id): id is string => typeof id === 'string'),
+          ...checkoutVariants.map((variant) => variant.productId),
+        ])];
         const checkoutProducts =
           checkoutProductIds.length > 0
             ? await tx
@@ -786,14 +797,13 @@ export class OrdersService {
         }
 
         for (const item of items) {
-          const variant = checkoutVariantById.get(item['variantId'] as string);
-          const product = variant ? checkoutProductById.get(variant.productId) : undefined;
+          const variant = item['variantId'] ? checkoutVariantById.get(item['variantId'] as string) : undefined;
+          const product = checkoutProductById.get(item['productId'] as string) ?? (variant ? checkoutProductById.get(variant.productId) : undefined);
           if (
-            !variant ||
-            !variant.isActive ||
+            (item['variantId'] != null && (!variant || !variant.isActive)) ||
             !product ||
             product.deletedAt ||
-            product.status !== 'ACTIVE'
+            !['ACTIVE', 'PUBLISHED'].includes(product.status)
           ) {
             throw new BadRequestException('A product in your cart is no longer available');
           }
@@ -819,7 +829,7 @@ export class OrdersService {
               !offer.isAvailable ||
               offer.storeId !== item['storeId'] ||
               offer.productId !== product.id ||
-              (offer.variantId != null && offer.variantId !== item['variantId']))
+              (item['variantId'] == null ? offer.variantId != null : (offer.variantId != null && offer.variantId !== item['variantId'])))
           ) {
             throw new BadRequestException(
               "A seller's offer for one of your items is no longer available. Please review your cart.",
@@ -890,19 +900,19 @@ export class OrdersService {
           });
 
           for (const item of storeItems) {
-            const variant = await tx.query.productVariants.findFirst({
-              where: eq(productVariants.id, item['variantId']),
-            });
-            if (!variant) continue;
+            const variant = item['variantId'] ? await tx.query.productVariants.findFirst({ where: eq(productVariants.id, item['variantId']) }) : null;
+            const product = await tx.query.products.findFirst({ where: eq(products.id, item['productId']) });
+            if (!product || (item['variantId'] && !variant)) throw new BadRequestException('A product in your cart is no longer available');
 
             const itemOfferId = (item['offerId'] as string | null) ?? null;
             const offerSnapshot = itemOfferId ? (offerSnapshotById.get(itemOfferId) ?? null) : null;
             await tx.insert(orderItems).values({
               id: crypto.randomUUID(),
               orderId: subOrderId,
-              variantId: item['variantId'],
-              sku: variant['sku'],
-              title: variant['title'] || variant['sku'],
+              productId: product.id,
+              variantId: item['variantId'] ?? null,
+              sku: variant?.sku || product.mpn || product.id,
+              title: variant?.title || product.title || product.mpn || product.id,
               quantity: item['quantity'],
               unitPriceMinor: item['priceMinor'],
               tierMinQty: item['tierMinQty'],
@@ -2211,30 +2221,38 @@ export class OrdersService {
     const added: { title: string; quantity: number }[] = [];
     const skipped: { title: string; reason: string }[] = [];
 
-    // A4-7 residual: use the batch addItems path so reorder does one
-    // recalculateTotal instead of one per line.
-    const lines: { variantId: string; quantity: number; title: string }[] = [];
+    // Keep variant lines batched; product-only offer lines use the single-line
+    // path because they have no variant identifier.
+    const variantLines: { variantId: string; quantity: number; title: string }[] = [];
+    const productOfferLines: { productId: string; offerId: string; quantity: number; title: string }[] = [];
     for (const subOrder of master['subOrders']) {
       for (const item of subOrder['items'] || []) {
-        const title = item['title'] || item['sku'] || item['variantId'];
+        const title = item['title'] || item['sku'] || item['productId'] || item['variantId'];
         const quantity = item['qtyConfirmed'] ?? item['quantity'];
-        lines.push({ variantId: item['variantId'], quantity, title });
+        if (item['variantId']) variantLines.push({ variantId: item['variantId'], quantity, title });
+        else if (item['productId'] && item['offerId']) productOfferLines.push({ productId: item['productId'], offerId: item['offerId'], quantity, title });
+        else skipped.push({ title, reason: 'This historical order line has no purchasable product or offer reference' });
       }
     }
-
-    if (lines.length > 0) {
+    if (variantLines.length > 0) {
       const batchResult = await this.cart.addItems(
         buyerId,
-        lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+        variantLines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
       );
-      for (const line of lines) {
-        if (batchResult.added.includes(line.variantId)) {
-          added.push({ title: line.title, quantity: line.quantity });
-        }
+      for (const line of variantLines) {
+        if (batchResult.added.includes(line.variantId)) added.push({ title: line.title, quantity: line.quantity });
       }
-      for (const s of batchResult.skipped) {
-        const line = lines.find((l) => l.variantId === s.variantId);
-        skipped.push({ title: line?.title || s.variantId, reason: s.reason });
+      for (const skippedLine of batchResult.skipped) {
+        const line = variantLines.find((candidate) => candidate.variantId === skippedLine.variantId);
+        skipped.push({ title: line?.title || skippedLine.variantId, reason: skippedLine.reason });
+      }
+    }
+    for (const line of productOfferLines) {
+      try {
+        await this.cart.addItem(buyerId, { productId: line.productId, offerId: line.offerId, quantity: line.quantity } as any);
+        added.push({ title: line.title, quantity: line.quantity });
+      } catch (error) {
+        skipped.push({ title: line.title, reason: error instanceof Error ? error.message : 'Could not reorder product offer' });
       }
     }
 
@@ -2257,9 +2275,6 @@ export class OrdersService {
 
     // Use the same shared resolver that the cart uses (A5-1) so the re-price
     // guard compares apples-to-apples against the checkout snapshot.
-    const variantIds = [...new Set(items.map((i) => i['variantId']))];
-    if (variantIds.length === 0) return deltas;
-
     // Preserve the exact offer selected at add-to-cart. Re-resolving only by
     // store/variant can silently switch from a product-default offer to a
     // variant-specific offer (or another offer's price book) during checkout.
@@ -2273,37 +2288,40 @@ export class OrdersService {
             where: inArray(merchantOffers.id, selectedOfferIds),
           })
         : [];
+    const variantOfferBackedItems = offerBackedItems.filter((item) => typeof item['variantId'] === 'string');
     const selectedOfferPrices = await resolveSelectedOfferPrices(
       this.db.db,
       selectedOffers,
-      offerBackedItems.map((item) => ({
+      variantOfferBackedItems.map((item) => ({
         offerId: item['offerId'] as string,
-        variantId: item['variantId'],
+        variantId: item['variantId'] as string,
         quantity: item['quantity'],
       })),
     );
+    const selectedOfferById = new Map(selectedOffers.map((offer) => [offer.id, offer]));
 
-    // Resolve legacy owner-priced items by their store's normal price book.
+    // Resolve each line using its pricing model. Product-level offers without
+    // variants use their current explicit base price; variant-backed lines keep
+    // using the shared tier resolver.
     for (const item of items) {
-      const tier = item['offerId']
-        ? selectedOfferPrices.get(
-            selectedOfferPriceKey(item['offerId'] as string, item['variantId'], item['quantity']),
-          )
-        : (
-            await resolveOfferPrices(this.db.db, storeId, [item['variantId']], item['quantity'], {
-              ladder: false,
-            })
-          ).get(item['variantId']);
-      if (!tier) continue;
-
-      const currentPrice = tier.unitPriceMinor;
+      let currentPrice: number | null = null;
+      if (item['variantId'] == null) {
+        const offer = item['offerId'] ? selectedOfferById.get(item['offerId'] as string) : null;
+        currentPrice = offer?.basePriceMinor ?? null;
+      } else {
+        const tier = item['offerId']
+          ? selectedOfferPrices.get(selectedOfferPriceKey(item['offerId'] as string, item['variantId'], item['quantity']))
+          : (await resolveOfferPrices(this.db.db, storeId, [item['variantId']], item['quantity'], { ladder: false })).get(item['variantId']);
+        currentPrice = tier?.unitPriceMinor ?? null;
+      }
+      if (currentPrice == null) continue;
       const snapshotPrice = item['unitPriceMinor'];
       const delta = currentPrice - snapshotPrice;
       const deltaPercent = snapshotPrice > 0 ? (delta / snapshotPrice) * 100 : 0;
 
       deltas.push({
         itemId: item['id'],
-        variantId: item['variantId'],
+        variantId: item['variantId'] ?? null,
         sku: item['sku'],
         snapshotPrice,
         currentPrice,
@@ -4594,16 +4612,16 @@ export class OrdersService {
    *   - Same key + different fingerprint → 409 Conflict
    */
   private computeCheckoutFingerprint(
-    items: Array<{ variantId: string; quantity: number; offerId: string | null }>,
+    items: Array<{ productId: string; variantId: string | null; quantity: number; offerId: string | null }>,
     deliveryAddress: Record<string, unknown>,
     selectionsByStore: Map<string, { fulfillmentMethod: string; shippingMethodId?: string }>,
   ): string {
     const sorted = [...items].sort((a, b) => {
-      const aKey = `${a.variantId}|${a.offerId || ''}`;
-      const bKey = `${b.variantId}|${b.offerId || ''}`;
+      const aKey = `${a.productId}|${a.variantId || ''}|${a.offerId || ''}`;
+      const bKey = `${b.productId}|${b.variantId || ''}|${b.offerId || ''}`;
       return aKey.localeCompare(bKey);
     });
-    const lines = sorted.map((i) => `${i.variantId}:${i.quantity}:${i.offerId || ''}`).join(',');
+    const lines = sorted.map((i) => `${i.productId}:${i.variantId || ''}:${i.quantity}:${i.offerId || ''}`).join(',');
     const addr = JSON.stringify(deliveryAddress, Object.keys(deliveryAddress).sort());
 
     // M7.2.2: deterministic per-store shipping segment (sorted by storeId)
@@ -5119,7 +5137,7 @@ export interface ItemConfirmation {
 
 export interface PriceDelta {
   itemId: string;
-  variantId: string;
+  variantId: string | null;
   sku: string;
   snapshotPrice: number;
   currentPrice: number;

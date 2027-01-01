@@ -94,7 +94,86 @@ export class CartService {
 
   // ── Cart Items ───────────────────────────────────────────────
 
+  /** Product-level offer purchase for a published product with no variants. */
+  private async addProductOfferItem(
+    userId: string,
+    productId: string,
+    offerId: string | undefined,
+    quantity: number,
+  ) {
+    if (!offerId) throw new BadRequestException('A product-level seller offer is required');
+    if (!Number.isSafeInteger(quantity) || quantity < 1) {
+      throw new BadRequestException('Quantity must be a positive integer');
+    }
+    const product = await this.db.db.query.products.findFirst({
+      where: and(eq(products.id, productId), isNull(products.deletedAt)),
+    });
+    if (!product || !['ACTIVE', 'PUBLISHED'].includes(product.status)) {
+      throw new NotFoundException('Published product not found');
+    }
+    const offer = await this.db.db.query.merchantOffers.findFirst({
+      where: eq(merchantOffers.id, offerId),
+    });
+    if (
+      !offer ||
+      offer.productId !== product.id ||
+      offer.variantId != null ||
+      offer.status !== 'ACTIVE' ||
+      !offer.isAvailable
+    ) {
+      throw new BadRequestException('Selected product-level offer is no longer available');
+    }
+    // With no variant there is no variant price-list key to resolve. The offer
+    // must carry an explicit base price; client-supplied prices are never used.
+    if (!Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
+      throw new BadRequestException('Selected offer has no valid product-level price');
+    }
+    const violation = getOrderQuantityViolation(quantity, offer.moq, offer.orderIncrement ?? null);
+    if (violation) throw new BadRequestException(violation);
+    const cart = await this.getOrCreateCart(userId);
+    const existing = await this.db.db.query.cartItems.findFirst({
+      where: and(
+        eq(cartItems.cartId, cart.id),
+        eq(cartItems.productId, product.id),
+        isNull(cartItems.variantId),
+        eq(cartItems.offerId, offer.id),
+      ),
+    });
+    const finalQty = (existing?.quantity ?? 0) + quantity;
+    const finalViolation = getOrderQuantityViolation(finalQty, offer.moq, offer.orderIncrement ?? null);
+    if (finalViolation) throw new BadRequestException(finalViolation);
+    const priceMinor = offer.basePriceMinor as number;
+    const values = {
+      quantity: finalQty,
+      priceMinor,
+      tierMinQty: 1,
+      offerId: offer.id,
+      lineTotalMinor: finalQty * priceMinor,
+      updatedAt: new Date(),
+    };
+    if (existing) {
+      await this.db.db.update(cartItems).set(values).where(eq(cartItems.id, existing.id));
+    } else {
+      await this.db.db.insert(cartItems).values({
+        id: crypto.randomUUID(),
+        cartId: cart.id,
+        storeId: offer.storeId,
+        productId: product.id,
+        variantId: null,
+        ...values,
+      });
+    }
+    await this.recalculateTotal(cart.id);
+    return this.getActiveCartWithItems(userId);
+  }
+
   async addItem(userId: string, input: AddCartItemInput) {
+    if (!input.variantId && input.productId) {
+      return this.addProductOfferItem(userId, input.productId, input.offerId, input.quantity);
+    }
+    if (!input.variantId || input.productId) {
+      throw new BadRequestException('Provide exactly one of variantId or productId');
+    }
     if (!Number.isInteger(input.quantity) || input.quantity < 1) {
       throw new BadRequestException('Quantity must be a positive integer');
     }
@@ -249,6 +328,7 @@ export class CartService {
         id: crypto.randomUUID(),
         cartId: cart['id'],
         storeId,
+        productId: product['id'],
         variantId: variant['id'],
         quantity: finalQty,
         priceMinor,
@@ -425,6 +505,7 @@ export class CartService {
             id: crypto.randomUUID(),
             cartId: cart['id'],
             storeId,
+            productId: product['id'],
             variantId: variant['id'],
             quantity: finalQty,
             priceMinor,
@@ -461,6 +542,20 @@ export class CartService {
       throw new BadRequestException(
         'Quantity must be a positive integer or zero to remove the item',
       );
+    }
+
+    if (item['variantId'] == null) {
+      const offerId = item['offerId'] as string | null;
+      const offer = offerId ? await this.db.db.query.merchantOffers.findFirst({ where: eq(merchantOffers.id, offerId) }) : null;
+      if (!offer || offer.productId !== item['productId'] || offer.storeId !== item['storeId'] || offer.variantId != null || offer.status !== 'ACTIVE' || !offer.isAvailable || !Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
+        throw new BadRequestException('Selected product-level offer is no longer available');
+      }
+      const violation = getOrderQuantityViolation(quantity, offer.moq, offer.orderIncrement ?? null);
+      if (violation) throw new BadRequestException(violation);
+      const priceMinor = offer.basePriceMinor as number;
+      await this.db.db.update(cartItems).set({ quantity, priceMinor, lineTotalMinor: quantity * priceMinor, updatedAt: new Date() }).where(eq(cartItems.id, itemId));
+      await this.recalculateTotal(cart.id);
+      return this.getActiveCartWithItems(userId);
     }
 
     // ADVERSARIAL FIX: re-resolve the price tier when quantity changes. Without
@@ -633,6 +728,7 @@ export class CartService {
         item: cartItems,
         variantTitle: productVariants.title,
         productTitle: products.title,
+        productMpn: products.mpn,
         sku: productVariants.sku,
         storeName: stores.displayName,
         storeSlug: stores.slug,
@@ -647,7 +743,7 @@ export class CartService {
       })
       .from(cartItems)
       .leftJoin(productVariants, eq(cartItems.variantId, productVariants.id))
-      .leftJoin(products, eq(productVariants.productId, products.id))
+      .leftJoin(products, eq(cartItems.productId, products.id))
       .leftJoin(stores, eq(cartItems.storeId, stores.id))
       .leftJoin(merchantOffers, eq(cartItems.offerId, merchantOffers.id))
       // Scope to this cart: without the WHERE the join would return every cart
@@ -660,6 +756,7 @@ export class CartService {
         item,
         variantTitle,
         productTitle,
+        productMpn,
         sku,
         storeName,
         storeSlug,
@@ -672,7 +769,7 @@ export class CartService {
       }) => ({
         ...item,
         title: variantTitle || productTitle || undefined,
-        sku: sku || undefined,
+        sku: sku || productMpn || undefined,
         storeName: storeName || undefined,
         storeSlug: storeSlug || undefined,
         currency: storeCurrency || undefined,
@@ -736,6 +833,22 @@ export class CartService {
 
     for (const item of items) {
       const oid = item['offerId'] as string | null;
+      if (item['variantId'] == null) {
+        const product = await this.db.db.query.products.findFirst({ where: eq(products.id, item['productId']) });
+        const offer = oid ? await this.db.db.query.merchantOffers.findFirst({ where: eq(merchantOffers.id, oid) }) : null;
+        if (!product || !['ACTIVE', 'PUBLISHED'].includes(product.status) || product.deletedAt || !offer || offer.productId !== product.id || offer.storeId !== item['storeId'] || offer.variantId != null || offer.status !== 'ACTIVE' || !offer.isAvailable || !Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
+          report.stale.push({ itemId: item['id'] as string, reason: 'Product-level offer is no longer available' });
+          continue;
+        }
+        const violation = getOrderQuantityViolation(item['quantity'], offer.moq, offer.orderIncrement ?? null);
+        if (violation) { report.stale.push({ itemId: item['id'] as string, reason: violation }); continue; }
+        const currentPriceMinor = offer.basePriceMinor as number;
+        if (item['priceMinor'] !== currentPriceMinor) {
+          await this.db.db.update(cartItems).set({ priceMinor: currentPriceMinor, lineTotalMinor: item['quantity'] * currentPriceMinor, updatedAt: new Date() }).where(eq(cartItems.id, item['id'] as string));
+          report.repriced.push({ itemId: item['id'] as string, oldPriceMinor: item['priceMinor'] as number, newPriceMinor: currentPriceMinor });
+        } else report.valid.push(item['id'] as string);
+        continue;
+      }
       if (!oid) {
         const variant = await this.db.db.query.productVariants.findFirst({
           where: eq(productVariants.id, item['variantId']),
@@ -868,10 +981,15 @@ export class CartService {
  * bypass validation entirely — the root cause of the long-standing cart 400s.
  */
 export class AddCartItemInput {
-  @ApiProperty({ format: 'uuid' })
+  @ApiPropertyOptional({ format: 'uuid', description: 'Required for variant purchases; omit for a product-level offer on a product with no variants.' })
+  @IsOptional()
   @IsUUID()
-  @IsNotEmpty()
   variantId!: string;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Product id for product-level offers when the product has no variants.' })
+  @IsOptional()
+  @IsUUID()
+  productId?: string;
 
   @ApiProperty({ minimum: 1 })
   @IsInt()

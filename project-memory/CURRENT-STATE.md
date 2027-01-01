@@ -1856,3 +1856,38 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Exact-head PR CI run #53179826680 is in progress. At the last check, Mobile analyze/tests and Lint & Typecheck were running; no conclusion yet. Vercel Admin passed; Vercel Web was pending. Recheck this exact head and every required check before merge.
 - Integrated develop push CI run #53178997510 remains in progress: lint/typecheck, mobile, web/admin, boundary lint and migration full apply passed; unit/coverage and integration were still running. Both Vercel checks passed.
 - Next action: finish CI verification for PR #428, fix failures if any, merge into develop only after all required checks pass, then verify merge commit, develop ref and integrated push CI. Keep main unchanged. Next implementation after B01: DEF-B02 product-level ACTIVE offer purchasability when a product has zero variants.
+
+
+## Verified checkpoint — PR #428 merged; DEF-B02 implementation started (1 January 2027)
+
+- PR #428 (DEF-B01 public buyer product read path) is merged into `develop`.
+- Verified merge commit and current `develop` head: `f7b9f236567b7645f796e6ed893d2a703b0853a0`.
+- Exact-head PR CI run #53192665766 completed successfully. Mobile, lint/typecheck, Web/Admin, boundary lint, unit/coverage, migration full apply, integration, build, container smoke and contract/codegen all passed. k6 and staging release were skipped.
+- Integrated develop push CI run #53198034925 was in progress at the last check; verify its final status before relying on integration state.
+- `main` remains unchanged at `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- DEF-B02 branch: `feat/product-level-offer-checkout-20270101`. Implementation now adds product identity to cart/order lines, permits nullable variant references for product-level offer purchases, adds migration 0087 with backfill and constraints, supports server-priced product-only cart add/update/validation, extends checkout and order persistence, and wires the buyer product-detail offer CTA for products with no active variants. Cart unit regression tests cover authoritative base-price use and reject missing product-level prices.
+- The B02 branch has not yet had CI verification; no tests are claimed as passed. A PR should be opened against `develop` and all required checks reviewed before merge.
+- Important remaining review points: confirm all order/cart consumers tolerate nullable `variantId`; verify migration 0087 full apply and rollback/replay behaviour; add checkout-level regression coverage for product-only lines; verify product-only offer price changes are included in merchant re-price guard.
+- Exact next action: open/review PR for DEF-B02, fix CI/type/test failures, add missing checkout regression tests as needed, then merge into `develop` only after required checks pass. Keep `main` unchanged and retain all production/staging/RLS restrictions.
+
+
+## PR #429 update — 1 January 2027
+
+- DEF-B02 PR #429 is open: https://github.com/nabeel2323/scs-platform/pull/429.
+- Current branch head: `9a7e4c89551b3fa04e78c4f05b7aede2f8fb7975`; base/develop: `f7b9f236567b7645f796e6ed893d2a703b0853a0`. GitHub reports mergeable.
+- First exact-head CI run #53198520245 exposed API type errors caused by the nullable variant migration: nullable offer base-price narrowing, nullable variant handling in preview checkout/fingerprint, and return inventory filtering. These were corrected in follow-up commits.
+- The superseding exact-head CI run #53198877769 is in progress. Recheck all jobs and both Vercel statuses; do not merge based on the earlier failed run.
+- Integrated develop push CI #53198034925 remains in progress; lint/typecheck, mobile, web/admin, migration full apply and boundary lint passed, while unit/coverage and integration were still running at the last check.
+- The previous instruction to open a B02 PR is superseded; PR #429 is now open. Exact next action: complete exact-head CI, inspect/fix any remaining failures, add checkout-level regression coverage if CI exposes gaps, then merge to develop only after required checks pass. Keep main unchanged.
+
+
+## Verified continuation checkpoint — 2 January 2027 (DEF-B02 CI compatibility correction)
+
+- Repository: `nabeel2323/scs-platform`; PR #429 targets `develop` and remains open: https://github.com/nabeel2323/scs-platform/pull/429.
+- Verified `develop` = `f7b9f236567b7645f796e6ed893d2a703b0853a0`; verified `main` = `ca62eef7d32ffef24ac80b209818350032ab82e0`. Main remains unchanged.
+- PR #429 head before this documentation update: `08a2282197e4ee4b9a13fcb0cea908e992f6b9e2`; GitHub reports mergeable. The previous exact-head CI run #53199028145 failed Integration and Unit/Coverage because legacy variant-backed SQL fixtures omit the newly required `product_id` on `cart_items` and `order_items`. Lint/typecheck, Flutter analyzer (tests subsequently completed in the run), Web/Admin, boundary lint and migration full apply passed; the failure was caused by compatibility at the database boundary, not by the new product-only cart code.
+- Corrected migration 0087 with a non-`SECURITY DEFINER` trigger function that derives `product_id` from `variant_id` for legacy variant-backed inserts/updates. Product-only lines still must provide their product ID explicitly. Triggers are installed on both `cart_items` and `order_items`; existing backfill, NOT NULL and FK constraints remain.
+- Correction commit: `08a2282197e4ee4b9a13fcb0cea908e992f6b9e2`. Exact-head CI run #53202643755 was queued and then running at the last check. Flutter analyze passed and Flutter tests were running; lint and typecheck passed and format check was running. Both Vercel Admin and Web statuses were successful. Do not merge until all required jobs, integration, unit/coverage and migration checks finish successfully.
+- Integrated develop push CI #53198034925 completed successfully. No local tests were run in this session; do not claim local test success.
+- No RLS, grants, roles, policies, staging data, production deployment, OTP/provider, payment, notification or worker changes were made.
+- Exact next action: verify every job and status for the latest PR #429 head after this documentation commit; inspect/fix any failures and rerun CI. Merge into `develop` only after all required exact-head checks pass; verify merge SHA, develop ref and integrated push CI. Keep `main` unchanged. Next implementation priorities remain DEF-G01 cache invalidation observability and DEF-G03 conflict extension forwarding, followed by the separately authorized security/access-control and OTP-log audit work. Do not alter RLS/grants/policies or operational settings without explicit authorization.

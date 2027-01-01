@@ -1,7 +1,7 @@
 import { pgTable, uuid, varchar, integer, bigint, jsonb, timestamp } from 'drizzle-orm/pg-core';
 import { users } from '../identity/identity.schema';
 import { stores } from '../merchant/merchant.schema';
-import { productVariants } from '../catalog/catalog.schema';
+import { products, productVariants } from '../catalog/catalog.schema';
 import { promotions } from '../promotions/promotions.schema';
 import { merchantOffers } from '../catalog/catalog.offer.schema';
 
@@ -38,7 +38,8 @@ export const cartItems = pgTable('cart_items', {
   id: uuid('id').primaryKey(),
   cartId: uuid('cart_id').notNull().references(() => carts.id, { onDelete: 'cascade' }),
   storeId: uuid('store_id').notNull().references(() => stores.id),
-  variantId: uuid('variant_id').notNull().references(() => productVariants.id),
+  productId: uuid('product_id').notNull().references(() => products.id),
+  variantId: uuid('variant_id').references(() => productVariants.id),
   quantity: integer('quantity').notNull().default(1),
   priceMinor: bigint('price_minor', { mode: 'number' }).notNull(),
   tierMinQty: integer('tier_min_qty').notNull().default(1),

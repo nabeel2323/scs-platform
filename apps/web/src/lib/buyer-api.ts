@@ -194,7 +194,8 @@ export interface CartItem {
   id: string;
   cartId: string;
   storeId: string;
-  variantId: string;
+  productId: string;
+  variantId: string | null;
   quantity: number;
   priceMinor: number;
   tierMinQty: number;
@@ -280,7 +281,8 @@ export interface SubOrder {
 export interface OrderItem {
   id: string;
   orderId: string;
-  variantId: string;
+  productId: string;
+  variantId: string | null;
   sku: string;
   title: string;
   quantity: number;
@@ -452,7 +454,9 @@ export async function fetchCart(): Promise<Cart> {
 }
 
 export async function addToCart(input: {
-  variantId: string;
+  variantId?: string;
+  /** Product-level offer purchase when the product has no variants. */
+  productId?: string;
   storeId?: string;
   quantity: number;
   /** PHASE 13: Optional explicit merchant offer to buy under. */
