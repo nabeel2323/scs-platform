@@ -44,7 +44,7 @@ describe('CatalogService anonymous product visibility', () => {
     vi.spyOn(h.service as any, '_getProductDetailUncached').mockResolvedValue({
       id: 'product-a', storeId: null, title: 'Public product', titleAr: null,
       slug: 'public-product', description: 'Description', descriptionAr: null,
-      status: 'ACTIVE', condition: 'NEW', isAvailable: true, moq: 1, images: [],
+      status: 'ACTIVE', condition: 'NEW', isAvailable: true, moq: 1, images: ['products/private-key.jpg', 'https://cdn.example.test/public.jpg'],
       attributes: { legacySecret: true }, metadata: { internal: true },
       rejectionReason: 'internal-only', reviewedBy: 'admin-user',
       createdAt: '2027-01-01T00:00:00.000Z', updatedAt: '2027-01-01T00:00:00.000Z',
@@ -53,6 +53,7 @@ describe('CatalogService anonymous product visibility', () => {
     });
     const result = await h.service.getPublicProductDetail('product-a');
     expect(result.title).toBe('Public product');
+    expect(result.images).toEqual(['https://cdn.example.test/public.jpg']);
     expect(result.attributes).toEqual({});
     expect(result).not.toHaveProperty('metadata');
     expect(result).not.toHaveProperty('rejectionReason');
