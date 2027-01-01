@@ -792,7 +792,7 @@ export class OrdersService {
             (item['variantId'] != null && (!variant || !variant.isActive)) ||
             !product ||
             product.deletedAt ||
-            product.status !== 'ACTIVE'
+            !['ACTIVE', 'PUBLISHED'].includes(product.status)
           ) {
             throw new BadRequestException('A product in your cart is no longer available');
           }
@@ -2264,9 +2264,6 @@ export class OrdersService {
 
     // Use the same shared resolver that the cart uses (A5-1) so the re-price
     // guard compares apples-to-apples against the checkout snapshot.
-    const variantBackedItems = items.filter((item) => typeof item['variantId'] === 'string');
-    const variantIds = [...new Set(variantBackedItems.map((i) => i['variantId'] as string))];
-
     // Preserve the exact offer selected at add-to-cart. Re-resolving only by
     // store/variant can silently switch from a product-default offer to a
     // variant-specific offer (or another offer's price book) during checkout.
@@ -5129,7 +5126,7 @@ export interface ItemConfirmation {
 
 export interface PriceDelta {
   itemId: string;
-  variantId: string;
+  variantId: string | null;
   sku: string;
   snapshotPrice: number;
   currentPrice: number;

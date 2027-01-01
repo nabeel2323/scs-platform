@@ -108,7 +108,7 @@ export class CartService {
     const product = await this.db.db.query.products.findFirst({
       where: and(eq(products.id, productId), isNull(products.deletedAt)),
     });
-    if (!product || product.status !== 'ACTIVE') {
+    if (!product || !['ACTIVE', 'PUBLISHED'].includes(product.status)) {
       throw new NotFoundException('Published product not found');
     }
     const offer = await this.db.db.query.merchantOffers.findFirst({
@@ -505,6 +505,7 @@ export class CartService {
             id: crypto.randomUUID(),
             cartId: cart['id'],
             storeId,
+            productId: product['id'],
             variantId: variant['id'],
             quantity: finalQty,
             priceMinor,
@@ -835,7 +836,7 @@ export class CartService {
       if (item['variantId'] == null) {
         const product = await this.db.db.query.products.findFirst({ where: eq(products.id, item['productId']) });
         const offer = oid ? await this.db.db.query.merchantOffers.findFirst({ where: eq(merchantOffers.id, oid) }) : null;
-        if (!product || product.status !== 'ACTIVE' || product.deletedAt || !offer || offer.productId !== product.id || offer.variantId != null || offer.status !== 'ACTIVE' || !offer.isAvailable || !Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
+        if (!product || !['ACTIVE', 'PUBLISHED'].includes(product.status) || product.deletedAt || !offer || offer.productId !== product.id || offer.variantId != null || offer.status !== 'ACTIVE' || !offer.isAvailable || !Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
           report.stale.push({ itemId: item['id'] as string, reason: 'Product-level offer is no longer available' });
           continue;
         }
