@@ -717,10 +717,12 @@ export class OrdersService {
         // authoritative checkout gate and prevents a concurrent seller edit
         // from changing MOQ/increment between validation and order persistence.
         const checkoutVariantIds = [...new Set(items.map((item) => item['variantId']).filter((id): id is string => typeof id === 'string'))];
-        const checkoutVariants = await tx.query.productVariants.findMany({
-          where: inArray(productVariants.id, checkoutVariantIds),
-          columns: { id: true, productId: true, isActive: true },
-        });
+        const checkoutVariants = checkoutVariantIds.length > 0
+          ? await tx.query.productVariants.findMany({
+              where: inArray(productVariants.id, checkoutVariantIds),
+              columns: { id: true, productId: true, isActive: true },
+            })
+          : [];
         const checkoutProductIds = [...new Set([
           ...items.map((item) => item['productId']).filter((id): id is string => typeof id === 'string'),
           ...checkoutVariants.map((variant) => variant.productId),

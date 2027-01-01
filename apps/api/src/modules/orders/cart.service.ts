@@ -547,7 +547,7 @@ export class CartService {
     if (item['variantId'] == null) {
       const offerId = item['offerId'] as string | null;
       const offer = offerId ? await this.db.db.query.merchantOffers.findFirst({ where: eq(merchantOffers.id, offerId) }) : null;
-      if (!offer || offer.productId !== item['productId'] || offer.variantId != null || offer.status !== 'ACTIVE' || !offer.isAvailable || !Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
+      if (!offer || offer.productId !== item['productId'] || offer.storeId !== item['storeId'] || offer.variantId != null || offer.status !== 'ACTIVE' || !offer.isAvailable || !Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
         throw new BadRequestException('Selected product-level offer is no longer available');
       }
       const violation = getOrderQuantityViolation(quantity, offer.moq, offer.orderIncrement ?? null);
@@ -836,7 +836,7 @@ export class CartService {
       if (item['variantId'] == null) {
         const product = await this.db.db.query.products.findFirst({ where: eq(products.id, item['productId']) });
         const offer = oid ? await this.db.db.query.merchantOffers.findFirst({ where: eq(merchantOffers.id, oid) }) : null;
-        if (!product || !['ACTIVE', 'PUBLISHED'].includes(product.status) || product.deletedAt || !offer || offer.productId !== product.id || offer.variantId != null || offer.status !== 'ACTIVE' || !offer.isAvailable || !Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
+        if (!product || !['ACTIVE', 'PUBLISHED'].includes(product.status) || product.deletedAt || !offer || offer.productId !== product.id || offer.storeId !== item['storeId'] || offer.variantId != null || offer.status !== 'ACTIVE' || !offer.isAvailable || !Number.isSafeInteger(offer.basePriceMinor) || (offer.basePriceMinor ?? 0) <= 0) {
           report.stale.push({ itemId: item['id'] as string, reason: 'Product-level offer is no longer available' });
           continue;
         }
