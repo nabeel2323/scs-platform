@@ -120,10 +120,11 @@ describe('P11 Product detail cache invalidation', () => {
 
     await svc.submitProduct({ productId: 'product-1', storeId: 'store-a', ...ACTOR });
 
-    expect(redis.client.del).toHaveBeenCalledTimes(3);
+    expect(redis.client.del).toHaveBeenCalledTimes(4);
     expect(redis.client.del).toHaveBeenNthCalledWith(1, 'product:detail:product-1:studio');
     expect(redis.client.del).toHaveBeenNthCalledWith(2, 'product:detail:product-1:public');
-    expect(redis.client.del).toHaveBeenNthCalledWith(3, 'product:detail:product-1');
+    expect(redis.client.del).toHaveBeenNthCalledWith(3, 'product:detail:product-1:anonymous-public');
+    expect(redis.client.del).toHaveBeenNthCalledWith(4, 'product:detail:product-1');
   });
 });
 
