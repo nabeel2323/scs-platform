@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3000';
 
     const response = await fetch(
-      `${apiBase}/v1/products/${params.id}`,
+      `${apiBase}/v1/public/products/${params.id}`,
       { next: { revalidate: 300 } } as RequestInit,
     );
 
@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params }: Props) {
   const apiBase = process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3000';
   const response = await fetch(
-    `${apiBase}/v1/products/${encodeURIComponent(params.id)}`,
+    `${apiBase}/v1/public/products/${encodeURIComponent(params.id)}`,
     { cache: 'no-store' },
   );
 
