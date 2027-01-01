@@ -1634,3 +1634,37 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Preserve explicit URL locale and saved preference, canonical merchant content, API payloads, IDs/enums/currency values, permission and tenant-scope checks.
 - No staging/production deployment, provider/OTP call, real payment/notification, worker activation, RLS/grant/role/policy change, database/security remediation or destructive cleanup was performed or authorized by this localization slice.
 - Read project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md before any staging/security work and retain its separate authorization gates.
+
+
+---
+
+# Verified continuation checkpoint — 1 January 2027 (PR #424 Offer Detail test corrections)
+
+## Repository and branch state
+- Repository: `nabeel2323/scs-platform`.
+- Verified `main` remains at `ca62eef7d32ffef24ac80b209818350032ab82e0` (PR #422 promotion).
+- Verified `develop` remains at `052ef7de82b80d787e3e6e9aa97e8b6d9a56321b`; PR #424 has not been merged.
+- PR #424 remains open against `develop`: https://github.com/nabeel2323/scs-platform/pull/424.
+- Branch: `feat/flutter-merchant-offer-detail-arabic-20261231-clean`.
+- Current implementation/test head before this documentation update: `725ad7e9fbd80da5697a04a81b9f57d890e0e3dc`.
+- The earlier exact-head run #53002740678 failed: 304 tests passed and 5 failed. Root cause was localized widgets being built in pre-existing test fixtures without `AppLocalizations` delegates, plus two new localization-test assertion/scroll-fixture errors. No production runtime defect was indicated by those traces.
+- Corrected the existing Offer Detail recovery and analytics test harnesses to register localization delegates and supported locales. Corrected English section-heading assertions to match the screen's uppercase section-card presentation. The bilingual localization test now supplies a matching zero-valued analytics row for the genuine no-sales state and uses `ensureVisible` rather than casting a `ListView` as a `Scrollable`.
+- Exact-head CI run #53133402982 was queued for head `725ad7e9fbd80da5697a04a81b9f57d890e0e3dc` at the time of this checkpoint. This documentation update advances the branch head; re-fetch the latest run for the new exact head. Do not merge based on any earlier or cancelled run.
+
+## Completed in PR #424 — Flutter Merchant Offer Detail
+- Arabic/English localization covers screen title and refresh, product fallback, pricing, commercial terms, linked price list, availability, performance metrics and empty/error/retry states, trend controls, lifecycle metadata, permission notice, propose/withdraw/update-pricing actions, confirmation dialogs and success feedback.
+- Added typed ARB placeholders for dynamic offer/product identifiers, discounted price, lead-time days, trend day range and refresh errors.
+- Added bilingual widget coverage for translated sections and Arabic RTL / English LTR.
+- Preserved offer API calls, mutation payloads, `catalog:offers:write` permission checks, canonical status values, provider behavior and analytics semantics. No backend/API/database/migration/provider or business-data changes.
+
+## Exact next actions
+1. Verify the latest exact-head CI run after this documentation commit. Inspect Flutter test and all other required checks; fix failures and rerun on the new head.
+2. Merge PR #424 into `develop` only after all required exact-head checks pass. Verify merged PR state, merge SHA, actual `develop` ref and integrated develop push CI.
+3. Continue with the next unfinished Flutter merchant localization surface: `mobile/lib/screens/merchant/merchant_shell_screen.dart`. Its bottom navigation destinations still contain hardcoded English labels (Dashboard, Orders, Catalog, Inventory, Account). Add Arabic/English labels and bilingual RTL/LTR widget coverage while preserving permission-based tab visibility and existing navigation behavior.
+4. Keep the authenticated full-workflow acceptance outstanding until the local agent returns evidence. Prioritize the Arabic RTL main-content/sidebar overlap in Merchant Portal and Admin Web. No acceptance reports have been received in this checkpoint.
+
+## Architecture and safety
+- Arabic remains default; supported locales exactly `ar|en`; Arabic RTL and English LTR; product content remains bilingual.
+- Respect explicit URL locale and saved preference; do not infer locale from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
+- The latest read-only staging audit records 119 public tables with RLS disabled, broad CRUD for the API runtime role on 117 tables, historical plaintext OTP logging still requiring runtime correlation, and worker flags not verified through linked environment groups. Do not interpret these findings as authorization to change RLS, grants, roles, policies, workers, providers or services.
+- No staging/production deployment, provider/OTP call, real payment/notification, worker activation, database/security remediation or destructive cleanup was performed or authorized by this localization slice. Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before any staging/security work.
