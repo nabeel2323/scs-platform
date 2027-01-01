@@ -64,8 +64,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
           detail = (ex['detail'] as string) || (ex['message'] as string) || exception.message;
         }
 
-        // Preserve RFC 7807 extensions if already present
-        if (ex['type'] && typeof ex['type'] === 'string') type = ex['type'];
+        // Preserve explicitly supported RFC 7807 extensions. Keep this
+        // allowlist narrow so arbitrary exception payloads cannot leak.
         for (const key of [
           'deltas',
           'field',
@@ -73,6 +73,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
           'remainingAttempts',
           'retryAfterSeconds',
           'limit',
+          // Optimistic-lock conflict metadata used by governance clients to
+          // refresh the authoritative state before retrying an edit.
+          'currentStatus',
+          'currentUpdatedAt',
         ]) {
           if (ex[key] !== undefined) extensions[key] = ex[key];
         }
@@ -97,7 +101,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         sqlState: sqlStateOf(exception),
         method: request.method,
         path: request.path,
-        stack: exception instanceof Error ? exception.stack?.split('\n').slice(1).join('\n') : undefined,
+        stack: exception instanceof Error ? exception.stack?.split('\\n').slice(1).join('\\n') : undefined,
       };
       this.logger.error(JSON.stringify(diagnostic));
 
