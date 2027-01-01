@@ -452,7 +452,9 @@ export async function fetchCart(): Promise<Cart> {
 }
 
 export async function addToCart(input: {
-  variantId: string;
+  variantId?: string;
+  /** Product-level offer purchase when the product has no variants. */
+  productId?: string;
   storeId?: string;
   quantity: number;
   /** PHASE 13: Optional explicit merchant offer to buy under. */

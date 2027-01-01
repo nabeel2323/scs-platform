@@ -1,7 +1,7 @@
 import { pgTable, uuid, varchar, char, text, integer, bigint, jsonb, timestamp } from 'drizzle-orm/pg-core';
 import { users } from '../identity/identity.schema';
 import { stores } from '../merchant/merchant.schema';
-import { productVariants } from '../catalog/catalog.schema';
+import { products, productVariants } from '../catalog/catalog.schema';
 import { promotions } from '../promotions/promotions.schema';
 import { merchantOffers } from '../catalog/catalog.offer.schema';
 
@@ -80,7 +80,8 @@ export const orders = pgTable('orders', {
 export const orderItems = pgTable('order_items', {
   id: uuid('id').primaryKey(),
   orderId: uuid('order_id').notNull().references(() => orders.id),
-  variantId: uuid('variant_id').notNull().references(() => productVariants.id),
+  productId: uuid('product_id').notNull().references(() => products.id),
+  variantId: uuid('variant_id').references(() => productVariants.id),
   sku: varchar('sku', { length: 100 }).notNull(),
   title: varchar('title', { length: 500 }).notNull(),
   quantity: integer('quantity').notNull(),

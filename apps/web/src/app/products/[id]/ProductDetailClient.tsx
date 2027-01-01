@@ -426,7 +426,7 @@ export default function ProductDetailClient() {
 
   const handleAdd = useCallback(
     async (
-      variantId: string,
+      variantId: string | null,
       storeId: string | null,
       offerId?: string,
       quantityOverride?: number,
@@ -438,7 +438,7 @@ export default function ProductDetailClient() {
       }
       try {
         await addToCart({
-          variantId,
+          ...(variantId ? { variantId } : { productId }),
           ...(storeId ? { storeId } : {}),
           quantity: quantityOverride ?? qty,
           ...(offerId ? { offerId } : {}),
@@ -446,7 +446,7 @@ export default function ProductDetailClient() {
         // PHASE 13: distinguish per-offer added state so two "Added Γ£ô" badges
         // don't light up simultaneously when the same variant is offered by
         // multiple sellers.
-        setAddedId(offerId ?? variantId);
+        setAddedId(offerId ?? variantId ?? productId);
         setTimeout(() => setAddedId(null), 2000);
         // PHASE COS-14: track offer selection
         if (offerId && storeId) analytics.offerSelected(offerId, productId, storeId);
@@ -463,16 +463,15 @@ export default function ProductDetailClient() {
   // This hook must execute on every render, before any early return.
   const handleOfferAddToCart = useCallback(
     (offerId: string, variantId: string | null, storeId: string) => {
-      const targetVariantId = variantId ?? variants.find((v) => v.isActive)?.id;
-      if (targetVariantId) {
-        const offer = productOffers.find((row) => row.id === offerId);
-        const moq = Math.max(1, offer?.moq ?? 1);
-        const increment = Math.max(1, offer?.orderIncrement ?? 1);
-        const baseQuantity = Math.max(qty, moq);
-        const validQuantity = moq + Math.ceil((baseQuantity - moq) / increment) * increment;
-        setQty(validQuantity);
-        void handleAdd(targetVariantId, storeId, offerId, validQuantity);
-      }
+      const targetVariantId = variantId ?? variants.find((v) => v.isActive)?.id ?? null;
+      const offer = productOffers.find((row) => row.id === offerId);
+      if (!offer) return;
+      const moq = Math.max(1, offer.moq ?? 1);
+      const increment = Math.max(1, offer.orderIncrement ?? 1);
+      const baseQuantity = Math.max(qty, moq);
+      const validQuantity = moq + Math.ceil((baseQuantity - moq) / increment) * increment;
+      setQty(validQuantity);
+      void handleAdd(targetVariantId, storeId, offerId, validQuantity);
     },
     [variants, productOffers, qty, handleAdd],
   );

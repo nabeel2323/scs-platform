@@ -467,13 +467,12 @@ export class OrdersService {
     // source of truth). Fall back to product.moq for legacy items without offerId.
     for (const item of items) {
       const { variant, product } = await this.withUserActorContext(actor, async () => {
-        const variant = await this.db.db.query.productVariants.findFirst({
-          where: eq(productVariants.id, item['variantId']),
-        });
-        if (!variant) throw new BadRequestException(`Variant ${item['variantId']} not found`);
-        const product = await this.db.db.query.products.findFirst({
-          where: eq(products.id, variant['productId']),
-        });
+        const variant = item['variantId'] ? await this.db.db.query.productVariants.findFirst({ where: eq(productVariants.id, item['variantId']) }) : null;
+        const productId = item['productId'] as string | null;
+        const product = productId
+          ? await this.db.db.query.products.findFirst({ where: eq(products.id, productId) })
+          : variant ? await this.db.db.query.products.findFirst({ where: eq(products.id, variant['productId']) }) : null;
+        if (!product || (item['variantId'] && !variant)) throw new BadRequestException('A product in your cart is no longer available');
         return { variant, product };
       });
 
@@ -708,14 +707,15 @@ export class OrdersService {
         // Cart-time validation is for fast feedback; this locked read is the
         // authoritative checkout gate and prevents a concurrent seller edit
         // from changing MOQ/increment between validation and order persistence.
-        const checkoutVariantIds = [...new Set(items.map((item) => item['variantId'] as string))];
+        const checkoutVariantIds = [...new Set(items.map((item) => item['variantId']).filter((id): id is string => typeof id === 'string'))];
         const checkoutVariants = await tx.query.productVariants.findMany({
           where: inArray(productVariants.id, checkoutVariantIds),
           columns: { id: true, productId: true, isActive: true },
         });
-        const checkoutProductIds = [
-          ...new Set(checkoutVariants.map((variant) => variant.productId)),
-        ];
+        const checkoutProductIds = [...new Set([
+          ...items.map((item) => item['productId']).filter((id): id is string => typeof id === 'string'),
+          ...checkoutVariants.map((variant) => variant.productId),
+        ])];
         const checkoutProducts =
           checkoutProductIds.length > 0
             ? await tx
@@ -786,11 +786,10 @@ export class OrdersService {
         }
 
         for (const item of items) {
-          const variant = checkoutVariantById.get(item['variantId'] as string);
-          const product = variant ? checkoutProductById.get(variant.productId) : undefined;
+          const variant = item['variantId'] ? checkoutVariantById.get(item['variantId'] as string) : undefined;
+          const product = checkoutProductById.get(item['productId'] as string) ?? (variant ? checkoutProductById.get(variant.productId) : undefined);
           if (
-            !variant ||
-            !variant.isActive ||
+            (item['variantId'] != null && (!variant || !variant.isActive)) ||
             !product ||
             product.deletedAt ||
             product.status !== 'ACTIVE'
@@ -819,7 +818,7 @@ export class OrdersService {
               !offer.isAvailable ||
               offer.storeId !== item['storeId'] ||
               offer.productId !== product.id ||
-              (offer.variantId != null && offer.variantId !== item['variantId']))
+              (item['variantId'] == null ? offer.variantId != null : (offer.variantId != null && offer.variantId !== item['variantId'])))
           ) {
             throw new BadRequestException(
               "A seller's offer for one of your items is no longer available. Please review your cart.",
@@ -890,19 +889,19 @@ export class OrdersService {
           });
 
           for (const item of storeItems) {
-            const variant = await tx.query.productVariants.findFirst({
-              where: eq(productVariants.id, item['variantId']),
-            });
-            if (!variant) continue;
+            const variant = item['variantId'] ? await tx.query.productVariants.findFirst({ where: eq(productVariants.id, item['variantId']) }) : null;
+            const product = await tx.query.products.findFirst({ where: eq(products.id, item['productId']) });
+            if (!product || (item['variantId'] && !variant)) throw new BadRequestException('A product in your cart is no longer available');
 
             const itemOfferId = (item['offerId'] as string | null) ?? null;
             const offerSnapshot = itemOfferId ? (offerSnapshotById.get(itemOfferId) ?? null) : null;
             await tx.insert(orderItems).values({
               id: crypto.randomUUID(),
               orderId: subOrderId,
-              variantId: item['variantId'],
-              sku: variant['sku'],
-              title: variant['title'] || variant['sku'],
+              productId: product.id,
+              variantId: item['variantId'] ?? null,
+              sku: variant?.sku || product.mpn || product.id,
+              title: variant?.title || product.title || product.mpn || product.id,
               quantity: item['quantity'],
               unitPriceMinor: item['priceMinor'],
               tierMinQty: item['tierMinQty'],
