@@ -1670,3 +1670,14 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Respect explicit URL locale and saved preference; do not infer locale from browser language, mass-change saved preferences or overwrite canonical merchant-entered content.
 - The latest read-only staging audit records 119 public tables with RLS disabled, broad CRUD for the API runtime role on 117 tables, historical plaintext OTP logging still requiring runtime correlation, and worker flags not verified through linked environment groups. Do not interpret these findings as authorization to change RLS, grants, roles, policies, workers, providers or services.
 - No staging/production deployment, provider/OTP call, real payment/notification, worker activation, database/security remediation or destructive cleanup was performed or authorized by this localization slice. Read `project-memory/STAGING-SECURITY-AUDIT-2026-12-29.md` before any staging/security work.
+
+
+---
+
+## Validation follow-up — 1 January 2027
+
+- Exact-head CI run #53133471868 on `2e0eed2859be19ca3bd0ba2814881c0f6ea214f4` completed with Flutter test failure: 307 passed, 2 failed. All other required jobs passed; k6 and staging-release remained skipped.
+- Both failures were isolated to `mobile/test/offer_detail_localization_test.dart`: the test attempted to call `ensureVisible` for the no-sales message, but the finder had no matching element in the rendered state. This was a test-fixture/assertion issue; the production Offer Detail screen's ListView and localized Lifecycle section are present.
+- Corrected the bilingual widget tests to scroll the screen's actual ListView with a drag and assert the localized Lifecycle section, while retaining Arabic/English section-heading and RTL/LTR assertions. Commit: `8ba0fc012f1b3049b06bf876e263c1d241faec19`.
+- The previous CI run is not a passing validation. Re-fetch and inspect CI for the latest branch head after this checkpoint update. Do not merge PR #424 until the exact current head has all required checks green.
+- After PR #424 is merged and integrated CI is verified, next implementation task remains Flutter Merchant Shell bottom-navigation localization in `mobile/lib/screens/merchant/merchant_shell_screen.dart` (Dashboard, Orders, Catalog, Inventory, Account), preserving permission-driven tab visibility and navigation behavior.
