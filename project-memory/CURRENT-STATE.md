@@ -1,3 +1,12 @@
+## Verified continuation checkpoint — 1 January 2027 (Merchant Shell localization PR in preparation)
+
+- PR #424 (Flutter Merchant Offer Detail Arabic/English localization) is verified merged into `develop` at `938df2851507294f47224dbd11393d0604df3460`. Its exact-head CI run #53135736532 passed all 10 required jobs; k6 and staging-release were skipped.
+- Verified `develop` at that merge SHA. No push-triggered integrated workflow run or combined status was returned for the merge SHA at the checkpoint; integrated CI remains unverified. `main` was last verified at `ca62eef7d32ffef24ac80b209818350032ab82e0` and was not changed by PR #424.
+- The next implementation slice is now in branch `feat/flutter-merchant-shell-localization-20270101`: localize Flutter Merchant Shell bottom navigation (Dashboard, Orders, Catalog, Inventory, Account) using the existing localization catalog, preserving permission-filtered tab visibility and navigation behavior. Bilingual Arabic/English widget coverage checks translated labels and RTL/LTR direction, plus account-only visibility when merchant permissions are absent.
+- Implementation commit: `9724c0b9d9813957adc2f81d429f94cd2a813ffd`. Documentation checkpoint is included in the subsequent commit on this branch; verify the final PR head and its exact-head CI before merge.
+- Authenticated full-workflow acceptance and the Arabic RTL sidebar/content-panel visual defect in Merchant Portal and Admin Web remain outstanding. No local-agent acceptance reports have been received.
+- No staging/production deployment, provider/OTP call, real payment/notification, worker activation, database/security remediation or business-data write was performed.
+
 # Verified continuation — 31 December 2026 (PR #416 Merchant Registration localization in review)
 
 **Repository:** `nabeel2323/scs-platform`
