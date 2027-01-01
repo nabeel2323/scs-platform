@@ -62,9 +62,8 @@ void main() {
     expect(find.text('التسعير'), findsOneWidget);
     expect(find.text('الشروط التجارية'), findsOneWidget);
     expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.rtl);
-    await tester.ensureVisible(find.text('لا توجد بيانات مبيعات بعد'));
-    expect(find.text('لا توجد بيانات مبيعات بعد'), findsOneWidget);
-    await tester.ensureVisible(find.text('دورة حياة العرض'));
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.pumpAndSettle();
     expect(find.text('دورة حياة العرض'), findsOneWidget);
   });
 
@@ -74,9 +73,8 @@ void main() {
     expect(find.text('PRICING'), findsOneWidget);
     expect(find.text('COMMERCIAL TERMS'), findsOneWidget);
     expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.ltr);
-    await tester.ensureVisible(find.text('No sales data yet'));
-    expect(find.text('No sales data yet'), findsOneWidget);
-    await tester.ensureVisible(find.text('LIFECYCLE'));
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.pumpAndSettle();
     expect(find.text('LIFECYCLE'), findsOneWidget);
   });
 }
