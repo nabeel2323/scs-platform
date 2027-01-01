@@ -1,3 +1,90 @@
+# Verified continuation — 1 January 2027 (PR #425 permission-filtered shell tests)
+
+## GitHub state
+- Repository `nabeel2323/scs-platform`; PR #425 targets `develop`, branch head `8fa6f76bb3898121e13a4c8abdbed1ea86fc6824` at the start of this correction.
+- Exact-head run #53152956772 failed in Mobile tests. The product-code fix for account-only navigation prevented the original NavigationBar assertion. The new failures were test-harness issues: one assertion counted nested Scaffold widgets, and `pumpAndSettle` timed out because the mounted Profile screen contains an indeterminate loading animation. The test now asserts the MerchantShellScreen and pumps a bounded number of frames.
+- Lint & Typecheck, Boundary Lint and Migration Full Apply passed in that run; Unit/Coverage, Integration and Web/Admin jobs were still in progress at the last observation. Do not merge before a fresh exact-head CI run has all required jobs green.
+- `develop` remains `938df2851507294f47224dbd11393d0604df3460`; `main` remains `ca62eef7d32ffef24ac80b209818350032ab82e0`. PR #425 remains unmerged.
+
+## Exact next actions
+1. Verify this correction commit on PR #425 and inspect fresh exact-head CI, including Mobile analyzer/tests and all required jobs.
+2. Merge PR #425 only after exact-head CI passes; verify merge SHA, develop ref and integrated push CI.
+3. Continue DEF-V08 on PR #426, branch `fix/product-studio-attribute-values-20270101`, current source head `1c948705c9a84e2871d284ca5e6465acce26e764`. The fix aligns Product Studio writes to `value`, rejects malformed values and validates all rows before destructive replacement; controller, service and PostgreSQL regressions are added. Exact-head CI has not yet appeared; verify before claiming success.
+4. Keep RLS/security policy changes, staging-data cleanup, deployments and real external side effects separately gated.
+5. Do not re-file the historical RTL sidebar/content overlap; the acceptance report withdrew it as a measurement error and verified current geometry.
+
+## Verified PR #425 follow-up — 1 January 2027
+
+- PR #425 remains open against `develop`; head `b6b83f4acd8213f45327aa154eced71b6ad040e1`. Exact-head run #53143315424 failed only in Mobile tests; Lint & Typecheck, unit/coverage, boundary lint, integration, web/admin tests, migration apply, container build/smoke, build, and contract/codegen completed successfully. k6 and staging release were skipped.
+- The Mobile test failure exposed a real permission-edge crash: Flutter `NavigationBar` asserts at least two destinations, but merchant permission filtering intentionally permits an account-only profile. The shell now omits the navigation bar when exactly one destination is visible, preserving the Account screen and permission model.
+- Added regression coverage for account-only shell rendering and bilingual two-destination navigation labels with Arabic RTL / English LTR.
+- No backend/database/security policy, external provider, deployment, business data, payment, OTP, or notification changes.
+- The highest-priority next backend/data-integrity task remains DEF-V08: Product Studio sends `valueText` while the API expects `value`; the service deletes existing attribute rows before mapping/validating all replacement values. Correct payload mapping and validation before destructive replacement; add HTTP-boundary regression tests.
+
+### Exact next actions
+1. Run and inspect fresh exact-head PR CI for the account-only navigation fix. Do not merge until all mandatory jobs pass.
+2. Merge PR #425 into `develop` only after exact-head CI passes; verify merge SHA, develop branch and integrated push CI.
+3. Implement DEF-V08 on a focused branch: reconcile product and variant attribute value request shapes, reject missing/invalid values, validate all definitions/values before deleting existing rows, and add API transport/integration plus web serialization regression tests.
+4. Keep RLS/grants/roles/policies, staging test-data cleanup, production deployment and real external side effects separately gated.
+5. Do not re-open the historical sidebar/content overlap; the acceptance report withdrew it as a measurement error and verified current geometry.
+
+## Verified continuation checkpoint — 1 January 2027 (Merchant Shell localization follow-up)
+
+- Repository: `nabeel2323/scs-platform`. PR #425 remains open against `develop`; the branch head at the start of this follow-up was `0d1dc73dfb507bae790fc37806ea921787ed7d32`. `develop` was verified at `938df2851507294f47224dbd11393d0604df3460`; `main` at `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- The exact-head CI run #53142968043 failed in Mobile analysis because `merchantTabDashboard` and `merchantTabAccount` were referenced by `merchant_shell_screen.dart` but missing from both localization catalogs. Other completed checks were not sufficient to merge; PR #425 remains unmerged.
+- Corrective implementation in progress: add matching English/Arabic ARB entries for Dashboard and Account and add widget tests for account-only permission-filtered navigation, translated labels and RTL/LTR direction. Existing Orders/Catalog/Inventory localization keys and all permission filtering/navigation logic remain unchanged.
+- No backend, database, migration, business data, deployment, provider/OTP, payment/notification, worker, or security-policy changes.
+
+## Exact next actions
+
+1. Verify this correction commit and fresh exact-head CI; inspect Mobile analyze and widget tests plus every required job.
+2. Merge PR #425 into `develop` only when all required exact-head checks pass; then verify merge SHA, develop ref and integrated push CI.
+3. Start the next P0 remediation from the acceptance report: DEF-V08 attribute-value silent data loss. Read the current API/web technical decisions and source before changing the DTO/service contract; add HTTP-boundary regression tests and preserve existing valid values on rejected input.
+4. Keep RLS/grant/role/policy changes, staging test-data cleanup, production deployment and real external side effects separately gated.
+5. Do not re-open the historical Admin/Merchant RTL sidebar overlap; the acceptance report withdrew it as a measurement error and verified current geometry.
+
+## Verified continuation checkpoint — 1 January 2027 (local-agent acceptance report received)
+
+- Received and reviewed `SCS-FULL-WORKFLOW-TEST-RESULTS-2026-12-31.zip` (executed 2027-01-01 against dedicated staging; report HEAD `9416651f`). This is the current end-to-end acceptance baseline, not evidence that the latest source branch has fixed these findings.
+- Production-readiness verdict: **NOT READY FOR PRODUCTION**. P0 blockers: public published-product read path (DEF-B01/GAP-P0-1); usable purchase path for product-level ACTIVE offers with zero variants (DEF-B02/GAP-P0-2); silent attribute-value data loss (DEF-V08/GAP-P0-3); explicit tenant-isolation/RLS architecture decision and verification (GAP-P0-4, security-sensitive and separately authorized).
+- P1 defects include variant create client/API contract mismatch (DEF-V01), stale product detail governance cache (DEF-G01), conflict fields stripped by global exception filter (DEF-G03 is P2 in the defect register but high-leverage), plus broader transport contract-test gap. P2/P3 issues include buyer product-page localization, committed mojibake, Arabic font coverage, RTL skip-link overflow, untranslated skip link, directional icon, catalog localization coverage, raw DB errors and internal UUID leakage. See the supplied archive for detailed evidence and exact source locations.
+- Important correction: the historical Arabic sidebar/content-panel overlap in Admin/Merchant Web is **FIXED and verified live** by the local agent using side-aware geometry at 1440×900 in both locales. Earlier initial overlap finding was a measurement error; do not re-file this as an open defect. Screenshots were unavailable, so pixel-level visual acceptance, touch targets, contrast and focus styling remain unverified.
+- Positive results: product governance state machine and moderation ledger behaved correctly; offer lifecycle DRAFT→PROPOSED→ACTIVE→suspend→restore passed; optimistic locking rejected stale transitions; offer suspension/restoration propagated correctly.
+- Workflow summary in report: 42 PASS, 18 FAIL grouped into 17 defects plus 6 localization findings, 8 BLOCKED, 12 NOT TESTED. Mobile was not tested. Buyer registration, checkout/order lifecycle and several admin modules were not tested. Do not describe these as passed.
+- Staging data residue remains: product type `78815eb7-5da8-46a1-a3f7-eac40642863d` is PUBLISHED; product `f20ead91-bf11-44cf-9f30-0d3e246d5cca` is PUBLISHED; offer `b30ca478-d079-4458-930d-c4c528ff5f7a` is ACTIVE; attribute rows are NULL-valued. Cleanup plan in report is **awaiting operator action and was not executed**. Do not mutate or clean staging data without explicit instruction.
+- No screenshots exist; evidence is DOM/computed-style and sanitized request/response captures. The agent reports no credentials, OTPs, tokens, cookies or secrets captured and no source, deployment, migration, grants, policies or infrastructure changed.
+- PR #425 remains open and unmerged at `4583082db9b203f7b5faa4fdf51cecc886fef403`. Exact-head CI #53140574681 failed only Mobile analyzer; 9 other required jobs passed, k6 and staging-release skipped. Analyzer errors: missing `AppLocalizations.merchantTabDashboard` and `merchantTabAccount`. The prior const correction succeeded, but the two ARB entries and generated localization getters are absent. Do not merge until corrected, widget coverage is present, and exact-head CI passes.
+- Verified branch refs at this checkpoint: `develop` = `938df2851507294f47224dbd11393d0604df3460`; `main` = `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+
+## Exact next actions
+1. Fix PR #425 properly: add matching English/Arabic ARB keys, regenerate localization output through the repository's prescribed Flutter localization workflow, add real widget tests for translated labels, RTL/LTR and permission-filtered tabs; rerun exact-head CI.
+2. In a separate P0 remediation sequence, inspect current source/contracts and fix DEF-V08 silent attribute data loss first (reject mismatched/undefined values; preserve existing values; add HTTP-boundary regression tests).
+3. Fix DEF-V01 variant create request contract and add transport-level client/server contract tests.
+4. Implement a safe public published-product read projection and correct buyer page HTTP status handling; never expose merchant-only fields.
+5. Fix product-level offer purchase selection/CTA and only then run an authenticated buyer cart/checkout/order acceptance journey.
+6. Fix DEF-G01 cache invalidation observability and DEF-G03 conflict extension forwarding with regression tests.
+7. Complete Arabic coverage/font/skip-link/mojibake remediation. Do not re-open the historical sidebar overlap finding.
+8. Resolve RLS/application-only isolation through a separately authorized security design and audit. No policy, grant, worker, secret or deployment changes without explicit authorization.
+9. Obtain operator decision before cleaning the identified staging test records. Preserve report evidence until cleanup is approved and verified.
+10. Re-run local-agent acceptance after fixes. Keep main unchanged until the required gates and integration are verified.
+
+## Verified continuation checkpoint — 1 January 2027 (Merchant Shell localization CI correction)
+
+- PR #424 is merged into `develop` at `938df2851507294f47224dbd11393d0604df3460`; exact-head CI #53135736532 passed all 10 required jobs (k6 and staging-release skipped).
+- PR #425 remains open against `develop`: https://github.com/nabeel2323/scs-platform/pull/425. Current PR head before this correction was `266c500400656b94e3ad2455f8427114a2b7e2ae`; the preceding exact-head CI #53138172108 failed only the Mobile analyzer job. Its five errors were invalid constant values because `NavigationDestination` labels referenced runtime localization getters while the constructors were declared const. All other 9 jobs passed; k6 and staging-release were skipped.
+- Corrected the five destination constructors by removing invalid `const` qualifiers while retaining localized labels, icons, permission-filtered destinations and navigation behavior. This is a compile-time correction only.
+- A single follow-up commit updates this correction and all five project-memory documents. Re-check the new branch head and exact-head CI before merging PR #425; no merge is authorized by a failed or stale run.
+- Current verified base branch before this correction: `develop` at `938df2851507294f47224dbd11393d0604df3460`. `main` last verified at `ca62eef7d32ffef24ac80b209818350032ab82e0`; do not promote it during this localization slice.
+- Authenticated full-workflow acceptance and visual verification of the Arabic RTL sidebar/content-panel overlap in Merchant Portal and Admin Web remain outstanding. No local-agent acceptance reports are present.
+- No staging/production deployment, provider/OTP call, business-data write, worker activation, database/security remediation or operational environment change was performed.
+
+## Exact next actions
+1. Verify the new PR #425 head and its exact-head CI. Inspect Flutter analyzer and full test results; fix and rerun any failure.
+2. Merge PR #425 into `develop` only after all required exact-head CI jobs pass; verify merged PR state, merge SHA, updated develop ref and integrated push CI.
+3. Continue the highest-priority remaining Flutter merchant localization gaps after auditing current source and localization tests.
+4. Complete authenticated Arabic/English end-to-end acceptance and visually verify the RTL sidebar/content-panel layout in Merchant Portal and Admin Web.
+5. Keep `main` unchanged pending broader localization and acceptance gates. Keep staging/security remediation read-only and separate unless separately authorized.
+
 # Verified continuation — 31 December 2026 (Merchant Pricing and Quantity Tiers merged)
 
 **Repository:** `nabeel2323/scs-platform`

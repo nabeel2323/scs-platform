@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
@@ -38,12 +39,12 @@ class _MerchantShellScreenState extends ConsumerState<MerchantShellScreen> {
         MerchantTab.account,
       ];
 
-  NavigationDestination _destination(MerchantTab tab) => switch (tab) {
-        MerchantTab.dashboard => const NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Dashboard'),
-        MerchantTab.orders => const NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Orders'),
-        MerchantTab.catalog => const NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Catalog'),
-        MerchantTab.inventory => const NavigationDestination(icon: Icon(Icons.warehouse_outlined), selectedIcon: Icon(Icons.warehouse), label: 'Inventory'),
-        MerchantTab.account => const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'),
+  NavigationDestination _destination(MerchantTab tab, AppLocalizations l10n) => switch (tab) {
+        MerchantTab.dashboard => NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: l10n.merchantTabDashboard),
+        MerchantTab.orders => NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: l10n.orders),
+        MerchantTab.catalog => NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: l10n.catalog),
+        MerchantTab.inventory => NavigationDestination(icon: Icon(Icons.warehouse_outlined), selectedIcon: Icon(Icons.warehouse), label: l10n.inventory),
+        MerchantTab.account => NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: l10n.merchantTabAccount),
       };
 
   Widget _screen(MerchantTab tab, List<MerchantTab> visibleTabs) => switch (tab) {
@@ -61,6 +62,7 @@ class _MerchantShellScreenState extends ConsumerState<MerchantShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final activeOrgId = ref.watch(activeOrgIdProvider);
     ref.listen(activeOrgIdProvider, (previous, next) {
       if (previous != next) setState(() => _selectedTab = widget.initialTab);
@@ -83,13 +85,17 @@ class _MerchantShellScreenState extends ConsumerState<MerchantShellScreen> {
           children: tabs.map((tab) => _screen(tab, tabs)).toList(),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) => setState(() => _selectedTab = tabs[index]),
-        backgroundColor: TaifTokens.surface,
-        indicatorColor: TaifTokens.brandPrimary.withValues(alpha: 0.12),
-        destinations: tabs.map(_destination).toList(),
-      ),
+      // Material NavigationBar requires at least two destinations. A merchant
+      // with only account permission must still be able to open the shell.
+      bottomNavigationBar: tabs.length > 1
+          ? NavigationBar(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: (index) => setState(() => _selectedTab = tabs[index]),
+              backgroundColor: TaifTokens.surface,
+              indicatorColor: TaifTokens.brandPrimary.withValues(alpha: 0.12),
+              destinations: tabs.map((tab) => _destination(tab, l10n)).toList(),
+            )
+          : null,
     );
   }
 }
