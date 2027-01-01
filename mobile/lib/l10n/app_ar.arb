@@ -1200,5 +1200,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "merchantTabDashboard": "لوحة التحكم",
+  "merchantTabAccount": "الحساب"
 }
