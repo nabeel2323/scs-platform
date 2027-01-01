@@ -1871,3 +1871,13 @@ The four project-memory updates themselves advanced the PR branch after the code
 - The B02 branch has not yet had CI verification; no tests are claimed as passed. A PR should be opened against `develop` and all required checks reviewed before merge.
 - Important remaining review points: confirm all order/cart consumers tolerate nullable `variantId`; verify migration 0087 full apply and rollback/replay behaviour; add checkout-level regression coverage for product-only lines; verify product-only offer price changes are included in merchant re-price guard.
 - Exact next action: open/review PR for DEF-B02, fix CI/type/test failures, add missing checkout regression tests as needed, then merge into `develop` only after required checks pass. Keep `main` unchanged and retain all production/staging/RLS restrictions.
+
+
+## PR #429 update — 1 January 2027
+
+- DEF-B02 PR #429 is open: https://github.com/nabeel2323/scs-platform/pull/429.
+- Current branch head: `9a7e4c89551b3fa04e78c4f05b7aede2f8fb7975`; base/develop: `f7b9f236567b7645f796e6ed893d2a703b0853a0`. GitHub reports mergeable.
+- First exact-head CI run #53198520245 exposed API type errors caused by the nullable variant migration: nullable offer base-price narrowing, nullable variant handling in preview checkout/fingerprint, and return inventory filtering. These were corrected in follow-up commits.
+- The superseding exact-head CI run #53198877769 is in progress. Recheck all jobs and both Vercel statuses; do not merge based on the earlier failed run.
+- Integrated develop push CI #53198034925 remains in progress; lint/typecheck, mobile, web/admin, migration full apply and boundary lint passed, while unit/coverage and integration were still running at the last check.
+- The previous instruction to open a B02 PR is superseded; PR #429 is now open. Exact next action: complete exact-head CI, inspect/fix any remaining failures, add checkout-level regression coverage if CI exposes gaps, then merge to develop only after required checks pass. Keep main unchanged.
