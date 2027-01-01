@@ -72,6 +72,7 @@ describe('AllExceptionsFilter diagnostics', () => {
       new ConflictException({
         statusCode: 409,
         message: 'CONFLICT',
+        type: 'https://api.scsp.dev/errors/client/stale-state',
         currentStatus: 'UNDER_REVIEW',
         currentUpdatedAt,
         internalDebugValue: 'must not be exposed',
@@ -84,6 +85,7 @@ describe('AllExceptionsFilter diagnostics', () => {
     expect(response.json).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 409,
+        type: 'https://api.scsp.dev/errors/client/stale-state',
         detail: 'CONFLICT',
         currentStatus: 'UNDER_REVIEW',
         currentUpdatedAt,
