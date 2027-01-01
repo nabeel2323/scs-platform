@@ -6,7 +6,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { DatabaseService } from '../../common/database/database.service';
-import { assertProductEditableByMerchant, assertProductReadable } from '../../common/tenant-scope';
+import { assertProductEditableByMerchant, assertProductReadable, isPublicStoreEligible } from '../../common/tenant-scope';
 import { RedisService } from '../../common/redis/redis.service';
 import { PRODUCT_DETAIL_CACHE_PREFIX as PRODUCT_DETAIL_CACHE_KEY_PREFIX, invalidateProductDetailCache } from './catalog-cache';
 import { OutboxDispatcher } from '../../common/outbox/outbox-dispatcher.service';
@@ -95,24 +95,49 @@ export class CatalogService {
     actor: CatalogUserActor,
     operation: () => Promise<T>,
   ): Promise<T> {
-    if (
-      !actor ||
-      typeof actor.sub !== 'string' ||
-      actor.sub.trim().length === 0 ||
-      typeof actor.role !== 'string' ||
-      actor.role.trim().length === 0
-    ) {
+    if (!actor || typeof actor.sub !== 'string' || actor.sub.trim().length === 0 ||
+      typeof actor.role !== 'string' || actor.role.trim().length === 0) {
       throw new ForbiddenException('Authenticated catalog actor context is required');
     }
-    return this.db.withActorContext(
-      {
-        actorKind: 'user',
-        actorId: actor.sub,
-        actorRole: actor.role,
-        activeOrgId: actor.activeOrg ?? null,
-      },
-      operation,
-    );
+    return this.db.withActorContext({
+      actorKind: 'user',
+      actorId: actor.sub,
+      actorRole: actor.role,
+      activeOrgId: actor.activeOrg ?? null,
+    }, operation);
+  }
+
+  private withCatalogReadActorContext<T>(
+    actor: CatalogUserActor | null,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    return actor
+      ? this.withUserActorContext(actor, operation)
+      : this.db.withActorContext({ actorKind: 'anonymous' }, operation);
+  }
+
+  /** Must be called inside an anonymous actor context; hide non-public states as 404. */
+  private async assertPublicProductVisibleInContext(productId: string): Promise<void> {
+    const product = await this.db.db.query.products.findFirst({
+      where: and(eq(products.id, productId), isNull(products.deletedAt)),
+      columns: { storeId: true, status: true },
+    });
+    if (!product || product.status !== 'ACTIVE') throw new NotFoundException('Product not found');
+    if (product.storeId && !(await isPublicStoreEligible(this.db, product.storeId))) {
+      throw new NotFoundException('Product not found');
+    }
+  }
+
+  async assertPublicProductVisible(productId: string): Promise<void> {
+    await this.db.withActorContext({ actorKind: 'anonymous' }, () =>
+      this.assertPublicProductVisibleInContext(productId));
+  }
+
+  async getPublicVariantMatrix(productId: string) {
+    return this.db.withActorContext({ actorKind: 'anonymous' }, async () => {
+      await this.assertPublicProductVisibleInContext(productId);
+      return this.getVariantMatrix(productId);
+    });
   }
   constructor(
     private readonly db: DatabaseService,
@@ -1287,6 +1312,64 @@ export class CatalogService {
     return result;
   }
 
+  /** Anonymous buyer projection; eligibility is rechecked before every cache read. */
+  async getPublicProductDetail(id: string) {
+    await this.assertPublicProductVisible(id);
+    const cacheKey = CatalogService.PRODUCT_DETAIL_CACHE_PREFIX + id + ':anonymous-public';
+    try {
+      const cached = await this.redis.client.get(cacheKey);
+      if (cached) {
+        recordCacheHit('product_detail');
+        return JSON.parse(cached);
+      }
+      recordCacheMiss('product_detail');
+    } catch {
+      recordCacheMiss('product_detail');
+    }
+
+    const detail = await timeQuery(
+      `getPublicProductDetail:${id}`,
+      () => this._getProductDetailUncached(id, false, null),
+    );
+    const product = detail.product;
+    const publicDetail = {
+      id: product.id, storeId: product.storeId, categoryId: product.categoryId,
+      brandId: product.brandId, productTypeId: product.productTypeId,
+      gtin: product.gtin, ean: product.ean, mpn: product.mpn,
+      slug: product.slug, title: product.title, titleAr: product.titleAr,
+      description: product.description, descriptionAr: product.descriptionAr,
+      status: product.status, condition: product.condition, isAvailable: product.isAvailable,
+      moq: product.moq, images: Array.isArray(product.images) ? product.images : [],
+      // Do not expose legacy JSONB attributes, arbitrary metadata or governance internals.
+      attributes: {}, createdAt: product.createdAt, updatedAt: product.updatedAt,
+      categoryName: detail.categoryName, brandName: detail.brandName,
+      store: detail.store ? {
+        id: detail.store.id, displayName: detail.store.displayName, name: detail.store.name,
+        slug: detail.store.slug, currency: detail.store.currency,
+        verificationStatus: detail.store.verificationStatus, status: detail.store.status,
+      } : null,
+      media: detail.media.map((m: any) => ({
+        id: m.id, productId: m.productId, variantId: m.variantId, mediaType: m.mediaType,
+        displayUrl: m.displayUrl, thumbSrc: m.thumbSrc, altText: m.altText,
+        altTextAr: m.altTextAr, sortOrder: m.sortOrder,
+      })),
+      variants: detail.variants.map((v: any) => ({
+        id: v.id, productId: v.productId, sku: v.sku, barcode: v.barcode,
+        title: v.title, titleAr: v.titleAr, unit: v.unit, weightGrams: v.weightGrams,
+        dimensionsMm: v.dimensionsMm, isActive: v.isActive, combinationKey: v.combinationKey,
+        pricing: v.pricing, stock: v.stock,
+      })),
+      attributeValues: detail.attributeValues, imageCount: detail.imageCount,
+    };
+
+    try {
+      await this.redis.client.set(cacheKey, JSON.stringify(publicDetail), 'EX', CatalogService.PRODUCT_DETAIL_TTL_S);
+    } catch {
+      /* non-blocking */
+    }
+    return publicDetail;
+  }
+
   /** Invalidate product detail cache (call on update/delete). */
   async invalidateProductCache(id: string) {
     await invalidateProductDetailCache(this.redis, id);
@@ -1295,10 +1378,11 @@ export class CatalogService {
   private async _getProductDetailUncached(
     id: string,
     includeInactiveVariants: boolean,
-    actor: CatalogUserActor,
+    actor: CatalogUserActor | null,
   ) {
-    const snapshot = await this.withUserActorContext(actor, async () => {
-      await assertProductReadable(this.db, actor, id);
+    const snapshot = await this.withCatalogReadActorContext(actor, async () => {
+      if (actor) await assertProductReadable(this.db, actor, id);
+      else await this.assertPublicProductVisibleInContext(id);
       const product = await this.getProduct(id);
       const productStoreId = product.storeId;
       const [storeRows, mediaRows, variants, labels] = await Promise.all([

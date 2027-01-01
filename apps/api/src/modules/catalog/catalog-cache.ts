@@ -15,6 +15,7 @@ export async function invalidateProductDetailCache(
     await Promise.all([
       redis.client.del(PRODUCT_DETAIL_CACHE_PREFIX + productId + ':studio'),
       redis.client.del(PRODUCT_DETAIL_CACHE_PREFIX + productId + ':public'),
+      redis.client.del(PRODUCT_DETAIL_CACHE_PREFIX + productId + ':anonymous-public'),
       redis.client.del(PRODUCT_DETAIL_CACHE_PREFIX + productId),
     ]);
   } catch {
