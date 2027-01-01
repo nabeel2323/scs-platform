@@ -9,10 +9,11 @@ describe('invalidateProductDetailCache', () => {
 
     await invalidateProductDetailCache(redis as any, 'product-42');
 
-    expect(redis.client.del).toHaveBeenCalledTimes(3);
+    expect(redis.client.del).toHaveBeenCalledTimes(4);
     expect(redis.client.del).toHaveBeenNthCalledWith(1, 'product:detail:product-42:studio');
     expect(redis.client.del).toHaveBeenNthCalledWith(2, 'product:detail:product-42:public');
-    expect(redis.client.del).toHaveBeenNthCalledWith(3, 'product:detail:product-42');
+    expect(redis.client.del).toHaveBeenNthCalledWith(3, 'product:detail:product-42:anonymous-public');
+    expect(redis.client.del).toHaveBeenNthCalledWith(4, 'product:detail:product-42');
   });
 
   it('does not fail a committed mutation when Redis invalidation fails', async () => {

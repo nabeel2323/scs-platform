@@ -3,6 +3,7 @@ import { CatalogController } from './catalog.controller';
 import { CatalogTaxonomyController } from './catalog.taxonomy.controller';
 import { CatalogOfferController } from './catalog.offer.controller';
 import { CatalogRequestsController } from './catalog.requests.controller';
+import { PublicCatalogController } from './public-catalog.controller';
 import { CatalogService } from './catalog.service';
 import { CatalogTaxonomyService } from './catalog.taxonomy.service';
 import { CatalogOfferService } from './catalog.offer.service';
@@ -24,6 +25,7 @@ import { AuditModule } from '../audit/index';
     CatalogTaxonomyController,
     CatalogOfferController,
     CatalogRequestsController,
+    PublicCatalogController,
   ],
   providers: [
     CatalogService,

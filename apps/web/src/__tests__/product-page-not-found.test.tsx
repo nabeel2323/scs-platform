@@ -28,6 +28,10 @@ describe('buyer product page HTTP status', () => {
     await expect(ProductPage({ params: { id: 'missing-product' } })).rejects.toThrow(
       'NEXT_NOT_FOUND',
     );
+    expect(fetch).toHaveBeenCalledWith(
+      'http://localhost:3000/v1/public/products/missing-product',
+      { cache: 'no-store' },
+    );
     expect(notFound).toHaveBeenCalledOnce();
   });
 

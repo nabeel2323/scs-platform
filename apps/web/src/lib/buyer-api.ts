@@ -378,7 +378,7 @@ export async function fetchBrands(): Promise<
 
 /** Product + seller + per-variant pricing (`store`/`variants` added by A5-1). */
 export async function fetchProduct(id: string): Promise<ProductDetail> {
-  const res = await authFetch(`${API_URL}/v1/products/${id}`);
+  const res = await authFetch(`${API_URL}/v1/public/products/${id}`);
   if (!res.ok) throw await ApiError.from(res, `Product not found (${res.status})`);
   return res.json();
 }
@@ -1861,14 +1861,14 @@ export interface CreateOfferInput {
 }
 
 export async function fetchProductOffers(productId: string): Promise<BuyerProductOffer[]> {
-  const res = await authFetch(`${API_URL}/v1/products/${productId}/offers`);
+  const res = await authFetch(`${API_URL}/v1/public/products/${productId}/offers`);
   if (!res.ok) throw await ApiError.from(res, `Product offers failed (${res.status})`);
   return res.json();
 }
 
 /**
  * PHASE 22: Buyer-facing "most popular seller" row returned by
- * GET /v1/products/:productId/offers/ranked. Fields mirror the service response
+ * GET /v1/public/products/:productId/offers/ranked. Fields mirror the service response
  * exactly (see CatalogOfferService.listOffersForProductRanked) so a shape drift
  * shows up as a compile error rather than an undefined property at render.
  */
@@ -1900,7 +1900,7 @@ export interface RankedProductOffer {
 }
 
 export async function fetchProductOffersRanked(productId: string): Promise<RankedProductOffer[]> {
-  const res = await authFetch(`${API_URL}/v1/products/${productId}/offers/ranked`);
+  const res = await authFetch(`${API_URL}/v1/public/products/${productId}/offers/ranked`);
   if (!res.ok) throw await ApiError.from(res, `Ranked product offers failed (${res.status})`);
   return res.json();
 }
@@ -2167,7 +2167,7 @@ export interface VariantMatrix {
 }
 
 export async function fetchVariantMatrix(productId: string): Promise<VariantMatrix> {
-  const res = await authFetch(`${API_URL}/v1/products/${productId}/variant-matrix`);
+  const res = await authFetch(`${API_URL}/v1/public/products/${productId}/variant-matrix`);
   if (!res.ok) throw await ApiError.from(res, `Variant matrix failed (${res.status})`);
   return res.json();
 }
