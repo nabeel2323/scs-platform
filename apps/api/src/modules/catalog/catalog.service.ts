@@ -2516,15 +2516,26 @@ export class CatalogService {
     const product = await this.getProduct(productId);
     const id = crypto.randomUUID();
 
-    // Convert legacy JSONB-style attributes to typed AttributeValueInput[]
-    const typedAttrInput = input.attributes
+    // Prefer the explicit typed contract. Keep the legacy object form only
+    // for older callers; arrays sent under "attributes" are rejected rather
+    // than being interpreted as numeric object keys and silently discarded.
+    if (input.attributeValues !== undefined && input.attributes !== undefined) {
+      throw new BadRequestException('Send attributeValues; do not combine it with legacy attributes.');
+    }
+    if (input.attributeValues !== undefined && !Array.isArray(input.attributeValues)) {
+      throw new BadRequestException('Variant attributeValues must be an array.');
+    }
+    if (Array.isArray(input.attributes)) {
+      throw new BadRequestException('Variant attributes must be an object. Use attributeValues for typed values.');
+    }
+    const typedAttrInput = input.attributeValues ?? (input.attributes
       ? Object.entries(input.attributes)
-      .filter(([, value]) => value !== null && value !== undefined && value !== '')
-      .map(([attributeDefinitionId, value]) => ({
-          attributeDefinitionId,
-          value: value as string | number | boolean | string[] | null,
-        }))
-      : [];
+          .filter(([, value]) => value !== null && value !== undefined && value !== '')
+          .map(([attributeDefinitionId, value]) => ({
+            attributeDefinitionId,
+            value: value as string | number | boolean | string[] | null,
+          }))
+      : []);
 
     try {
       // PHASE 4 P2: Transaction with FOR SHARE product-row lock (BD-06).
@@ -4755,7 +4766,12 @@ export interface CreateVariantInput {
   weightGrams?: number;
   isActive?: boolean;
   dimensionsMm?: Record<string, unknown>;
-  /** @deprecated PHASE 3 — JSONB attributes are legacy. Accepted for backward compat but persisted into variant_attribute_values (typed), never JSONB. Prefer PUT /v1/products/:productId/variants/:variantId/attribute-values. */
+  /** Typed attribute values used by Product Studio variant creation. */
+  attributeValues?: Array<{
+    attributeDefinitionId: string;
+    value: string | number | boolean | string[] | null;
+  }>;
+  /** @deprecated Legacy object form retained for older callers. */
   attributes?: Record<string, unknown>;
   images?: string[];
 }

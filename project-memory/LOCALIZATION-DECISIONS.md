@@ -1208,3 +1208,46 @@ At main release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 - Fresh exact-head CI is mandatory before merge. No claim of test success is made for the corrected assertion until CI verifies it.
 - No database schema/migration, RLS/grant/role/policy, staging data, deployment, provider, payment, OTP, notification or worker changes.
 - Next after DEF-V08: fix DEF-V01 variant-create payload compatibility and add transport-level client/server tests; then DEF-B01 public product read projection and DEF-B02 product-level offer purchasability. Keep `main` unchanged.
+
+
+---
+
+## Verified continuation checkpoint — 1 January 2027 (DEF-V08 merged; DEF-V01 in progress)
+
+### GitHub state
+- Repository: `nabeel2323/scs-platform`.
+- PR #426 (DEF-V08 Product Studio typed attribute value integrity) is merged into `develop`. Exact-head CI run #53162491546 passed all 10 required jobs, including Flutter analyze/tests, lint/typecheck/format, unit/coverage, integration, migration full apply, boundary lint, web/admin tests, build, contract/codegen and container smoke. Both Vercel checks passed.
+- Verified merge commit and `develop` head: `90ba6e79ab11d2f635663818a4f178e2ac51147f`.
+- Integrated develop push CI run #53166137418 was in progress at the latest check; Lint & Typecheck and Mobile completed successfully, while Boundary Lint, Migration Full Apply, Unit/Coverage, Web/Admin and Integration were still running. Do not claim integrated CI success until all jobs and commit statuses are rechecked.
+- `main` remains unchanged at `ca62eef7d32ffef24ac80b209818350032ab82e0`. No main promotion or deployment.
+
+### DEF-V08 completion
+- Product Studio product and variant attribute writes now use `{ attributeDefinitionId, value }`.
+- API rejects malformed envelopes, absent/null/blank values, duplicate IDs, non-finite numeric values and invalid boolean values.
+- All replacement rows are validated/coerced before existing typed rows are deleted; explicit empty arrays retain clear-all semantics.
+- Service, controller and PostgreSQL integration regressions are included. No schema/migration or operational side effects.
+
+### DEF-V01 — variant-create contract reconciliation (implementation in progress)
+- Acceptance report identified Product Studio sending `attributes: JSON.parse(comboKey)`, where combo keys are arrays of `{ attrId, value }`; the API's legacy create input expects an object keyed by attribute-definition ID. The service used `Object.entries`, so the array indexes became IDs such as `"0"` and typed values were not correctly persisted.
+- Branch: `fix/variant-create-contract-20270101`.
+- Implementation commit: `f13321ffd6d23c1ae6a2f29916265266b6c52e0f`.
+- Added an explicit `attributeValues` array contract to the web and API create types, mapped Product Studio combo keys to `{ attributeDefinitionId, value }`, preserved the legacy object form for older callers, and reject array-shaped legacy payloads instead of silently interpreting numeric indexes.
+- Added web serialization/malformed-combination tests and API service regression tests for typed persistence and rejection of the broken array shape.
+- Exact-head CI for the DEF-V01 branch has not yet been inspected; no test success is claimed. PR has not yet been opened at this checkpoint.
+- No RLS/grant/role/policy changes, schema/migration changes, staging-data cleanup, deployment, provider/OTP calls, payments, notifications or worker activation.
+
+### Exact next actions
+1. Recheck integrated develop run #53166137418 and commit statuses for merge commit `90ba6e79...`; record final result.
+2. Inspect the DEF-V01 branch diff and contract/codegen implications, then open a PR to `develop`.
+3. Inspect exact-head CI and fix any failures before merging DEF-V01.
+4. After DEF-V01, prioritize DEF-B01 public published-product read projection and correct buyer product-page HTTP status handling, then DEF-B02 product-level ACTIVE offer purchasability.
+5. Keep `main` unchanged. Keep RLS/security architecture, staging cleanup, external providers, real payments/notifications, worker activation and deployment separately gated.
+
+
+## Status correction — 1 January 2027 (PR #427 opened)
+
+- PR #427 is now open against `develop`: https://github.com/nabeel2323/scs-platform/pull/427.
+- PR head at opening: `3183f68d52933fe038bde8fdf5dc8aecd68f2334`; base/develop: `90ba6e79ab11d2f635663818a4f178e2ac51147f`. GitHub reports mergeable.
+- Exact-head CI run #53166479660 was running when checked: Mobile analyze/tests and Lint & Typecheck were in progress; no failure or success conclusion was yet available. Vercel web/admin checks were pending. Re-check the exact latest head after this documentation commit because updating the PR branch starts a fresh validation cycle.
+- Integrated develop run #53166137418 still had Unit/Coverage, Web/Admin and Integration jobs in progress; Lint & Typecheck, Mobile, Boundary Lint and Migration Full Apply had passed. Vercel web/admin statuses passed.
+- Exact next action: inspect fresh exact-head PR #427 CI (all required jobs plus both Vercel checks), fix any failures, and merge only after every required check passes. Then verify the merge SHA, develop ref and integrated develop push CI. Keep `main` unchanged.

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { toVariantAttributeValues } from '../lib/sku-utils';
 import {
   buildOfferTargetKey,
   applyProductGovernanceResult,
@@ -373,5 +374,27 @@ describe('continueProductStudioStep', () => {
 
     expect(saveProduct).not.toHaveBeenCalled();
     expect(goNext).toHaveBeenCalledOnce();
+  });
+});
+
+
+describe('toVariantAttributeValues', () => {
+  it('maps Product Studio combo keys to the typed API create contract', () => {
+    expect(toVariantAttributeValues(JSON.stringify([
+      { attrId: 'attribute-color', value: 'navy' },
+      { attrId: 'attribute-size', value: 'large' },
+    ]))).toEqual([
+      { attributeDefinitionId: 'attribute-color', value: 'navy' },
+      { attributeDefinitionId: 'attribute-size', value: 'large' },
+    ]);
+  });
+
+  it('rejects malformed combinations instead of sending invalid attribute IDs', () => {
+    expect(() => toVariantAttributeValues(JSON.stringify([{ value: 'navy' }]))).toThrow(
+      'Variant combination contains an invalid attribute value.',
+    );
+    expect(() => toVariantAttributeValues(JSON.stringify({ attrId: 'attribute-color', value: 'navy' }))).toThrow(
+      'Variant combination must be an array of attribute values.',
+    );
   });
 });
