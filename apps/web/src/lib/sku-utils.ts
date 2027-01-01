@@ -70,6 +70,35 @@ export function buildVariantTitle(
 }
 
 /**
+ * Convert a Product Studio combination key to the API's typed variant-create
+ * contract. Combination keys contain [{ attrId, value }], while the API
+ * requires [{ attributeDefinitionId, value }].
+ */
+export function toVariantAttributeValues(
+  comboKey: string,
+): Array<{ attributeDefinitionId: string; value: string }> {
+  const parsed: unknown = JSON.parse(comboKey);
+  if (!Array.isArray(parsed)) {
+    throw new Error('Variant combination must be an array of attribute values.');
+  }
+  return parsed.map((entry: unknown) => {
+    if (
+      !entry ||
+      typeof entry !== 'object' ||
+      !('attrId' in entry) ||
+      typeof entry.attrId !== 'string' ||
+      !entry.attrId.trim() ||
+      !('value' in entry) ||
+      typeof entry.value !== 'string' ||
+      !entry.value.trim()
+    ) {
+      throw new Error('Variant combination contains an invalid attribute value.');
+    }
+    return { attributeDefinitionId: entry.attrId, value: entry.value };
+  });
+}
+
+/**
  * Resolve a Product Studio combo key into human-readable attribute entries.
  *
  * The combo key is `JSON.stringify([{attrId, value}])` where `attrId` is an

@@ -1194,6 +1194,11 @@ export interface CreateVariantInput {
   unit?: string;
   weightGrams?: number;
   dimensionsMm?: Record<string, unknown>;
+  attributeValues?: Array<{
+    attributeDefinitionId: string;
+    value: string | number | boolean | string[] | null;
+  }>;
+  /** @deprecated Legacy object-form attributes retained for older callers. */
   attributes?: Record<string, unknown>;
   images?: string[];
   /** PHASE 4 P6 — Activate/deactivate variant */

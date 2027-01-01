@@ -27,7 +27,12 @@ import {
 import { fetchMyStores } from '../lib/api';
 import { useAuth } from '../components/AuthProvider';
 import { pickStore } from '../lib/merchant-store';
-import { generateSku, buildVariantTitle, resolveComboAttributes } from '../lib/sku-utils';
+import {
+  generateSku,
+  buildVariantTitle,
+  resolveComboAttributes,
+  toVariantAttributeValues,
+} from '../lib/sku-utils';
 import {
   buildOfferTargetKey,
   isValidOfferPriceMinor,
@@ -418,7 +423,7 @@ export function useProductStudio() {
               await createVariant(productId, {
                 sku,
                 title: title || undefined,
-                attributes: JSON.parse(comboKey),
+                attributeValues: toVariantAttributeValues(comboKey),
               });
               existingSkus.add(sku);
             }

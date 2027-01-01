@@ -581,6 +581,9 @@ export class CatalogController {
     @Param('productId') productId: string,
     @Body() input: CreateVariantInput,
   ) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new BadRequestException('Variant input must be an object.');
+    }
     await assertProductEditableByMerchant(
       this.db,
       { sub: user.sub, role: user.role, activeOrg: user.activeOrg },
