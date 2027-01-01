@@ -1288,3 +1288,16 @@ At main release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 - Exact-head PR CI run #53179826680 is in progress. At the last check, Mobile analyze/tests and Lint & Typecheck were running; no conclusion yet. Vercel Admin passed; Vercel Web was pending. Recheck this exact head and every required check before merge.
 - Integrated develop push CI run #53178997510 remains in progress: lint/typecheck, mobile, web/admin, boundary lint and migration full apply passed; unit/coverage and integration were still running. Both Vercel checks passed.
 - Next action: finish CI verification for PR #428, fix failures if any, merge into develop only after all required checks pass, then verify merge commit, develop ref and integrated push CI. Keep main unchanged. Next implementation after B01: DEF-B02 product-level ACTIVE offer purchasability when a product has zero variants.
+
+
+## Verified checkpoint — PR #428 merged; DEF-B02 implementation started (1 January 2027)
+
+- PR #428 (DEF-B01 public buyer product read path) is merged into `develop`.
+- Verified merge commit and current `develop` head: `f7b9f236567b7645f796e6ed893d2a703b0853a0`.
+- Exact-head PR CI run #53192665766 completed successfully. Mobile, lint/typecheck, Web/Admin, boundary lint, unit/coverage, migration full apply, integration, build, container smoke and contract/codegen all passed. k6 and staging release were skipped.
+- Integrated develop push CI run #53198034925 was in progress at the last check; verify its final status before relying on integration state.
+- `main` remains unchanged at `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- DEF-B02 branch: `feat/product-level-offer-checkout-20270101`. Implementation now adds product identity to cart/order lines, permits nullable variant references for product-level offer purchases, adds migration 0087 with backfill and constraints, supports server-priced product-only cart add/update/validation, extends checkout and order persistence, and wires the buyer product-detail offer CTA for products with no active variants. Cart unit regression tests cover authoritative base-price use and reject missing product-level prices.
+- The B02 branch has not yet had CI verification; no tests are claimed as passed. A PR should be opened against `develop` and all required checks reviewed before merge.
+- Important remaining review points: confirm all order/cart consumers tolerate nullable `variantId`; verify migration 0087 full apply and rollback/replay behaviour; add checkout-level regression coverage for product-only lines; verify product-only offer price changes are included in merchant re-price guard.
+- Exact next action: open/review PR for DEF-B02, fix CI/type/test failures, add missing checkout regression tests as needed, then merge into `develop` only after required checks pass. Keep `main` unchanged and retain all production/staging/RLS restrictions.
