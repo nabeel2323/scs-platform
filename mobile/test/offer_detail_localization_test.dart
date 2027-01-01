@@ -50,21 +50,33 @@ void main() {
     expect(find.text('التسعير'), findsOneWidget);
     expect(find.text('الشروط التجارية'), findsOneWidget);
     expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.rtl);
-    await tester.scrollUntilVisible(find.text('لا توجد بيانات مبيعات بعد'), 250);
+    await tester.scrollUntilVisible(
+      find.text('لا توجد بيانات مبيعات بعد'),
+      250,
+      scrollable: find.byType(ListView),
+    );
     expect(find.text('لا توجد بيانات مبيعات بعد'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('دورة حياة العرض'), 250);
+    await tester.scrollUntilVisible(
+      find.text('دورة حياة العرض'),
+      250,
+      scrollable: find.byType(ListView),
+    );
     expect(find.text('دورة حياة العرض'), findsOneWidget);
   });
 
   testWidgets('renders offer detail in English', (tester) async {
     await pumpOfferDetail(tester, const Locale('en'));
     expect(find.text('Offer Detail'), findsOneWidget);
-    expect(find.text('Pricing'), findsOneWidget);
-    expect(find.text('Commercial terms'), findsOneWidget);
+    expect(find.text('PRICING'), findsOneWidget);
+    expect(find.text('COMMERCIAL TERMS'), findsOneWidget);
     expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.ltr);
-    await tester.scrollUntilVisible(find.text('No sales data yet'), 250);
+    await tester.scrollUntilVisible(
+      find.text('No sales data yet'),
+      250,
+      scrollable: find.byType(ListView),
+    );
     expect(find.text('No sales data yet'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Lifecycle'), 250);
-    expect(find.text('Lifecycle'), findsOneWidget);
+    expect(find.text('LIFECYCLE'), findsOneWidget);
   });
 }
