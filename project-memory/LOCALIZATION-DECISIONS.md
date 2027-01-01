@@ -1,3 +1,18 @@
+## Verified continuation checkpoint — 1 January 2027 (Merchant Shell localization follow-up)
+
+- Repository: `nabeel2323/scs-platform`. PR #425 remains open against `develop`; the branch head at the start of this follow-up was `0d1dc73dfb507bae790fc37806ea921787ed7d32`. `develop` was verified at `938df2851507294f47224dbd11393d0604df3460`; `main` at `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- The exact-head CI run #53142968043 failed in Mobile analysis because `merchantTabDashboard` and `merchantTabAccount` were referenced by `merchant_shell_screen.dart` but missing from both localization catalogs. Other completed checks were not sufficient to merge; PR #425 remains unmerged.
+- Corrective implementation in progress: add matching English/Arabic ARB entries for Dashboard and Account and add widget tests for account-only permission-filtered navigation, translated labels and RTL/LTR direction. Existing Orders/Catalog/Inventory localization keys and all permission filtering/navigation logic remain unchanged.
+- No backend, database, migration, business data, deployment, provider/OTP, payment/notification, worker, or security-policy changes.
+
+## Exact next actions
+
+1. Verify this correction commit and fresh exact-head CI; inspect Mobile analyze and widget tests plus every required job.
+2. Merge PR #425 into `develop` only when all required exact-head checks pass; then verify merge SHA, develop ref and integrated push CI.
+3. Start the next P0 remediation from the acceptance report: DEF-V08 attribute-value silent data loss. Read the current API/web technical decisions and source before changing the DTO/service contract; add HTTP-boundary regression tests and preserve existing valid values on rejected input.
+4. Keep RLS/grant/role/policy changes, staging test-data cleanup, production deployment and real external side effects separately gated.
+5. Do not re-open the historical Admin/Merchant RTL sidebar overlap; the acceptance report withdrew it as a measurement error and verified current geometry.
+
 ## Verified continuation checkpoint — 1 January 2027 (local-agent acceptance report received)
 
 - Received and reviewed `SCS-FULL-WORKFLOW-TEST-RESULTS-2026-12-31.zip` (executed 2027-01-01 against dedicated staging; report HEAD `9416651f`). This is the current end-to-end acceptance baseline, not evidence that the latest source branch has fixed these findings.
