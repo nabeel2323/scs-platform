@@ -25,7 +25,19 @@ void main() {
         overrides: [
           merchantOfferDetailProvider('offer-1').overrideWith((ref) async => offer),
           merchantOfferAnalyticsProvider.overrideWith(
-            (ref) async => <OfferAnalyticsRow>[],
+            (ref) async => [
+              OfferAnalyticsRow(
+                offerId: 'offer-1',
+                storeId: 'store-1',
+                productId: 'product-1',
+                status: 'DRAFT',
+                currency: 'SAR',
+                productTitle: 'Test Product',
+                ordersCount: 0,
+                unitsSold: 0,
+                revenueMinor: 0,
+              ),
+            ],
           ),
           merchantOfferTrendProvider((
             offerId: 'offer-1',
@@ -50,17 +62,9 @@ void main() {
     expect(find.text('التسعير'), findsOneWidget);
     expect(find.text('الشروط التجارية'), findsOneWidget);
     expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.rtl);
-    await tester.scrollUntilVisible(
-      find.text('لا توجد بيانات مبيعات بعد'),
-      250,
-      scrollable: find.byType(ListView),
-    );
+    await tester.ensureVisible(find.text('لا توجد بيانات مبيعات بعد'));
     expect(find.text('لا توجد بيانات مبيعات بعد'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('دورة حياة العرض'),
-      250,
-      scrollable: find.byType(ListView),
-    );
+    await tester.ensureVisible(find.text('دورة حياة العرض'));
     expect(find.text('دورة حياة العرض'), findsOneWidget);
   });
 
@@ -70,11 +74,7 @@ void main() {
     expect(find.text('PRICING'), findsOneWidget);
     expect(find.text('COMMERCIAL TERMS'), findsOneWidget);
     expect(Directionality.of(tester.element(find.byType(Scaffold))), TextDirection.ltr);
-    await tester.scrollUntilVisible(
-      find.text('No sales data yet'),
-      250,
-      scrollable: find.byType(ListView),
-    );
+    await tester.ensureVisible(find.text('No sales data yet'));
     expect(find.text('No sales data yet'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Lifecycle'), 250);
     expect(find.text('LIFECYCLE'), findsOneWidget);
