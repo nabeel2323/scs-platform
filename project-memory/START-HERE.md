@@ -1,3 +1,18 @@
+## Verified PR #425 follow-up — 1 January 2027
+
+- PR #425 remains open against `develop`; head `b6b83f4acd8213f45327aa154eced71b6ad040e1`. Exact-head run #53143315424 failed only in Mobile tests; Lint & Typecheck, unit/coverage, boundary lint, integration, web/admin tests, migration apply, container build/smoke, build, and contract/codegen completed successfully. k6 and staging release were skipped.
+- The Mobile test failure exposed a real permission-edge crash: Flutter `NavigationBar` asserts at least two destinations, but merchant permission filtering intentionally permits an account-only profile. The shell now omits the navigation bar when exactly one destination is visible, preserving the Account screen and permission model.
+- Added regression coverage for account-only shell rendering and bilingual two-destination navigation labels with Arabic RTL / English LTR.
+- No backend/database/security policy, external provider, deployment, business data, payment, OTP, or notification changes.
+- The highest-priority next backend/data-integrity task remains DEF-V08: Product Studio sends `valueText` while the API expects `value`; the service deletes existing attribute rows before mapping/validating all replacement values. Correct payload mapping and validation before destructive replacement; add HTTP-boundary regression tests.
+
+### Exact next actions
+1. Run and inspect fresh exact-head PR CI for the account-only navigation fix. Do not merge until all mandatory jobs pass.
+2. Merge PR #425 into `develop` only after exact-head CI passes; verify merge SHA, develop branch and integrated push CI.
+3. Implement DEF-V08 on a focused branch: reconcile product and variant attribute value request shapes, reject missing/invalid values, validate all definitions/values before deleting existing rows, and add API transport/integration plus web serialization regression tests.
+4. Keep RLS/grants/roles/policies, staging test-data cleanup, production deployment and real external side effects separately gated.
+5. Do not re-open the historical sidebar/content overlap; the acceptance report withdrew it as a measurement error and verified current geometry.
+
 ## Verified continuation checkpoint — 1 January 2027 (Merchant Shell localization follow-up)
 
 - Repository: `nabeel2323/scs-platform`. PR #425 remains open against `develop`; the branch head at the start of this follow-up was `0d1dc73dfb507bae790fc37806ea921787ed7d32`. `develop` was verified at `938df2851507294f47224dbd11393d0604df3460`; `main` at `ca62eef7d32ffef24ac80b209818350032ab82e0`.

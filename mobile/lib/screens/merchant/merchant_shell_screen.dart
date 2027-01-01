@@ -85,13 +85,17 @@ class _MerchantShellScreenState extends ConsumerState<MerchantShellScreen> {
           children: tabs.map((tab) => _screen(tab, tabs)).toList(),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) => setState(() => _selectedTab = tabs[index]),
-        backgroundColor: TaifTokens.surface,
-        indicatorColor: TaifTokens.brandPrimary.withValues(alpha: 0.12),
-        destinations: tabs.map((tab) => _destination(tab, l10n)).toList(),
-      ),
+      // Material NavigationBar requires at least two destinations. A merchant
+      // with only account permission must still be able to open the shell.
+      bottomNavigationBar: tabs.length > 1
+          ? NavigationBar(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: (index) => setState(() => _selectedTab = tabs[index]),
+              backgroundColor: TaifTokens.surface,
+              indicatorColor: TaifTokens.brandPrimary.withValues(alpha: 0.12),
+              destinations: tabs.map((tab) => _destination(tab, l10n)).toList(),
+            )
+          : null,
     );
   }
 }
