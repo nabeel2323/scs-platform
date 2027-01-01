@@ -1821,3 +1821,31 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Exact-head CI run #53166479660 was running when checked: Mobile analyze/tests and Lint & Typecheck were in progress; no failure or success conclusion was yet available. Vercel web/admin checks were pending. Re-check the exact latest head after this documentation commit because updating the PR branch starts a fresh validation cycle.
 - Integrated develop run #53166137418 still had Unit/Coverage, Web/Admin and Integration jobs in progress; Lint & Typecheck, Mobile, Boundary Lint and Migration Full Apply had passed. Vercel web/admin statuses passed.
 - Exact next action: inspect fresh exact-head PR #427 CI (all required jobs plus both Vercel checks), fix any failures, and merge only after every required check passes. Then verify the merge SHA, develop ref and integrated develop push CI. Keep `main` unchanged.
+
+
+---
+
+## Verified continuation checkpoint — 1 January 2027 (DEF-V01 merged; DEF-B01 implementation in progress)
+
+### GitHub state
+- Repository: `nabeel2323/scs-platform`.
+- PR #427 (DEF-V01 variant-create contract) merged into `develop` at `fcba25967e1c6728451d4b835686d6a30850b52d`; exact-head CI run #53166610641 passed all 10 required jobs, and both Vercel checks passed.
+- `develop` head is `fcba25967e1c6728451d4b835686d6a30850b52d`; `main` remains `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- Integrated develop push CI run #53178997510: lint/typecheck, mobile, web/admin, boundary lint and migration full apply passed; unit/coverage and integration were still running at the latest check. Both Vercel checks passed. Recheck before recording integrated CI complete.
+
+### DEF-B01 — public product read path (implementation in progress)
+- Branch: `fix/public-product-read-20270101`.
+- Latest branch head: `72620ceb4902ac44d21c9262ad77f22b3e323758`.
+- Added a separate unguarded `PublicCatalogController` read surface under `/v1/public/products/:id`, including public variant matrix, active offers and ranked-offer reads. It uses explicit anonymous database actor context; existing JWT-protected catalog/merchant/admin controllers remain unchanged.
+- Public product eligibility is fail-closed: product must exist, not be soft-deleted, and be ACTIVE; merchant-owned products additionally require publicly eligible active/verified store and organization. Hidden/unpublished products return 404.
+- Public product detail has a separate anonymous cache key and a restricted response projection that omits governance internals, arbitrary metadata and legacy JSONB attributes. Cache invalidation now clears the anonymous key too.
+- Buyer Product Detail page, metadata, variant matrix and offer clients now call the public endpoints. The SSR 404 regression test asserts the public endpoint.
+- Added API controller/service visibility tests and cache invalidation coverage. No local tests were run in this session; exact-head CI remains the source of test verification.
+- Diff is 4 commits ahead of current develop with no base divergence at the latest compare. PR has not yet been opened.
+
+### Exact next actions
+1. Review the DEF-B01 diff for compile/runtime and route contract issues, then open a PR against `develop`.
+2. Inspect exact-head CI (all required jobs, both Vercel checks); fix failures before merging.
+3. Verify PR merge SHA, develop ref and integrated develop push CI.
+4. Then proceed to DEF-B02: product-level ACTIVE offer purchasability for zero-variant products, with API/cart and buyer UI tests.
+5. Keep `main` unchanged. Do not modify RLS/security policies, clean staging data, deploy, call OTP/providers, perform payments/notifications, or activate workers without separate explicit authorization.
