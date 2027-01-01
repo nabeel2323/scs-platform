@@ -110,6 +110,8 @@ void main() {
           )).overrideWith((ref) async => <OfferTrendPoint>[]),
         ],
         child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: OfferDetailScreen(offerId: 'offer-1'),
         ),
       ),
