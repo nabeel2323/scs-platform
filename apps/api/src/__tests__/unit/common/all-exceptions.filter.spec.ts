@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { ConflictException, Logger } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AllExceptionsFilter } from '../../../common/filters/all-exceptions.filter';
@@ -61,5 +61,38 @@ describe('AllExceptionsFilter diagnostics', () => {
     const logged = String(logger.mock.calls[0]?.[0]);
     expect(logged).toContain('"sqlState":"42501"');
     expect(logged).not.toContain('private database detail');
+  });
+
+  it('preserves only the supported optimistic-lock metadata in RFC 7807 409 responses', () => {
+    const { host, response } = createHost();
+    const filter = new AllExceptionsFilter();
+    const currentUpdatedAt = new Date('2027-01-02T12:00:00.000Z');
+
+    filter.catch(
+      new ConflictException({
+        statusCode: 409,
+        message: 'CONFLICT',
+        type: 'https://api.scsp.dev/errors/client/stale-state',
+        currentStatus: 'UNDER_REVIEW',
+        currentUpdatedAt,
+        internalDebugValue: 'must not be exposed',
+      }),
+      host,
+    );
+
+    expect(response.setHeader).toHaveBeenCalledWith('Content-Type', 'application/problem+json');
+    expect(response.status).toHaveBeenCalledWith(409);
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 409,
+        type: 'https://api.scsp.dev/errors/client/stale-state',
+        detail: 'CONFLICT',
+        currentStatus: 'UNDER_REVIEW',
+        currentUpdatedAt,
+      }),
+    );
+    expect(response.json).toHaveBeenCalledWith(
+      expect.not.objectContaining({ internalDebugValue: 'must not be exposed' }),
+    );
   });
 });
