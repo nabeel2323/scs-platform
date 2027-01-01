@@ -1868,7 +1868,7 @@ export async function fetchProductOffers(productId: string): Promise<BuyerProduc
 
 /**
  * PHASE 22: Buyer-facing "most popular seller" row returned by
- * GET /v1/products/:productId/offers/ranked. Fields mirror the service response
+ * GET /v1/public/products/:productId/offers/ranked. Fields mirror the service response
  * exactly (see CatalogOfferService.listOffersForProductRanked) so a shape drift
  * shows up as a compile error rather than an undefined property at render.
  */
