@@ -552,7 +552,7 @@ export class CartService {
       }
       const violation = getOrderQuantityViolation(quantity, offer.moq, offer.orderIncrement ?? null);
       if (violation) throw new BadRequestException(violation);
-      const priceMinor = offer.basePriceMinor;
+      const priceMinor = offer.basePriceMinor as number;
       await this.db.db.update(cartItems).set({ quantity, priceMinor, lineTotalMinor: quantity * priceMinor, updatedAt: new Date() }).where(eq(cartItems.id, itemId));
       await this.recalculateTotal(cart.id);
       return this.getActiveCartWithItems(userId);
@@ -842,9 +842,10 @@ export class CartService {
         }
         const violation = getOrderQuantityViolation(item['quantity'], offer.moq, offer.orderIncrement ?? null);
         if (violation) { report.stale.push({ itemId: item['id'] as string, reason: violation }); continue; }
-        if (item['priceMinor'] !== offer.basePriceMinor) {
-          await this.db.db.update(cartItems).set({ priceMinor: offer.basePriceMinor, lineTotalMinor: item['quantity'] * offer.basePriceMinor, updatedAt: new Date() }).where(eq(cartItems.id, item['id'] as string));
-          report.repriced.push({ itemId: item['id'] as string, oldPriceMinor: item['priceMinor'] as number, newPriceMinor: offer.basePriceMinor });
+        const currentPriceMinor = offer.basePriceMinor as number;
+        if (item['priceMinor'] !== currentPriceMinor) {
+          await this.db.db.update(cartItems).set({ priceMinor: currentPriceMinor, lineTotalMinor: item['quantity'] * currentPriceMinor, updatedAt: new Date() }).where(eq(cartItems.id, item['id'] as string));
+          report.repriced.push({ itemId: item['id'] as string, oldPriceMinor: item['priceMinor'] as number, newPriceMinor: currentPriceMinor });
         } else report.valid.push(item['id'] as string);
         continue;
       }

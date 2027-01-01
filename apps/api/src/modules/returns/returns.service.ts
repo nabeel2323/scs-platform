@@ -760,7 +760,7 @@ export class ReturnsService {
       where: eq(orderItems.orderId, ret.subOrderId),
     });
     const orderItemById = new Map(orderItemsList.map((i) => [i.id, i]));
-    const variantIds = [...new Set(orderItemsList.map((i) => i.variantId))];
+    const variantIds = [...new Set(orderItemsList.map((i) => i.variantId).filter((id): id is string => typeof id === 'string'))];
 
     // Restrict inventory candidates to warehouses owned by the return's store.
     // The same canonical variant may have stock rows in many merchant stores.

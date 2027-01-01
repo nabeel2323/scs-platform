@@ -150,26 +150,35 @@ export class OrdersService {
         : [];
     const offerById = new Map(offers.map((offer) => [offer.id, offer]));
     for (const item of items) {
-      const variant = await this.db.db.query.productVariants.findFirst({
-        where: eq(productVariants.id, item['variantId']),
-      });
-      if (!variant) throw new BadRequestException('A product in your cart is no longer available');
-      const product = await this.db.db.query.products.findFirst({
-        where: eq(products.id, variant['productId']),
-      });
-      if (!product) throw new BadRequestException('A product in your cart is no longer available');
+      const variant = item['variantId']
+        ? await this.db.db.query.productVariants.findFirst({ where: eq(productVariants.id, item['variantId'] as string) })
+        : null;
+      const product = item['productId']
+        ? await this.db.db.query.products.findFirst({ where: eq(products.id, item['productId'] as string) })
+        : variant
+          ? await this.db.db.query.products.findFirst({ where: eq(products.id, variant.productId) })
+          : null;
+      if (!product || (item['variantId'] && !variant)) {
+        throw new BadRequestException('A product in your cart is no longer available');
+      }
       const offerId = item['offerId'] as string | null;
       const offer = offerId ? offerById.get(offerId) : undefined;
       if (
-        offerId &&
-        (!offer ||
-          offer.status !== 'ACTIVE' ||
-          !offer.isAvailable ||
-          offer.storeId !== item['storeId'])
+        (!item['variantId'] && !offerId) ||
+        (offerId &&
+          (!offer ||
+            offer.status !== 'ACTIVE' ||
+            !offer.isAvailable ||
+            offer.storeId !== item['storeId'] ||
+            offer.productId !== product.id ||
+            (item['variantId'] == null ? offer.variantId != null : (offer.variantId != null && offer.variantId !== item['variantId']))))
       ) {
         throw new BadRequestException(
           'A seller offer in your cart is no longer available. Please review your cart.',
         );
+      }
+      if (!item['variantId'] && (!Number.isSafeInteger(offer?.basePriceMinor) || (offer?.basePriceMinor ?? 0) <= 0)) {
+        throw new BadRequestException('The product-level offer has no valid price');
       }
       const violation = getOrderQuantityViolation(
         item['quantity'],
@@ -4601,16 +4610,16 @@ export class OrdersService {
    *   - Same key + different fingerprint → 409 Conflict
    */
   private computeCheckoutFingerprint(
-    items: Array<{ variantId: string; quantity: number; offerId: string | null }>,
+    items: Array<{ productId: string; variantId: string | null; quantity: number; offerId: string | null }>,
     deliveryAddress: Record<string, unknown>,
     selectionsByStore: Map<string, { fulfillmentMethod: string; shippingMethodId?: string }>,
   ): string {
     const sorted = [...items].sort((a, b) => {
-      const aKey = `${a.variantId}|${a.offerId || ''}`;
-      const bKey = `${b.variantId}|${b.offerId || ''}`;
+      const aKey = `${a.productId}|${a.variantId || ''}|${a.offerId || ''}`;
+      const bKey = `${b.productId}|${b.variantId || ''}|${b.offerId || ''}`;
       return aKey.localeCompare(bKey);
     });
-    const lines = sorted.map((i) => `${i.variantId}:${i.quantity}:${i.offerId || ''}`).join(',');
+    const lines = sorted.map((i) => `${i.productId}:${i.variantId || ''}:${i.quantity}:${i.offerId || ''}`).join(',');
     const addr = JSON.stringify(deliveryAddress, Object.keys(deliveryAddress).sort());
 
     // M7.2.2: deterministic per-store shipping segment (sorted by storeId)
