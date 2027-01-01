@@ -40,11 +40,11 @@ class _MerchantShellScreenState extends ConsumerState<MerchantShellScreen> {
       ];
 
   NavigationDestination _destination(MerchantTab tab, AppLocalizations l10n) => switch (tab) {
-        MerchantTab.dashboard => const NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: l10n.merchantTabDashboard),
-        MerchantTab.orders => const NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: l10n.orders),
-        MerchantTab.catalog => const NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: l10n.catalog),
-        MerchantTab.inventory => const NavigationDestination(icon: Icon(Icons.warehouse_outlined), selectedIcon: Icon(Icons.warehouse), label: l10n.inventory),
-        MerchantTab.account => const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: l10n.merchantTabAccount),
+        MerchantTab.dashboard => NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: l10n.merchantTabDashboard),
+        MerchantTab.orders => NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: l10n.orders),
+        MerchantTab.catalog => NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: l10n.catalog),
+        MerchantTab.inventory => NavigationDestination(icon: Icon(Icons.warehouse_outlined), selectedIcon: Icon(Icons.warehouse), label: l10n.inventory),
+        MerchantTab.account => NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: l10n.merchantTabAccount),
       };
 
   Widget _screen(MerchantTab tab, List<MerchantTab> visibleTabs) => switch (tab) {

@@ -1200,7 +1200,5 @@
         "type": "String"
       }
     }
-  },
-  "merchantTabDashboard": "Dashboard",
-  "merchantTabAccount": "Account"
+  }
 }
