@@ -1,3 +1,28 @@
+## Verified continuation checkpoint — 1 January 2027 (local-agent acceptance report received)
+
+- Received and reviewed `SCS-FULL-WORKFLOW-TEST-RESULTS-2026-12-31.zip` (executed 2027-01-01 against dedicated staging; report HEAD `9416651f`). This is the current end-to-end acceptance baseline, not evidence that the latest source branch has fixed these findings.
+- Production-readiness verdict: **NOT READY FOR PRODUCTION**. P0 blockers: public published-product read path (DEF-B01/GAP-P0-1); usable purchase path for product-level ACTIVE offers with zero variants (DEF-B02/GAP-P0-2); silent attribute-value data loss (DEF-V08/GAP-P0-3); explicit tenant-isolation/RLS architecture decision and verification (GAP-P0-4, security-sensitive and separately authorized).
+- P1 defects include variant create client/API contract mismatch (DEF-V01), stale product detail governance cache (DEF-G01), conflict fields stripped by global exception filter (DEF-G03 is P2 in the defect register but high-leverage), plus broader transport contract-test gap. P2/P3 issues include buyer product-page localization, committed mojibake, Arabic font coverage, RTL skip-link overflow, untranslated skip link, directional icon, catalog localization coverage, raw DB errors and internal UUID leakage. See the supplied archive for detailed evidence and exact source locations.
+- Important correction: the historical Arabic sidebar/content-panel overlap in Admin/Merchant Web is **FIXED and verified live** by the local agent using side-aware geometry at 1440×900 in both locales. Earlier initial overlap finding was a measurement error; do not re-file this as an open defect. Screenshots were unavailable, so pixel-level visual acceptance, touch targets, contrast and focus styling remain unverified.
+- Positive results: product governance state machine and moderation ledger behaved correctly; offer lifecycle DRAFT→PROPOSED→ACTIVE→suspend→restore passed; optimistic locking rejected stale transitions; offer suspension/restoration propagated correctly.
+- Workflow summary in report: 42 PASS, 18 FAIL grouped into 17 defects plus 6 localization findings, 8 BLOCKED, 12 NOT TESTED. Mobile was not tested. Buyer registration, checkout/order lifecycle and several admin modules were not tested. Do not describe these as passed.
+- Staging data residue remains: product type `78815eb7-5da8-46a1-a3f7-eac40642863d` is PUBLISHED; product `f20ead91-bf11-44cf-9f30-0d3e246d5cca` is PUBLISHED; offer `b30ca478-d079-4458-930d-c4c528ff5f7a` is ACTIVE; attribute rows are NULL-valued. Cleanup plan in report is **awaiting operator action and was not executed**. Do not mutate or clean staging data without explicit instruction.
+- No screenshots exist; evidence is DOM/computed-style and sanitized request/response captures. The agent reports no credentials, OTPs, tokens, cookies or secrets captured and no source, deployment, migration, grants, policies or infrastructure changed.
+- PR #425 remains open and unmerged at `4583082db9b203f7b5faa4fdf51cecc886fef403`. Exact-head CI #53140574681 failed only Mobile analyzer; 9 other required jobs passed, k6 and staging-release skipped. Analyzer errors: missing `AppLocalizations.merchantTabDashboard` and `merchantTabAccount`. The prior const correction succeeded, but the two ARB entries and generated localization getters are absent. Do not merge until corrected, widget coverage is present, and exact-head CI passes.
+- Verified branch refs at this checkpoint: `develop` = `938df2851507294f47224dbd11393d0604df3460`; `main` = `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+
+## Exact next actions
+1. Fix PR #425 properly: add matching English/Arabic ARB keys, regenerate localization output through the repository's prescribed Flutter localization workflow, add real widget tests for translated labels, RTL/LTR and permission-filtered tabs; rerun exact-head CI.
+2. In a separate P0 remediation sequence, inspect current source/contracts and fix DEF-V08 silent attribute data loss first (reject mismatched/undefined values; preserve existing values; add HTTP-boundary regression tests).
+3. Fix DEF-V01 variant create request contract and add transport-level client/server contract tests.
+4. Implement a safe public published-product read projection and correct buyer page HTTP status handling; never expose merchant-only fields.
+5. Fix product-level offer purchase selection/CTA and only then run an authenticated buyer cart/checkout/order acceptance journey.
+6. Fix DEF-G01 cache invalidation observability and DEF-G03 conflict extension forwarding with regression tests.
+7. Complete Arabic coverage/font/skip-link/mojibake remediation. Do not re-open the historical sidebar overlap finding.
+8. Resolve RLS/application-only isolation through a separately authorized security design and audit. No policy, grant, worker, secret or deployment changes without explicit authorization.
+9. Obtain operator decision before cleaning the identified staging test records. Preserve report evidence until cleanup is approved and verified.
+10. Re-run local-agent acceptance after fixes. Keep main unchanged until the required gates and integration are verified.
+
 ## Verified continuation checkpoint — 1 January 2027 (Merchant Shell localization CI correction)
 
 - PR #424 is merged into `develop` at `938df2851507294f47224dbd11393d0604df3460`; exact-head CI #53135736532 passed all 10 required jobs (k6 and staging-release skipped).
