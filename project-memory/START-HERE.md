@@ -4724,3 +4724,7 @@ The four project-memory updates themselves advanced the PR branch after the code
 - PR #430 CI has not yet been verified. No local tests were run. Do not claim tests passed until exact-head CI completes.
 - The generic outbox dispatcher remains intentionally disabled; this slice does not add polling, a worker, or a delivery adapter. No database, cache TTL, governance state-machine, RLS/grant/role/policy, staging data, provider/OTP, payment, notification, worker activation or deployment changes were made.
 - Exact next action: verify PR #430's exact-head CI and review its code/test results; fix and rerun any failure. Keep #429 and #430 unmerged until their independent gates are satisfied. After DEF-G01, proceed to DEF-G03 (preserve currentStatus/currentUpdatedAt in 409 responses) with HTTP-boundary regression coverage. Keep main unchanged.
+
+
+### Project-memory SHA clarification (2 January 2027)
+The PR #430 implementation commit is `8b3095a93f5c4500a35a381216852707ad98813e`. The four memory-document updates that followed it created additional commits and advanced the branch; therefore that implementation SHA is not the current PR head. Always retrieve PR #430's current head SHA from GitHub immediately before evaluating CI or merging. CI must be checked against that final head, not against the implementation commit.
