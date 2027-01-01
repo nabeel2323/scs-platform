@@ -18,11 +18,12 @@ function makeService(options: {
     withActorContext: vi.fn(async (_actor: unknown, operation: () => Promise<unknown>) => operation()),
     db: { query: { products: { findFirst: productFindFirst } }, select },
   };
+  const redis = { client: { get: vi.fn().mockResolvedValue(null), set: vi.fn().mockResolvedValue('OK') } };
   const service = new CatalogService(
-    db as any, {} as any, {} as any, {} as any, {} as any,
+    db as any, redis as any, {} as any, {} as any, {} as any,
     {} as any, {} as any, {} as any, {} as any, {} as any,
   );
-  return { service, db, limit };
+  return { service, db, limit, redis };
 }
 
 describe('CatalogService anonymous product visibility', () => {
@@ -36,6 +37,27 @@ describe('CatalogService anonymous product visibility', () => {
     const h = makeService({ product: { storeId: 'store-a', status: 'ACTIVE' }, publicStore: true });
     await expect(h.service.assertPublicProductVisible('product-a')).resolves.toBeUndefined();
     expect(h.limit).toHaveBeenCalledOnce();
+  });
+
+  it('returns a restricted public projection without governance or arbitrary metadata', async () => {
+    const h = makeService({ product: { storeId: null, status: 'ACTIVE' } });
+    vi.spyOn(h.service as any, '_getProductDetailUncached').mockResolvedValue({
+      id: 'product-a', storeId: null, title: 'Public product', titleAr: null,
+      slug: 'public-product', description: 'Description', descriptionAr: null,
+      status: 'ACTIVE', condition: 'NEW', isAvailable: true, moq: 1, images: [],
+      attributes: { legacySecret: true }, metadata: { internal: true },
+      rejectionReason: 'internal-only', reviewedBy: 'admin-user',
+      createdAt: '2027-01-01T00:00:00.000Z', updatedAt: '2027-01-01T00:00:00.000Z',
+      categoryName: null, brandName: null, store: null, media: [], variants: [],
+      attributeValues: [], imageCount: 0,
+    });
+    const result = await h.service.getPublicProductDetail('product-a');
+    expect(result.title).toBe('Public product');
+    expect(result.attributes).toEqual({});
+    expect(result).not.toHaveProperty('metadata');
+    expect(result).not.toHaveProperty('rejectionReason');
+    expect(result).not.toHaveProperty('reviewedBy');
+    expect(h.redis.client.set).toHaveBeenCalledOnce();
   });
 
   it.each([

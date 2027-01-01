@@ -1331,7 +1331,7 @@ export class CatalogService {
       `getPublicProductDetail:${id}`,
       () => this._getProductDetailUncached(id, false, null),
     );
-    const product = detail.product;
+    const product = detail;
     const publicDetail = {
       id: product.id, storeId: product.storeId, categoryId: product.categoryId,
       brandId: product.brandId, productTypeId: product.productTypeId,
