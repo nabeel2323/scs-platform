@@ -33,7 +33,11 @@ Future<void> _pumpShell(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  // Profile screens include indeterminate loading indicators; settle a few frames
+  // without waiting for every animation to stop.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump();
 }
 
 void main() {
@@ -42,7 +46,7 @@ void main() {
     await _pumpShell(tester, const Locale('ar'));
 
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.byType(Scaffold), findsOneWidget);
+    expect(find.byType(MerchantShellScreen), findsOneWidget);
   });
 
   testWidgets('merchant shell localizes navigation in Arabic RTL', (tester) async {

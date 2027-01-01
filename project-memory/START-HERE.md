@@ -1,3 +1,18 @@
+# Verified continuation — 1 January 2027 (PR #425 permission-filtered shell tests)
+
+## GitHub state
+- Repository `nabeel2323/scs-platform`; PR #425 targets `develop`, branch head `8fa6f76bb3898121e13a4c8abdbed1ea86fc6824` at the start of this correction.
+- Exact-head run #53152956772 failed in Mobile tests. The product-code fix for account-only navigation prevented the original NavigationBar assertion. The new failures were test-harness issues: one assertion counted nested Scaffold widgets, and `pumpAndSettle` timed out because the mounted Profile screen contains an indeterminate loading animation. The test now asserts the MerchantShellScreen and pumps a bounded number of frames.
+- Lint & Typecheck, Boundary Lint and Migration Full Apply passed in that run; Unit/Coverage, Integration and Web/Admin jobs were still in progress at the last observation. Do not merge before a fresh exact-head CI run has all required jobs green.
+- `develop` remains `938df2851507294f47224dbd11393d0604df3460`; `main` remains `ca62eef7d32ffef24ac80b209818350032ab82e0`. PR #425 remains unmerged.
+
+## Exact next actions
+1. Verify this correction commit on PR #425 and inspect fresh exact-head CI, including Mobile analyzer/tests and all required jobs.
+2. Merge PR #425 only after exact-head CI passes; verify merge SHA, develop ref and integrated push CI.
+3. Continue DEF-V08 on PR #426, branch `fix/product-studio-attribute-values-20270101`, current source head `1c948705c9a84e2871d284ca5e6465acce26e764`. The fix aligns Product Studio writes to `value`, rejects malformed values and validates all rows before destructive replacement; controller, service and PostgreSQL regressions are added. Exact-head CI has not yet appeared; verify before claiming success.
+4. Keep RLS/security policy changes, staging-data cleanup, deployments and real external side effects separately gated.
+5. Do not re-file the historical RTL sidebar/content overlap; the acceptance report withdrew it as a measurement error and verified current geometry.
+
 ## Verified PR #425 follow-up — 1 January 2027
 
 - PR #425 remains open against `develop`; head `b6b83f4acd8213f45327aa154eced71b6ad040e1`. Exact-head run #53143315424 failed only in Mobile tests; Lint & Typecheck, unit/coverage, boundary lint, integration, web/admin tests, migration apply, container build/smoke, build, and contract/codegen completed successfully. k6 and staging release were skipped.
