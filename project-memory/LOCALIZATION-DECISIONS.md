@@ -1198,3 +1198,13 @@ At main release commit `f14a6916c4ff29230838271f294a9012e3010f8f`:
 - Corrected the bilingual widget tests to scroll the screen's actual ListView with a drag and assert the localized Lifecycle section, while retaining Arabic/English section-heading and RTL/LTR assertions. Commit: `8ba0fc012f1b3049b06bf876e263c1d241faec19`.
 - The previous CI run is not a passing validation. Re-fetch and inspect CI for the latest branch head after this checkpoint update. Do not merge PR #424 until the exact current head has all required checks green.
 - After PR #424 is merged and integrated CI is verified, next implementation task remains Flutter Merchant Shell bottom-navigation localization in `mobile/lib/screens/merchant/merchant_shell_screen.dart` (Dashboard, Orders, Catalog, Inventory, Account), preserving permission-driven tab visibility and navigation behavior.
+
+
+# Verified continuation — 1 January 2027 (DEF-V08 reconciled with current develop)
+
+- PR #425 is merged into `develop` at `15f4e227fc896328fc9bf95e916bc564e9a7fcce`; exact-head CI passed all required jobs and integrated develop push CI #53159798822 completed successfully.
+- PR #426 remains active for DEF-V08. Its earlier exact-head CI failed two test jobs only because a PostgreSQL integration assertion expected stale error wording. The assertion was corrected in commit `16e85e072607b1a5ce7df1f1d926d9bb78d3fad3`.
+- This branch is reconciled onto the merged develop head while preserving the ten DEF-V08 source/test files. These project-memory docs are based on merged develop versions to avoid duplicate/conflicting checkpoints.
+- Fresh exact-head CI is mandatory before merge. No claim of test success is made for the corrected assertion until CI verifies it.
+- No database schema/migration, RLS/grant/role/policy, staging data, deployment, provider, payment, OTP, notification or worker changes.
+- Next after DEF-V08: fix DEF-V01 variant-create payload compatibility and add transport-level client/server tests; then DEF-B01 public product read projection and DEF-B02 product-level offer purchasability. Keep `main` unchanged.

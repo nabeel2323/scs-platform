@@ -302,7 +302,7 @@ describe('T7 — partial failure: invalid value does not corrupt', () => {
       taxonomy.setProductAttributeValues(pid, [
         { attributeDefinitionId: intDefId, value: 'not-a-number' },
       ]),
-    ).rejects.toThrow('expects a number');
+    ).rejects.toThrow('expects a finite number');
 
     // No typed rows should exist
     const rows = await db.select().from(productAttributeValues).where(eq(productAttributeValues.productId, pid));

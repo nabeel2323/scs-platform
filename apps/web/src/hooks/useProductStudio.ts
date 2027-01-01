@@ -385,7 +385,7 @@ export function useProductStudio() {
         ) {
           const values = Object.entries(state.attributeValues)
             .filter(([, v]) => v !== '')
-            .map(([attrId, val]) => ({ attributeDefinitionId: attrId, valueText: val }));
+            .map(([attrId, val]) => ({ attributeDefinitionId: attrId, value: val }));
           if (values.length > 0) {
             await upsertProductAttributeValues(productId, values);
           }

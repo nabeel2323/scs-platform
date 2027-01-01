@@ -282,6 +282,15 @@ describe('P6 Merchant Product Studio Edit Mode', () => {
       expect(rows.length).toBe(1);
       expect((rows[0] as any).valueText).toBe('Steel');
     });
+
+    it('PATTR-03: rejects a missing value and preserves the previously stored row', async () => {
+      await expect(taxonomyService.setProductAttributeValues(productA, [
+        { attributeDefinitionId: attrDefText } as any,
+      ])).rejects.toThrow('must include a non-empty value');
+      const rows = await taxonomyService.getProductAttributeValues(productA);
+      expect(rows).toHaveLength(1);
+      expect((rows[0] as any).valueText).toBe('Steel');
+    });
   });
 
   // ── Variant Editing (§9) ───────────────────────────────────────────

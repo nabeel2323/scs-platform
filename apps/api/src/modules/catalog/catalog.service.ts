@@ -2052,8 +2052,9 @@ export class CatalogService {
         });
         // PHASE 3: Write typed attributes if provided
         if (input.attributes && Object.keys(input.attributes).length > 0) {
-          const typedInput = Object.entries(input.attributes).map(
-            ([attributeDefinitionId, value]) => ({
+          const typedInput = Object.entries(input.attributes)
+            .filter(([, value]) => value !== null && value !== undefined && value !== '')
+            .map(([attributeDefinitionId, value]) => ({
               attributeDefinitionId,
               value: value as string | number | boolean | string[] | null,
             }),
@@ -2517,7 +2518,9 @@ export class CatalogService {
 
     // Convert legacy JSONB-style attributes to typed AttributeValueInput[]
     const typedAttrInput = input.attributes
-      ? Object.entries(input.attributes).map(([attributeDefinitionId, value]) => ({
+      ? Object.entries(input.attributes)
+      .filter(([, value]) => value !== null && value !== undefined && value !== '')
+      .map(([attributeDefinitionId, value]) => ({
           attributeDefinitionId,
           value: value as string | number | boolean | string[] | null,
         }))

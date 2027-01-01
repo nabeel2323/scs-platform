@@ -357,7 +357,7 @@ describe('CatalogTaxonomyService — canonical attribute values (PHASE 3)', () =
   });
 
   it('rejects a value that does not match the attribute type', async () => {
-    const { svc, inserted } = makeHarness({
+    const { svc, inserted, deleted } = makeHarness({
       products: { findFirst: { id: 'p-1' } },
       attributeDefinitions: { findMany: [{ id: 'a-ram', code: 'ram_gb', type: 'INTEGER', scope: 'PRODUCT' }] },
     });
@@ -365,6 +365,33 @@ describe('CatalogTaxonomyService — canonical attribute values (PHASE 3)', () =
       svc.setProductAttributeValues('p-1', [{ attributeDefinitionId: 'a-ram', value: 'not-a-number' }]),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(inserted.length).toBe(0);
+    expect(deleted.length).toBe(0);
+  });
+
+  it('rejects the legacy valueText payload without deleting existing values', async () => {
+    const { svc, deleted } = makeHarness({
+      products: { findFirst: { id: 'p-1' } },
+      attributeDefinitions: { findMany: [{ id: 'a-text', code: 'material', type: 'TEXT', scope: 'PRODUCT' }] },
+    });
+    await expect(svc.setProductAttributeValues('p-1', [
+      { attributeDefinitionId: 'a-text', valueText: 'Aluminum' } as any,
+    ])).rejects.toThrow('must include a non-empty value');
+    expect(deleted).toHaveLength(0);
+  });
+
+  it('rejects null and duplicate attribute values before replacement', async () => {
+    const { svc, deleted } = makeHarness({
+      products: { findFirst: { id: 'p-1' } },
+      attributeDefinitions: { findMany: [{ id: 'a-text', code: 'material', type: 'TEXT', scope: 'PRODUCT' }] },
+    });
+    await expect(svc.setProductAttributeValues('p-1', [
+      { attributeDefinitionId: 'a-text', value: null } as any,
+    ])).rejects.toThrow('must include a non-empty value');
+    await expect(svc.setProductAttributeValues('p-1', [
+      { attributeDefinitionId: 'a-text', value: 'Aluminum' },
+      { attributeDefinitionId: 'a-text', value: 'Steel' },
+    ])).rejects.toThrow('Duplicate attribute definitions');
+    expect(deleted).toHaveLength(0);
   });
 
   it('stores an INTEGER value in the typed numeric column', async () => {

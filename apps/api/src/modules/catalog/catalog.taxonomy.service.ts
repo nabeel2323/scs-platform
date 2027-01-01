@@ -945,50 +945,75 @@ export class CatalogTaxonomyService {
    * not match its declared type is rejected rather than silently stored, so a
    * facet/comparison built on these columns is always well-typed.
    */
+  private validateAttributeValueInputs(values: AttributeValueInput[]): void {
+    if (!Array.isArray(values)) throw new BadRequestException('Attribute values must be an array');
+    const seen = new Set<string>();
+    for (const candidate of values as unknown[]) {
+      if (!candidate || typeof candidate !== 'object') {
+        throw new BadRequestException('Each attribute value must be an object');
+      }
+      const input = candidate as { attributeDefinitionId?: unknown; value?: unknown };
+      const attributeDefinitionId = input.attributeDefinitionId;
+      if (typeof attributeDefinitionId !== 'string' || !attributeDefinitionId.trim()) {
+        throw new BadRequestException('Each attribute value requires an attributeDefinitionId');
+      }
+      if (seen.has(attributeDefinitionId)) {
+        throw new BadRequestException('Duplicate attribute definitions are not allowed');
+      }
+      seen.add(attributeDefinitionId);
+      const value = input.value;
+      if (!Object.prototype.hasOwnProperty.call(candidate, 'value') ||
+          value === null || value === undefined ||
+          (typeof value === 'string' && value.trim() === '') ||
+          (Array.isArray(value) && value.length === 0)) {
+        throw new BadRequestException(`Attribute "${attributeDefinitionId}" must include a non-empty value`);
+      }
+    }
+  }
+
   private coerceValue(
     def: { code: string; type: string },
     value: string | number | boolean | string[] | null,
   ): TypedValue {
+    if (value === null || value === undefined) {
+      throw new BadRequestException(`Attribute "${def.code}" must include a non-empty value`);
+    }
     const empty: TypedValue = {
-      valueText: null,
-      valueNumber: null,
-      valueBoolean: null,
-      optionValue: null,
-      valueJson: null,
+      valueText: null, valueNumber: null, valueBoolean: null, optionValue: null, valueJson: null,
     };
-    if (value === null || value === undefined || value === '') return empty;
-
     const t = def.type;
     if (t === 'INTEGER' || t === 'DECIMAL' || t === 'MEASUREMENT' || t === 'CURRENCY') {
-      const n = typeof value === 'number' ? value : Number(value);
-      if (Number.isNaN(n)) throw new BadRequestException(`Attribute "${def.code}" expects a number`);
+      const n = typeof value === 'number' ? value :
+        typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN;
+      if (!Number.isFinite(n)) throw new BadRequestException(`Attribute "${def.code}" expects a finite number`);
       if (t === 'INTEGER' && !Number.isInteger(n)) {
         throw new BadRequestException(`Attribute "${def.code}" expects a whole number`);
       }
       return { ...empty, valueNumber: String(n) };
     }
     if (t === 'BOOLEAN') {
-      const b = typeof value === 'boolean' ? value : value === 'true' || value === 1 || value === '1';
+      let b: boolean;
+      if (typeof value === 'boolean') b = value;
+      else if (value === 'true' || value === '1' || value === 1) b = true;
+      else if (value === 'false' || value === '0' || value === 0) b = false;
+      else throw new BadRequestException(`Attribute "${def.code}" expects true or false`);
       return { ...empty, valueBoolean: b };
     }
     if (t === 'MULTI_SELECT') {
       const arr = Array.isArray(value) ? value : [String(value)];
+      if (arr.length === 0 || arr.some(item => typeof item !== 'string' || !item.trim())) {
+        throw new BadRequestException(`Attribute "${def.code}" expects one or more non-empty options`);
+      }
       return { ...empty, valueJson: arr };
     }
-    if (t === 'SELECT') {
-      return { ...empty, optionValue: String(value) };
-    }
+    if (t === 'SELECT') return { ...empty, optionValue: String(value) };
     if (t === 'DATE' || t === 'DATETIME') {
       const d = new Date(value as string);
-      if (Number.isNaN(d.getTime())) {
-        throw new BadRequestException(`Attribute "${def.code}" expects a valid date`);
-      }
+      if (Number.isNaN(d.getTime())) throw new BadRequestException(`Attribute "${def.code}" expects a valid date`);
       return { ...empty, valueText: d.toISOString() };
     }
-    // TEXT, LONG_TEXT, URL, FILE, COLOR and anything else fall back to text.
     return { ...empty, valueText: String(value) };
   }
-
   /** Fetch definitions, ensuring they all exist and match the required scope. */
   private async loadDefsForScope(
     attributeIds: string[],
@@ -1030,6 +1055,7 @@ export class CatalogTaxonomyService {
    * DELETE+INSERT to prevent lost updates from concurrent callers.
    */
   async setProductAttributeValues(productId: string, values: AttributeValueInput[]) {
+    this.validateAttributeValueInputs(values);
     return this.db.db.transaction(async (tx) => {
       // Lock the product row to serialize concurrent attribute writes
       const [locked] = await tx.select({ id: products.id })
@@ -1043,9 +1069,6 @@ export class CatalogTaxonomyService {
       const defById = new Map(defs.map(d => [d.id, d]));
 
       // Atomic DELETE + INSERT within the locked transaction
-      await tx.delete(productAttributeValues)
-        .where(eq(productAttributeValues.productId, productId));
-
       const now = new Date();
       const rows = values.map(v => {
         const def = defById.get(v.attributeDefinitionId)!;
@@ -1058,6 +1081,8 @@ export class CatalogTaxonomyService {
           updatedAt: now,
         };
       });
+      // Do not delete existing rows until every replacement value has been coerced.
+      await tx.delete(productAttributeValues).where(eq(productAttributeValues.productId, productId));
       if (rows.length > 0) await tx.insert(productAttributeValues).values(rows);
       return this.getProductAttributeValues(productId);
     });
@@ -1095,6 +1120,7 @@ export class CatalogTaxonomyService {
     clientUpdatedAt: string,
     values: AttributeValueInput[],
   ) {
+    this.validateAttributeValueInputs(values);
     const clientDate = new Date(clientUpdatedAt);
     if (!clientUpdatedAt || Number.isNaN(clientDate.getTime())) {
       throw new BadRequestException('A valid updatedAt timestamp is required');
@@ -1126,9 +1152,6 @@ export class CatalogTaxonomyService {
         throw new BadRequestException('One or more attributes are not valid VARIANT-scope definitions');
       }
 
-      await tx.delete(variantAttributeValues)
-        .where(eq(variantAttributeValues.variantId, variantId));
-
       const now = new Date();
       const rows = values.map(value => {
         const definition = defs.find(item => item.id === value.attributeDefinitionId);
@@ -1142,10 +1165,12 @@ export class CatalogTaxonomyService {
           updatedAt: now,
         };
       });
+      const combinationKey = this.buildCombinationKey(defs, values);
+      await tx.delete(variantAttributeValues).where(eq(variantAttributeValues.variantId, variantId));
       if (rows.length > 0) await tx.insert(variantAttributeValues).values(rows);
 
       const updates: Record<string, unknown> = {
-        combinationKey: this.buildCombinationKey(defs, values),
+        combinationKey,
         updatedAt: now,
       };
       if (scalarInput.sku !== undefined) updates['sku'] = scalarInput.sku;
@@ -1174,6 +1199,7 @@ export class CatalogTaxonomyService {
     variantId: string,
     values: AttributeValueInput[],
   ) {
+    this.validateAttributeValueInputs(values);
     return this.db.db.transaction(async (tx) => {
       // Lock the variant row to serialize concurrent attribute writes
       const [locked] = await tx.select({ id: productVariants.id })
@@ -1185,10 +1211,6 @@ export class CatalogTaxonomyService {
       const attrIds = values.map(v => v.attributeDefinitionId);
       const defs = await this.loadDefsForScopeFrom(tx, attrIds, 'VARIANT');
       const defById = new Map(defs.map(d => [d.id, d]));
-
-      // Atomic DELETE + INSERT within the locked transaction
-      await tx.delete(variantAttributeValues)
-        .where(eq(variantAttributeValues.variantId, variantId));
 
       const now = new Date();
       const rows = values.map(v => {
@@ -1202,9 +1224,9 @@ export class CatalogTaxonomyService {
           updatedAt: now,
         };
       });
-      if (rows.length > 0) await tx.insert(variantAttributeValues).values(rows);
-
       const combinationKey = this.buildCombinationKey(defs, values);
+      await tx.delete(variantAttributeValues).where(eq(variantAttributeValues.variantId, variantId));
+      if (rows.length > 0) await tx.insert(variantAttributeValues).values(rows);
       await tx.update(productVariants)
         .set({ combinationKey, updatedAt: now })
         .where(eq(productVariants.id, variantId));
