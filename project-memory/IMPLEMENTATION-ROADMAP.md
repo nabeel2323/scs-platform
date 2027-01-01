@@ -1849,3 +1849,12 @@ The four project-memory updates themselves advanced the PR branch after the code
 3. Verify PR merge SHA, develop ref and integrated develop push CI.
 4. Then proceed to DEF-B02: product-level ACTIVE offer purchasability for zero-variant products, with API/cart and buyer UI tests.
 5. Keep `main` unchanged. Do not modify RLS/security policies, clean staging data, deploy, call OTP/providers, perform payments/notifications, or activate workers without separate explicit authorization.
+
+
+## Latest PR/CI correction — 1 January 2027
+
+- DEF-B01 is now PR #428: https://github.com/nabeel2323/scs-platform/pull/428.
+- Current PR head: `70da83e07fc7903ed1203cc17446ae88493bcf5c`; base/develop: `fcba25967e1c6728451d4b835686d6a30850b52d`. GitHub reports mergeable.
+- Exact-head PR CI run #53179826680 is in progress. At the last check, Mobile analyze/tests and Lint & Typecheck were running; no conclusion yet. Vercel Admin passed; Vercel Web was pending. Recheck this exact head and every required check before merge.
+- Integrated develop push CI run #53178997510 remains in progress: lint/typecheck, mobile, web/admin, boundary lint and migration full apply passed; unit/coverage and integration were still running. Both Vercel checks passed.
+- Next action: finish CI verification for PR #428, fix failures if any, merge into develop only after all required checks pass, then verify merge commit, develop ref and integrated push CI. Keep main unchanged. Next implementation after B01: DEF-B02 product-level ACTIVE offer purchasability when a product has zero variants.
