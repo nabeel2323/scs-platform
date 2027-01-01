@@ -45,6 +45,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let detail = 'An unexpected error occurred';
     let type = 'https://api.scsp.dev/errors/server/internal';
     const extensions: Record<string, unknown> = {};
+    let hasCustomType = false;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -62,6 +63,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         } else {
           title = (ex['title'] as string) || (ex['error'] as string) || exception.message;
           detail = (ex['detail'] as string) || (ex['message'] as string) || exception.message;
+        }
+
+        if (typeof ex['type'] === 'string') {
+          type = ex['type'];
+          hasCustomType = true;
         }
 
         // Preserve explicitly supported RFC 7807 extensions. Keep this
@@ -90,7 +96,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
       // Map status to error family URI
       const family = this.getFamily(status);
-      if (!extensions['type']) {
+      if (!hasCustomType) {
         type = `https://api.scsp.dev/errors/${family}/${status}`;
       }
     } else {
