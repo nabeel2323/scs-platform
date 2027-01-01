@@ -194,7 +194,8 @@ export interface CartItem {
   id: string;
   cartId: string;
   storeId: string;
-  variantId: string;
+  productId: string;
+  variantId: string | null;
   quantity: number;
   priceMinor: number;
   tierMinQty: number;
@@ -280,7 +281,8 @@ export interface SubOrder {
 export interface OrderItem {
   id: string;
   orderId: string;
-  variantId: string;
+  productId: string;
+  variantId: string | null;
   sku: string;
   title: string;
   quantity: number;
