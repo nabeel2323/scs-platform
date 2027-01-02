@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CatalogOfferController } from '../../../modules/catalog/catalog.offer.controller';
 import type { JwtPayload } from '../../../common/guards/current-user.decorator';
 
@@ -210,12 +210,17 @@ describe('CatalogOfferController — merchant offer tenant authorization (G-001)
     expect(offerService.listOfferAnalytics).toHaveBeenCalledWith('store-1');
   });
 
-  it('does not query merchant data when storeId is omitted', async () => {
-    const { controller, offerService, db } = makeController();
-    await expect(controller.listMerchantOffers(merchant)).resolves.toEqual([]);
-    expect(db.db.query.stores.findFirst).not.toHaveBeenCalled();
-    expect(offerService.listOffersForStore).not.toHaveBeenCalled();
-  });
+  it.each([undefined, '', '   '])(
+    'returns HTTP 400 when storeId is missing or blank (%s)',
+    async (storeId) => {
+      const { controller, offerService, db } = makeController();
+      await expect(controller.listMerchantOffers(merchant, storeId)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(db.db.query.stores.findFirst).not.toHaveBeenCalled();
+      expect(offerService.listOffersForStore).not.toHaveBeenCalled();
+    },
+  );
 
   it('passes authenticated caller context instead of a client-supplied proposal actor', async () => {
     const { controller, offerService } = makeController();
