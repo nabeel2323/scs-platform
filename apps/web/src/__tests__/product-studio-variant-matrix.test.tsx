@@ -21,21 +21,31 @@ describe('Merchant Product Studio variant dimension labels', () => {
       <VariantMatrix
         {...baseProps}
         schema={{
-          attributes: [{
-            attributeDefinitionId: internalId,
-            displayOrder: 0,
-            definition: {
-              id: internalId,
-              code: internalId,
-              name: internalId,
-              nameAr: null,
-              type: 'TEXT',
-              scope: 'VARIANT',
-              unit: null,
-              description: null,
+          attributes: [
+            {
+              attributeDefinitionId: internalId,
+              displayOrder: 0,
+              definition: {
+                id: internalId,
+                code: internalId,
+                name: internalId,
+                nameAr: null,
+                type: 'TEXT',
+                scope: 'VARIANT',
+                unit: null,
+                description: null,
+              },
+              options: [
+                {
+                  id: 'option-navy',
+                  value: 'navy',
+                  valueAr: null,
+                  label: 'Navy',
+                  sortOrder: 0,
+                },
+              ],
             },
-            options: [{ id: 'option-navy', value: 'navy', valueAr: null, label: 'Navy', sortOrder: 0 }],
-          }],
+          ],
         } as any}
       />,
     );
@@ -49,21 +59,31 @@ describe('Merchant Product Studio variant dimension labels', () => {
       <VariantMatrix
         {...baseProps}
         schema={{
-          attributes: [{
-            attributeDefinitionId: internalId,
-            displayOrder: 0,
-            definition: {
-              id: internalId,
-              code: 'screen-size',
-              name: 'Screen size',
-              nameAr: null,
-              type: 'TEXT',
-              scope: 'VARIANT',
-              unit: null,
-              description: null,
+          attributes: [
+            {
+              attributeDefinitionId: internalId,
+              displayOrder: 0,
+              definition: {
+                id: internalId,
+                code: 'screen-size',
+                name: 'Screen size',
+                nameAr: null,
+                type: 'TEXT',
+                scope: 'VARIANT',
+                unit: null,
+                description: null,
+              },
+              options: [
+                {
+                  id: 'option-15',
+                  value: '15-inch',
+                  valueAr: null,
+                  label: '15-inch',
+                  sortOrder: 0,
+                },
+              ],
             },
-            options: [{ id: 'option-15', value: '15-inch', valueAr: null, label: '15-inch', sortOrder: 0 }],
-          }],
+          ],
         } as any}
       />,
     );

@@ -118,62 +118,61 @@ describe('merchant variant attribute labels', () => {
   });
 
   it('does not expose an internal attribute UUID when creating a variant without a display label', () => {
-  const internalId = 'b43f1c82-5e72-4b91-8d3a-1234567890ab';
-  const state = {
-    ...variantSchemaState,
-    productTypeSchema: {
-      attributes: [{
-        attributeDefinitionId: internalId,
-        definition: { id: internalId, code: internalId, name: '', type: 'TEXT', scope: 'VARIANT' },
-        options: [],
-      }],
-    },
-  } as any;
+    const internalId = 'b43f1c82-5e72-4b91-8d3a-1234567890ab';
+    const state = {
+      ...variantSchemaState,
+      productTypeSchema: {
+        attributes: [{
+          attributeDefinitionId: internalId,
+          definition: { id: internalId, code: internalId, name: '', type: 'TEXT', scope: 'VARIANT' },
+          options: [],
+        }],
+      },
+    } as any;
 
-  render(
-    <StepVariants
-      state={state}
-      setState={vi.fn() as any}
-      existingVariants={[]}
-      editMode
-      onCreateVariant={vi.fn().mockResolvedValue(variant)}
-      onSaveVariantAttributes={labelSaveVariantAttributes}
-    />,
-  );
+    render(
+      <StepVariants
+        state={state}
+        setState={vi.fn() as any}
+        existingVariants={[]}
+        editMode
+        onCreateVariant={vi.fn().mockResolvedValue(variant)}
+        onSaveVariantAttributes={labelSaveVariantAttributes}
+      />,
+    );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add variant' }));
-  expect(screen.getByLabelText('Unnamed attribute')).toBeTruthy();
-  expect(document.body.textContent).not.toContain(internalId);
-});
+    fireEvent.click(screen.getByRole('button', { name: 'Add variant' }));
+    expect(screen.getByLabelText('Unnamed attribute')).toBeTruthy();
+    expect(document.body.textContent).not.toContain(internalId);
+  });
 
-it('does not expose an internal attribute UUID when editing a variant without a display label', () => {
-  const internalId = 'a19c7d30-4b62-4f81-9c25-0987654321ab';
-  const state = {
-    ...variantSchemaState,
-    productTypeSchema: {
-      attributes: [{
-        attributeDefinitionId: internalId,
-        definition: { id: internalId, code: internalId, name: '', type: 'TEXT', scope: 'VARIANT' },
-        options: [],
-      }],
-    },
-  } as any;
+  it('does not expose an internal attribute UUID when editing a variant without a display label', () => {
+    const internalId = 'a19c7d30-4b62-4f81-9c25-0987654321ab';
+    const state = {
+      ...variantSchemaState,
+      productTypeSchema: {
+        attributes: [{
+          attributeDefinitionId: internalId,
+          definition: { id: internalId, code: internalId, name: '', type: 'TEXT', scope: 'VARIANT' },
+          options: [],
+        }],
+      },
+    } as any;
 
-  render(
-    <StepVariants
-      state={state}
-      setState={vi.fn() as any}
-      existingVariants={[variant]}
-      editMode
-      variantAttributeValues={{ 'variant-1': { [internalId]: 'blue' } }}
-      onSaveVariant={labelSaveVariant}
-      onSaveVariantAttributes={labelSaveVariantAttributes}
-    />,
-  );
+    render(
+      <StepVariants
+        state={state}
+        setState={vi.fn() as any}
+        existingVariants={[variant]}
+        editMode
+        variantAttributeValues={{ 'variant-1': { [internalId]: 'blue' } }}
+        onSaveVariant={labelSaveVariant}
+        onSaveVariantAttributes={labelSaveVariantAttributes}
+      />,
+    );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-  expect(screen.getByLabelText('Unnamed attribute')).toBeTruthy();
-  expect(document.body.textContent).not.toContain(internalId);
-});
-
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Unnamed attribute')).toBeTruthy();
+    expect(document.body.textContent).not.toContain(internalId);
+  });
 });
