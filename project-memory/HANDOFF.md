@@ -2027,3 +2027,47 @@ The four project-memory updates themselves advanced the PR branch after the code
 - No local tests were run in this session. Exact-head CI must verify implementation, tests and memory updates before merge; do not claim local test success.
 - No database/schema/migration, RLS/grant/role/policy, staging-data, provider/OTP, payment, notification, worker activation, deployment, or `main` changes.
 - Exact next action: inspect the DEF-V04 diff and exact-head PR CI, repair any failures and rerun. Merge only after all required checks and Vercel statuses pass under normal GitHub protections. Verify merge SHA, updated `develop`, and integrated develop push CI. Then proceed to DEF-B03. Keep `main` unchanged.
+
+
+## Verified continuation checkpoint — 2 January 2027 (PR #439 + staging security audit)
+
+### GitHub state
+- Repository `nabeel2323/scs-platform`; `develop` remains `9299d204a769646bd7afb3a0a015764fa3af9d3b`; `main` remains `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- PR #439 (DEF-B03) remains open against `develop`, latest head `fd7639d1cccdc2e368e4e2175d49abb9b6eeee0f`. All 10 mandatory GitHub Actions jobs passed; k6 Smoke and Trigger Staging Release were skipped. Both Vercel app checks currently fail only with the external message "Deployment rate limited — retry in 24 hours." Do not merge or bypass these statuses; recheck after the rate-limit window.
+- Integrated `develop` push run #53282920598 for PR #438 merge commit `9299d204a769646bd7afb3a0a015764fa3af9d3b` completed successfully across all mandatory jobs; k6 and staging release were skipped.
+- This checkpoint is being recorded on a separate documentation branch, `docs/staging-security-audit-continuation-20270102`, so the unrelated security audit does not expand the scope of catalog PR #439.
+
+### Supabase read-only verification
+- Connected project `wplsxxevoevzqbgtpctw` is ACTIVE_HEALTHY (PostgreSQL 17.6). `list_tables(schemas=[])` enumerated non-system schemas; `public` contains 119 tables, all owned by `postgres`, and 0/119 have RLS enabled.
+- Direct effective privilege checks show `anon` and `authenticated` have no SELECT/INSERT/UPDATE/DELETE privileges on any of the 119 current public tables. Both roles have USAGE but not CREATE on the public schema. This contradicts the Supabase advisor's blanket wording that all public tables are currently readable/writable through those roles; treat the advisor as a valid RLS-disabled warning, not as proof of current direct Data API table access.
+- The active Supavisor connection snapshot includes runtime role `scs_rt_52284610195_1`. It is a login role, not superuser, not BYPASSRLS, and not a public table owner. It has effective CRUD on 117/119 public tables. This is broad backend access; application-layer tenant and permission enforcement remains essential while RLS is disabled. `service_role` is BYPASSRLS but has no effective CRUD on the current public tables in the direct check.
+- Default ACLs are a separate latent concern: defaults for objects created by `postgres` in `public` grant CRUD to the runtime role; defaults for objects created by `supabase_admin` in `public` grant CRUD to `anon`, `authenticated` and `service_role`. Existing app tables are owned by `postgres`; future object-creation pathways and owners must be established before changing defaults.
+- Public schema has 32 functions, all executable by `anon`/`authenticated`, but none is SECURITY DEFINER. The inventory consists of pg_trgm functions and `normalize_arabic(text)`; no data-access RPC was found. `pg_trgm` remains installed in `public` and the security advisor reports an extension-in-public warning.
+- Supabase security advisor currently reports 122 RLS-disabled tables (119 public plus 3 partman tables). Additional RLS-disabled tables exist in internal schemas (including auth/partman/vault/realtime/extensions); direct checks did not show anon/auth CRUD on public app tables. Storage tables have RLS enabled; no storage buckets were present in the read-only query.
+- Performance advisor currently reports 61 unindexed foreign keys. This is a performance follow-up only; do not add indexes without workload and query-plan review.
+- No RLS, policy, grant, role, default ACL, schema, data or migration changes were made. All SQL executed was read-only.
+
+### OTP logging source review
+- Current `develop` source configures Pino request logging with request/response body redaction, OTP/code/token/password redaction paths, authorization/cookie/webhook secret redaction, URL query removal and sensitive route-param sanitization.
+- `IdentityService` logs masked recipient identifiers and generic failure/channel outcomes; `OtpDeliveryService` logs channel/outcome and sanitized error class; Resend, SMTP, Twilio, WhatsApp and mock providers do not log OTP values. Existing regression coverage includes `http-log-redaction.spec.ts`, `otp-delivery-log-redaction.spec.ts` and `otp-redaction.spec.ts`.
+- The historical Render observation of plaintext OTP values is still unresolved at runtime: this session did not retrieve raw logs or correlate its timestamp to a deployed revision. Do not claim the deployed runtime is remediated solely from source inspection. Correlate safely without retrieving/copying OTP values and do not run staging OTP tests until this is established.
+
+### Worker, outbox and startup source review
+- Worker providers are registered in the API Nest modules (no separate worker process in the source architecture). Business workers fail closed unless their specific flag is the literal string `true`: `AUTO_COMPLETE_WORKER_ENABLED`, `SHIPPING_CARRIER_WORKER_ENABLED`, `CARRIER_TRACKING_POLLER_ENABLED`, `CARRIER_LABEL_CLEANUP_WORKER_ENABLED`, `P13_WORKER_ENABLED`, `PAYMENT_EXPIRY_WORKER_ENABLED`, `PAYMENT_PROOF_CLEANUP_WORKER_ENABLED`, `MERCHANT_DOCUMENT_CLEANUP_WORKER_ENABLED`, and `MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ENABLED` (also requires rollout selector `MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT=IN_APP_V1`).
+- Effective staging values, including linked Render environment groups, were not verified in this session. No worker was activated.
+- Exception to the business-worker opt-ins: `P13MonitorService` starts a monitoring interval on every API instance; its alert persistence/delivery is deduplicated and atomically claimed. Confirm its configured alert channel and runtime behavior before assuming all background activity is off.
+- `OutboxDispatcher` explicitly does not poll or mark events DISPATCHED because no generic delivery adapter exists; generic outbox events remain PENDING. Carrier events have their dedicated carrier worker.
+- `apps/api/package.json` defines `start:prod` as `node dist/main`. `DatabaseService.onModuleInit` applies migrations and RBAC seed only in development/test; production-like startup validates runtime DB identity and verified TLS and does not automatically migrate or seed. This source contradicts the uploaded report's claim that current API startup automatically applies 63 migrations and RBAC seed; verify the actual Render deploy command/revision before concluding what is running.
+
+### Render verification boundary
+- `list_workspaces` returned one workspace, `My Workspace`; no workspace was selected in the current session. Do not inspect service-specific environment variables, deployments or logs until the user confirms that workspace. Never retrieve or reproduce OTP values.
+- The prior 30 December audit's Render service/deployment observations remain historical until rechecked against the confirmed workspace.
+
+### Exact next actions
+1. Keep PR #439 open. Recheck Vercel Admin/Web status after the external rate-limit window; merge only when both are successful and all exact-head checks remain green. Verify merge SHA, `develop` and integrated push CI; keep `main` unchanged.
+2. Continue the read-only API application-layer tenant/permission audit for the 117 public tables accessible to the runtime role, starting with identity/session, merchant/catalog, orders/payments, shipping/returns and operations. Reuse existing G-002 and UI/API/RBAC findings; do not repeat completed caller audits.
+3. Obtain confirmation to use Render workspace `My Workspace`, then verify current service/deploy revision, startup command and worker environment-variable names (never values), and correlate the historical OTP log observation without retrieving codes.
+4. Review `supabase_admin` and `postgres` default ACL creation pathways and prepare a table-classified RLS/least-privilege design. Do not change RLS, grants, roles or default ACLs without separate explicit authorization.
+5. Document the safe migration/backup/rollback procedure from the verified deployment path. No restart, deploy, OTP/provider test, worker activation, staging write test or data cleanup is authorized by this audit.
+
+No database writes, policy/grant changes, Render mutation, log retrieval, provider calls, worker activation, deployment or staging-data changes occurred in this continuation.
