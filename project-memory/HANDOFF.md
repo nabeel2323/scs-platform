@@ -2037,3 +2037,12 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Bounded fix: after loading active variants, return an empty matrix (`dimensions: []`, `combinations: []`) when no active variants exist. Keep product-type schema/configuration intact for authoring and other product-type consumers; this changes only the buyer-facing per-product variant matrix. Add a regression test covering an inactive-only product and asserting type-level options are not returned and typed attribute values are not queried.
 - No schema/API shape, migration, RLS/grant/role/policy, staging-data, provider/OTP, payment, notification, worker, deployment or `main` changes. No local test result is claimed; require exact-head CI.
 - Exact next action: finish the DEF-B03 regression and four-document memory update, open a PR against `develop`, verify all exact-head CI and Vercel statuses, then merge only when required checks pass. Verify merge SHA, `develop`, and integrated develop push CI. Keep `main` unchanged.
+
+
+## Verified continuation update — 2 January 2027 (DEF-B03 PR #439 opened)
+
+- DEF-B03 implementation and regression test are committed on `fix/hide-type-dimensions-without-variants-20270102`; PR #439 is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/439.
+- Implementation head at PR creation: `2fa06074c8a466a685dc8a58c790e37e38daf98d`. The buyer-facing variant matrix now returns empty dimensions/combinations when there are no active variants, and the inactive-only regression asserts that reusable product-type options are not exposed and typed-value lookup is skipped.
+- Exact-head GitHub Actions checks have only begun appearing: Mobile and Lint & Typecheck were queued; no test result is available yet. Vercel Preview Comments passed. Vercel Web was pending; Vercel Admin reported a deployment rate limit ("retry in 24 hours"). Treat that as an external preview-check limitation, not a code-test result; recheck before merge and do not bypass required protections.
+- Integrated develop push CI for PR #438 merge commit `9299d204a769646bd7afb3a0a015764fa3af9d3b`, run #53282920598, remained in progress with Lint & Typecheck and Mobile in progress. Verify its final result independently.
+- Exact next action: monitor the latest exact-head CI for PR #439 and integrated develop run #53282920598; inspect/fix any test failures and rerun. Recheck Vercel statuses and merge protections. Merge only after all required checks pass. Verify merge SHA, updated `develop`, and integrated push CI. Keep `main` unchanged.
