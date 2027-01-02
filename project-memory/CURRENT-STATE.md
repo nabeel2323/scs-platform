@@ -1947,3 +1947,11 @@ The four project-memory updates themselves advanced the PR branch after the code
 - The uploaded Advanced UX/security prompt repeats the earlier 111-table / 55-unindexed-FK snapshot. The later verified read-only audit in `STAGING-SECURITY-AUDIT-2026-12-29.md` records 119 public tables and 61 unindexed foreign keys; preserve that later inventory as the current audit snapshot rather than reverting to the older figures.
 - No local tests have been run in this session. Require exact-head CI after the final branch/memory commit; do not claim local test success.
 - Exact next action: finish DEF-G05 route metadata tests and synchronized memory updates, open a PR against `develop`, verify all exact-head CI and normal merge protections, merge only when permitted, then verify merge SHA and integrated develop push CI. Keep `main` unchanged.
+
+
+## Verified continuation update — 2 January 2027 (DEF-G05 PR opened)
+
+- PR #435 is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/435. Branch `fix/catalog-publish-unpublish-http-200-20270102`; current implementation head at this update: `637176887e5405366e652e269ac1b36dca6a9e9e`. The PR changes only the two merchant publish/unpublish route status decorators, the focused controller metadata test, and these four memory documents.
+- PR exact-head CI run #53272206665 has started. At the latest observation, only Lint & Typecheck and Mobile had appeared and both were in progress; no pass/fail conclusion is available yet. Vercel Preview Comments completed successfully. Do not merge until all mandatory exact-head checks finish successfully and normal GitHub protections permit it.
+- Integrated develop push CI for PR #434 merge commit `e1caa578a061649f24d7a845a6da904db0497f7b`, run #53272092507, was still in progress at the latest observation; verify its final result independently.
+- Exact next action: monitor PR #435's exact-head CI and run #53272092507; inspect logs and fix any failures, then merge PR #435 only after all required checks pass. Verify the resulting merge SHA, updated `develop` ref and integrated push CI. Keep `main` unchanged.
