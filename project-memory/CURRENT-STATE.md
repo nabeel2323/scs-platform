@@ -2103,3 +2103,12 @@ No database writes, policy/grant changes, Render mutation, log retrieval, provid
 - Merchant document cleanup worker remains disabled unless `MERCHANT_DOCUMENT_CLEANUP_WORKER_ENABLED=true` and a valid approved retention period is configured. Its cleanup service uses worker actor contexts for database claim/read/finalize phases, fenced leases and server-owned object-key prefixes; object storage deletes happen outside DB transactions and only after checking whether the final key is referenced by a business document.
 - Carrier label cleanup and carrier event processing use worker actor contexts and lease fencing. The merchant verification notification worker requires both its enable flag and `IN_APP_V1` rollout selector. Effective Render environment-group values remain unknown; no worker was activated.
 - PR #440 latest head at this checkpoint is `f87091bba2667cd26b1191ea3020fd84ed3b42da`. GitHub Actions run #53292367650 is in progress (Mobile and Lint & Typecheck were running at last inspection); both Vercel status checks currently show external free-plan deployment-rate-limit failures. Do not merge until fresh exact-head mandatory CI and Vercel checks pass.
+
+
+## Latest staging synchronization gate — 2 January 2027
+
+Staging ledger is at 0086; develop has 0087_product_level_offer_checkout.sql pending. cart_items and order_items currently have zero rows and no invalid variant references. Migration 0087 is additive; isolated migration full-apply CI passed on integrated develop. Render is still on 7d95b63 and auto-deploy is disabled.
+
+The only supported one-time release path is CI workflow_dispatch on develop with release_staging=true, which runs mandatory CI then the reusable release workflow. That workflow includes migration + RBAC seed + runtime PostgreSQL role creation/grants/default privileges + Render DATABASE_URL rotation + exact-SHA deploy + health check + prior runtime-role retirement. Role/grant/default-ACL and RBAC mapping effects remain separately gated and have not been approved. No release or database mutation was run.
+
+Exact next action: keep PR #439/#440 blocked until exact-head mandatory CI and Vercel checks pass; after merge and integrated develop CI, obtain explicit approval for the full release workflow's role/grant/default-ACL and RBAC effects before dispatch.
