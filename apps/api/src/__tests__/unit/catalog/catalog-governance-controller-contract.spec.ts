@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NotFoundException } from '@nestjs/common';
+import { HttpStatus, NotFoundException, RequestMethod } from '@nestjs/common';
+import { HTTP_CODE_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import { CatalogController } from '../../../modules/catalog/catalog.controller';
 
 const user = {
@@ -70,4 +71,15 @@ describe('CatalogController merchant product governance request contract', () =>
       .rejects.toBeInstanceOf(NotFoundException);
     expect(governance.submitProduct).not.toHaveBeenCalled();
   });
+});
+
+describe('CatalogController merchant publish/unpublish HTTP contract', () => {
+  it.each(['publishProduct', 'unpublishProduct'] as const)(
+    '%s is an explicit HTTP 200 POST route',
+    (methodName) => {
+      const handler = CatalogController.prototype[methodName];
+      expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(RequestMethod.POST);
+      expect(Reflect.getMetadata(HTTP_CODE_METADATA, handler)).toBe(HttpStatus.OK);
+    },
+  );
 });

@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Post,
+  HttpCode,
+  HttpStatus,
   Put,
   Patch,
   Delete,
@@ -442,6 +444,7 @@ export class CatalogController {
    * APPROVED → PUBLISHED
    */
   @Post('merchant/products/:id/publish')
+  @HttpCode(HttpStatus.OK)
   @UseGuards(PermissionsGuard)
   @RequirePermission('merchant:products:write')
   @UseInterceptors(TenantDatabaseContextInterceptor)
@@ -465,6 +468,7 @@ export class CatalogController {
    * PUBLISHED → APPROVED
    */
   @Post('merchant/products/:id/unpublish')
+  @HttpCode(HttpStatus.OK)
   @UseGuards(PermissionsGuard)
   @RequirePermission('merchant:products:write')
   @UseInterceptors(TenantDatabaseContextInterceptor)

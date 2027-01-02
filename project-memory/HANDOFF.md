@@ -1952,3 +1952,22 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Scope deliberately excludes the separate merchant offer analytics and trend endpoints, which retain their existing missing-storeId behavior pending a separate product-contract decision.
 - No local tests were run. No database/migration, role/RLS/policy, staging-data, provider/OTP, payment, notification, worker, production deployment, or `main` changes.
 - Exact next action: finish the DEF-G04 PR, verify exact-head CI, merge only under normal protections, and verify integrated develop CI. Then implement DEF-G05 publish/unpublish HTTP status contract with focused tests.
+
+
+## Verified continuation checkpoint — 2 January 2027 (DEF-G04 merged; DEF-G05 in progress)
+
+- PR #434 (DEF-G04: require a non-empty merchant offer-list `storeId`) merged successfully into `develop` by squash merge. Merge commit and verified `develop` HEAD: `e1caa578a061649f24d7a845a6da904db0497f7b`. PR #434 is closed/merged. Its exact-head CI run #53220550359 passed all active jobs: Lint & Typecheck, Mobile, Unit/Coverage, Migration Full Apply, Web & Admin Tests, Integration Tests, Boundary Lint, Container Build & Smoke, Build, and Contract Spec & Codegen. k6 and staging release were skipped. The integrated develop push run had not yet appeared in the commit-run lookup at the time of this checkpoint; verify it separately.
+- `main` remains unchanged at `ca62eef7d32ffef24ac80b209818350032ab82e0`. No main promotion was performed.
+- DEF-G05 is being implemented on `fix/catalog-publish-unpublish-http-200-20270102`, based on the verified post-PR-434 develop head. The merchant product publish and unpublish routes are NestJS `@Post` endpoints whose implicit status is 201; the intended established client contract is HTTP 200. The focused change adds explicit `@HttpCode(HttpStatus.OK)` to both routes and tests the Nest route-method/status metadata for each.
+- Existing controller behavior, tenant ownership resolution, permission checks, governance service calls, request body and optimistic-lock handling remain unchanged. No database/migration, RLS/grant/role/policy, staging data, provider/OTP, payment, notification, worker, deployment or `main` changes.
+- The uploaded Advanced UX/security prompt repeats the earlier 111-table / 55-unindexed-FK snapshot. The later verified read-only audit in `STAGING-SECURITY-AUDIT-2026-12-29.md` records 119 public tables and 61 unindexed foreign keys; preserve that later inventory as the current audit snapshot rather than reverting to the older figures.
+- No local tests have been run in this session. Require exact-head CI after the final branch/memory commit; do not claim local test success.
+- Exact next action: finish DEF-G05 route metadata tests and synchronized memory updates, open a PR against `develop`, verify all exact-head CI and normal merge protections, merge only when permitted, then verify merge SHA and integrated develop push CI. Keep `main` unchanged.
+
+
+## Verified continuation update — 2 January 2027 (DEF-G05 PR opened)
+
+- PR #435 is open against `develop`: https://github.com/nabeel2323/scs-platform/pull/435. Branch `fix/catalog-publish-unpublish-http-200-20270102`; current implementation head at this update: `637176887e5405366e652e269ac1b36dca6a9e9e`. The PR changes only the two merchant publish/unpublish route status decorators, the focused controller metadata test, and these four memory documents.
+- PR exact-head CI run #53272206665 has started. At the latest observation, only Lint & Typecheck and Mobile had appeared and both were in progress; no pass/fail conclusion is available yet. Vercel Preview Comments completed successfully. Do not merge until all mandatory exact-head checks finish successfully and normal GitHub protections permit it.
+- Integrated develop push CI for PR #434 merge commit `e1caa578a061649f24d7a845a6da904db0497f7b`, run #53272092507, was still in progress at the latest observation; verify its final result independently.
+- Exact next action: monitor PR #435's exact-head CI and run #53272092507; inspect logs and fix any failures, then merge PR #435 only after all required checks pass. Verify the resulting merge SHA, updated `develop` ref and integrated push CI. Keep `main` unchanged.
