@@ -2063,3 +2063,13 @@ The four project-memory updates themselves advanced the PR branch after the code
 - The earlier two-stage recommendation to first run CI with `release_staging=false` and then dispatch `release.yml` directly is superseded because a successful push CI run now exists for the exact current develop SHA.
 - PR #441 remains open and documentation-only. At the last check its latest PR CI run #53304515728 was in progress; Vercel Admin/Web checks still reported the external free-plan deployment-rate-limit failure. Do not merge or bypass those statuses. The PR branch is not the release target; current `develop` is ad37237.
 - No staging migration, RBAC seed, runtime-role rotation, grant/default-ACL mutation, Render DATABASE_URL update, deploy, restart, worker activation or staging write has occurred in this session.
+
+
+## One-time automatic staging trigger — 2 January 2027
+
+- User clarified that the expected staging synchronization should be triggered automatically by the develop push/merge path and did not want to operate GitHub Actions manually.
+- The workflow's current safe policy remained opt-in, so a unique one-time marker path was added to `.github/workflows/ci.yml`: only a push whose head commit message contains `[release-staging-once-20270102]` can invoke the reusable staging release. Ordinary pushes and future merges remain non-releasing; the manual dispatch path is preserved.
+- Marker commit on `develop`: `f07ba173dc4b26ba1901c30bec355db92ed227e1`, message `ci(release): trigger authorized one-time staging sync [release-staging-once-20270102]`.
+- GitHub Actions run #53310888304 was created for that exact push and is currently in progress. At the latest check, Mobile and Lint & Typecheck were in progress; no mandatory gate has yet been reported failed or passed to completion. The staging release job has not yet been confirmed started.
+- Render's latest deployment remains the 28 December deployment `7d95b63ad32665a1d6ed7bb825b15fc8aa47d2f6`; no new deployment was observed. No migration, RBAC seed, database grant/role mutation, Render environment update, restart, provider call, worker activation or staging write is yet confirmed.
+- Exact next action: monitor CI run #53310888304 until all mandatory gates complete. If successful, verify that `Trigger Staging Release` starts, then monitor the called release jobs for validation, migration, RBAC seed, migration-ledger verification, Render deployment, exact-SHA verification and `/v1/readyz`. If CI fails, inspect the failing job and fix it before any staging mutation. Never infer release success from CI success alone.
