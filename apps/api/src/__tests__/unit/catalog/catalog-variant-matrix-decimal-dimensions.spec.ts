@@ -110,7 +110,7 @@ describe('CatalogService.getVariantMatrix DECIMAL dimensions', () => {
             }]),
           },
           attributeOptions: { findMany: vi.fn().mockResolvedValue([]) },
-          variantAttributeValues: { findMany: vi.fn().mockResolvedValue([]) },
+          variantAttributeValues: { findMany: vi.fn() },
         },
       },
     };
@@ -135,5 +135,6 @@ describe('CatalogService.getVariantMatrix DECIMAL dimensions', () => {
 
     expect(matrix.dimensions[0]?.options).toEqual([]);
     expect(matrix.combinations).toEqual([]);
+    expect(db.db.query.variantAttributeValues.findMany).not.toHaveBeenCalled();
   });
 });
