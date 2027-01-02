@@ -98,7 +98,7 @@ describe('CatalogService.getVariantMatrix DECIMAL dimensions', () => {
     ]);
   });
 
-  it('does not offer DECIMAL values that belong only to inactive variants', async () => {
+  it('does not expose product-type options when no active variants remain', async () => {
     const db = {
       db: {
         query: {
@@ -133,8 +133,7 @@ describe('CatalogService.getVariantMatrix DECIMAL dimensions', () => {
 
     const matrix = await service.getVariantMatrix('product-1');
 
-    expect(matrix.dimensions[0]?.options).toEqual([]);
-    expect(matrix.combinations).toEqual([]);
+    expect(matrix).toEqual({ productTypeId: 'type-1', dimensions: [], combinations: [] });
     expect(db.db.query.variantAttributeValues.findMany).not.toHaveBeenCalled();
   });
 });
