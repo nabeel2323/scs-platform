@@ -113,3 +113,28 @@ The current workflow wiring is opt-in. Ordinary develop pushes and PR merges do 
 The release workflow includes more than migration and deployment: it runs RBAC seed; provisions a new per-release scs_rt_* runtime role; grants application table CRUD, sequence/function privileges and postgres default privileges; updates Render DATABASE_URL; deploys the exact SHA and verifies readiness; then disables/revokes old runtime roles. The seed may remove the legacy Finance admin:refunds:approve mapping. These role/grant/default-ACL and RBAC mapping mutations require explicit operator authorization in addition to the one-time staging-sync request.
 
 The 2 January read-only preflight found 86 applied migrations through 0086 and one pending file, 0087_product_level_offer_checkout.sql. cart_items and order_items were empty and had no invalid variant references. See project-memory/STAGING-SYNC-PREFLIGHT-2027-01-02.md for the complete evidence and exact gate.
+
+
+## Manual dispatch clarification — 2 January 2027
+
+The workflow inputs and validator require a two-stage manual path when the exact develop SHA has no successful CI run yet:
+
+1. Dispatch `.github/workflows/ci.yml` on branch `develop` with `release_staging=false` explicitly. The input's configured default is `true`; do not accept the default for a CI-only run. Wait until all mandatory jobs complete successfully on the exact intended SHA.
+2. Dispatch `.github/workflows/release.yml` on branch `develop` with `commit_sha` set to that exact SHA. The manual validator verifies the SHA is reachable from develop and finds a completed successful `ci.yml` run on develop with the same `headSha`. Then satisfy the GitHub `staging` environment approval.
+
+Why this order matters: when `ci.yml` is manually dispatched with `release_staging=true`, its reusable `release.yml` call inherits the caller's `github.event_name=workflow_dispatch`. The called workflow therefore enters its manual SHA-validation branch, which searches for an already-completed successful CI run on the exact SHA. The currently running parent CI cannot serve as that completed success. A prior successful CI-only run is required before using that combined dispatch path.
+
+For the current verified SHA `c7e400ef59907690a1d3d847b637dbea06be3267`, integrated develop push run #53299312545 was cancelled, so it does not satisfy the validator. PR #441 run #53299481632 is on a different PR head and does not satisfy it either. Do not dispatch the mutating release until a successful CI-only run exists for c7e400.
+
+The one-time staging release including migration, RBAC seed, runtime-role rotation, grants/default privileges, Render DATABASE_URL update, exact-SHA deploy and old-role retirement is explicitly authorized in PR #440. The current blocker is exact-SHA CI, not missing operator approval. No direct Render deployment or manual database mutation may substitute for the workflow.
+
+
+## Latest branch and CI correction — 2 January 2027
+
+- A subsequent direct GitHub commit advanced `develop` to `ad37237b0fea3dcd9c955786a81d881851476bbf` (`Update ci.yml`). It changes only the `ci.yml` workflow-dispatch input default from `release_staging=false` to `true` and adds a final newline. `main` remains `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- Exact develop push CI run #53299899472 for `ad37237b0fea3dcd9c955786a81d881851476bbf` completed successfully. All 10 mandatory jobs passed, including Migration Full Apply, Integration Tests, Unit Tests + Coverage, Web & Admin App Tests, Container Build & Smoke and Build. `Trigger Staging Release` was skipped by design because this was a push, not a manual dispatch. This is now the successful exact-SHA CI run required by the manual release validator.
+- The workflow file on develop now defaults `release_staging` to true; main's copy still defaults false. Select `true` explicitly in the Actions UI rather than relying on the UI's displayed default.
+- **Current exact next action:** manually dispatch `.github/workflows/ci.yml` on branch `develop` with `release_staging=true` explicitly. The reusable release workflow's manual validation will find prior successful develop CI run #53299899472 for the exact SHA `ad37237b0fea3dcd9c955786a81d881851476bbf`. Satisfy the GitHub `staging` environment approval. This will rerun the mandatory CI gates and then execute the coordinated staging release. Do not use c7e400; it is no longer the current develop head.
+- The earlier two-stage recommendation to first run CI with `release_staging=false` and then dispatch `release.yml` directly is superseded because a successful push CI run now exists for the exact current develop SHA.
+- PR #441 remains open and documentation-only. At the last check its latest PR CI run #53304515728 was in progress; Vercel Admin/Web checks still reported the external free-plan deployment-rate-limit failure. Do not merge or bypass those statuses. The PR branch is not the release target; current `develop` is ad37237.
+- No staging migration, RBAC seed, runtime-role rotation, grant/default-ACL mutation, Render DATABASE_URL update, deploy, restart, worker activation or staging write has occurred in this session.
