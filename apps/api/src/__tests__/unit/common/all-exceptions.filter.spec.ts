@@ -63,6 +63,43 @@ describe('AllExceptionsFilter diagnostics', () => {
     expect(logged).not.toContain('private database detail');
   });
 
+
+  it.each([
+    ['22P02', 400, 'An identifier or value has an invalid format'],
+    ['22007', 400, 'A date value has an invalid format'],
+    ['22001', 400, 'One or more values exceed the allowed length'],
+    ['23514', 400, 'The supplied values do not meet the required rules'],
+    ['23505', 409, 'A record with these details already exists'],
+    ['23503', 409, 'A related record could not be found'],
+  ])(
+    'maps PostgreSQL %s to a safe client response without exposing driver details',
+    (sqlState, status, safeDetail) => {
+      const logger = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const { host, response } = createHost();
+      const filter = new AllExceptionsFilter();
+      const privateDriverMessage =
+        'duplicate key value violates unique constraint "users_email_key": Key (email)=(private@example.com)';
+
+      filter.catch(Object.assign(new Error(privateDriverMessage), { code: sqlState }), host);
+
+      expect(response.status).toHaveBeenCalledWith(status);
+      expect(response.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status,
+          detail: safeDetail,
+          code: sqlState,
+        }),
+      );
+      const payload = response.json.mock.calls[0]?.[0];
+      expect(JSON.stringify(payload)).not.toContain(privateDriverMessage);
+      expect(JSON.stringify(payload)).not.toContain('private@example.com');
+      const logged = String(logger.mock.calls[0]?.[0]);
+      expect(logged).toContain(sqlState);
+      expect(logged).not.toContain(privateDriverMessage);
+      expect(logged).not.toContain('private@example.com');
+    },
+  );
+
   it('preserves only the supported optimistic-lock metadata in RFC 7807 409 responses', () => {
     const { host, response } = createHost();
     const filter = new AllExceptionsFilter();

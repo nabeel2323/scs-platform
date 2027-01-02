@@ -16,13 +16,37 @@ import type { Request, Response } from 'express';
  * and surfaces as an opaque 500 — indistinguishable from a real server fault
  * and wrong for the client, which sent bad input.
  */
-const PG_CLIENT_ERRORS: Record<string, { status: HttpStatus; title: string }> = {
-  '22P02': { status: HttpStatus.BAD_REQUEST, title: 'Malformed identifier' },
-  '22007': { status: HttpStatus.BAD_REQUEST, title: 'Malformed date' },
-  '22001': { status: HttpStatus.BAD_REQUEST, title: 'Value too long' },
-  '23514': { status: HttpStatus.BAD_REQUEST, title: 'Value violates constraint' },
-  '23505': { status: HttpStatus.CONFLICT, title: 'Already exists' },
-  '23503': { status: HttpStatus.CONFLICT, title: 'Referenced record missing' },
+const PG_CLIENT_ERRORS: Record<string, { status: HttpStatus; title: string; detail: string }> = {
+  '22P02': {
+    status: HttpStatus.BAD_REQUEST,
+    title: 'Malformed identifier',
+    detail: 'An identifier or value has an invalid format',
+  },
+  '22007': {
+    status: HttpStatus.BAD_REQUEST,
+    title: 'Malformed date',
+    detail: 'A date value has an invalid format',
+  },
+  '22001': {
+    status: HttpStatus.BAD_REQUEST,
+    title: 'Value too long',
+    detail: 'One or more values exceed the allowed length',
+  },
+  '23514': {
+    status: HttpStatus.BAD_REQUEST,
+    title: 'Value violates constraint',
+    detail: 'The supplied values do not meet the required rules',
+  },
+  '23505': {
+    status: HttpStatus.CONFLICT,
+    title: 'Already exists',
+    detail: 'A record with these details already exists',
+  },
+  '23503': {
+    status: HttpStatus.CONFLICT,
+    title: 'Referenced record missing',
+    detail: 'A related record could not be found',
+  },
 };
 
 /** Duck-typed driver error; avoids coupling this filter to the `pg` package. */
@@ -117,7 +141,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (mapped) {
         status = mapped.status;
         title = mapped.title;
-        detail = exception instanceof Error ? exception.message : 'Invalid request';
+        // Driver messages can contain SQL, constraint names and submitted values.
+        // Return only the stable, reviewed message for this SQLSTATE.
+        detail = mapped.detail;
         type = `https://api.scsp.dev/errors/client/${mapped.status}`;
         extensions['code'] = sqlState;
       }
