@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach } from 'vitest';
 
 vi.mock('../hooks/useProductStudioMessages', () => ({
   useProductStudioMessages: () => (key: string) => key,
