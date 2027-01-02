@@ -2963,11 +2963,17 @@ export class CatalogService {
     const activeVariantIds = enrichedVariants
       .filter((variant: any) => variant['isActive'])
       .map((variant: any) => variant['id']);
-    const typedAttributeRows = activeVariantIds.length > 0
-      ? await this.db.db.query.variantAttributeValues.findMany({
-          where: inArray(variantAttributeValues.variantId, activeVariantIds),
-        })
-      : [];
+
+    // Product-type attributes describe a reusable schema, not buyer-selectable
+    // variants. Do not expose those options when this product has no active
+    // variants; the buyer UI should use its empty/flat-variant state instead.
+    if (activeVariantIds.length === 0) {
+      return { productTypeId, dimensions: [], combinations: [] };
+    }
+
+    const typedAttributeRows = await this.db.db.query.variantAttributeValues.findMany({
+      where: inArray(variantAttributeValues.variantId, activeVariantIds),
+    });
 
     // Keep typed values keyed by definition ID; never read the deprecated JSONB attributes column.
     const typedValuesByVariant = new Map<string, Map<string, string>>();
