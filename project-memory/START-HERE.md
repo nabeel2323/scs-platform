@@ -4960,3 +4960,18 @@ No database writes, policy/grant changes, Render mutation, log retrieval, provid
 - Merchant document cleanup worker remains disabled unless `MERCHANT_DOCUMENT_CLEANUP_WORKER_ENABLED=true` and a valid approved retention period is configured. Its cleanup service uses worker actor contexts for database claim/read/finalize phases, fenced leases and server-owned object-key prefixes; object storage deletes happen outside DB transactions and only after checking whether the final key is referenced by a business document.
 - Carrier label cleanup and carrier event processing use worker actor contexts and lease fencing. The merchant verification notification worker requires both its enable flag and `IN_APP_V1` rollout selector. Effective Render environment-group values remain unknown; no worker was activated.
 - PR #440 latest head at this checkpoint is `f87091bba2667cd26b1191ea3020fd84ed3b42da`. GitHub Actions run #53292367650 is in progress (Mobile and Lint & Typecheck were running at last inspection); both Vercel status checks currently show external free-plan deployment-rate-limit failures. Do not merge until fresh exact-head mandatory CI and Vercel checks pass.
+
+
+## Verified staging synchronization preflight — 2 January 2027
+
+- Read-only staging ledger query: 86 applied migrations through 0086; current develop has 87 files and exactly one pending migration, 0087_product_level_offer_checkout.sql.
+- Read-only data checks: cart_items and order_items are both empty; variant_id remains NOT NULL and no orphaned variant references were found. Migration 0087 is additive and its backfill has no current rows to modify. Integrated develop CI run #53282920598 passed the isolated full migration apply gate.
+- Render staging is still on 7d95b63 (28 December), auto-deploy disabled. A deploy alone does not apply migrations.
+- Correct one-time release path is CI workflow_dispatch on develop with release_staging=true. It reruns mandatory CI then invokes release.yml; ordinary merges/pushes do not release staging.
+- IMPORTANT authorization boundary: that full workflow also runs RBAC seed and creates a new scs_rt_* runtime role, grants application CRUD/sequence/function/default privileges, updates Render DATABASE_URL, and retires/revokes previous runtime roles. This is more than a migration/deploy and requires explicit approval for role/grant/default-ACL and RBAC mapping effects. No release was triggered.
+- The release workflow has no backup/restore step or database down-migration. Migration 0087 is additive; after successful migration, any deployment failure must be handled by compatible application rollback or forward-fix, not schema rollback.
+- Detailed evidence: project-memory/STAGING-SYNC-PREFLIGHT-2027-01-02.md.
+
+### Exact next action
+
+Keep PR #439 and #440 blocked until required exact-head GitHub Actions and Vercel checks pass. After both merge and integrated develop CI succeeds, obtain explicit authorization for the full release workflow's runtime role/grant/default-ACL and RBAC seed changes before any one-time staging dispatch.
