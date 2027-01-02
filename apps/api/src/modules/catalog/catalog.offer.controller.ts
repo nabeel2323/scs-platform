@@ -10,6 +10,7 @@ import {
   UseInterceptors,
   ParseUUIDPipe,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   CatalogOfferService,
@@ -101,7 +102,9 @@ export class CatalogOfferController {
 
   @Get('merchant/offers')
   async listMerchantOffers(@CurrentUser() user: JwtPayload, @Query('storeId') storeId?: string) {
-    if (!storeId) return [];
+    if (!storeId?.trim()) {
+      throw new BadRequestException('storeId query parameter is required');
+    }
     await this.authorizeMerchantStore(user, storeId);
     return this.offerService.listOffersForStore(storeId);
   }

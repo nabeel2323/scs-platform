@@ -1925,3 +1925,14 @@ The four project-memory updates themselves advanced the PR branch after the code
 - Exact-head Vercel Admin status succeeded; Vercel Web failed due the provider daily build-rate quota. No quota/check was bypassed. No local tests were run.
 - DEF-G03 implementation remains unchanged: allowlisted optimistic-lock metadata and explicit RFC 7807 type preservation, with arbitrary exception fields excluded. No database/security-policy, staging-data, provider/OTP, payment, notification, worker, deployment, or `main` changes.
 - Exact next action: verify the new PR #433 head and fresh exact-head CI. Merge into `develop` only after all required checks pass and normal GitHub protections permit it; then verify merge SHA, updated `develop`, and integrated develop CI. After that continue DEF-G04 (missing `storeId` must return 400), then DEF-G05 (publish/unpublish HTTP status contract).
+
+
+## Verified continuation checkpoint — 2 January 2027 (DEF-G03 merged; DEF-G04 implementation)
+
+- PR #433 (DEF-G03 optimistic-lock conflict metadata) merged successfully into `develop` at `14f91d7f3bf2c9a4ee8cad205440fd43c12e2bce`. Exact-head CI run #53218528242 completed successfully: Mobile, Lint & Typecheck, Migration Full Apply, Integration Tests, Boundary Lint, Unit/Coverage, Web & Admin App Tests, Container Build & Smoke, Contract Spec & Codegen, and Build passed. k6 Smoke and Trigger Staging Release were skipped by workflow configuration. Vercel preview build checks reported provider daily build-rate quota failures; no quota or check was bypassed.
+- `develop` was verified at `14f91d7f3bf2c9a4ee8cad205440fd43c12e2bce`; `main` remains unchanged at `ca62eef7d32ffef24ac80b209818350032ab82e0`.
+- Integrated develop push CI run #53220404759 was triggered for the merge commit and was still queued/in progress at this checkpoint; verify its final result before relying on integrated CI.
+- DEF-G04 implementation is in progress on branch `fix/merchant-offers-require-store-id-20270102`, based on the verified develop merge commit. `GET /v1/merchant/offers` now throws NestJS `BadRequestException` (HTTP 400) when `storeId` is absent, empty, or whitespace-only, rather than returning an empty list. A focused unit regression test checks all three inputs and verifies tenant lookup and offer service are not called. Valid store-scoped behavior and authorization remain unchanged.
+- Scope deliberately excludes the separate merchant offer analytics and trend endpoints, which retain their existing missing-storeId behavior pending a separate product-contract decision.
+- No local tests were run. No database/migration, role/RLS/policy, staging-data, provider/OTP, payment, notification, worker, production deployment, or `main` changes.
+- Exact next action: finish the DEF-G04 PR, verify exact-head CI, merge only under normal protections, and verify integrated develop CI. Then implement DEF-G05 publish/unpublish HTTP status contract with focused tests.
