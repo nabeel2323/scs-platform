@@ -45,6 +45,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let detail = 'An unexpected error occurred';
     let type = 'https://api.scsp.dev/errors/server/internal';
     const extensions: Record<string, unknown> = {};
+    let hasCustomType = false;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -64,8 +65,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
           detail = (ex['detail'] as string) || (ex['message'] as string) || exception.message;
         }
 
-        // Preserve RFC 7807 extensions if already present
-        if (ex['type'] && typeof ex['type'] === 'string') type = ex['type'];
+        if (typeof ex['type'] === 'string') {
+          type = ex['type'];
+          hasCustomType = true;
+        }
+
+        // Preserve explicitly supported RFC 7807 extensions. Keep this
+        // allowlist narrow so arbitrary exception payloads cannot leak.
         for (const key of [
           'deltas',
           'field',
@@ -73,6 +79,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
           'remainingAttempts',
           'retryAfterSeconds',
           'limit',
+          // Optimistic-lock conflict metadata used by governance clients to
+          // refresh the authoritative state before retrying an edit.
+          'currentStatus',
+          'currentUpdatedAt',
         ]) {
           if (ex[key] !== undefined) extensions[key] = ex[key];
         }
@@ -86,7 +96,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
       // Map status to error family URI
       const family = this.getFamily(status);
-      if (!extensions['type']) {
+      if (!hasCustomType) {
         type = `https://api.scsp.dev/errors/${family}/${status}`;
       }
     } else {

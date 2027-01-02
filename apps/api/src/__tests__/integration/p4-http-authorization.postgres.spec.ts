@@ -960,9 +960,15 @@ describe('P13 Phase 4 §8 — HTTP authorization and tenant isolation (PostgreSQ
         token: await mint('BUYER', orgB, { sub: buyerB }),
       });
       expect(foreign.status).toBe(403);
-      const leaked = JSON.stringify(foreign.body);
-      expect(leaked).not.toContain('PRODUCT_NOT_AS_DESCRIBED');
-      expect(leaked).not.toContain('5000');
+      // Assert the problem response shape rather than scanning its serialized
+      // instance URL: the request UUID can coincidentally contain "5000".
+      // Exact keys ensure no return-specific reason or refund amount is exposed.
+      expect(Object.keys(foreign.body).sort()).toEqual(
+        ['detail', 'instance', 'status', 'title', 'type'].sort(),
+      );
+      expect(foreign.body['status']).toBe(403);
+      expect(foreign.body['detail']).not.toContain('PRODUCT_NOT_AS_DESCRIBED');
+      expect(foreign.body['detail']).not.toContain('5000');
     });
 
     it('HA-23: merchant detail access requires membership of the fulfilling store', async () => {
