@@ -20,7 +20,7 @@ on:
         description: "Release this exact develop commit to staging after all CI gates pass"
         required: true
         type: boolean
-        default: false
+        default: true
 
 # Supersede stale runs on every ref EXCEPT develop.
 #
