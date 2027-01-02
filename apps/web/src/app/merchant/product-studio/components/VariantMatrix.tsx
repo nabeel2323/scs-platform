@@ -29,7 +29,7 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
           .filter(o => !search || o.label?.toLowerCase().includes(search.toLowerCase()) || o.value.toLowerCase().includes(search.toLowerCase()))
           .sort((a, b) => a.sortOrder - b.sortOrder),
       }));
-  }, [schema, search]);
+  }, [schema, search, t]);
 
   // Generate all possible combinations
   const allCombinations = useMemo(() => {
