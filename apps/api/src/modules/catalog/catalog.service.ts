@@ -2956,36 +2956,54 @@ export class CatalogService {
       };
     });
 
-    // 5. Load variants with stock enrichment (reuse listVariantsByProduct)
+    // 5. Load active variants and their authoritative typed attribute values.
+    // DECIMAL dimensions do not have rows in attribute_options, so their buyer
+    // choices must be derived from the values actually stored on active variants.
     const enrichedVariants = await this.listVariantsByProduct(productId, false);
+    const activeVariantIds = enrichedVariants
+      .filter((variant: any) => variant['isActive'])
+      .map((variant: any) => variant['id']);
+    const typedAttributeRows = activeVariantIds.length > 0
+      ? await this.db.db.query.variantAttributeValues.findMany({
+          where: inArray(variantAttributeValues.variantId, activeVariantIds),
+        })
+      : [];
 
-    // 6. Build code → attributeDefinitionId lookup for typed attribute mapping
-    const codeToDefId = new Map<string, string>();
-    for (const dim of variantDims) {
-      const def = defById.get(dim['attributeDefinitionId']);
-      if (def) codeToDefId.set(def['code'], dim['attributeDefinitionId']);
+    // Keep typed values keyed by definition ID; never read the deprecated JSONB attributes column.
+    const typedValuesByVariant = new Map<string, Map<string, string>>();
+    for (const row of typedAttributeRows) {
+      const rawValue = row.optionValue ?? row.valueText ?? row.valueNumber;
+      if (rawValue == null) continue;
+      let values = typedValuesByVariant.get(row.variantId);
+      if (!values) {
+        values = new Map<string, string>();
+        typedValuesByVariant.set(row.variantId, values);
+      }
+      values.set(row.attributeDefinitionId, String(rawValue));
     }
 
-    // 7. Map each variant to a combination entry using typed attributes
+    // 6. Build dimension options. Enumerated options remain taxonomy-owned;
+    // non-enumerable DECIMAL choices come from the active variants' typed values.
+    const dimensionsWithObservedValues = dimensions.map((dimension) => {
+      const definition = defById.get(dimension.attributeDefinitionId);
+      if (definition?.['type'] !== 'DECIMAL') return dimension;
+      const observed = new Set(dimension.options);
+      for (const variant of enrichedVariants) {
+        if (!variant['isActive']) continue;
+        const value = typedValuesByVariant.get(variant['id'])?.get(dimension.attributeDefinitionId);
+        if (value !== undefined && value !== '') observed.add(value);
+      }
+      return { ...dimension, options: [...observed] };
+    });
+
+    // 7. Map each active variant to its combination using typed attribute rows.
     const combinations = enrichedVariants
       .filter((v: any) => v['isActive'])
       .map((v: any) => {
-        // Typed attributes come as array of { attributeCode, valueText, valueNumber, optionValue }
-        // When no typed attributes exist, v['attributes'] may be the legacy JSONB {} — guard with Array.isArray
-        const rawAttrs = v['attributes'];
-        const typedAttrs = Array.isArray(rawAttrs) ? rawAttrs : [];
-        // Build a map from attributeDefinitionId → resolved display value
-        const attrById = new Map<string, string>();
-        for (const ta of typedAttrs) {
-          const defId = codeToDefId.get(ta.attributeCode);
-          if (defId) {
-            attrById.set(defId, ta.optionValue ?? ta.valueText ?? ta.valueNumber ?? '');
-          }
-        }
         const values: Record<string, string> = {};
         for (const dim of variantDims) {
           const attrId = dim['attributeDefinitionId'];
-          values[attrId] = attrById.get(attrId) ?? '';
+          values[attrId] = typedValuesByVariant.get(v['id'])?.get(attrId) ?? '';
         }
         return {
           variantId: v['id'],
@@ -2998,7 +3016,7 @@ export class CatalogService {
         };
       });
 
-    return { productTypeId, dimensions, combinations };
+    return { productTypeId, dimensions: dimensionsWithObservedValues, combinations };
   }
 
   // ── Media ────────────────────────────────────────────────────
