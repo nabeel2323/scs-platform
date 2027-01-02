@@ -1,3 +1,17 @@
+const UUID_LIKE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+/** Return a human-facing attribute label without ever falling back to an internal UUID. */
+export function resolveProductStudioAttributeLabel(
+  definition: { name?: string | null; code?: string | null } | null | undefined,
+  fallback: string,
+): string {
+  for (const candidate of [definition?.name, definition?.code]) {
+    const label = candidate?.trim();
+    if (label && !UUID_LIKE.test(label)) return label;
+  }
+  return fallback;
+}
+
 export function applyProductGovernanceResult<
   T extends { status?: string; productUpdatedAt?: string | null },
 >(

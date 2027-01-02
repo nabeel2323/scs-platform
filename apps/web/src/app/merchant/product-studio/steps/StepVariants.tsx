@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ProductVariant } from '../../../../lib/buyer-api';
 import { type StudioState } from '../../../../hooks/useProductStudio';
 import { StepCard } from './StepIdentity';
+import { resolveProductStudioAttributeLabel } from '../../../../lib/product-studio-flow';
 import VariantMatrix from '../components/VariantMatrix';
 
 interface StepVariantsProps {
@@ -162,7 +163,7 @@ export default function StepVariants({ state, setState, existingVariants = [], o
             {Object.entries(attributeDraft).map(([attributeId, value]) => {
               const definition = state.productTypeSchema?.attributes.find((attr) => attr.attributeDefinitionId === attributeId)?.definition;
               return (
-                <label key={attributeId}>{definition?.name || definition?.code || `Attribute ${attributeId}`}
+                <label key={attributeId}>{resolveProductStudioAttributeLabel(definition, t('Unnamed attribute'))}
                   <input value={value} onChange={e => setAttributeDraft(prev => ({ ...prev, [attributeId]: e.target.value }))} />
                 </label>
               );
@@ -196,7 +197,7 @@ export default function StepVariants({ state, setState, existingVariants = [], o
                     {Object.entries(attributeDraft).map(([attributeId, value]) => {
                       const definition = state.productTypeSchema?.attributes.find((attr) => attr.attributeDefinitionId === attributeId)?.definition;
                       return (
-                        <label key={attributeId}>{definition?.name || definition?.code || `Attribute ${attributeId}`}
+                        <label key={attributeId}>{resolveProductStudioAttributeLabel(definition, t('Unnamed attribute'))}
                           <input value={value} onChange={e => setAttributeDraft(prev => ({ ...prev, [attributeId]: e.target.value }))} />
                         </label>
                       );
