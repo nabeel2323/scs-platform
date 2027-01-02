@@ -69,3 +69,10 @@
 - Analytics event counts are cross-organization aggregate reads but are guarded by `analytics:read`, which the current RBAC seed assigns to platform ADMIN/SUPER_ADMIN. Merchant/buyer roles have `analytics:track` only.
 - Internal service methods with optional caller parameters (notably inventory and promotions) intentionally support trusted internal callers; HTTP controllers inspected here pass the JWT-derived caller. Keep this contract explicit and add tests against any future HTTP call path that omits caller context.
 - No confirmed authorization vulnerability was established in these additional sampled paths. No tests were run and no code or data was changed.
+
+
+## Carrier webhook and cleanup-worker review — 2 January 2027
+
+- Carrier webhook endpoints are deliberately JWT-free, but use endpoint-specific throttling and HMAC-SHA256 verification over the raw request body with a timestamp. The webhook secret is stored encrypted and decrypted in a credential-scoped worker actor context. A tenant-specific webhook token maps to one active credential and organization. The legacy provider-only route rejects the request if more than one active credential exists. The payload's storeId/orgId/orderId are not trusted; shipment/store/org are resolved from server-side records. This is the reviewed exception to JWT authentication, not an unauthenticated unverified write surface.
+- Merchant document cleanup requires both literal `MERCHANT_DOCUMENT_CLEANUP_WORKER_ENABLED=true` and a valid retention period. The cleanup service uses worker actor contexts, lease fencing, server-owned quarantine/final key prefixes, and checks whether a final object key is referenced by a business document before deletion. S3 operations are outside database transactions. Carrier event/label workers similarly use worker actor contexts and lease ownership fencing. Merchant verification notification worker requires its enable flag plus `MERCHANT_VERIFICATION_NOTIFICATION_WORKER_ROLLOUT=IN_APP_V1`.
+- No new vulnerability was confirmed in these sampled webhook/worker paths. Effective Render environment-group values are still unknown, and no worker was activated.
