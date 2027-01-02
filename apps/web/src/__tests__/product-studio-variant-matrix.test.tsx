@@ -41,7 +41,7 @@ describe('Merchant Product Studio variant dimension labels', () => {
     );
 
     expect(screen.getByText('Unnamed attribute')).toBeTruthy();
-    expect(screen.queryByText(internalId)).toBeNull();
+    expect(document.body.textContent).not.toContain(internalId);
   });
 
   it('preserves a readable attribute name', () => {
@@ -69,6 +69,6 @@ describe('Merchant Product Studio variant dimension labels', () => {
     );
 
     expect(screen.getByText('Screen size')).toBeTruthy();
-    expect(screen.queryByText(internalId)).toBeNull();
+    expect(document.body.textContent).not.toContain(internalId);
   });
 });

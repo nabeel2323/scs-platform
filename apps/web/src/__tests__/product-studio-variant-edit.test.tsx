@@ -108,7 +108,16 @@ describe('Product Studio merchant variant editing', () => {
 });
 
 
-it('does not expose an internal attribute UUID when creating a variant without a display label', () => {
+describe('merchant variant attribute labels', () => {
+  const labelSaveVariant = vi.fn();
+  const labelSaveVariantAttributes = vi.fn();
+
+  beforeEach(() => {
+    labelSaveVariant.mockReset().mockResolvedValue(true);
+    labelSaveVariantAttributes.mockReset().mockResolvedValue(true);
+  });
+
+  it('does not expose an internal attribute UUID when creating a variant without a display label', () => {
   const internalId = 'b43f1c82-5e72-4b91-8d3a-1234567890ab';
   const state = {
     ...variantSchemaState,
@@ -128,13 +137,13 @@ it('does not expose an internal attribute UUID when creating a variant without a
       existingVariants={[]}
       editMode
       onCreateVariant={vi.fn().mockResolvedValue(variant)}
-      onSaveVariantAttributes={onSaveVariantAttributes}
+      onSaveVariantAttributes={labelSaveVariantAttributes}
     />,
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Add variant' }));
   expect(screen.getByLabelText('Unnamed attribute')).toBeTruthy();
-  expect(screen.queryByText(internalId)).toBeNull();
+  expect(document.body.textContent).not.toContain(internalId);
 });
 
 it('does not expose an internal attribute UUID when editing a variant without a display label', () => {
@@ -157,12 +166,14 @@ it('does not expose an internal attribute UUID when editing a variant without a 
       existingVariants={[variant]}
       editMode
       variantAttributeValues={{ 'variant-1': { [internalId]: 'blue' } }}
-      onSaveVariant={onSaveVariant}
-      onSaveVariantAttributes={onSaveVariantAttributes}
+      onSaveVariant={labelSaveVariant}
+      onSaveVariantAttributes={labelSaveVariantAttributes}
     />,
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   expect(screen.getByLabelText('Unnamed attribute')).toBeTruthy();
-  expect(screen.queryByText(internalId)).toBeNull();
+  expect(document.body.textContent).not.toContain(internalId);
+});
+
 });
