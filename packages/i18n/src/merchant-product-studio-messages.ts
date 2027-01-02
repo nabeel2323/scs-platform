@@ -173,6 +173,7 @@ export const merchantProductStudioMessages = {
     'Product updated successfully!': 'تم تحديث المنتج بنجاح!',
     'Specifications belong to the selected canonical product and cannot be changed from a merchant offer workflow.': 'ترتبط المواصفات بالمنتج الأساسي المحدد ولا يمكن تغييرها من خلال مسار عرض التاجر.',
     'Variant details and typed attributes were not saved. Your changes remain here; retry after resolving the error.': 'لم يتم حفظ تفاصيل المتغير وسماته المحددة. بقيت تغييراتك هنا؛ أعد المحاولة بعد حل الخطأ.',
+    'Unnamed attribute': 'سمة غير مسماة',
     'Untitled variant': 'متغير بلا اسم',
     'Untitled': 'بلا اسم',
     'Loading product…': 'جارٍ تحميل المنتج…',

@@ -9,6 +9,7 @@ import {
   parseMajorUnitPriceToMinor,
   persistProductStudioMedia,
   resolveProductPersistenceTarget,
+  resolveProductStudioAttributeLabel,
 } from '../lib/product-studio-flow';
 
 describe('applyProductGovernanceResult', () => {
@@ -396,5 +397,38 @@ describe('toVariantAttributeValues', () => {
     expect(() => toVariantAttributeValues(JSON.stringify({ attrId: 'attribute-color', value: 'navy' }))).toThrow(
       'Variant combination must be an array of attribute values.',
     );
+  });
+});
+
+
+describe('resolveProductStudioAttributeLabel', () => {
+  const internalId = '7e4a0c8f-9d21-4a6e-8b3f-1234567890ab';
+
+  it('prefers a readable attribute name and trims surrounding whitespace', () => {
+    expect(
+      resolveProductStudioAttributeLabel(
+        { name: '  Screen size  ', code: 'screen-size' },
+        'Unnamed attribute',
+      ),
+    ).toBe('Screen size');
+  });
+
+  it('uses a readable attribute code when the display name is unavailable', () => {
+    expect(
+      resolveProductStudioAttributeLabel(
+        { name: ' ', code: 'memory-gb' },
+        'Unnamed attribute',
+      ),
+    ).toBe('memory-gb');
+  });
+
+  it('never exposes UUID-shaped names or codes as a fallback', () => {
+    expect(
+      resolveProductStudioAttributeLabel(
+        { name: internalId, code: internalId },
+        'Unnamed attribute',
+      ),
+    ).toBe('Unnamed attribute');
+    expect(resolveProductStudioAttributeLabel(null, 'Unnamed attribute')).toBe('Unnamed attribute');
   });
 });

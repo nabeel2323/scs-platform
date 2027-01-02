@@ -4,6 +4,7 @@ import { useProductStudioMessages } from '../../../../hooks/useProductStudioMess
 
 import { useState, useMemo } from 'react';
 import { ProductTypeSchemaDetail } from '../../../../lib/buyer-api';
+import { resolveProductStudioAttributeLabel } from '../../../../lib/product-studio-flow';
 
 interface VariantMatrixProps {
   schema: ProductTypeSchemaDetail;
@@ -23,12 +24,12 @@ export default function VariantMatrix({ schema, enabledCombinations, onToggleCom
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .map(attr => ({
         attrId: attr.attributeDefinitionId,
-        name: attr.definition?.name ?? attr.attributeDefinitionId,
+        name: resolveProductStudioAttributeLabel(attr.definition, t('Unnamed attribute')),
         options: attr.options
           .filter(o => !search || o.label?.toLowerCase().includes(search.toLowerCase()) || o.value.toLowerCase().includes(search.toLowerCase()))
           .sort((a, b) => a.sortOrder - b.sortOrder),
       }));
-  }, [schema, search]);
+  }, [schema, search, t]);
 
   // Generate all possible combinations
   const allCombinations = useMemo(() => {
