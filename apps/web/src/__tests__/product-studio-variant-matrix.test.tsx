@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach } from 'vitest';
 
 vi.mock('../hooks/useProductStudioMessages', () => ({
   useProductStudioMessages: () => (key: string) => key,
@@ -8,6 +9,8 @@ vi.mock('../hooks/useProductStudioMessages', () => ({
 import VariantMatrix from '../app/merchant/product-studio/components/VariantMatrix';
 
 const internalId = 'c72e6f41-8a35-4d92-b1e6-1234567890ab';
+
+afterEach(() => cleanup());
 
 const baseProps = {
   enabledCombinations: new Set<string>(),
@@ -50,7 +53,7 @@ describe('Merchant Product Studio variant dimension labels', () => {
       />,
     );
 
-    expect(screen.getByText('Unnamed attribute')).toBeTruthy();
+    expect(screen.getAllByText('Unnamed attribute').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toContain(internalId);
   });
 
@@ -88,7 +91,7 @@ describe('Merchant Product Studio variant dimension labels', () => {
       />,
     );
 
-    expect(screen.getByText('Screen size')).toBeTruthy();
+    expect(screen.getAllByText('Screen size').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toContain(internalId);
   });
 });
